@@ -1,0 +1,107 @@
+import { Group, Vector3 } from 'three';
+import { listen } from './buried.js';
+import { cast } from './metal.js';
+import { land, sea, shared } from './world.js';
+
+// The metal detector in your right hand. Walking, you sweep it in time with your steps. Standing
+// still, you hold the coil wherever you look, to find where the sand sings loudest.
+
+const NEAR = 0.7, FAR = 2.1;   // m from your feet to the coil
+const SWEEP = 0.42;            // radians to either side
+const COIL = 0.138;            // m, its radius
+const HOVER = 0.035;           // m, how high it is held over the sand
+const SCREEN = [0.047, 0.032]; // m, half the size of its display
+
+// Ways to hold it: how far the coil points to the right (radians), how far out it is, how much
+// it is lifted, and where the hand is (to the right, below the eye, behind).
+const SEARCH = { aside: 0, reach: FAR, lift: 0, hand: [0.24, 0.7, -0.3] };
+const CARRY = { aside: 0.62, reach: 1.35, lift: 0.5, hand: [0.36, 0.74, 0.05] }; // running
+const REST = { aside: 0.55, reach: 1.75, lift: 0, hand: [0.85, 0.9, 0.25] };     // digging
+const AWAY = { aside: 0.9, reach: 0.9, lift: -0.5, hand: [0.5, 1.9, 0.5] };
+
+const SILENCE = { x: 0, y: 0, level: 0, id: 0 };
+
+export function makeDetector() {
+  const [coil, rod, grip, pod] = ['coil', 'rod', 'grip', 'pod'].map((name) => cast(name));
+  const along = new Vector3(), up = new Vector3(), foot = new Vector3(), hand = new Vector3();
+  const pose = structuredClone(AWAY);
+  let swing = 0, x = 0, z = -FAR; // the coil, from where you stand
+
+  const detector = {
+    mesh: new Group().add(coil, rod, grip, pod),
+    out: true,            // whether you want it out
+    steady: false,        // held to the sand, so that you can dig where it is
+    at: { x: 0, z: 0 },   // the coil, in the world
+    side: 0,              // how far to your right it is, −1..1
+    reading: SILENCE,
+
+    /** Moves it with you, or lays it down while you dig. */
+    step(you, wish, { busy, clear }, dt, t) {
+      const goal = !detector.out ? AWAY : busy ? REST : wish.run && you.pace > 1 ? CARRY : SEARCH;
+      const ease = 1 - Math.exp(-7 * dt), quick = 1 - Math.exp(-14 * dt);
+      const walking = Math.min(1, you.pace / 1.2);
+      swing += (walking - swing) * ease;
+
+      let { reach } = goal;
+      if (goal === SEARCH) {      // the stiller you stand, the closer it follows your eyes
+        const height = you.eye - you.kneel - land.at(x, z)[0];
+        const seen = you.pitch < -0.1 ? Math.min(FAR, Math.max(NEAR, height / Math.tan(-you.pitch))) : FAR;
+        reach += (seen - FAR) * (1 - walking);
+      }
+      pose.reach += (reach - pose.reach) * quick;
+      pose.aside += (goal.aside - pose.aside) * ease;
+      pose.lift += (goal.lift - pose.lift) * ease;
+      pose.hand.forEach((v, i) => { pose.hand[i] += (goal.hand[i] - v) * ease; });
+      detector.mesh.visible = detector.out || pose.hand[1] < AWAY.hand[1] - 0.02;
+      detector.steady = goal === SEARCH && pose.lift < 0.1;
+
+      // the coil: over the sand, and level with it unless lifted
+      const sweep = goal === SEARCH ? SWEEP * swing * Math.sin(you.stride / 2) : 0;
+      const heading = you.yaw - pose.aside + sweep, s = Math.sin(heading), c = Math.cos(heading);
+      x = -pose.reach * s;
+      z = -pose.reach * c;
+      detector.at = { x: you.x + x, z: you.z + z };
+      detector.side = Math.sin(you.yaw - heading);
+      const [height, ...slope] = land.at(x, z), level = Math.exp(-6 * Math.max(0, pose.lift));
+      const [gx, gz] = slope.map((g) => g * level);
+      coil.position.set(x, Math.max(height + HOVER + pose.lift, you.eye - 2.4), z);
+      coil.face(along.set(c, gx * c - gz * s, -s), up.set(-gx, 1, -gz));
+
+      // the rod: from there to your hand, stretched to fit; the grip carries on from it
+      const [right, below, back] = pose.hand, gait = 0.012 * swing * Math.cos(you.stride);
+      const sin = Math.sin(you.yaw), cos = Math.cos(you.yaw);
+      hand.set(right * cos + back * sin, you.eye - 0.75 * you.kneel - below + gait, back * cos - right * sin);
+      foot.set(0, 0.036, 0).applyQuaternion(coil.quaternion).add(coil.position);
+      rod.position.copy(foot);
+      rod.scale.x = foot.distanceTo(hand);
+      rod.face(along.subVectors(hand, foot), up.set(0, 1, 0));
+      grip.position.copy(hand);
+      grip.quaternion.copy(rod.quaternion);
+
+      // the box with the display sits on the rod and looks you in the eye
+      pod.position.set(-0.2, 0.075, 0).applyQuaternion(rod.quaternion).add(hand);
+      foot.set(0, you.eye - you.kneel, 0).sub(pod.position);
+      along.set(cos, 0, -sin);
+      pod.face(along.addScaledVector(foot, -along.dot(foot) / foot.lengthSq()), up.crossVectors(foot, along));
+
+      const wet = Math.min(1, Math.max(0, 8 * (sea.at(x, z)[0] - height)));
+      detector.reading = detector.out && !busy
+        ? listen(detector.at, you, t, { clear, wet, above: coil.position.y - height - HOVER }) : SILENCE;
+      shared.uRod.value.set([...rod.position, ...hand]);
+      shared.uCoil.value = [x, coil.position.y, z, COIL];
+      if (!detector.mesh.visible) shared.uCoil.value[1] = shared.uRod.value[1] = shared.uRod.value[4] = -99; // no shadow
+    },
+
+    /** Where the camera sees the display: its middle and its two half axes, in pixels. */
+    screen(camera, width, height) {
+      const [middle, right, top] = [[0, 0], [SCREEN[0], 0], [0, SCREEN[1]]].map(([a, b]) => {
+        up.set(a, b, 0.014).applyMatrix4(pod.matrixWorld).project(camera);
+        return [(up.x + 1) * width / 2, (1 - up.y) * height / 2, up.z];
+      });
+      const seen = detector.mesh.visible && middle[2] < 1
+        && middle[0] > 0 && middle[0] < width && middle[1] > 0 && middle[1] < height - 20;
+      return { seen, middle, right: right.map((v, i) => v - middle[i]), up: top.map((v, i) => v - middle[i]) };
+    },
+  };
+  return detector;
+}

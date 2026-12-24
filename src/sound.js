@@ -1,0 +1,248 @@
+import { re, scatter, TAU, vacuum } from './psi.js';
+import { CHORD, land, landWaves, sea } from './world.js';
+
+// Two kinds of source, both nothing but sums of sines: oscillators for the notes, and loops
+// of thousands of waves in random phase for whatever hisses, washes or crunches.
+
+const RATE = 44100;
+const A = 55; // Hz, the pitch of ratio 1
+
+/** Two channels of Σ Aₙ cos(2πfₙt + φₙ) over every harmonic of the loop, via an inverse FFT. */
+function superpose(bits, spectrum, seed, rate = RATE) {
+  const N = 1 << bits, x = new Float64Array(N), y = new Float64Array(N);
+  for (let n = 1; n < N / 2; n++) {
+    const a = spectrum(n * rate / N);
+    const l = TAU * scatter(n + seed), r = TAU * scatter(n * 1.37 + seed + 9);
+    // left rides on the real part, right on the imaginary part
+    x[n] = a * (Math.cos(l) - Math.sin(r)); y[n] = a * (Math.sin(l) + Math.cos(r));
+    x[N - n] = a * (Math.cos(l) + Math.sin(r)); y[N - n] = a * (Math.cos(r) - Math.sin(l));
+  }
+  for (let i = 1, j = 0; i < N; i++) {
+    let bit = N >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { [x[i], x[j]] = [x[j], x[i]]; [y[i], y[j]] = [y[j], y[i]]; }
+  }
+  for (let size = 2; size <= N; size *= 2) {
+    const half = size / 2;
+    for (let k = 0; k < half; k++) {
+      const c = Math.cos(TAU * k / size), s = Math.sin(TAU * k / size);
+      for (let i = k; i < N; i += size) {
+        const j = i + half, p = x[j] * c - y[j] * s, q = x[j] * s + y[j] * c;
+        x[j] = x[i] - p; y[j] = y[i] - q;
+        x[i] += p; y[i] += q;
+      }
+    }
+  }
+  let power = 0;
+  for (let i = 0; i < N; i++) power += x[i] * x[i] + y[i] * y[i];
+  const scale = 0.18 / Math.sqrt(power / N / 2);
+  return [x, y].map((channel) => Float32Array.from(channel, (v) => v * scale));
+}
+
+/** A hump of loudness around `centre` Hz, `octaves` wide. */
+const band = (centre, octaves) => (f) => Math.exp(-((Math.log2(f / centre) / octaves) ** 2)) / Math.sqrt(f);
+
+const LOOPS = {
+  wind: superpose(17, band(260, 1.1), 1),
+  wash: superpose(17, band(900, 1.7), 2),
+  sand: superpose(15, band(2300, 1.0), 3),
+  splash: superpose(15, band(1300, 1.2), 4),
+};
+
+// The note each species of tree hums.
+const SONG = [3, 15 / 4, 4, 9 / 2, 5, 6, 15 / 2, 9].map((ratio) => 2 * A * ratio);
+
+// What the detector sings, from foil to silver: the land's chord again.
+const TONES = [4, 9 / 2, 5, 6, 15 / 2, 9, 10, 12, 15, 18, 20, 24].map((ratio) => A * ratio);
+
+/** sin² over a stretched half turn: a wave packet that arrives faster than it leaves. */
+const envelope = (level, skew) =>
+  Float32Array.from({ length: 256 }, (_, i) => level * Math.sin(Math.PI * (i / 255) ** skew) ** 2);
+
+export function makeSound(ctx) {
+  const node = (kind, to, set = {}) => {
+    const made = ctx[`create${kind}`]();
+    for (const [key, value] of Object.entries(set)) made[key].value = value;
+    if (to) made.connect(to);
+    return made;
+  };
+  const buffer = (channels, rate = RATE) => {
+    const made = ctx.createBuffer(2, channels[0].length, rate);
+    channels.forEach((data, c) => made.copyToChannel(data, c));
+    return made;
+  };
+  const loops = Object.fromEntries(Object.entries(LOOPS).map(([name, data]) => [name, buffer(data)]));
+
+  const master = node('Gain', ctx.destination, { gain: 0 });
+  // The echo of a wide space: many waves, dying away. It must match the device's own rate.
+  const hall = node('Convolver', node('Gain', master, { gain: 0.5 })), rate = ctx.sampleRate;
+  hall.buffer = buffer(superpose(16, band(700, 2.2), 5, rate)
+    .map((channel) => channel.map((v, i) => v * Math.exp(-i / rate / 0.55))), rate);
+
+  /** A steady voice: panned, fed dry and to the hall. */
+  const voice = (wet) => {
+    const pan = node('StereoPanner', master);
+    pan.connect(node('Gain', hall, { gain: wet }));
+    const gain = node('Gain', pan, { gain: 0 });
+    return { gain, pan: pan.pan, set(level, side) { glide(gain.gain, level); glide(pan.pan, side); } };
+  };
+  const glide = (param, value) => param.setTargetAtTime(value, ctx.currentTime, 0.12);
+  const hum = (frequency, wet) => {
+    const made = voice(wet);
+    // a fainter twin, sharp by a fraction of a hertz: the two beat, each note at its own rate
+    const twin = node('Gain', made.gain, { gain: 0.55 });
+    node('Oscillator', made.gain, { frequency }).start();
+    node('Oscillator', twin, { frequency: frequency + 0.1 + 0.35 * scatter(frequency) }).start();
+    return made;
+  };
+  const loop = (name) => {
+    const made = voice(0.1), source = node('BufferSource', made.gain);
+    source.buffer = loops[name];
+    source.loop = true;
+    source.start();
+    return made;
+  };
+
+  const chord = CHORD.map((ratio) => hum(A * ratio, 0.8));
+  const song = SONG.map((frequency) => hum(frequency, 1));
+  const wind = loop('wind'), wash = loop('wash');
+  /** A reedy voice, its overtones fading by `fall` from one to the next. */
+  const reed = (frequency, overtones, fall) => {
+    const made = voice(0.07), source = node('Oscillator', made.gain, { frequency });
+    const waves = Float32Array.from({ length: overtones + 1 }, (_, n) => (n ? fall ** (n - 1) : 0));
+    source.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(overtones + 1), waves));
+    source.start();
+    return { ...made, frequency: source.frequency };
+  };
+  const singing = reed(TONES[0], 6, 0.42), iron = reed(97, 14, 0.78);
+  let steps = 0, next = 0, sang = false;
+
+  /** One wave packet, from a loop or from a gliding sine. */
+  function strike({ name, from, to, delay = 0, length, level, skew = 0.45, side = 0 }) {
+    const start = ctx.currentTime + delay;
+    const pan = node('StereoPanner', master, { pan: side });
+    pan.connect(node('Gain', hall, { gain: 0.25 }));
+    const gain = node('Gain', pan, { gain: 0 });
+    gain.gain.setValueCurveAtTime(envelope(level, skew), start, length);
+    if (name) {
+      const source = node('BufferSource', gain);
+      source.buffer = loops[name];
+      source.start(start, scatter(steps + delay * 31) * (source.buffer.duration - length), length);
+    } else {
+      const source = node('Oscillator', gain, { frequency: from });
+      source.frequency.setValueAtTime(from, start);
+      source.frequency.exponentialRampToValueAtTime(to, start + length);
+      source.start(start);
+      source.stop(start + length);
+    }
+  }
+
+  return {
+    ctx,
+
+    /** Retunes every steady voice to where you are and which way you face. */
+    update(you, trees, t) {
+      if (t < next) return;
+      next = t + 1 / 20;
+      glide(master.gain, vacuum.amplitude);
+      const rx = Math.cos(you.yaw), rz = -Math.sin(you.yaw); // your right hand
+
+      // The land is a chord. Each of its waves is one note: loudest on that wave's crest,
+      // heard from the side the wave runs towards.
+      chord.forEach((note, n) => {
+        const m = landWaves.modes[n + 1], theta = landWaves.phases.value[n + 1];
+        const ratio = CHORD[n], close = ratio < 1.5 ? 0.25 : 1; // thin out the crowded bass
+        const level = 0.034 * close / Math.sqrt(1 + ratio / 4) * (0.5 + re(0.5, theta)) ** 2;
+        note.set(level, 0.8 * (m.kx * rx + m.kz * rz) / Math.hypot(m.kx, m.kz));
+      });
+
+      // Trees hum in time with the breathing of their crowns, as 1/r.
+      const heard = SONG.map(() => [0, 0]);
+      for (const tree of trees) {
+        if (tree.away > 45) continue;
+        const near = 1 / (1 + (tree.away / 5) ** 2), breath = 0.55 + re(0.45, tree.beat * t + tree.own);
+        const slot = heard[Math.floor(tree.pick * SONG.length)];
+        slot[0] += near * breath;
+        slot[1] += near * breath * (tree.dx * rx + tree.dz * rz) / Math.max(2, tree.away);
+      }
+      song.forEach((note, n) => {
+        const [level, side] = heard[n];
+        note.set(0.05 * Math.min(1, level), level > 1e-4 ? 0.9 * side / level : 0);
+      });
+
+      // Water: how much of it lies around you, swelling with the long wave under your feet.
+      let wet = 0, lean = 0;
+      for (let i = 0; i < 16; i++) {
+        const angle = i * TAU / 8, r = i < 8 ? 4 : 15;
+        const x = r * Math.cos(angle), z = r * Math.sin(angle);
+        const here = Math.min(1, Math.max(0, -3 * land.at(x, z)[0])) / 16;
+        wet += here;
+        lean += here * (x * rx + z * rz) / r;
+      }
+      wash.set(0.5 * Math.sqrt(wet) * (0.55 + re(0.45, sea.phases.value[0])), wet ? 0.8 * lean / wet : 0);
+      wind.set(0.09 * (1 + re(0.35, 0.23 * t) + re(0.25, 0.61 * t + 1)), re(0.4, 0.17 * t));
+    },
+
+    /** What the detector hears, as it hears it. Pitch tells the metal; iron only grunts. */
+    sweep({ level, id }, side) {
+      if (!level && !sang) return;
+      sang = level > 0;
+      const now = ctx.currentTime;
+      singing.gain.gain.setTargetAtTime(id < 0 ? 0 : 0.2 * level, now, 0.015);
+      iron.gain.gain.setTargetAtTime(id < 0 ? 0.28 * level : 0, now, 0.015);
+      if (level && id >= 0) singing.frequency.setTargetAtTime(TONES[Math.min(11, Math.floor(id * 12 / 41))], now, 0.006);
+      for (const made of [singing, iron]) made.pan.setTargetAtTime(0.7 * side, now, 0.03);
+    },
+
+    /** A scoop goes in. */
+    scoop(wet) {
+      strike({ name: 'sand', length: 0.46, level: 0.45, skew: 0.75 });
+      strike({ name: 'sand', delay: 0.05, length: 0.2, level: 0.25 });
+      strike({ from: 88, to: 52, length: 0.22, level: 0.2 });
+      if (wet) strike({ name: 'splash', delay: 0.1, length: 0.6, level: 0.4 });
+      steps++;
+    },
+
+    /** Sand slides off it. */
+    toss(wet) {
+      strike({ name: 'sand', length: 0.5, level: 0.34, skew: 0.4, side: -0.3 });
+      strike({ name: 'sand', delay: 0.16, length: 0.5, level: 0.13, skew: 0.35, side: -0.35 });
+      if (wet) strike({ name: 'splash', delay: 0.05, length: 0.7, level: 0.25, side: -0.3 });
+      steps++;
+    },
+
+    /** The scoop touches metal, which rings in modes that are no multiples of each other. */
+    find({ ring = [3100, 0.04], kind }) {
+      const [pitch, lasts] = ring;
+      for (const [ratio, share] of [[1, 1], [2.76, 0.45], [5.4, 0.2]]) {
+        for (const [delay, again] of [[0, 1], [0.13, 0.4]]) {
+          const from = pitch * ratio;
+          if (from < 15000) strike({ from, to: from, delay, length: 0.03 + lasts * share, level: 0.13 * share * again, skew: 0.16 });
+        }
+      }
+      // something good: a few notes of the chord, more of them for the best
+      [[], [5, 7, 9], [3, 5, 7, 8, 9, 11]][kind].forEach((n, i) =>
+        strike({ from: TONES[n], to: TONES[n], delay: 0.55 + 0.17 * i, length: 1.9, level: 0.055, skew: 0.22, side: 0.12 * (i % 3 - 1) }));
+    },
+
+    /** A foot lands: `depth` metres of water, `force` 0..1. */
+    step({ depth, force }) {
+      const side = steps++ % 2 ? 0.15 : -0.15, chance = scatter(steps);
+      if (depth < 0.03) {
+        strike({ name: 'sand', length: 0.11 + 0.03 * chance, level: 0.55 * force, side });
+        strike({ name: 'sand', delay: 0.075, length: 0.16, level: 0.32 * force, skew: 0.6, side });
+        strike({ from: 74, to: 46, length: 0.12, level: 0.26 * force, side });
+      } else {
+        const deep = Math.min(1, depth);
+        strike({ name: 'splash', length: 0.26 + 0.2 * deep, level: 0.5 * force, skew: 0.4, side });
+        strike({ from: 210, to: 90 - 20 * deep, length: 0.2, level: 0.16 * force, side });
+        for (let n = 0; n < 3; n++) {
+          const pitch = SONG[Math.floor(scatter(steps * 3 + n) * SONG.length)] * 2;
+          strike({ from: pitch * 0.8, to: pitch * 1.25, delay: 0.06 + 0.09 * n + 0.05 * chance, length: 0.06,
+            level: 0.05 * force, side: 3 * side * scatter(n + steps) });
+        }
+      }
+    },
+  };
+}

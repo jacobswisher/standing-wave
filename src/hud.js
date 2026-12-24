@@ -1,0 +1,200 @@
+import { tally } from './buried.js';
+import { css, film } from './light.js';
+import { re, TAU } from './psi.js';
+import { GLYPHS, TITLE } from './spectra.js';
+
+// Words, pointer, thumb-stick and the detector's display, drawn on canvases above the world.
+// This module does not wait for three.js, so the words are there while the rest loads.
+//
+// Each letter stroke is a particle in a box: x(s) = Σ aₙ cos(ns), whose n-th wave turns with
+// energy n². At any clock but 0 the waves are out of step and a word is a tangle. At 0 they
+// realign (a quantum revival) and it can be read.
+
+const POINTS = 30;
+const boxWaves = GLYPHS.o[1][0].map((_, n) =>
+  Float32Array.from({ length: POINTS + 1 }, (_, i) => Math.cos(n * Math.PI * i / POINTS)));
+
+const canvas = document.createElement('canvas'), dial = document.createElement('canvas');
+const ink = canvas.getContext('2d'), etch = dial.getContext('2d');
+const touch = matchMedia('(pointer: coarse)').matches;
+
+let words = [];           // [{ text, y, size }], y in screen heights, size = x-height in px
+let clock = 0.35;         // how far out of step the letters are
+let shown = 0, wanted = 0;
+let pointer = null, stick = null;
+let last = 0, fading = 0;
+
+const GAP = 0.42, SPACE = 0.75; // between letters and words, in x-heights
+const width = (text) => [...text].reduce((w, c) => w + (GLYPHS[c] ? GLYPHS[c][0] + GAP : SPACE), -GAP);
+
+function trace(pen, text, x, y, size, clock) {
+  const turn = boxWaves.map((_, n) => Math.cos(n * n * clock));
+  for (const letter of text) {
+    if (!GLYPHS[letter]) { x += SPACE * size; continue; }
+    const [advance, ...strokes] = GLYPHS[letter];
+    for (const [ax, ay] of strokes) {
+      for (let i = 0; i <= POINTS; i++) {
+        let px = 0, py = 0;
+        for (let n = 0; n < ax.length; n++) {
+          const wave = turn[n] * boxWaves[n][i];
+          px += ax[n] * wave;
+          py += ay[n] * wave;
+        }
+        pen[i ? 'lineTo' : 'moveTo'](x + px * size, y - py * size);
+      }
+    }
+    x += (advance + GAP) * size;
+  }
+}
+
+function rings(x, y, reach, t) {
+  for (let n = 0; n < 4; n++) {
+    const r = ((n + t * 0.9) % 4) / 4;
+    ink.beginPath();
+    ink.arc(x, y, 2 + r * reach, 0, TAU);
+    ink.lineWidth = 1.5;
+    ink.strokeStyle = css(film(265), 0.9 * Math.sin(Math.PI * Math.min(1, r + 0.18)) ** 2);
+    ink.stroke();
+  }
+}
+
+function draw(ms) {
+  requestAnimationFrame(draw);
+  const t = ms / 1000, dt = Math.min(0.1, t - last);
+  last = t;
+  shown += (wanted - shown) * (1 - Math.exp(-dt * (wanted ? 2.2 : 3.5)));
+  clock += ((wanted ? 0 : 0.5) - clock) * (1 - Math.exp(-dt * (wanted ? 2.6 : 0.9)));
+  const busy = shown > 0.01 || pointer || stick;
+  canvas.style.display = busy ? '' : 'none';
+  if (!busy) return;
+
+  const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio, 2);
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  ink.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ink.clearRect(0, 0, w, h);
+  ink.lineCap = ink.lineJoin = 'round';
+
+  for (const { text, y, size } of words) {
+    const fit = Math.min(1, (w - 40) / (width(text) * size));
+    ink.beginPath();
+    trace(ink, text, (w - width(text) * size * fit) / 2, y * h, size * fit, clock);
+    // a soft dark halo keeps the bright line readable on a bright sky
+    ink.shadowColor = css(film(545, 0.8).map((c) => c * 0.2), 0.75 * shown);
+    ink.shadowBlur = (8 + size * 0.35) * dpr;
+    ink.lineWidth = 1.3 + size * 0.03;
+    ink.strokeStyle = css(film(262), shown);
+    ink.stroke();
+    ink.stroke();
+  }
+  ink.shadowBlur = 0;
+  if (pointer) rings(pointer.x, pointer.y, 20, t);
+  if (stick) {
+    rings(stick.x0, stick.y0, 58, t * 0.5);
+    rings(stick.x, stick.y, 20, t);
+  }
+}
+
+// The display: what the coil receives, ψ, as a point in the complex plane. How far out it is
+// tells how strong, its angle tells the metal; the number is that angle in words.
+const DIAL = [188, 128], DOT = 60, REACH = 50;
+let path = [], answer = { id: 0, level: 0 }, alight = 0, docked = 1;
+dial.width = DIAL[0] * 2;
+dial.height = DIAL[1] * 2;
+dial.style.cssText = `display: none; width: ${DIAL[0]}px; height: ${DIAL[1]}px; transform-origin: 0 0`;
+
+function drawDial({ x, y, level, id }, dt) {
+  const size = Math.hypot(x, y) || 1;
+  path.unshift([DOT + REACH * level * x / size, DIAL[1] / 2 - REACH * level * y / size]);
+  path.length = Math.min(path.length, 40);
+  if (level > 0.12 && level > answer.level) answer = { id, level };
+  else answer.level *= Math.exp(-(size === 1 ? 9 : 1.3) * dt); // sooner if it is switched off
+
+  etch.setTransform(2, 0, 0, 2, 0, 0);
+  etch.clearRect(0, 0, ...DIAL);
+  etch.lineCap = etch.lineJoin = 'round';
+  const stroke = (width, light) => {
+    etch.lineWidth = width;
+    etch.strokeStyle = css(film(262), light);
+    etch.stroke();
+  };
+  etch.beginPath();
+  etch.arc(DOT, DIAL[1] / 2, REACH + 5, 0, TAU);
+  stroke(1.2, 0.3);
+  if (level) {
+    etch.beginPath();
+    etch.arc(DOT, DIAL[1] / 2, REACH + 5, -TAU / 4, (level - 0.25) * TAU);
+    stroke(3.5, 0.95);
+  }
+  for (let i = path.length - 1; i > 0; i--) {
+    etch.beginPath();
+    etch.moveTo(...path[i]);
+    etch.lineTo(...path[i - 1]);
+    stroke(2.6, 1 - i / path.length);
+  }
+  if (answer.level > 0.1) {
+    const text = String(answer.id), tall = 30; // the weaker the wave, the less sure the number
+    etch.beginPath();
+    trace(etch, text, 152 - width(text) * tall / 2, DIAL[1] / 2 + 0.7 * tall, tall, 0.02 * (1 - answer.level) ** 2);
+    stroke(3.2, Math.min(1, answer.level * 2.5));
+  }
+}
+
+export const hud = {
+  touch,
+  start() {
+    document.title = Array.from({ length: TITLE.length }, (_, j) =>
+      String.fromCharCode(Math.round(TITLE.waves.reduce((sum, [a, phase], k) =>
+        sum + re(a, TAU * k * j / TITLE.length + phase), 0)))).join('');
+    document.body.append(dial, canvas);
+    this.greet();
+    requestAnimationFrame(draw);
+  },
+  greet() {
+    const small = innerWidth < 700, have = tally(small ? 36 : 70).slice(0, 5);
+    if (!have.length) have.push('people have lost things here for centuries');
+    const lines = touch
+      ? ['left thumb to walk', 'right thumb to look', 'tap to dig', 'tap to begin']
+      : small ? ['w a s d to walk    shift to run', 'mouse to look', 'click to dig', 'click to begin']
+        : ['w a s d to walk    mouse to look    shift to run', 'click to dig    q to put the detector away', 'click to begin'];
+    this.say([
+      { text: 'standing wave', y: 0.25, size: Math.min(44, innerWidth * 0.048) },
+      ...have.map((text, n) => ({ text, y: 0.36 + n * 0.05, size: 10 })),
+      ...lines.map((text, n) => ({ text, y: 0.9 - (lines.length - 1 - n) * 0.062, size: 10 })),
+    ]);
+  },
+
+  /** Shows lines of words, for some seconds or until hushed. */
+  say(lines, seconds) {
+    clearTimeout(fading);
+    if (seconds) fading = setTimeout(() => this.hush(), seconds * 1000);
+    if (words[0]?.text !== lines[0].text) clock = Math.max(clock, 0.35); // new words come into focus
+    words = lines.filter(({ text }) => text);
+    wanted = 1;
+  },
+  hush() { wanted = 0; },
+  get quiet() { return !wanted; },
+
+  /**
+   * Draws the detector's display where the camera sees it (see detector.screen), or in a corner
+   * of the window while it sings and you look elsewhere.
+   */
+  meter(reading, { seen, middle, right, up }, dt) {
+    alight += (Number(seen || answer.level > 0.13) - alight) * (1 - Math.exp(-dt * (seen ? 9 : 5)));
+    docked += (Number(!seen) - docked) * (1 - Math.exp(-dt * 9));
+    if (alight < 0.02 && !seen) docked = 1;
+    drawDial(reading, dt);
+    dial.style.display = alight < 0.02 ? 'none' : '';
+    dial.style.opacity = alight;
+    const [w, h] = DIAL, slim = Math.min(0.75, Math.max(0.5, innerWidth / 1250));
+    const place = (there, here) => there + (here - there) * docked;
+    const r = [place(right[0], w / 2 * slim), place(right[1], 0)], u = [place(up[0], 0), place(up[1], -h / 2 * slim)];
+    const m = [place(middle[0], innerWidth - 16 - w / 2 * slim), place(middle[1], innerHeight - 14 - h / 2 * slim)];
+    const matrix = [r[0] * 2 / w, r[1] * 2 / w, -u[0] * 2 / h, -u[1] * 2 / h, m[0] - r[0] + u[0], m[1] - r[1] + u[1]];
+    dial.style.transform = `matrix(${matrix.map((v) => v.toFixed(4)).join(',')})`;
+  },
+  point(at) { pointer = at; },
+  hold(at) { stick = at; },
+};

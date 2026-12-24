@@ -1,0 +1,173 @@
+import {
+  Group, LinearSRGBColorSpace, PerspectiveCamera, Scene, WebGLRenderer, WebGLRenderTarget,
+} from 'three';
+import { keep, pouch } from './buried.js';
+import { makeDetector } from './detector.js';
+import { makeDigging } from './dig.js';
+import { hud } from './hud.js';
+import { makeGround } from './ground.js';
+import { makeInput } from './input.js';
+import { css, film } from './light.js';
+import { makePace } from './pace.js';
+import { TAU, vacuum } from './psi.js';
+import { clouds, makeSky, rows } from './sky.js';
+import { makeSound } from './sound.js';
+import { makeTrees } from './trees.js';
+import { calm, GAZE, makeWalker } from './walker.js';
+import { drift, ripples, shared } from './world.js';
+
+const MOST_PIXELS = 3.2e6;
+
+function favicon() {
+  const size = 32, tile = document.createElement('canvas');
+  tile.width = tile.height = size;
+  const pen = tile.getContext('2d');
+  for (let x = 0; x < size; x++) for (let y = 0; y < size; y++) {
+    const a = Math.hypot(x - 10, y - 11), b = Math.hypot(x - 22, y - 21); // two sources
+    pen.fillStyle = css(film(280 + 185 * (Math.cos(a * 0.9) + Math.cos(b * 0.9) + 2) / 2));
+    pen.fillRect(x, y, 1, 1);
+  }
+  document.querySelector('link[rel=icon]').href = tile.toDataURL();
+}
+
+/** A few words for whoever holds a detector for the first time, until something is out. */
+function makeHint() {
+  let said = 0, still = 0;
+  const say = (stage, text, seconds) => {
+    said = stage;
+    hud.say([{ text, y: 0.7, size: 10 }], seconds);
+  };
+  return function hint(level, pace, open, t) {
+    if (hint.begun === undefined || pouch.dug.size || said > 3) return;
+    still = pace < 0.2 && level > 0.45 ? still + 1 : 0; // frames
+    if (!said && t > hint.begun + 1.5 && hud.quiet) say(1, 'sweep the sand and listen', 6);
+    else if (said === 1 && level > 0.4) say(2, 'something is down there    stand still and look for the loudest spot', 9);
+    else if (said === 2 && still > 20) say(3, hud.touch ? 'tap to dig' : 'click to dig', 9);
+    else if (said === 3 && still > 20 && open) say(4, 'it lies deeper    dig again', 6);
+  };
+}
+
+async function main() {
+  const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.outputColorSpace = LinearSRGBColorSpace; // light.js does its own encoding
+  renderer.setClearColor(0, 0);
+  document.body.prepend(renderer.domElement);
+  const camera = new PerspectiveCamera(60, 1, 0.05, 3000);
+  const mirror = new WebGLRenderTarget(4, 4);
+  const sky = makeSky(), trees = makeTrees(), ground = makeGround();
+  let sound = null, nod = 0;
+  const detector = makeDetector(), digging = makeDigging(camera, hud, () => sound);
+  const yours = new Group().add(detector.mesh, digging.mesh, camera); // what you hold up hangs on the camera
+  const scene = new Scene().add(ground.direct, ground.mirrored, ...trees.meshes, yours, sky);
+  sky.renderOrder = 1; // last: it only fills what is still empty
+
+  const { you, footfalls, step } = makeWalker(pouch.at ?? { x: -16.8, z: 348, yaw: 0 });
+  const hint = makeHint();
+  const input = makeInput(hud, function begin(first) {
+    if (first) {
+      hud.hush();
+      if (you.pitch > -0.1) nod = GAZE - you.pitch;
+      hint.begun ??= performance.now() / 1000;
+    }
+    try {
+      sound ??= makeSound(new AudioContext());
+      sound.ctx.resume();
+    } catch (error) { console.warn('walking on in silence:', error); }
+  });
+  document.addEventListener('visibilitychange', () => {
+    sound?.ctx[document.hidden ? 'suspend' : 'resume']();
+    if (document.hidden) keep(you);
+  });
+
+  const pace = makePace();
+  addEventListener('resize', pace.restart);
+
+  function resize() {
+    const most = Math.sqrt(MOST_PIXELS / (innerWidth * innerHeight));
+    const ratio = Math.min(devicePixelRatio, 2, most) * pace.quality;
+    const [w, h] = [innerWidth, innerHeight].map((size) => Math.max(2, Math.round(size * ratio)));
+    if (shared.uScreen.value[0] === w && shared.uScreen.value[1] === h) return;
+    renderer.setSize(w, h, false);
+    mirror.setSize(w >> 1, h >> 1);
+    shared.uScreen.value = [w, h];
+    camera.aspect = w / h;
+    // tall windows get a taller view, so it never narrows to a slit
+    camera.fov = Math.min(80, Math.max(60, 2 * Math.atan(0.5 / camera.aspect) * 360 / TAU));
+    camera.updateProjectionMatrix();
+    shared.uPixel.value = camera.fov * TAU / 360 / h;
+  }
+
+  // Two swells. `all` falls to nothing while the vacuum is asked for. `dawn` lifts the world
+  // out of nothing once it has loaded; the words were up before that, and stay.
+  let all = 1, dawn = 0, last;
+  const swell = (s) => (s < 0.002 ? 0 : Math.sin(s * TAU / 4) ** 2);
+
+  function frame() {
+    const t = performance.now() / 1000, passed = Math.max(0.001, t - last), dt = Math.min(0.1, passed);
+    last = t;
+    pace.lap(passed);
+    resize();
+
+    const wish = input(dt);
+    all += ((wish.vacuum ? 0 : 1) - all) * (1 - Math.exp(-passed * (wish.vacuum ? 5 : 1.4)));
+    dawn += (1 - dawn) * (1 - Math.exp(-Math.min(0.5, passed) * 1.4));
+    vacuum.amplitude = swell(all) * swell(dawn);
+    shared.uPsi.value = vacuum.amplitude;
+    shared.uTime.value = t;
+
+    if (wish.dig && (digging.busy || detector.steady)) digging.press(you, detector.at);
+    else if (wish.stow || (wish.dig && !detector.out)) detector.out = !detector.out;
+    const packets = digging.step(you, wish, dt);
+    const tilt = nod * (calm ? 1 : 1 - Math.exp(-2.2 * dt));
+    you.pitch += tilt;
+    nod -= tilt;
+
+    wish.stroll = detector.out;
+    if (digging.still) wish.ahead = wish.aside = 0;
+    const landed = step(wish, dt, t, trees.near);
+    detector.step(you, wish, digging, dt, t);
+    ground.dig(packets, you);
+    for (const field of [ripples, drift]) field.observe(you.x, you.z, t);
+    for (const field of [clouds, rows]) field.observe(0, 0, t);
+    trees.gather(you.x, you.z, t);
+    ground.ring(footfalls, you, t);
+
+    // the sun hangs low and bobs, a five-minute wave
+    const height = 0.125 + 0.045 * Math.sin(TAU * t / 300), bearing = 0.12 * Math.sin(TAU * t / 700);
+    shared.uSun.value = [Math.cos(height) * Math.sin(bearing), Math.sin(height), -Math.cos(height) * Math.cos(bearing)];
+    digging.light(you.yaw, bearing);
+
+    const [sway, bob] = you.bob;
+    const sin = Math.sin(you.yaw), cos = Math.cos(you.yaw);
+    camera.position.set(sway * cos - you.lean * sin, you.eye + bob - you.kneel, -sway * sin - you.lean * cos);
+    camera.rotation.set(you.pitch, you.yaw, 0, 'YXZ');
+    shared.uEye.value = camera.position.toArray();
+    ground.fan(camera, you);
+
+    for (const mirrored of [true, false]) {
+      shared.uMirror.value = mirrored ? -1 : 1;
+      shared.uReflection.value = mirrored ? null : mirror.texture;
+      ground.mirrored.visible = mirrored;
+      ground.direct.visible = sky.visible = yours.visible = !mirrored;
+      renderer.setRenderTarget(mirrored ? mirror : null);
+      renderer.render(scene, camera);
+    }
+
+    hud.meter(detector.reading, detector.screen(camera, innerWidth, innerHeight), dt);
+    hint(detector.reading.level, you.pace, digging.open, t);
+    if (landed) sound?.step(footfalls[0]);
+    sound?.sweep(detector.reading, detector.side);
+    sound?.update(you, trees.near, t);
+    vacuum.amplitude = swell(all);
+  }
+
+  await renderer.compileAsync(scene, camera);
+  last = performance.now() / 1000;
+  renderer.setAnimationLoop(frame);
+}
+
+favicon();
+main().catch((error) => {
+  console.error(error);
+  hud.say([{ text: 'this world needs webgl', y: 0.5, size: 22 }]);
+});

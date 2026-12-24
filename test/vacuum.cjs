@@ -1,0 +1,145 @@
+// The rule: everything detectable is the result of a wave function.
+// So: set ψ = 0 (the app does while "0" is held) and nothing may be left. Not dim, not quiet:
+// every pixel black and every audio sample silent. Then let go, and the world must return.
+//
+// Also checks that nothing but code was loaded, and that the page holds no text, images or media.
+const { chromium } = require('playwright');
+const { readdirSync, readFileSync } = require('node:fs');
+const { join } = require('node:path');
+
+const results = [];
+const check = (name, ok, detail = '') => {
+  results.push(ok);
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail && ` (${detail})`}`);
+};
+
+// Ways to smuggle in something that is not a wave.
+const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|decodeAudioData|createMediaElementSource|new Image|new Audio\b|fillText|strokeText|fontFamily|innerHTML|textContent|Math\.random|new Color|\w+(Box|Sphere|Plane|Circle|Cylinder|Cone|Torus|Ring)Geometry|Mesh(Basic|Standard|Physical|Lambert|Phong|Normal|Toon)Material)\b|['"`]#[0-9a-f]{3,8}['"`]|https?:\/\//;
+
+(async () => {
+  const src = join(__dirname, '../src');
+  const smuggled = readdirSync(src).flatMap((file) =>
+    readFileSync(join(src, file), 'utf8').split('\n').flatMap((line, i) =>
+      FOREIGN.test(line) ? [`${file}:${i + 1}`] : []));
+  check('sources use no assets, fonts, dice, stock shapes, materials or colours', !smuggled.length, smuggled.join(', '));
+
+  const { serve } = await import('../tools/serve.mjs');
+  const { server, url } = await serve();
+  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  const requests = [], errors = [];
+
+  /** A page of the app. `pouch` is what an earlier visit would have left in the browser. */
+  async function open(pouch) {
+    const page = await browser.newPage({ viewport: { width: 320, height: 200 } });
+    if (pouch) await page.addInitScript((kept) => localStorage.setItem('standing-wave', kept), JSON.stringify(pouch));
+    page.on('request', (r) => requests.push(r.url()));
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    await page.addInitScript(() => { // listen in on whatever reaches the loudspeakers
+      const { connect } = AudioNode.prototype;
+      AudioNode.prototype.connect = function tapped(to, ...rest) {
+        if (to instanceof AudioDestinationNode) {
+          window.ear = this.context.createAnalyser();
+          window.ear.fftSize = 32768;
+          connect.call(this, window.ear);
+        }
+        return connect.call(this, to, ...rest);
+      };
+    });
+    await page.goto(url);
+    const loudest = () => page.evaluate(() => {
+      const samples = new Float32Array(window.ear?.fftSize ?? 1);
+      window.ear?.getFloatTimeDomainData(samples);
+      return samples.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
+    });
+    /** The brightest channel of any pixel in a PNG, given as a data: address. */
+    const peak = (png) => page.evaluate(async (data) => {
+      const bytes = Uint8Array.from(atob(data.split(',')[1]), (c) => c.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([bytes]));
+      const pen = new OffscreenCanvas(image.width, image.height).getContext('2d');
+      pen.drawImage(image, 0, 0);
+      const { data: px } = pen.getImageData(0, 0, image.width, image.height);
+      return px.reduce((most, v, i) => (i % 4 === 3 ? most : Math.max(most, v)), 0);
+    }, png);
+    const brightest = async () => peak(`data:,${(await page.screenshot()).toString('base64')}`);
+    const until = async (probe, good, seconds = 25) => {
+      let value;
+      for (const end = Date.now() + seconds * 1000; Date.now() < end;) {
+        if (good(value = await probe())) break;
+        await page.waitForTimeout(150);
+      }
+      return value;
+    };
+    return { page, peak, loudest, brightest, until };
+  }
+
+  // Before the first step: words, pointer and thumb-stick are all on screen.
+  async function greeting() {
+    const { page, peak, brightest, until } = await open();
+    await page.evaluate(async () => {
+      const { hud } = await import('/src/hud.js');
+      hud.point({ x: 60, y: 60 });
+      hud.hold({ x0: 80, y0: 140, x: 100, y: 120 });
+    });
+    let light = await until(brightest, (v) => v > 200);
+    check('greeting: with ψ there is light', light > 200, `brightest pixel ${light}/255`);
+    check('the tab title is spelled by waves', await page.title() === 'standing wave', await page.title());
+    const icon = await peak(await page.getAttribute('link[rel=icon]', 'href'));
+    check('the tab icon is drawn by waves', icon > 200, `brightest pixel ${icon}/255`);
+    await page.keyboard.down('Digit0');
+    light = await until(brightest, (v) => v === 0);
+    check('greeting: without ψ every pixel is black', light === 0, `brightest pixel ${light}/255`);
+    const matter = await page.evaluate(() => [...document.body.querySelectorAll('*')]
+      .filter((el) => !['CANVAS', 'SCRIPT'].includes(el.tagName)).map((el) => el.tagName)
+      .concat([...document.body.childNodes].filter((n) => n.nodeType === 3 && n.data.trim()).map((n) => n.data)));
+    check('the page is canvases and nothing else', !matter.length, matter.join(', '));
+  }
+
+  async function walking() {
+    const { page, loudest, brightest, until } = await open();
+    await page.keyboard.down('KeyW');
+    let light = await until(brightest, (v) => v > 200), sound = await until(loudest, (v) => v > 0.02);
+    check('walking: with ψ there is light', light > 200, `brightest pixel ${light}/255`);
+    check('walking: with ψ there is sound', sound > 0.02, `peak ${sound.toFixed(3)}`);
+    await page.keyboard.down('Digit0');
+    light = await until(brightest, (v) => v === 0);
+    sound = await until(loudest, (v) => v < 1e-5);
+    check('walking: without ψ every pixel is black', light === 0, `brightest pixel ${light}/255`);
+    check('walking: without ψ every sample is silent', sound < 1e-5, `peak ${sound.toExponential(1)}`);
+    await page.keyboard.up('Digit0');
+    light = await until(brightest, (v) => v > 200);
+    check('let go, and the world returns', light > 200, `brightest pixel ${light}/255`);
+  }
+
+  // Stand where the coil hangs over something, dig it up and hold it.
+  async function digging() {
+    const { landWaves } = await import('../src/world.js'), { around } = await import('../src/buried.js');
+    const here = { x: -16, z: 340 };
+    landWaves.observe(here.x, here.z, 0);
+    const thing = around(here, here, 30).sort((a, b) => a.deep - b.deep)[0];
+    const { page, loudest, brightest, until } = await open({ at: { x: thing.x, z: thing.z + 2.1, yaw: 0 } });
+    const found = () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('standing-wave')).found ?? {})[0]);
+    await until(brightest, (v) => v > 200);
+    const up = await until(async () => {
+      await page.keyboard.press('KeyE'); // the first starts the walk, the next one digs
+      await page.waitForTimeout(400);
+      return found();
+    }, Boolean);
+    check('digging where the coil sings brings up what lies there', up === thing.name, `${up}, expected ${thing.name}`);
+    const words = await until(() => page.evaluate(async () => (await import('/src/hud.js')).hud.quiet), (quiet) => !quiet);
+    check('a find is named', words === false);
+    await page.keyboard.down('Digit0');
+    const light = await until(brightest, (v) => v === 0), sound = await until(loudest, (v) => v < 1e-5);
+    check('find in hand: without ψ every pixel is black', light === 0, `brightest pixel ${light}/255`);
+    check('find in hand: without ψ every sample is silent', sound < 1e-5, `peak ${sound.toExponential(1)}`);
+  }
+
+  await Promise.all([greeting(), walking(), digging()]);
+  const foreign = requests.filter((r) => !/^data:/.test(r) && !(r === url || /\/(src|vendor)\/[\w.]+\.js$/.test(r)));
+  check('only code was loaded', !foreign.length, foreign.join(', ') || `${requests.length} requests`);
+  check('no errors', !errors.length, errors.join(' | '));
+
+  await browser.close();
+  server.close();
+  process.exit(results.every(Boolean) ? 0 : 1);
+})();

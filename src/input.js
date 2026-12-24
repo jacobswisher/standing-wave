@@ -1,0 +1,115 @@
+// Keys, mouse, touch → what you want to do. Three ways to look around: pointer lock after a
+// click, dragging where the browser refuses the lock, or a thumb on the right half.
+
+const KEYS = {
+  KeyW: 'ahead', ArrowUp: 'ahead', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', KeyD: 'right',
+  ArrowLeft: 'turnLeft', ArrowRight: 'turnRight', ShiftLeft: 'run', ShiftRight: 'run',
+  Digit0: 'vacuum', Numpad0: 'vacuum',
+  KeyE: 'dig', Space: 'dig', Enter: 'dig', KeyQ: 'stow',
+};
+const STICK = 56; // px of thumb travel for full speed
+
+export function makeInput(hud, begin) {
+  const held = new Set(), pressed = new Set(), fingers = new Map();
+  const look = { turn: 0, tilt: 0 };
+  let stick = null, drag = null, travelled = 0, going = false, refused = false;
+  const locked = () => document.pointerLockElement !== null;
+  /** The first press only starts the walk. Later ones do `what`. */
+  const press = (what) => {
+    if (going && what) pressed.add(what);
+    begin(!going);
+    going = true;
+  };
+  const turn = (dx, dy, rate) => { look.turn -= dx * rate; look.tilt -= dy * rate; };
+
+  addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || !KEYS[e.code]) return;
+    e.preventDefault();
+    const what = KEYS[e.code];
+    held.add(what);
+    if (what !== 'vacuum' && !e.repeat) press((what === 'dig' || what === 'stow') && what);
+  });
+  addEventListener('keyup', (e) => held.delete(KEYS[e.code]));
+  addEventListener('blur', () => { held.clear(); fingers.clear(); stick = drag = null; hud.hold(null); });
+
+  addEventListener('pointerdown', (e) => {
+    travelled = 0;
+    if (e.pointerType === 'touch') fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, at: e.timeStamp });
+    if (e.pointerType === 'touch' && e.clientX < innerWidth / 2 && !stick) {
+      stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
+      hud.hold(stick);
+    } else if (!drag) {
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    }
+  });
+  // While locked, mouse events: not every browser fills in the movement on pointer events.
+  addEventListener('mousemove', (e) => {
+    // some report a wild jump right after locking
+    if (locked() && Math.hypot(e.movementX, e.movementY) < 300) turn(e.movementX, e.movementY, 0.0022);
+  });
+  addEventListener('pointermove', (e) => {
+    if (locked()) return;
+    if (e.pointerType === 'mouse') hud.point({ x: e.clientX, y: e.clientY });
+    if (stick?.id === e.pointerId) {
+      stick.x = e.clientX;
+      stick.y = e.clientY;
+    } else if (drag?.id === e.pointerId) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      travelled += Math.hypot(dx, dy);
+      turn(dx, dy, 0.0045);
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+    }
+  });
+  const release = (e) => {
+    fingers.delete(e.pointerId);
+    if (stick?.id === e.pointerId) { stick = null; hud.hold(null); }
+    if (drag?.id === e.pointerId) drag = null;
+  };
+  addEventListener('pointerup', (e) => {
+    const down = fingers.get(e.pointerId);
+    release(e);
+    // a tap is short and stays where it is
+    if (down) press(e.timeStamp - down.at < 300 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12 && 'dig');
+  });
+  addEventListener('pointercancel', release);
+  document.documentElement.addEventListener('pointerleave', () => hud.point(null));
+
+  addEventListener('click', (e) => {
+    if (e.pointerType === 'touch' || hud.touch || travelled > 6) return;
+    press((locked() || refused) && 'dig');
+    if (locked() || refused) return;
+    try { document.body.requestPointerLock()?.catch?.(() => {}); } catch { refused = true; }
+  });
+  document.addEventListener('pointerlockchange', () => {
+    drag = null;
+    if (locked()) { hud.point(null); return; }
+    going = false; // Escape: a pause
+    hud.greet();
+  });
+  document.addEventListener('pointerlockerror', () => {
+    if (!refused) hud.say([{ text: 'drag to look    click to dig', y: 0.84, size: 10 }], 5);
+    refused = true;
+  });
+  addEventListener('contextmenu', (e) => e.preventDefault());
+
+  return function read(dt) {
+    const axis = (plus, minus) => held.has(plus) - held.has(minus);
+    let ahead = axis('ahead', 'back'), aside = axis('right', 'left');
+    let run = held.has('run');
+    if (stick) {
+      ahead += (stick.y0 - stick.y) / STICK;
+      aside += (stick.x - stick.x0) / STICK;
+      run ||= Math.hypot(ahead, aside) > 1.7;
+    }
+    const over = Math.max(1, Math.hypot(ahead, aside));
+    const wish = {
+      ahead: ahead / over, aside: aside / over, run,
+      vacuum: held.has('vacuum') || fingers.size > 2, // "0", or three fingers
+      turn: look.turn + 1.7 * dt * axis('turnLeft', 'turnRight'), tilt: look.tilt,
+      dig: pressed.delete('dig'), stow: pressed.delete('stow'), // once per press
+    };
+    look.turn = look.tilt = 0;
+    return wish;
+  };
+}
