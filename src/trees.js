@@ -40,7 +40,7 @@ const SPECIES = [
 const BALMER = [3, 4, 5].map((n) => 364.6 * n * n / (n * n - 4)), GLOW = 0.36;
 const FALLS = [[1, 0.35, 0.12], [0.06, 1.9, 0.35], [0.4, 0.35, 1], [0.85, 0.15, 0.8]];
 
-export const orbitalGLSL = /* glsl */ `
+const orbitalGLSL = /* glsl */ `
 float legendre(float m, float q, float c, float s) {
   float poly = q < .5 ? 1. : q < 1.5 ? c : q < 2.5 ? (2. * m + 3.) * c * c - 1. : c * ((2. * m + 5.) * c * c - 3.);
   return poly * (m < .5 ? 1. : pow(max(s, 1e-5), m));
@@ -51,6 +51,31 @@ float orbital(vec3 n, vec4 state, vec3 blend) {
   vec2 z = psi(blend.x * legendre(state.x, state.y, n.y, s) * cos(state.x * phi), 0.)
          + psi(blend.y * legendre(state.z, state.w, n.y, s) * cos(state.z * phi), -blend.z);
   return length(z);
+}
+`;
+
+/** Needs shedGLSL and uLamp. */
+export const pastGLSL = /* glsl */ `
+${orbitalGLSL}
+uniform vec4 uState[${SHADOWS}];   // quantum numbers of a crown
+uniform vec3 uBlend[${SHADOWS}];
+// Share of the light arriving at p that no tree stands in the way of.
+float past(vec3 p) {
+  float open = 1.;
+  for (int i = 0; i < ${SHADOWS}; i++) {
+    vec3 centre = uCrown[i].xyz - p;
+    float along = dot(centre, uLamp), size = uCrown[i].w;
+    vec3 miss = uLamp * along - centre;           // where the beam passes the crown
+    float d = max(length(miss), 1e-4);
+    if (along > 0. && d < size) {
+      float edge = size * orbital(miss / d, uState[i], uBlend[i]) - d;
+      open *= 1. - .8 * clamp(edge / (.04 + .012 * along) + .5, 0., 1.);
+    }
+    float t = dot(centre.xz, uLamp.xz) / dot(uLamp.xz, uLamp.xz);
+    float off = length(centre.xz - t * uLamp.xz) / (.09 + .004 * t);
+    if (t > 0. && uLamp.y * t < centre.y) open *= 1. - .8 * packet(1., cos(min(off, 3.14))) * step(off, 3.14) / (1. + .03 * t);
+  }
+  return open;
 }
 `;
 

@@ -1,12 +1,14 @@
 import {
   Group, LinearSRGBColorSpace, PerspectiveCamera, Scene, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
+import { makeBirds } from './birds.js';
 import { keep, pouch } from './buried.js';
 import { makeCloth } from './cloth.js';
 import { makeDetector } from './detector.js';
 import { makeDigging } from './dig.js';
-import { hud } from './hud.js';
+import { makeGrass } from './grass.js';
 import { makeGround } from './ground.js';
+import { hud } from './hud.js';
 import { hours } from './hours.js';
 import { makeInput } from './input.js';
 import { makeLandmarks } from './landmarks.js';
@@ -17,11 +19,12 @@ import { PLACES } from './places.js';
 import { TAU, vacuum } from './psi.js';
 import { clouds, makeSky, rows } from './sky.js';
 import { makeSound } from './sound.js';
+import { makeStrewn } from './strewn.js';
 import { makeTraces } from './traces.js';
 import { makeTrees } from './trees.js';
 import { calm, GAZE, makeWalker } from './walker.js';
 import { foam } from './water.js';
-import { drift, ripples, shared } from './world.js';
+import { crumbs, drift, gusts, ripples, shared, wrack } from './world.js';
 
 const MOST_PIXELS = 3.2e6;
 
@@ -73,11 +76,11 @@ async function main() {
   const camera = new PerspectiveCamera(60, 1, 0.05, 3000);
   const mirror = new WebGLRenderTarget(4, 4);
   const sky = makeSky(), trees = makeTrees(), ground = makeGround(), traces = makeTraces(renderer);
-  const landmarks = makeLandmarks(renderer);
+  const landmarks = makeLandmarks(renderer), strewn = makeStrewn(), grass = makeGrass(), birds = makeBirds();
   let sound = null, nod = 0, unroll = false;
   const detector = makeDetector(), digging = makeDigging(camera, hud, () => sound), cloth = makeCloth(camera, hud, () => sound);
   const yours = new Group().add(detector.mesh, digging.mesh, cloth.mesh, camera); // what you hold up hangs on the camera
-  const scene = new Scene().add(ground.direct, ground.mirrored, ...trees.meshes, landmarks.mesh, yours, sky);
+  const scene = new Scene().add(ground.direct, ground.mirrored, ...trees.meshes, landmarks.mesh, strewn.mesh, grass.mesh, ...birds.meshes, ...birds.shadows, yours, sky);
   sky.renderOrder = 1; // last: it only fills what is still empty
 
   const { you, footfalls, step } = makeWalker(pouch.at ?? { x: -16.8, z: 348, yaw: 0.4 });
@@ -164,10 +167,11 @@ async function main() {
     cloth.step(you, { ahead, aside }, dt);
     detector.step(you, wish, { busy: digging.busy || cloth.busy, clear: digging.clear }, dt, t);
     ground.dig(packets, you);
-    for (const field of [ripples, drift, foam]) field.observe(you.x, you.z, t);
+    for (const field of [ripples, drift, wrack, crumbs, gusts, foam]) field.observe(you.x, you.z, t);
     for (const field of [clouds, rows]) field.observe(0, 0, t);
     trees.gather(you.x, you.z, t);
     landmarks.gather(you, t);
+    birds.step(you, landmarks.near, trees.near, t, dt);
     ground.ring(footfalls, you, t);
     if (landed && !you.aloft) traces.print(footfalls[0], you);
     traces.step(you, dt);
@@ -183,6 +187,8 @@ async function main() {
     shared.uEye.value = camera.position.toArray();
     ground.fan(camera, you);
     landmarks.look(shared.uFan.value);
+    strewn.gather(you, packets, cloth.covers, t);
+    grass.gather(you, cloth.covers, t);
     camera.updateMatrixWorld();
     const busy = digging.busy || cloth.busy;
     detector.shine(camera, detector.out || busy ? hours.night : 0, busy, dt);
@@ -193,7 +199,7 @@ async function main() {
       shared.uRods.value = mirrored ? [0, 0, 0, 0] : rods; // eyes come after the water
       shared.uReflection.value = mirrored ? null : mirror.texture;
       ground.mirrored.visible = mirrored;
-      ground.direct.visible = sky.visible = yours.visible = !mirrored;
+      for (const one of [ground.direct, sky, strewn.mesh, grass.mesh, ...birds.shadows, yours]) one.visible = !mirrored; // small things have no reflection
       renderer.setRenderTarget(mirrored ? mirror : null);
       renderer.render(scene, camera);
     }
@@ -203,8 +209,9 @@ async function main() {
     arrive();
     if (landed) sound?.step(footfalls[0]);
     sound?.sweep(detector.reading, detector.side);
-    sound?.update(you, trees.near, landmarks.near, t, hours.night);
+    sound?.update(you, trees.near, landmarks.near, grass, t, hours.night);
     for (const bell of landmarks.tolls) sound?.toll(bell, you);
+    for (const bird of birds.calls) sound?.call(bird, you);
     vacuum.amplitude = swell(all);
   }
 

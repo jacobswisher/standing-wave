@@ -121,7 +121,10 @@ export function makeLandmarks(renderer) {
   let lamps = 0;                // lit this frame
   smoke.renderOrder = 2;
   flames.renderOrder = 3;
-  group.add(flames, smoke);
+  // only there so that what draws the places is ready before the first of them is
+  const sample = new Mesh(new BufferGeometry().setAttribute('normal', new BufferAttribute(new Float32Array(3), 3)), standing({ value: [0, 0, 0] }));
+  sample.visible = false;
+  group.add(flames, smoke, sample);
 
   /** Settles a place into the land: which way is up there, and how high it lies. */
   function settle({ kind, x, z, way }) {

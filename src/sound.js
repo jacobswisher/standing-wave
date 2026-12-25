@@ -1,6 +1,6 @@
 import { re, scatter, TAU, vacuum } from './psi.js';
 import { water } from './water.js';
-import { CHORD, land, landWaves } from './world.js';
+import { CHORD, gusts, land, landWaves, WIND } from './world.js';
 
 // Two kinds of source, both nothing but sums of sines: oscillators for the notes, and loops
 // of thousands of waves in random phase for whatever hisses, washes or crunches.
@@ -73,6 +73,7 @@ const LOOPS = {
   splash: superpose(15, band(1300, 1.2), 4),
   surf: superpose(17, band(420, 1.5), 6),
   fizz: superpose(16, band(4600, 0.9), 7),
+  blades: superpose(16, band(3300, 0.7), 10),
   cricket: chirp(17, 4150, 29, 1.35),
   katydid: chirp(17, 5200, 46, 0.67),
   fire: crackle(18),
@@ -134,7 +135,7 @@ export function makeSound(ctx) {
 
   const chord = CHORD.map((ratio) => hum(A * ratio, 0.8));
   const song = SONG.map((frequency) => hum(frequency, 1));
-  const wind = loop('wind'), wash = loop('wash'), surf = loop('surf'), fizz = loop('fizz');
+  const wind = loop('wind'), wash = loop('wash'), surf = loop('surf'), fizz = loop('fizz'), blades = loop('blades');
   const insects = [loop('cricket'), loop('katydid')], fire = loop('fire');
   /** A reedy voice, its overtones fading by `fall` from one to the next. */
   const reed = (frequency, overtones, fall) => {
@@ -167,11 +168,30 @@ export function makeSound(ctx) {
     }
   }
 
+  // What a gull calls: how many times, how long each is and how long till the next, s, and how high, Hz.
+  const CRIES = { cry: [2, 0.62, 0.8, 900], long: [6, 0.4, 0.5, 980], alarm: [5, 0.15, 0.2, 1080] };
+  /** Every cry climbs and falls like half a wave, and has a dozen overtones, which far off are lost. */
+  function cry(kind, { side, near, away, chance }) {
+    const [times, length, every, pitch] = CRIES[kind], start = ctx.currentTime + away / 340, high = pitch * (0.92 + 0.16 * chance);
+    const pan = node('StereoPanner', master, { pan: side }), gain = node('Gain', pan, { gain: 0 }), source = node('Oscillator', gain, { frequency: high });
+    pan.connect(node('Gain', hall, { gain: 0.5 }));
+    const share = Float32Array.from({ length: 13 }, (_, n) => (n ? Math.exp(-(((n - 1.7) / 2.6) ** 2) - away * n / 500) : 0));
+    source.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(13), share));
+    for (let n = 0; n < times; n++) {
+      const at = start + every * n, by = 1 + (kind === 'long' ? 0.12 * Math.sin(1.2 * n) : 0.04 * Math.cos(5 * n)), lasts = length * (kind === 'long' && n < 2 ? 1.2 : 1);
+      source.frequency.setValueCurveAtTime(Float32Array.from({ length: 48 }, (_, i) =>
+        high * by * (0.8 + 0.42 * Math.sin(Math.PI * (i / 47) ** 0.55) + 0.012 * Math.sin(1.9 * i))), at, lasts * 0.98);
+      gain.gain.setValueCurveAtTime(envelope(0.16 * near * (n && kind !== 'alarm' ? 0.75 : 1), 0.6), at, lasts);
+    }
+    source.start(start);
+    source.stop(start + every * times + length);
+  }
+
   return {
     ctx,
 
     /** Retunes every steady voice to where you are and which way you face. */
-    update(you, trees, places, t, night) {
+    update(you, trees, places, grass, t, night) {
       if (t < next) return;
       next = t + 1 / 20;
       glide(master.gain, vacuum.amplitude);
@@ -229,7 +249,10 @@ export function makeSound(ctx) {
       wash.set(0.24 * Math.sqrt(lying), lying ? 0.8 * itsSide / lying : 0);
       surf.set(4.2 * rush ** 0.9, rush ? 0.9 * rushSide / rush : 0);
       fizz.set(0.8 * rush ** 0.7, rush ? 0.9 * rushSide / rush : 0);
-      wind.set(0.09 * (1 - 0.4 * night) * (1 + re(0.35, 0.23 * t) + re(0.25, 0.61 * t + 1)), re(0.4, 0.17 * t));
+      // Grass whispers in the gusts, and rustles about your legs.
+      const [stirred, whither] = grass.heard;
+      blades.set(0.09 * Math.min(1.5, stirred) + 0.14 * Math.min(1, grass.brushed * you.pace / 2), stirred ? 0.8 * (whither[0] * rx + whither[1] * rz) / stirred : 0);
+      wind.set(0.09 * (1 - 0.4 * night) * (1 + 0.9 * gusts.at(0, 0)[0]), -0.5 * (Math.cos(WIND) * rx + Math.sin(WIND) * rz));
     },
 
     /** What the detector hears, as it hears it. Pitch tells the metal; iron only grunts. */
@@ -281,6 +304,19 @@ export function makeSound(ctx) {
         const from = 9 * A * ratio;
         strike({ from, to: from, delay: away / 340, length: lasts, level: level * share * Math.exp(-away * ratio / 600), skew: 0.11, side });
       }
+    },
+
+    /** A bird calls, or beats its wings as it takes off. */
+    call({ kind, dx, dz, away }, { yaw }) {
+      const side = 0.9 * (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(4, away), chance = scatter(++steps), near = 1 / (1 + away / 16);
+      if (kind === 'wings') {
+        for (let n = 0; n < 6; n++) strike({ name: 'wash', delay: 0.05 + 0.29 * n, length: 0.17, level: 0.34 * near ** 2 / (1 + 0.6 * n), skew: 0.6, side });
+      } else if (kind === 'twitter' || kind === 'peep') { // sharp little notes, one falling into the next
+        for (let n = 0; n < (kind === 'peep' ? 1 + 2 * chance : 9); n++) {
+          const from = 2900 + 900 * scatter(steps + 3.1 * n), delay = 0.11 * n + 0.07 * scatter(steps + 5.3 * n);
+          strike({ from, to: from * 0.72, delay, length: 0.05, level: 0.09 * near * (0.5 + 0.5 * scatter(n + steps)), skew: 0.6, side });
+        }
+      } else cry(kind, { side, near, away, chance });
     },
 
     /** You come to a place for the first time. */

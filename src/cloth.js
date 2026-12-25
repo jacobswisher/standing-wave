@@ -284,6 +284,13 @@ export function makeCloth(camera, hud, sound) {
       cloth.busy = true;
     },
 
+    /** Whether it lies, or is about to, over what is at an offset from you. */
+    covers(x, z) {
+      if (!act) return false;
+      const dx = x - group.position.x, dz = z - group.position.z, c = Math.cos(home), s = Math.sin(home);
+      return Math.abs(dx * c - dz * s) < uniforms.uSize.value[0] / 2 + 0.03 && Math.abs(dx * s + dz * c) < uniforms.uSize.value[1] / 2 + 0.03;
+    },
+
     /** A press at some place on the screen. */
     press(at) { pressed = at; },
 
