@@ -49,6 +49,16 @@ function chirp(bits, pitch, beat, song) {
     0.5 * packet(3, b * i) * packet(7, s * i) * (Math.sin(k * i + lag) + 0.25 * Math.sin(2 * k * i + lag))));
 }
 
+/** Adds a note that dies away: `turn` radians and 1/`fade` of its loudness from one sample to the next. */
+function pluck(out, from, loud, turn, fade) {
+  const r = Math.exp(-1 / fade), twice = 2 * r * Math.cos(turn), N = out.length;
+  let last = 0, now = loud * r * Math.sin(turn);
+  for (let i = 1; i < 7 * fade; i++) {
+    out[(from + i) % N] += now;
+    [last, now] = [now, twice * now - r * r * last];
+  }
+}
+
 /** Two channels of a fire: many short notes that die at once, now and then a loud one. */
 function crackle(bits) {
   const N = 1 << bits;
@@ -56,8 +66,20 @@ function crackle(bits) {
     const out = roar.map((v) => 0.45 * v);
     for (let n = 0; n < 190; n++) {
       const from = Math.floor(N * scatter(n * 3.3)), loud = 0.6 * scatter(n * 7.7) ** 4 * (0.6 + 0.4 * Math.cos(9 * n + 2 * ear));
-      const turn = TAU * (600 + 4800 * scatter(n * 1.9)) / RATE, fade = RATE * (0.001 + 0.005 * scatter(n * 5.1) ** 2);
-      for (let i = 0; i < 7 * fade; i++) out[(from + i) % N] += loud * Math.sin(turn * i) * Math.exp(-i / fade);
+      pluck(out, from, loud, TAU * (600 + 4800 * scatter(n * 1.9)) / RATE, RATE * (0.001 + 0.005 * scatter(n * 5.1) ** 2));
+    }
+    return out;
+  });
+}
+
+/** Two channels of rain: drop upon drop, each a short note, over the hiss of all those farther away. */
+function patter(bits) {
+  const N = 1 << bits;
+  return superpose(bits, band(4200, 1.5), 12).map((hiss, ear) => {
+    const out = hiss.map((v) => 0.5 * v);
+    for (let n = 0; n < 1300; n++) {
+      const from = Math.floor(N * scatter(n * 1.7 + 0.3)), loud = 0.17 * scatter(n * 2.9) ** 3 * (0.55 + 0.45 * Math.cos(7 * n + 2 * ear));
+      pluck(out, from, loud, TAU * (900 + 5200 * scatter(n * 4.3)) / RATE, RATE * (0.0012 + 0.004 * scatter(n * 6.1) ** 2));
     }
     return out;
   });
@@ -67,17 +89,27 @@ function crackle(bits) {
 const band = (centre, octaves) => (f) => Math.exp(-((Math.log2(f / centre) / octaves) ** 2)) / Math.sqrt(f);
 
 const LOOPS = {
-  wind: superpose(17, band(260, 1.1), 1),
-  wash: superpose(17, band(900, 1.7), 2),
-  sand: superpose(15, band(2300, 1.0), 3),
-  splash: superpose(15, band(1300, 1.2), 4),
-  surf: superpose(17, band(420, 1.5), 6),
-  fizz: superpose(16, band(4600, 0.9), 7),
-  blades: superpose(16, band(3300, 0.7), 10),
-  cricket: chirp(17, 4150, 29, 1.35),
-  katydid: chirp(17, 5200, 46, 0.67),
-  fire: crackle(18),
+  wind: () => superpose(17, band(260, 1.1), 1),
+  wash: () => superpose(17, band(900, 1.7), 2),
+  sand: () => superpose(15, band(2300, 1.0), 3),
+  splash: () => superpose(15, band(1300, 1.2), 4),
+  surf: () => superpose(17, band(420, 1.5), 6),
+  fizz: () => superpose(16, band(4600, 0.9), 7),
+  blades: () => superpose(16, band(3300, 0.7), 10),
+  cricket: () => chirp(17, 4150, 29, 1.35),
+  katydid: () => chirp(17, 5200, 46, 0.67),
+  fire: () => crackle(18),
+  rain: () => patter(17),
 };
+/** Works one out when it is first asked for. That takes a moment, so rehearse() asks early. */
+const played = {}, play = (name) => (played[name] ??= LOOPS[name]());
+/** Works all of them out, one at a time, so that nothing else has to wait for long. */
+export async function rehearse() {
+  for (const name in LOOPS) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    play(name);
+  }
+}
 
 // The note each species of tree hums.
 const SONG = [3, 15 / 4, 4, 9 / 2, 5, 6, 15 / 2, 9].map((ratio) => 2 * A * ratio);
@@ -101,7 +133,7 @@ export function makeSound(ctx) {
     channels.forEach((data, c) => made.copyToChannel(data, c));
     return made;
   };
-  const loops = Object.fromEntries(Object.entries(LOOPS).map(([name, data]) => [name, buffer(data)]));
+  const loops = Object.fromEntries(Object.keys(LOOPS).map((name) => [name, buffer(play(name))]));
 
   const master = node('Gain', ctx.destination, { gain: 0 });
   // The echo of a wide space: many waves, dying away. It must match the device's own rate.
@@ -125,8 +157,8 @@ export function makeSound(ctx) {
     node('Oscillator', twin, { frequency: frequency + 0.1 + 0.35 * scatter(frequency) }).start();
     return made;
   };
-  const loop = (name) => {
-    const made = voice(0.1), source = node('BufferSource', made.gain);
+  const loop = (name, playbackRate = 1) => {
+    const made = voice(0.1), source = node('BufferSource', made.gain, { playbackRate });
     source.buffer = loops[name];
     source.loop = true;
     source.start();
@@ -137,6 +169,7 @@ export function makeSound(ctx) {
   const song = SONG.map((frequency) => hum(frequency, 1));
   const wind = loop('wind'), wash = loop('wash'), surf = loop('surf'), fizz = loop('fizz'), blades = loop('blades');
   const insects = [loop('cricket'), loop('katydid')], fire = loop('fire');
+  const showers = [loop('rain'), loop('rain', 0.79)]; // which are never in step again
   /** A reedy voice, its overtones fading by `fall` from one to the next. */
   const reed = (frequency, overtones, fall) => {
     const made = voice(0.07), source = node('Oscillator', made.gain, { frequency });
@@ -194,7 +227,7 @@ export function makeSound(ctx) {
     mute: () => (muted = !muted),
 
     /** Retunes every steady voice to where you are and which way you face. */
-    update(you, trees, places, grass, t, night) {
+    update(you, trees, places, grass, t, night, { rain, gloom }) {
       if (t < next) return;
       next = t + 1 / 20;
       glide(master.gain, muted ? 0 : vacuum.amplitude);
@@ -229,7 +262,7 @@ export function makeSound(ctx) {
       }
       insects.forEach((insect, n) => {
         const [level, side] = chirps[n];
-        insect.set(0.14 * night * Math.min(1, level), level > 1e-4 ? 0.9 * side / level : 0);
+        insect.set(0.14 * night * (1 - rain) * Math.min(1, level), level > 1e-4 ? 0.9 * side / level : 0);
       });
 
       const burning = places.find(({ kind }) => kind === 'fire');
@@ -255,7 +288,8 @@ export function makeSound(ctx) {
       // Grass whispers in the gusts, and rustles about your legs.
       const [stirred, whither] = grass.heard;
       blades.set(0.09 * Math.min(1.5, stirred) + 0.14 * Math.min(1, grass.brushed * you.pace / 2), stirred ? 0.8 * (whither[0] * rx + whither[1] * rz) / stirred : 0);
-      wind.set(0.09 * (1 - 0.4 * night) * (1 + 0.9 * gusts.at(0, 0)[0]), -0.5 * (Math.cos(WIND) * rx + Math.sin(WIND) * rz));
+      showers.forEach((shower, n) => shower.set(0.3 * rain ** 0.8, 0.5 - n));
+      wind.set(0.09 * (1 - 0.4 * night) * (1 + 0.5 * gloom) * (1 + 0.9 * gusts.at(0, 0)[0]), -0.5 * (Math.cos(WIND) * rx + Math.sin(WIND) * rz));
     },
 
     /** What the detector hears, as it hears it. Pitch tells the metal; iron only grunts. */

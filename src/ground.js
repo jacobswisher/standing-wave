@@ -4,8 +4,9 @@ import { lightGLSL, shedGLSL } from './light.js';
 import { airGLSL, hazeGLSL, skyGLSL } from './sky.js';
 import { shadeGLSL } from './shade.js';
 import { pastGLSL } from './trees.js';
-import { foam, late, RUN, water } from './water.js';
+import { drops, foam, late, RUN, water } from './water.js';
 import { tracesGLSL } from './traces.js';
+import { SOAK } from './weather.js';
 import { clods, crumbs, drift, jag, land, LINE, ripples, shared, sunlitGLSL, wrack } from './world.js';
 
 // Land and sea are one surface: whichever wave stands higher. The mesh carries no shape of
@@ -137,9 +138,9 @@ export function makeGround() {
         gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.);
       }`,
     fragmentShader: /* glsl */ `
-      ${psiGLSL}${lightGLSL}${airGLSL}${skyGLSL}${water.glsl}${foam.glsl}${tracesGLSL}${ripples.glsl}${drift.glsl}${wrack.glsl}${crumbs.glsl}${clods.glsl}${dugGLSL}
+      ${psiGLSL}${lightGLSL}${airGLSL}${skyGLSL}${water.glsl}${foam.glsl}${drops.glsl}${tracesGLSL}${ripples.glsl}${drift.glsl}${wrack.glsl}${crumbs.glsl}${clods.glsl}${dugGLSL}
       uniform vec3 uEye, uLamp, uSparkle;
-      uniform float uBeam, uTide;
+      uniform float uBeam, uTide, uTime;
       ${shedGLSL}${pastGLSL}${grainsGLSL}
       uniform vec4 uFootfall[${RINGS_ALIVE}];
       uniform int uFeet;
@@ -231,6 +232,15 @@ export function makeGround() {
           float off = abs(length(at.xz + way.xz * (uCoil.y - at.y) / way.y - uCoil.xz) - uCoil.w);
           open = 1. - .8 * smoothstep(.018, .008, off) * step(0., uCoil.y - at.y);
         }
+        if (uWeather.w > 0.) {
+          // the first drops of rain make dark spots, which soon run together. Later the hollows stay damp the longest
+          float damp = smoothstep(0., 1., 1.5 * uWeather.w - .25 - 9. * slow.x * (1. - uWeather.w));
+          float early = smoothstep(.12, .02, uWeather.w - ${SOAK.toFixed(1)} * uWeather.z) * step(uWeather.w, .99);
+          if (early > 0.) {
+            damp = mix(damp, mix(spots(at.xz, uWeather.w), uWeather.w, smoothstep(3., 9., dist)), early);
+          }
+          wet = max(wet, .72 * damp * (1. - deep));
+        }
         // sand from below is damp and dark, and little light finds its way into a hole
         vec3 light = grains(at, n, direct, open, wet, fresh);
         if (abs(vLand.x - ${LINE}) < .08 && fresh < .9) { // crumbs of weed and shell, where the highest waves end
@@ -265,6 +275,11 @@ export function makeGround() {
             vec2 rings = .55 * wake(p, 1.1, 1.3);
             s.yz += rings;
             stirred = length(rings);
+          }
+          if (uWeather.z > 0. && vShore.x > -.02 && dist < 24.) {
+            vec2 rings = drops(p, uTime, uWeather.z) * smoothstep(24., 6., dist);
+            s.yz += rings;
+            stirred += .3 * length(rings);
           }
           depth = s.x - vLand.x;
         }
@@ -325,7 +340,7 @@ export function makeGround() {
       void main() {
         if (vDepth > 0.) discard;
         vec3 n = normalize(vec3(-vLand.y, 1., -vLand.z));
-        float wet = packet(120., cos(clamp(uTide - vPos.y + ${RUN}, -1., 0.)));
+        float wet = max(.72 * uWeather.w, packet(120., cos(clamp(uTide - vPos.y + ${RUN}, -1., 0.))));
         vec3 light = grains(vPos, n, max(0., dot(n, uLamp)) * vSunlit, 0., wet, 0.);
         gl_FragColor = vec4(encode(mix(vHaze.rgb, light, vHaze.a)) + dither(gl_FragCoord.xy), 1.);
       }`,

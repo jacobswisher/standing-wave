@@ -1,5 +1,6 @@
 import { emission, film } from './light.js';
 import { TAU } from './psi.js';
+import { weather } from './weather.js';
 import { shared } from './world.js';
 
 // The hours. Sun, moon and stars turn about one pole. The sun lingers where it is low: golden light
@@ -43,19 +44,21 @@ export const hours = {
     const sky = 1 / (1 + Math.exp(-45 * (high + 0.04)));           // what comes from all around
     const moonlight = (0.5 + 0.5 * Math.cos(ahead)) * swell(moon[1], 0, 0.22) * swell(-high, 0.03, 0.16);
     const fill = sky * (1 + 0.15 * day) + 0.03 + 0.02 * moonlight;
+    weather.step(time);
+    const clear = 1 - 0.94 * weather.gloom;                        // what heavy cloud leaves of the sun
 
     // one of them casts the shadows; they change places while neither does
     shared.uSun.value = sun;
     shared.uMoon.value = moon;
     const [x, , z] = shared.uLamp.value = up ? sun : moon, low = Math.hypot(x, z);
     shared.uAcross.value = [z / low, -x / low];
-    shared.uBeam.value = up ? up * (1 + 0.35 * day) : 0.11 * moonlight;
-    shared.uFill.value = fill;
-    shared.uHour.value = [day, 10 * Math.max(0, 0.03 - high), moonlight, up];
+    shared.uBeam.value = clear * (up ? up * (1 + 0.35 * day) : 0.11 * moonlight);
+    shared.uFill.value = fill * (1 - 0.25 * weather.gloom);
+    shared.uHour.value = [day, 10 * Math.max(0, 0.03 - high), clear * moonlight, clear * up];
     shared.uStars.value = [0, 1, 2].flatMap((i) => [POLE[i],       // columns
       Math.cos(turned) * NOON[i] + Math.sin(turned) * WEST[i], Math.cos(turned) * WEST[i] - Math.sin(turned) * NOON[i]]);
 
-    shared.uPupil.value = 1 / (0.25 + 0.75 * Math.min(1, fill));
+    shared.uPupil.value = 1 / (0.25 + 0.75 * Math.min(1, shared.uFill.value));
     hours.night = swell(1 - fill, 0.4, 0.97);
     shared.uSparkle.value = emission(483, 0.55);                    // what stirs in the sea by night
     const pale = film(640, 0.3), dim = 0.12 * pale[0] + 0.44 * (pale[1] + pale[2]);

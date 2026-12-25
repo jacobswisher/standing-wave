@@ -17,14 +17,16 @@ import { heldTo } from './metal.js';
 import { makePace } from './pace.js';
 import { PLACES } from './places.js';
 import { TAU, vacuum } from './psi.js';
+import { makeRain } from './rain.js';
 import { clouds, makeSky, rows } from './sky.js';
 import { shake } from './shake.js';
-import { makeSound } from './sound.js';
+import { makeSound, rehearse } from './sound.js';
 import { makeStrewn } from './strewn.js';
 import { makeTraces } from './traces.js';
 import { makeTrees } from './trees.js';
 import { calm, GAZE, makeWalker } from './walker.js';
-import { foam } from './water.js';
+import { drops, foam } from './water.js';
+import { weather } from './weather.js';
 import { clods, crumbs, drift, gusts, jag, ripples, shared, wrack } from './world.js';
 
 const MOST_PIXELS = 3.2e6;
@@ -77,11 +79,11 @@ async function main() {
   const camera = new PerspectiveCamera(60, 1, 0.05, 3000);
   const mirror = new WebGLRenderTarget(4, 4);
   const sky = makeSky(), trees = makeTrees(), ground = makeGround(), traces = makeTraces(renderer);
-  const landmarks = makeLandmarks(renderer), strewn = makeStrewn(), grass = makeGrass(), birds = makeBirds();
+  const landmarks = makeLandmarks(renderer), strewn = makeStrewn(), grass = makeGrass(), birds = makeBirds(), rain = makeRain();
   let sound = null, nod = 0, unroll = false;
   const detector = makeDetector(), digging = makeDigging(camera, hud, () => sound), cloth = makeCloth(camera, hud, () => sound);
   const yours = new Group().add(detector.mesh, digging.mesh, cloth.mesh, camera); // what you hold up hangs on the camera
-  const scene = new Scene().add(ground.direct, ground.mirrored, ...trees.meshes, landmarks.mesh, strewn.mesh, grass.mesh, ...birds.meshes, ...birds.shadows, yours, sky);
+  const scene = new Scene().add(ground.direct, ground.mirrored, ...trees.meshes, landmarks.mesh, strewn.mesh, grass.mesh, ...birds.meshes, ...birds.shadows, yours, rain.mesh, sky);
   sky.renderOrder = 1; // last: it only fills what is still empty
 
   const { you, footfalls, step } = makeWalker(pouch.at ?? { x: -16.8, z: 348, yaw: 0.4 });
@@ -146,6 +148,22 @@ async function main() {
     hud.say(thing.words.map((text, n) => ({ text, y: 0.79 + 0.065 * n, size: 10 })), 11);
   }
 
+  /** Tells you what the rain is good for, once, and once of a rainbow, if you look the other way. */
+  let rained = false, bowed = false;
+  function skies() {
+    if (!hud.quiet || digging.busy || cloth.busy) return;
+    const say = (text) => hud.say([{ text, y: 0.7, size: 10 }], 6);
+    if (!rained && weather.rain > 0.6) {
+      say('rain    the coil hears deeper in damp sand');
+      rained = true;
+      return;
+    }
+    const [x, y, z] = shared.uSun.value, shines = shared.uHour.value[3] * (weather.beyond - weather.gloom);
+    if (bowed || shines < 0.6 || y > 0.5) return;
+    if (-Math.sin(you.yaw) * x - Math.cos(you.yaw) * z > -0.4 * Math.hypot(x, z)) say('a rainbow    with the sun at your back');
+    bowed = true;
+  }
+
   function frame() {
     const t = performance.now() / 1000, passed = Math.max(0.001, t - last), dt = Math.min(0.1, passed);
     last = t;
@@ -181,12 +199,13 @@ async function main() {
     ground.dig(packets, you);
     for (const field of [ripples, drift, wrack, crumbs, clods, jag, gusts, foam]) field.observe(you.x, you.z, t);
     for (const field of [clouds, rows]) field.observe(0, 0, t);
+    drops.observe(you.x, you.z);
     trees.gather(you.x, you.z, t);
     landmarks.gather(you, t);
     birds.step(you, landmarks.near, trees.near, t, dt);
     ground.ring(footfalls, you, t);
     if (landed && !you.aloft) traces.print(footfalls[0], you);
-    traces.step(you, dt);
+    traces.step(you, dt * (1 + 12 * weather.rain));
 
     // whichever way you face, light falls on what you hold, or look down on
     const [lx, , lz] = shared.uLamp.value, bearing = Math.atan2(lx, -lz);
@@ -202,6 +221,7 @@ async function main() {
     trees.look(t);
     strewn.gather(you, packets, cloth.covers, t);
     grass.gather(you, cloth.covers, t);
+    rain.fall(you, weather.rain);
     camera.updateMatrixWorld();
     const busy = digging.busy || cloth.busy;
     detector.shine(camera, detector.out || busy ? hours.night : 0, busy, dt);
@@ -212,7 +232,7 @@ async function main() {
       shared.uRods.value = mirrored ? [0, 0, 0, 0] : rods; // eyes come after the water
       shared.uReflection.value = mirrored ? null : mirror.texture;
       ground.mirrored.visible = mirrored;
-      for (const one of [ground.direct, sky, strewn.mesh, grass.mesh, ...birds.shadows, yours]) one.visible = !mirrored; // small things have no reflection
+      for (const one of [ground.direct, sky, strewn.mesh, grass.mesh, ...birds.shadows, yours, rain.mesh]) one.visible = !mirrored; // small things have no reflection
       renderer.setRenderTarget(mirrored ? mirror : null);
       renderer.render(scene, camera);
     }
@@ -220,16 +240,19 @@ async function main() {
     hud.meter(detector.reading, detector.screen(camera, innerWidth, innerHeight), dt);
     hint(detector.reading.level, you.pace, digging, t);
     arrive();
+    skies();
     if (landed) sound?.step(footfalls[0]);
     sound?.sweep(detector.reading, detector.side);
     if (detector.reading.level > 0.4) shake(28 * detector.reading.level, 1, 240); // you feel it in the grip, too
-    sound?.update(you, trees.near, landmarks.near, grass, t, hours.night);
+    sound?.update(you, trees.near, landmarks.near, grass, t, hours.night, weather);
     for (const bell of landmarks.tolls) sound?.toll(bell, you);
     for (const bird of birds.calls) sound?.call(bird, you);
     vacuum.amplitude = swell(all);
   }
 
-  await renderer.compileAsync(scene, camera);
+  const compiled = renderer.compileAsync(scene, camera);
+  rehearse();
+  await compiled;
   last = performance.now() / 1000;
   renderer.setAnimationLoop(frame);
 }

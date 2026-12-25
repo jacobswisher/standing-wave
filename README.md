@@ -2,10 +2,11 @@
 
 A walk along an endless shore with a metal detector, in three.js. Sweep the sand, listen, dig. Most
 of what you find is trash. Now and then it is not. There is no clock, no score and no way to lose.
-Evening comes after a few minutes, and by night the trees and the surf glow. Along the way there are
-places worth walking to, and birds.
+Evening comes after a few minutes, and by night the trees and the surf glow. Showers pass over and leave
+rainbows. Along the way there are places worth walking to, and birds.
 
 <p>
+  <img src="docs/rainbow.jpg" width="99%" alt="A double rainbow over the water, mirrored in it, with trees on the shore and grey cloud behind.">
   <img src="docs/sweeping.jpg" width="49%" alt="A wreck in front of the setting sun. The coil hangs over the sand in its long shadow, and the display reads 17.">
   <img src="docs/find.jpg" width="49%" alt="A gold ring with a sapphire held up in front of the wreck. The words say: the very one that was lost here.">
   <img src="docs/cloth.jpg" width="49%" alt="Finds laid out on a cloth, with stitched rings where some are still missing.">
@@ -94,6 +95,18 @@ it, losing colour as eyes do in the dark. So nothing is switched on at nightfall
 the lines of hydrogen and the surf always sparkles where it breaks, and the dark shows it. Only the
 lamp on the detector is lit by the hour.
 
+## Weather
+
+The first shower comes in on the first evening, and then one every quarter of an hour or so, for a minute
+or two. Cloud comes first, then dark spots on the sand and rings on the water. The gulls settle, the
+insects fall silent and your footprints wash away. Damp sand lets the coil hear a little deeper until it
+has dried, from the crests down.
+
+Often the sun is back while it still rains on the other side of the sky, and there is a rainbow. It is not
+painted. `src/bow.js` adds up the waves that a raindrop sends back, as Airy did in 1838, for both bows and
+the whole spectrum. Red at 42°, the dark band above it, the second bow the other way round and the faint
+arcs inside the first all come out of that sum.
+
 ## How the rule is held
 
 One number, `vacuum.amplitude` in `src/psi.js`, scales every ψ in JavaScript and in the shaders.
@@ -102,12 +115,13 @@ Hold **0** and it goes to zero: the page must turn black and silent, words and p
     npm install && npx playwright install chromium
     npm test
 
-does the same at noon, dusk and midnight, beside a burning fire, with a find in hand and with the cloth
-unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock shapes,
-literal colours and dice, surveys the beach, follows every hint, walks into everything solid from all
-sides, chases the birds, holds a gamepad, and compares the land, water and sunlight worked out in
-JavaScript with those in the shaders. All of it takes a minute. It cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a
-plain grey light on a tree stem, whose thickness is then zero.
+does the same at noon, dusk and midnight, in a shower, beside a burning fire, with a find in hand and with
+the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock
+shapes, literal colours and dice, surveys the beach, follows every hint, walks into everything solid from
+all sides, chases the birds, holds a gamepad, measures the rainbow in the finished picture, and compares
+the land, water and sunlight worked out in JavaScript with those in the shaders. All of it takes a minute.
+It cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a plain grey light
+on a tree stem, whose thickness is then zero.
 
 Letters and solid things do start as drawn curves, in `tools/`. `npm run spectra` turns those into
 wave amplitudes, and the amplitudes are all the app gets.
@@ -119,10 +133,12 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/psi.js` | the source: ψ, plane waves, `Field` (one superposition, same in JS and GLSL) |
 | `src/light.js` | colour, as the interference of two beams: `film(nm, strength)` |
 | `src/world.js` | land (18 waves tuned as a chord), sand ripples, clods, gusts |
-| `src/water.js` | tide, sea, surf that breaks and runs up the sand, foam |
+| `src/water.js` | tide, sea, surf that breaks and runs up the sand, foam, and where drops of rain fall |
 | `src/ground.js` | the surface of land and sea: light, shadows, reflection, footfall rings, holes |
 | `src/traces.js` | footprints, until wind or water takes them |
 | `src/hours.js` | where sun, moon and stars are, how much light that makes, how wide your eyes open |
+| `src/weather.js` | when cloud and rain come and go, and how wet they leave the sand |
+| `src/rain.js`, `src/bow.js` | falling drops; the rainbow, from the waves inside one of them |
 | `src/sky.js` | air, clouds, sun, moon, stars, the Milky Way |
 | `src/trees.js` | crowns are hydrogen orbitals in two states at once, glowing in the lines of hydrogen; stems are vibrating strings |
 | `src/grass.js` | marram on the dunes: each blade a quarter of a wave, bent by the gusts |
@@ -134,7 +150,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/buried.js` | what lies where, the wave the coil gets back, what you have found |
 | `src/detector.js`, `src/dig.js`, `src/trowel.js` | sweeping, digging, holding a find up |
 | `src/cloth.js`, `src/moves.js` | the cloth with what you kept, and how your body moves |
-| `src/sound.js` | the land's chord, humming trees, wind, surf, insects, birds, steps, echo, fire, bells, the detector |
+| `src/sound.js` | the land's chord, humming trees, wind, surf, rain, insects, birds, steps, echo, fire, bells, the detector |
 | `src/hud.js`, `src/spectra.js` | words, tab title, pointer, thumb-stick, the detector's display |
 | `src/walker.js`, `src/input.js`, `src/shake.js` | walking, controls, and what your hand feels |
 | `src/pace.js`, `src/main.js` | resolution to match the device; start-up and the frame loop |
