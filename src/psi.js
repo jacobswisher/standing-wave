@@ -58,6 +58,19 @@ export class Field {
     return [v, gx, gz];
   }
 
+  /** The same at a place in the world, at time 0 and at full amplitude: for planning, not for showing. */
+  survey(x, z) {
+    const s = [0, 0, 0];
+    for (const m of this.modes) {
+      const theta = m.phase + m.kx * x + m.kz * z, bent = theta + m.skew * Math.sin(theta);
+      const slope = -m.a * Math.sin(bent) * (1 + m.skew * Math.cos(theta));
+      s[0] += m.a * Math.cos(bent);
+      s[1] += slope * m.kx;
+      s[2] += slope * m.kz;
+    }
+    return s;
+  }
+
   get uniforms() {
     return { [`${this.name}Phase`]: this.phases };
   }

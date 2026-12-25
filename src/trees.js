@@ -3,7 +3,8 @@ import {
   Mesh, ShaderMaterial,
 } from 'three';
 import { im, psiGLSL, re, scatter, TAU } from './psi.js';
-import { emission, lightGLSL } from './light.js';
+import { emission, lightGLSL, SHADOWS } from './light.js';
+import { placesNear } from './places.js';
 import { skyGLSL } from './sky.js';
 import { land, mirrorGLSL, shared } from './world.js';
 
@@ -12,9 +13,9 @@ import { land, mirrorGLSL, shared } from './world.js';
 // drawn as the surface r = |ψ(θ, φ)|. Because the two states run at different energies the
 // crown never settles. The stem is a string, fixed at the root, free at the tip.
 
-export const SHADOWS = 8;   // trees near enough to shade the ground around you
 const SPACING = 36, REACH = 7;   // metres between lattice sites; sites looked up each way
 const CLOSE = 10, MOST = 160;    // trees drawn in detail; all others
+const CLEARING = 15;             // m, around a place worth walking to, where none grows
 const HORIZON = 215;             // no site nearer than this is ever missed
 
 /** θ part of a spherical harmonic: sinᵐθ times the polynomial with q = l − m nodes. */
@@ -83,12 +84,21 @@ const sway = ({ own }, t) => { // sway(1, own) of the shader
   return [re(0.42, a) - im(0.13, b), im(0.252, a) - re(0.13, b)];
 };
 
-/** Which tree, if any, grows at lattice site (i, j): a crystal shaken by its own waves. */
+const sites = new Map();
+/** Which tree, if any, grows at lattice site (i, j). */
 function site(i, j) {
+  const key = i * 1e5 + j;
+  if (!sites.has(key)) sites.set(key, grow(i, j));
+  return sites.get(key);
+}
+
+/** A crystal, shaken by its own waves. */
+function grow(i, j) {
   const chance = scatter(i * 7.31 + j * 3.17);
   if (chance < 0.42) return null;
   const x = SPACING * (i + 0.36 * Math.sin(1.93 * i + 2.71 * j) + 0.1 * Math.sin(5.1 * j));
   const z = SPACING * (j + 0.36 * Math.sin(2.39 * i - 1.57 * j + 2) + 0.1 * Math.sin(4.3 * i));
+  if (placesNear(x, z, CLEARING).length) return null;
   const pick = scatter(i * 1.7 + j * 9.2 + 5);
   const [m1, q1, m2, q2, beta] = SPECIES[Math.floor(pick * SPECIES.length)];
   const size = scatter(i * 4.4 - j * 2.9);
@@ -105,10 +115,8 @@ function site(i, j) {
 
 export function makeTrees() {
   Object.assign(shared, {
-    uCrown: { value: new Float32Array(SHADOWS * 4) },
     uState: { value: new Float32Array(SHADOWS * 4) },
     uBlend: { value: new Float32Array(SHADOWS * 3) },
-    uShine: { value: new Float32Array(SHADOWS * 3) }, // the light their crowns give off
   });
   const common = /* glsl */ `
     ${psiGLSL}${mirrorGLSL}${orbitalGLSL}${stemGLSL}

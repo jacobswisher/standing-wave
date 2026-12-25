@@ -17,6 +17,25 @@ export const css = (rgb, alpha = 1) =>
 export const emission = (nm, power = 1) => WAVELENGTHS.map((l) =>
   power * re(Math.exp(3 * (Math.cos(Math.min(Math.PI, Math.abs(nm - l) / 62)) - 1)), 0) ** 2);
 
+// What shines by itself at night: the crowns of the trees nearest to you, then lamps and fires.
+export const SHADOWS = 8;             // trees near enough to shade the ground around you, too
+export const LIGHTS = SHADOWS + 3;
+
+// The light they shed on a place facing n.
+export const shedGLSL = /* glsl */ `
+uniform vec4 uCrown[${LIGHTS}];   // centre and radius
+uniform vec3 uShine[${LIGHTS}];
+vec3 shed(vec3 p, vec3 n) {
+  vec3 sum = vec3(0.);
+  for (int i = 0; i < ${LIGHTS}; i++) {
+    vec3 way = uCrown[i].xyz - p;
+    float far = dot(way, way), size = uCrown[i].w * uCrown[i].w;
+    sum += uShine[i] * size * max(0., .3 + .7 * dot(n, way) / sqrt(far)) / (far + size);
+  }
+  return sum;
+}
+`;
+
 export const lightGLSL = /* glsl */ `
 const vec3 WAVELENGTHS = vec3(${WAVELENGTHS.map((l) => l.toFixed(1)).join(', ')});
 

@@ -1,3 +1,4 @@
+import { LIGHTS } from './light.js';
 import { TAU, Field, mode } from './psi.js';
 
 // One chord, used twice: these ratios set the wavelengths of the land, and the pitches you
@@ -34,14 +35,16 @@ export const drift = new Field('drift', [
 // The land folds its own height through one more sine, which flattens it around sea level:
 // wide beaches between steep dunes.
 const FOLD = { depth: 0.86, height: 8.5 };
+const folded = ([h, gx, gz]) => {
+  const q = Math.PI / FOLD.height, steep = 1 - FOLD.depth * Math.cos(h * q);
+  return [h - FOLD.depth * Math.sin(h * q) / q, gx * steep, gz * steep];
+};
 
 export const land = {
-  at(x, z) {
-    const [h, gx, gz] = landWaves.at(x, z);
-    const q = Math.PI / FOLD.height;
-    const steep = 1 - FOLD.depth * Math.cos(h * q);
-    return [h - FOLD.depth * Math.sin(h * q) / q, gx * steep, gz * steep];
-  },
+  /** [height, ∂/∂x, ∂/∂z] at an offset from the observer. */
+  at: (x, z) => folded(landWaves.at(x, z)),
+  /** The same at a place in the world, whoever observes it. */
+  survey: (x, z) => folded(landWaves.survey(x, z)),
   glsl: /* glsl */ `
 ${landWaves.glsl}
 const float FOLD = ${(Math.PI / FOLD.height).toFixed(7)};
@@ -60,6 +63,17 @@ ${landWaves.modes.map((m, i) => ({ m, i })).filter(({ m }) => Math.hypot(m.kx, m
   return fold(h);
 }`,
 };
+
+// Is a dune between p and the lamp? Looks towards it in lengthening steps. 1: no, 0: yes. Needs uLamp.
+export const sunlitGLSL = /* glsl */ `
+float sunlit(vec3 p) {
+  float cover = -1., low = length(uLamp.xz), rise = uLamp.y / low;
+  for (float d = 5.; d < 175.; d *= 1.8) {
+    cover = max(cover, (landFar(p.xz + uLamp.xz / low * d) - p.y - rise * d) / (.05 * d + .15));
+  }
+  return .5 - .5 * sin(clamp(1.57 * cover, -1.57, 1.57));
+}
+`;
 
 // Still water shows the world upside down about its own level.
 export const mirrorGLSL = /* glsl */ `
@@ -81,6 +95,10 @@ export const shared = {
   uStars: { value: [1, 0, 0, 0, 1, 0, 0, 0, 1] }, // turns directions into the frame of the stars
   uTorch: { value: [0, 2, 0, 0] }, // the lamp on the detector: place, strength
   uTorchWay: { value: [0, -1, 0] },
+  uCrown: { value: new Float32Array(LIGHTS * 4) }, // what shines at night: centre and radius
+  uShine: { value: new Float32Array(LIGHTS * 3) }, // and the light it gives off
+  uRay: { value: [0, 0, 0, 0] },   // the lamp of a lighthouse: place, strength
+  uRayWay: { value: [1, 0, 0] },   // where it points; it shines backwards too
   uSparkle: { value: [0, 0, 0] },  // the light of small things in the sea
   uPupil: { value: 1 },           // how wide your eyes are open
   uRods: { value: [0, 0, 0, 0] }, // the one colour they see in the dark, and how much they do

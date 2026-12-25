@@ -16,7 +16,7 @@ const SCREEN = [0.047, 0.032]; // m, half the size of its display
 // Ways to hold it: how far the coil points to the right (radians), how far out it is, how much
 // it is lifted, and where the hand is (to the right, below the eye, behind).
 const SEARCH = { aside: 0, reach: FAR, lift: 0, hand: [0.24, 0.7, -0.3] };
-const CARRY = { aside: 0.62, reach: 1.35, lift: 0.5, hand: [0.36, 0.74, 0.05] }; // running
+const CARRY = { aside: 0.62, reach: 1.35, lift: 0.5, hand: [0.36, 0.74, 0.05] }; // running, or on boards
 const REST = { aside: 0.55, reach: 1.75, lift: 0, hand: [0.85, 0.9, 0.25] };     // digging
 const AWAY = { aside: 0.9, reach: 0.9, lift: -0.5, hand: [0.5, 1.9, 0.5] };
 
@@ -38,7 +38,7 @@ export function makeDetector() {
 
     /** Moves it with you, or lays it down while you dig. */
     step(you, wish, { busy, clear }, dt, t) {
-      const goal = !detector.out ? AWAY : busy ? REST : wish.run && you.pace > 1 ? CARRY : SEARCH;
+      const goal = !detector.out ? AWAY : busy ? REST : you.aloft || (wish.run && you.pace > 1) ? CARRY : SEARCH;
       const ease = 1 - Math.exp(-7 * dt), quick = 1 - Math.exp(-14 * dt);
       const walking = Math.min(1, you.pace / 1.2);
       swing += (walking - swing) * ease;
@@ -65,7 +65,8 @@ export function makeDetector() {
       detector.side = Math.sin(you.yaw - heading);
       const [height, ...slope] = land.at(x, z), level = Math.exp(-6 * Math.max(0, pose.lift));
       const [gx, gz] = slope.map((g) => g * level);
-      coil.position.set(x, Math.max(height + HOVER + pose.lift, you.eye - 2.4), z);
+      const least = you.eye - (you.aloft ? 1.25 : 2.4);
+      coil.position.set(x, Math.max(height + HOVER + pose.lift, least), z);
       coil.face(along.set(c, gx * c - gz * s, -s), up.set(-gx, 1, -gz));
 
       // the rod: from there to your hand, stretched to fit; the grip carries on from it

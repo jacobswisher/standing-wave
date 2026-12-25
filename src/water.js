@@ -25,6 +25,7 @@ const CROWD = 21, ROOT = 0.02;                    // the phase over a depth d is
 const LEAN = 0.55, PEAK = 0.5;                    // how far crests lean forward, how sharp they are
 const SETS = 0.382;                               // waves come in sets: none is as high as the last
 const STILL = 0.22;                               // m, the depth where the open sea has half died down
+const LEAD = 0.7;                                 // radians by which the foaming front leads the crest
 
 let swells = [0, 0];
 
@@ -38,7 +39,10 @@ function surf(still, lag) {
   const d = Math.max(0, still), own = CROWD * (Math.sqrt(d + ROOT) - Math.sqrt(ROOT)) + lag;
   const theta = own + swells[0], high = RUN * (0.7 + 0.3 * Math.cos(SETS * own + swells[1])) / (1 + 2 * d);
   const bent = theta + PEAK * Math.sin(theta) + LEAN * (Math.cos(theta) - 1);
-  const since = (((bent + 0.7) % TAU) + TAU) % TAU;
+  // over sand the front is the water's edge, and gets there as long before the crest as it stays after
+  const near = 1 - Math.min(1, d / 0.06) ** 2 * (3 - 2 * Math.min(1, d / 0.06));
+  const front = still < 0 ? Math.acos(Math.min(1, 2 * -still / high - 1)) : LEAD + (TAU / 2 - LEAD) * near;
+  const since = (((bent + front) % TAU) + TAU) % TAU;
   const breaking = Math.min(1, Math.max(0, (high / (d + 0.03) - 0.2) / 0.6));
   return [re(0.5 * high, 0) + re(0.5 * high, bent), still > -high ? breaking * Math.exp(-0.75 * since) : 0];
 }
@@ -80,13 +84,15 @@ vec4 surf(float still, float lag, float gap) {
   float level = psi(.5 * high, 0.).x + z.x;
   float tilt = -z.y * (1. + ${PEAK} * cos(theta) - ${LEAN} * sin(theta)) * crowd;
 
-  // the front throws up foam, which thins out until the next wave
-  float since = mod(bent + .7, TAU);
+  // how long before the crest the water gets to a place above the still level, and after it leaves again
+  float top = uPsi * high, dry = acos(clamp(2. * max(0., -still) / max(top, 1e-5) - 1., -1., 1.));
+
+  // the front throws up foam, which thins out until the next wave. Over sand it is the water's edge
+  float since = mod(bent + (still < 0. ? dry : mix(${(TAU / 2).toFixed(5)}, ${LEAD}, smoothstep(0., .06, still))), TAU);
   float breaking = clamp((high / (d + .03) - .2) / .6, 0., 1.);
   float foam = breaking * mix(.2, exp(-.75 * since) * smoothstep(0., .12, since), seen);
 
-  // above the still level: how long ago did the last wave leave this place?
-  float top = uPsi * high, dry = acos(clamp(2. * max(0., -still) / max(top, 1e-5) - 1., -1., 1.));
+  // the shine it leaves on the sand
   float film = exp(-.4 * max(0., mod(bent, TAU) - dry)) * smoothstep(-top, -.9 * top, still);
   foam *= smoothstep(-top, -.96 * top, still);
   return vec4(level, tilt, foam, film);
