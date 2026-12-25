@@ -199,6 +199,7 @@ async function main() {
     shared.uEye.value = camera.position.toArray();
     ground.fan(camera, you);
     landmarks.look(shared.uFan.value);
+    trees.look(t);
     strewn.gather(you, packets, cloth.covers, t);
     grass.gather(you, cloth.covers, t);
     camera.updateMatrixWorld();

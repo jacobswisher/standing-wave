@@ -47,7 +47,8 @@ export const hours = {
     // one of them casts the shadows; they change places while neither does
     shared.uSun.value = sun;
     shared.uMoon.value = moon;
-    shared.uLamp.value = up ? sun : moon;
+    const [x, , z] = shared.uLamp.value = up ? sun : moon, low = Math.hypot(x, z);
+    shared.uAcross.value = [z / low, -x / low];
     shared.uBeam.value = up ? up * (1 + 0.35 * day) : 0.11 * moonlight;
     shared.uFill.value = fill;
     shared.uHour.value = [day, 10 * Math.max(0, 0.03 - high), moonlight, up];

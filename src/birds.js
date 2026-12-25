@@ -31,8 +31,9 @@ const around = (a) => ((a % TAU) + 1.5 * TAU) % TAU - TAU / 2;
  */
 function fall(x, y, z, thick) {
   const [lx, ly, lz] = shared.uLamp.value;
-  let h = land.at(x, z)[0], gx, gz, qx, qz, far;
-  for (let n = 0; n < 5; n++) {
+  let h = land.at(x, z)[0], gx, gz, qx, qz, far = 0;
+  for (let n = 0, last = -1; n < 5 && Math.abs(far - last) > 0.002; n++) {
+    last = far;
     far = Math.max(0, y - h) / Math.max(0.05, ly);
     qx = x - lx * far;
     qz = z - lz * far;
@@ -94,16 +95,25 @@ export function makeBirds() {
     gull.cz += gull.drift[1] * dt;
   }
 
-  /** How high it circles: over the trees that it is about to come to. */
-  function height(gull) {
-    let high = 15 + (gull.n % 3) + 2.4 * Math.cos(0.17 * now + gull.own) + 1.1 * Math.cos(0.43 * now + 2 * gull.own);
+  /** How high it must be to pass over what it is about to come to. */
+  function clear(gull) {
+    const [x, z] = circling(gull, now);
+    let least = land.at(x - you.x, z - you.z)[0] + 8;
     for (let ahead = 0; ahead < 5; ahead += 0.5) {
       const [x, z] = circling(gull, now + ahead), dx = x - you.x, dz = z - you.z;
-      if (!ahead) high = Math.max(high, land.at(dx, dz)[0] + 8);
-      for (const { away, ...tree } of trees) if (away < 75 && Math.hypot(tree.dx - dx, tree.dz - dz) < tree.radius + 2.5) high = Math.max(high, tree.height + tree.rise + tree.radius + 1.5);
-      for (const place of near) if (place.kind === 'lighthouse' && Math.hypot(place.dx - dx, place.dz - dz) < 6) high = Math.max(high, place.height + 18);
+      for (const tree of trees) {
+        if (tree.away > 75) break;
+        if (Math.hypot(tree.dx - dx, tree.dz - dz) < tree.radius + 2.5) least = Math.max(least, tree.height + tree.rise + tree.radius + 1.5);
+      }
+      for (const place of near) if (place.kind === 'lighthouse' && Math.hypot(place.dx - dx, place.dz - dz) < 6) least = Math.max(least, place.height + 18);
     }
-    return high;
+    return least;
+  }
+
+  /** How high it circles. It looks ahead a few times a second. */
+  function height(gull) {
+    if (!(gull.looked > now)) { gull.least = clear(gull); gull.looked = now + 0.2 + 0.1 * chance(); }
+    return Math.max(gull.least, 15 + (gull.n % 3) + 2.4 * Math.cos(0.17 * now + gull.own) + 1.1 * Math.cos(0.43 * now + 2 * gull.own));
   }
 
   /** Where a gull is, or `later`, that has gone a share `s` of the way from its circles down to a place to sit. */
@@ -125,13 +135,13 @@ export function makeBirds() {
 
   /** How far it will keep from trees and towers on this trip, m. */
   function room(gull, spot) {
-    const trip = { ...gull }, dt = 0.2;
+    const trip = { ...gull }, dt = 0.2, towers = near.filter(({ kind }) => kind === 'lighthouse');
     let least = 9;
     for (let later = dt; later < 2 * trip.lasts && trip.s !== (trip.mode === 'down' ? 1 : 0); later += dt) {
       onward(trip, dt);
       const [x, y, z] = between(trip, spot, later), dx = x - you.x, dz = z - you.z;
       for (const tree of trees) least = Math.min(least, Math.hypot(tree.dx - dx, tree.height + tree.rise - y, tree.dz - dz) - tree.radius);
-      for (const { kind, height, ...tower } of near) if (kind === 'lighthouse' && y < height + 16 && Math.hypot(x - spot[0], z - spot[2]) > 1.6) least = Math.min(least, Math.hypot(tower.dx - dx, tower.dz - dz) - 1.5);
+      for (const tower of towers) if (y < tower.height + 16 && Math.hypot(x - spot[0], z - spot[2]) > 1.6) least = Math.min(least, Math.hypot(tower.dx - dx, tower.dz - dz) - 1.5);
     }
     return least;
   }

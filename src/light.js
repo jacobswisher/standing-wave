@@ -39,13 +39,9 @@ vec3 shed(vec3 p, vec3 n) {
 export const lightGLSL = /* glsl */ `
 const vec3 WAVELENGTHS = vec3(${WAVELENGTHS.map((l) => l.toFixed(1)).join(', ')});
 
+// |ψ₁ − ψ₂|² = |ψ₁|² + |ψ₂|² − 2 Re ψ₁*ψ₂, at all three wavelengths
 vec3 film(float nm, float v) {
-  vec3 c;
-  for (int i = 0; i < 3; i++) {
-    vec2 left = psi(.5, 0.) - psi(.5 * v, TAU * nm / WAVELENGTHS[i]);
-    c[i] = dot(left, left);
-  }
-  return c;
+  return .25 * uPsi * uPsi * (1. + v * v - 2. * v * cos(TAU * nm / WAVELENGTHS));
 }
 
 // Reflected share of a wave crossing between media whose speeds differ by the ratio n.

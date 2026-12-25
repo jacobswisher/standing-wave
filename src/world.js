@@ -86,11 +86,13 @@ ${LONG.map(({ m, i }) =>
 }`,
 };
 
+const TOP = 17.15; // m, above every dune
+
 /** Is a dune between the lamp and a point at an offset from the observer? 1: no, 0: yes. As the shader below. */
 export function sunlit(x, y, z) {
   const [lx, ly, lz] = shared.uLamp.value, low = Math.hypot(lx, lz), rise = ly / low;
   let cover = -1;
-  for (let d = 5; d < 175; d *= 1.8) {
+  for (let d = 5; d < 175 && y + (rise - 0.05) * d < TOP; d *= 1.8) {
     let h = 0;
     for (const { m, i } of LONG) {
       const theta = m.kx * (x + lx / low * d) + m.kz * (z + lz / low * d) + landWaves.phases.value[i];
@@ -105,27 +107,37 @@ export function sunlit(x, y, z) {
 export const sunlitGLSL = /* glsl */ `
 float sunlit(vec3 p) {
   float cover = -1., low = length(uLamp.xz), rise = uLamp.y / low;
-  for (float d = 5.; d < 175.; d *= 1.8) {
+  for (float d = 5.; d < 175. && p.y + (rise - .05) * d < ${TOP}; d *= 1.8) {
     cover = max(cover, (landFar(p.xz + uLamp.xz / low * d) - p.y - rise * d) / (.05 * d + .15));
   }
   return .5 - .5 * sin(clamp(1.57 * cover, -1.57, 1.57));
 }
 `;
 
-// Still water shows the world upside down about its own level.
+// Still water shows the world upside down about its own level, and nothing of what is under it.
 export const mirrorGLSL = /* glsl */ `
 uniform float uMirror, uTide;
-float mirrored(float y) { return uTide + uMirror * (y - uTide); }
+float mirrored(float y) { return uMirror > 0. ? y : 2. * uTide - max(y, uTide); }
 `;
+
+/** Tells whether something is in view that lies at an offset from you, give or take `margin` metres. */
+export function view() {
+  const [heading, spread] = shared.uFan.value;
+  if (spread > 3) return () => true;
+  const fx = Math.sin(heading), fz = -Math.cos(heading), wide = Math.tan(spread / 2);
+  return (dx, dz, margin) => Math.abs(dx * fz - dz * fx) < (dx * fx + dz * fz + margin) * wide + margin;
+}
 
 // Uniforms every shader shares.
 export const shared = {
   uPsi: { value: 1 },
   uTime: { value: 0 },
   uEye: { value: [0, 1.7, 0] },   // relative to the observer's feet, y absolute
+  uFan: { value: [0, TAU, 1] },   // heading and spread of what you see of the ground, and its mesh's spokes
   uSun: { value: [0, 0.1, -1] },  // unit vector towards the sun
   uMoon: { value: [0, -0.1, 1] },
   uLamp: { value: [0, 0.1, -1] }, // towards the one of them that casts the shadows
+  uAcross: { value: [-1, 0] },    // level, and square to the way there: how far something is beside the beam
   uBeam: { value: 1 },            // how bright it is; 1 is the low sun
   uFill: { value: 1 },            // how bright the light from everywhere else is
   uHour: { value: [0, 0, 0, 1] }, // day, depth of the sun below the horizon, moonlight, sunlight

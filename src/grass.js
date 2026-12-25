@@ -1,11 +1,11 @@
 import { BufferAttribute, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
-import { grainsGLSL, inView } from './ground.js';
+import { grainsGLSL } from './ground.js';
 import { lightGLSL, shedGLSL } from './light.js';
 import { placesNear } from './places.js';
 import { Field, mode, psiGLSL, scatter, TAU, vacuum } from './psi.js';
-import { skyGLSL } from './sky.js';
+import { airGLSL, hazeGLSL } from './sky.js';
 import { pastGLSL } from './trees.js';
-import { gusts, land, shared, sunlit, WIND } from './world.js';
+import { gusts, land, shared, sunlit, view, WIND } from './world.js';
 
 // Marram grass on the dunes. A blade is a rod held at one end, and bends as its gravest standing wave
 // does, which is a quarter of a wave long. How far depends on the gust that is running over it.
@@ -54,9 +54,9 @@ vec3 bend(float s, out vec3 along) {
 const material = new ShaderMaterial({
   side: DoubleSide, uniforms: shared,
   vertexShader: /* glsl */ `
-    ${psiGLSL}${bladeGLSL}
+    ${psiGLSL}${hazeGLSL}${bladeGLSL}
     varying vec3 vPos, vNormal;
-    varying vec4 vBlade;    // how far up, how dry, how much sun gets there, its own phase
+    varying vec4 vHaze, vBlade;    // how far up, how dry, how much sun gets there, its own phase
     void main() {
       vec3 along, at = root.xyz + bend(grid.x, along), ray = at - uEye;
       // it shows you its flat side, however you look at it, and is never thinner than a pixel
@@ -65,17 +65,18 @@ const material = new ShaderMaterial({
       vPos = at + across * sign(grid.y) * wide * uPsi;
       vNormal = normalize(vec3(cos(blade.x + own.x), .35, sin(blade.x + own.x)) - .6 * along);
       vBlade = vec4(grid.x, own.y, own.z, blade.w + own.x);
+      vHaze = haze(vPos - uEye);
       gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.);
     }`,
   fragmentShader: /* glsl */ `
-    ${psiGLSL}${lightGLSL}${skyGLSL}
+    ${psiGLSL}${lightGLSL}${airGLSL}
     uniform vec3 uEye, uLamp;
     uniform float uBeam;
     ${shedGLSL}${pastGLSL}
     varying vec3 vPos, vNormal;
-    varying vec4 vBlade;
+    varying vec4 vHaze, vBlade;
     void main() {
-      vec3 ray = vPos - uEye, v = normalize(ray), n = normalize(vNormal);
+      vec3 v = normalize(vPos - uEye), n = normalize(vNormal);
       float s = vBlade.x, facing = dot(n, uLamp), open = vBlade.z;
       if (open * uBeam > .0005) open *= past(vPos);
       // green below, straw towards the tip and where it is dry
@@ -86,8 +87,7 @@ const material = new ShaderMaterial({
       vec3 light = coat * deep * (uFill * .55 + uBeam * open * (.32 + .5 * abs(facing) + 1.5 * packet(5., dot(v, uLamp))));
       float dusk = smoothstep(.75, .25, uFill);
       if (dusk > 0.) light += coat * deep * (8. * dusk * shed(vPos, n) + 1.6 * torch(vPos, -v));
-      light = mix(air(normalize(vec3(v.x, max(v.y, .015), v.z))), light, exp(-length(ray) / 330.));
-      gl_FragColor = vec4(encode(light) + dither(gl_FragCoord.xy), 1.);
+      gl_FragColor = vec4(encode(mix(vHaze.rgb, light, vHaze.a)) + dither(gl_FragCoord.xy), 1.);
     }`,
 });
 
@@ -117,7 +117,7 @@ const shadow = new ShaderMaterial({
       gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.);
     }`,
   fragmentShader: /* glsl */ `
-    ${psiGLSL}${lightGLSL}${skyGLSL}
+    ${psiGLSL}${lightGLSL}${airGLSL}
     uniform vec3 uEye, uLamp;
     uniform float uBeam;
     ${shedGLSL}${grainsGLSL}
@@ -199,7 +199,7 @@ export function makeGrass() {
     gather(you, covered, t) {
       if (Math.hypot(you.x - from[0], you.z - from[1]) > 2) look(you.x, you.z);
       for (const sort of sorts) sort.count = 0;
-      const seen = inView(1);
+      const seen = view();
       grass.brushed = 0;
       const heard = [0, [0, 0]];
       for (const one of near) {
@@ -212,7 +212,7 @@ export function makeGrass() {
           heard[1][0] += loud * dx / (away + 1);
           heard[1][1] += loud * dz / (away + 1);
         }
-        if (away > REACH || !seen(dx, dz)) continue;
+        if (away > REACH || !seen(dx, dz, 1)) continue;
         // farther off there is less of it, and what is left grows out of the sand as you come near
         const thin = Math.min(1, Math.max(0, (away - 26) / 40)), grown = Math.min(1, (1 - 0.62 * thin - pick) * 7, (REACH - away) / 12);
         if (grown <= 0 || covered(dx, dz)) continue;

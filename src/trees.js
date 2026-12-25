@@ -2,11 +2,11 @@ import {
   BufferAttribute, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry,
   Mesh, ShaderMaterial,
 } from 'three';
-import { im, psiGLSL, re, scatter, TAU } from './psi.js';
+import { im, psiGLSL, re, scatter, TAU, vacuum } from './psi.js';
 import { emission, lightGLSL, SHADOWS } from './light.js';
 import { placesNear } from './places.js';
-import { skyGLSL } from './sky.js';
-import { land, mirrorGLSL, shared } from './world.js';
+import { airGLSL, hazeGLSL } from './sky.js';
+import { land, mirrorGLSL, shared, view } from './world.js';
 
 // A tree is an atom on a string. The crown is a hydrogen electron in two states at once,
 //     ψ = cos β · Y₁ + sin β · Y₂ e^{−iΔEt},
@@ -17,6 +17,7 @@ const SPACING = 36, REACH = 7;   // metres between lattice sites; sites looked u
 const CLOSE = 10, MOST = 160;    // trees drawn in detail; all others
 const CLEARING = 15;             // m, around a place worth walking to, where none grows
 const HORIZON = 215;             // no site nearer than this is ever missed
+const SHADY = 95;                // m, no farther are shadows cast
 
 /** θ part of a spherical harmonic: sinᵐθ times the polynomial with q = l − m nodes. */
 const legendre = (m, q, c) => {
@@ -41,39 +42,45 @@ const BALMER = [3, 4, 5].map((n) => 364.6 * n * n / (n * n - 4)), GLOW = 0.36;
 const FALLS = [[1, 0.35, 0.12], [0.06, 1.9, 0.35], [0.4, 0.35, 1], [0.85, 0.15, 0.8]];
 
 const orbitalGLSL = /* glsl */ `
-float legendre(float m, float q, float c, float s) {
-  float poly = q < .5 ? 1. : q < 1.5 ? c : q < 2.5 ? (2. * m + 3.) * c * c - 1. : c * ((2. * m + 5.) * c * c - 3.);
-  return poly * (m < .5 ? 1. : pow(max(s, 1e-5), m));
+// Re Y in the direction n. Its wave around the pole, sinᵐθ · e^{imφ}, is the m-th power of n.x + i n.z.
+float harmonic(float m, float q, vec3 n) {
+  vec2 z = vec2(1., 0.);
+  for (float k = .5; k < m; k++) z = vec2(z.x * n.x - z.y * n.z, z.x * n.z + z.y * n.x);
+  float c = n.y, cc = c * c;
+  return z.x * (q < .5 ? 1. : q < 1.5 ? c : q < 2.5 ? (2. * m + 3.) * cc - 1. : c * ((2. * m + 5.) * cc - 3.));
 }
-// n: unit direction. state: m₁, q₁, m₂, q₂. blend: amplitudes of both, and ΔE·t.
+// state: m₁, q₁, m₂, q₂. blend: the amplitude of the one, and that of the other, turning.
 float orbital(vec3 n, vec4 state, vec3 blend) {
-  float s = length(n.xz), phi = atan(n.z, n.x);
-  vec2 z = psi(blend.x * legendre(state.x, state.y, n.y, s) * cos(state.x * phi), 0.)
-         + psi(blend.y * legendre(state.z, state.w, n.y, s) * cos(state.z * phi), -blend.z);
-  return length(z);
+  float other = harmonic(state.z, state.w, n);
+  return uPsi * length(vec2(blend.x * harmonic(state.x, state.y, n) + blend.y * other, blend.z * other));
 }
 `;
 
-/** Needs shedGLSL and uLamp. */
+/** Needs psiGLSL and uLamp. */
 export const pastGLSL = /* glsl */ `
 ${orbitalGLSL}
-uniform vec4 uState[${SHADOWS}];   // quantum numbers of a crown
+uniform int uCasters;              // trees whose shadows fall on what you see
+uniform vec4 uCaster[${SHADOWS}];  // centre and radius of a crown
+uniform vec4 uState[${SHADOWS}];   // its quantum numbers
 uniform vec3 uBlend[${SHADOWS}];
+uniform vec2 uAcross;
 // Share of the light arriving at p that no tree stands in the way of.
 float past(vec3 p) {
   float open = 1.;
-  for (int i = 0; i < ${SHADOWS}; i++) {
-    vec3 centre = uCrown[i].xyz - p;
-    float along = dot(centre, uLamp), size = uCrown[i].w;
+  for (int i = 0; i < uCasters; i++) {
+    vec3 centre = uCaster[i].xyz - p;
+    float size = uCaster[i].w, aside = abs(dot(centre.xz, uAcross));
+    if (aside > size) continue;
+    float along = dot(centre, uLamp), t = dot(centre.xz, uLamp.xz) / dot(uLamp.xz, uLamp.xz);
     vec3 miss = uLamp * along - centre;           // where the beam passes the crown
     float d = max(length(miss), 1e-4);
     if (along > 0. && d < size) {
-      float edge = size * orbital(miss / d, uState[i], uBlend[i]) - d;
+      vec3 n = miss / d;
+      float edge = size * orbital(n, uState[i], uBlend[i]) - d;
       open *= 1. - .8 * clamp(edge / (.04 + .012 * along) + .5, 0., 1.);
     }
-    float t = dot(centre.xz, uLamp.xz) / dot(uLamp.xz, uLamp.xz);
-    float off = length(centre.xz - t * uLamp.xz) / (.09 + .004 * t);
-    if (t > 0. && uLamp.y * t < centre.y) open *= 1. - .8 * packet(1., cos(min(off, 3.14))) * step(off, 3.14) / (1. + .03 * t);
+    float off = aside / (.09 + .004 * t);
+    if (t > 0. && off < 3.14 && uLamp.y * t < centre.y) open *= 1. - .8 * packet(1., cos(off)) / (1. + .03 * t);
   }
   return open;
 }
@@ -109,6 +116,9 @@ const sway = ({ own }, t) => { // sway(1, own) of the shader
   return [re(0.42, a) - im(0.13, b), im(0.252, a) - re(0.13, b)];
 };
 
+/** The amplitudes of a tree's two states: the second turns against the first. */
+const blend = ({ mix: [a, b], beat, own }, t) => [a, b * Math.cos(beat * t + own), -b * Math.sin(beat * t + own)];
+
 const sites = new Map();
 /** Which tree, if any, grows at lattice site (i, j). */
 function site(i, j) {
@@ -123,15 +133,16 @@ function grow(i, j) {
   if (chance < 0.42) return null;
   const x = SPACING * (i + 0.36 * Math.sin(1.93 * i + 2.71 * j) + 0.1 * Math.sin(5.1 * j));
   const z = SPACING * (j + 0.36 * Math.sin(2.39 * i - 1.57 * j + 2) + 0.1 * Math.sin(4.3 * i));
-  if (placesNear(x, z, CLEARING).length) return null;
+  const [ground] = land.survey(x, z);
+  if (ground < -0.9 || ground > 6 || placesNear(x, z, CLEARING).length) return null;
   const pick = scatter(i * 1.7 + j * 9.2 + 5);
   const [m1, q1, m2, q2, beta] = SPECIES[Math.floor(pick * SPECIES.length)];
   const size = scatter(i * 4.4 - j * 2.9);
   const radius = 2.3 + 1.9 * size;
   return {
-    x, z, radius, rise: radius + 2.6 + 3.2 * scatter(i + j * 6.1), own: TAU * chance,
+    x, z, ground, hue: [0, 0, 0], radius, rise: radius + 2.6 + 3.2 * scatter(i + j * 6.1), own: TAU * chance,
     state: [m1, q1, m2, q2],
-    blend: [Math.cos(beta) / peak(m1, q1), Math.sin(beta) / peak(m2, q2)],
+    mix: [Math.cos(beta) / peak(m1, q1), Math.sin(beta) / peak(m2, q2)],
     beat: 0.5 + 0.5 * size, // ΔE
     pick,
     falls: FALLS[Math.floor(scatter(i * 2.3 + j * 5.7 + 1) * FALLS.length)],
@@ -140,19 +151,23 @@ function grow(i, j) {
 
 export function makeTrees() {
   Object.assign(shared, {
+    uCasters: { value: 0 },
+    uCaster: { value: new Float32Array(SHADOWS * 4) },
     uState: { value: new Float32Array(SHADOWS * 4) },
     uBlend: { value: new Float32Array(SHADOWS * 3) },
   });
   const common = /* glsl */ `
-    ${psiGLSL}${mirrorGLSL}${orbitalGLSL}${stemGLSL}
+    ${psiGLSL}${hazeGLSL}${mirrorGLSL}${orbitalGLSL}${stemGLSL}
+    uniform vec3 uEye;
     attribute vec2 grid;
     attribute vec3 root, blend, hue;
     attribute vec4 form, state;   // form: radius, rise, own phase
     varying vec3 vPos, vNormal, vHue;
+    varying vec4 vHaze;
     varying vec2 vGrid;
     varying float vOwn;
     void place(vec3 at, vec3 normal) {
-      vPos = at; vNormal = normal; vGrid = grid; vOwn = form.z; vHue = hue;
+      vPos = at; vNormal = normal; vGrid = grid; vOwn = form.z; vHue = hue; vHaze = haze(at - uEye);
       gl_Position = projectionMatrix * viewMatrix * vec4(at.x, mirrored(at.y), at.z, 1.);
     }
     vec3 tip() { return root + vec3(0., form.y * uPsi, 0.) + vec3(sway(1., form.z), 0.).xzy; }`;
@@ -161,33 +176,26 @@ export function makeTrees() {
     side: DoubleSide, uniforms: shared,
     vertexShader: /* glsl */ `
       ${common}
-      vec3 direction(float theta, float phi) {
-        return vec3(sin(theta) * cos(phi), cos(theta), sin(theta) * sin(phi));
-      }
-      vec3 shell(float theta, float phi) {
-        vec3 n = direction(theta, phi);
-        return form.x * orbital(n, state, blend) * n;
-      }
+      vec3 shell(vec3 n) { return form.x * orbital(n, state, blend) * n; }
       void main() {
         float theta = .5 * TAU * clamp(grid.x, .002, .998), phi = TAU * grid.y;
-        vec3 a = shell(theta, phi);
-        vec3 b = shell(theta + .01, phi), c = shell(theta, phi + .01);
+        vec2 round = vec2(cos(phi), sin(phi));
+        vec3 n = vec3(sin(theta) * round, cos(theta)).xzy, down = vec3(n.y * round, -sin(theta)).xzy, along = vec3(-round.y, 0., round.x);
+        // the surface there, and a hundredth of a radian on, both ways
+        vec3 a = shell(n), b = shell(normalize(n + .01 * down)), c = shell(normalize(n + .01 * length(n.xz) * along));
         place(tip() + a, cross(c - a, b - a));
         vHue *= dot(a, a) / (form.x * form.x + 1e-4);     // |ψ|², as everything that shines
       }`,
     fragmentShader: /* glsl */ `
-      ${psiGLSL}${mirrorGLSL}${lightGLSL}${skyGLSL}
+      ${psiGLSL}${lightGLSL}${airGLSL}
       uniform vec3 uEye, uLamp;
-      uniform float uBeam;
+      uniform float uBeam, uTime;
       varying vec3 vPos, vNormal, vHue;
+      varying vec4 vHaze;
       varying vec2 vGrid;
       varying float vOwn;
       void main() {
-        if (uMirror < 0. && vPos.y < uTide) discard;
-        vec3 ray = vPos - uEye;
-        float dist = length(ray);
-        vec3 v = ray / dist;
-        vec3 n = normalize(vNormal);
+        vec3 v = normalize(vPos - uEye), n = normalize(vNormal);
         if (dot(n, v) > 0.) n = -n;
         float facing = -dot(v, n);
         // a soap film: its thickness drains downwards and swirls; seen aslant it looks thinner
@@ -198,8 +206,7 @@ export function makeTrees() {
         vec3 light = film(nm, .8) * (.25 * uFill + 1.1 * air(vec3(r.x, abs(r.y), r.z)).g + .8 * uBeam * packet(3., dot(v, uLamp)));
         light += .5 * sunlight(r, .004);
         light += vHue * (.45 + .4 / (facing + .3));        // thin gas: more of it where you look along it
-        light = mix(air(normalize(vec3(v.x, max(v.y, .015), v.z))), light, exp(-dist / 330.));
-        gl_FragColor = vec4(encode(light) + dither(gl_FragCoord.xy), 1.);
+        gl_FragColor = vec4(encode(mix(vHaze.rgb, light, vHaze.a)) + dither(gl_FragCoord.xy), 1.);
       }`,
   });
 
@@ -215,21 +222,17 @@ export function makeTrees() {
         place(root + vec3(at.x, (u * (form.y + .5) - .5) * uPsi, at.y), vec3(round.x, 0., round.y));
       }`,
     fragmentShader: /* glsl */ `
-      ${psiGLSL}${mirrorGLSL}${lightGLSL}${skyGLSL}
-      uniform vec3 uEye, uLamp;
+      ${psiGLSL}${lightGLSL}${airGLSL}
+      uniform vec3 uLamp;
       uniform float uBeam;
       varying vec3 vPos, vNormal, vHue;
+      varying vec4 vHaze;
       varying vec2 vGrid;
       varying float vOwn;
       void main() {
-        if (uMirror < 0. && vPos.y < uTide) discard;
-        vec3 ray = vPos - uEye;
-        float dist = length(ray);
-        vec3 v = ray / dist;
         float lit = max(0., dot(normalize(vNormal), uLamp));
         vec3 light = film(560. - 230. * lit, .7) * (.22 * uFill + .9 * uBeam * lit) + .3 * vHue * vGrid.x * vGrid.x;
-        light = mix(air(normalize(vec3(v.x, max(v.y, .015), v.z))), light, exp(-dist / 330.));
-        gl_FragColor = vec4(encode(light) + dither(gl_FragCoord.xy), 1.);
+        gl_FragColor = vec4(encode(mix(vHaze.rgb, light, vHaze.a)) + dither(gl_FragCoord.xy), 1.);
       }`,
   });
 
@@ -252,7 +255,7 @@ export function makeTrees() {
           buffers.root.setXYZ(n, tree.dx, tree.height, tree.dz);
           buffers.form.setXYZW(n, tree.radius * grown, tree.rise * grown, tree.own, 0);
           buffers.state.setXYZW(n, ...tree.state);
-          buffers.blend.setXYZ(n, ...tree.blend, (tree.beat * t + tree.own) % TAU);
+          buffers.blend.setXYZ(n, ...blend(tree, t));
           buffers.hue.setXYZ(n, ...tree.hue);
         });
         for (const buffer of Object.values(buffers)) buffer.needsUpdate = true;
@@ -262,36 +265,59 @@ export function makeTrees() {
   }
   const close = stand(CLOSE, 56, 72), distant = stand(MOST, 24, 36);
 
-  /** Lists the trees around the observer at (x, z) in `near`, nearest first, and plants them. */
+  /** Lists the trees around the observer at (x, z) in `near`, nearest first. */
   function gather(x, z, t) {
     const ci = Math.round(x / SPACING), cj = Math.round(z / SPACING), found = [];
-    const lines = BALMER.map((nm) => emission(nm, GLOW));
+    const lines = BALMER.map((nm) => emission(nm, GLOW)), risen = vacuum.amplitude > 0.9999;
     for (let i = ci - REACH; i <= ci + REACH; i++) for (let j = cj - REACH; j <= cj + REACH; j++) {
       const tree = site(i, j);
       if (!tree) continue;
-      const dx = tree.x - x, dz = tree.z - z, height = land.at(dx, dz)[0];
-      const away = Math.hypot(dx, dz);
-      if (away > HORIZON || height < -0.9 || height > 6) continue;
-      const bright = 1 + 0.35 * Math.cos(0.7 * tree.beat * t + 2 * tree.own);
-      const hue = [0, 1, 2].map((c) => bright * tree.falls.reduce((sum, share, k) => sum + share * lines[k][c], 0));
-      found.push({ ...tree, dx, dz, height, away, hue });
+      tree.dx = tree.x - x;
+      tree.dz = tree.z - z;
+      tree.away = Math.hypot(tree.dx, tree.dz);
+      if (tree.away > HORIZON) continue;
+      tree.height = risen ? tree.ground : land.at(tree.dx, tree.dz)[0];
+      const bright = 1 + 0.35 * Math.cos(0.7 * tree.beat * t + 2 * tree.own), [a, b, c] = tree.falls;
+      for (let n = 0; n < 3; n++) tree.hue[n] = bright * (a * lines[0][n] + b * lines[1][n] + c * lines[2][n]);
+      found.push(tree);
     }
     found.sort((a, b) => a.away - b.away);
-    close.plant(found.slice(0, CLOSE), t);
-    distant.plant(found.slice(CLOSE, CLOSE + MOST), t);
-
     for (let n = 0; n < SHADOWS; n++) {
-      const tree = found[n];
-      if (!tree) { shared.uCrown.value.set([0, -1e4, 0, 0], n * 4); shared.uShine.value.fill(0, n * 3, n * 3 + 3); continue; }
-      const [sx, sz] = sway(tree, t), fade = Math.min(1, Math.max(0, (95 - tree.away) / 20));
-      shared.uCrown.value.set([tree.dx + sx, tree.height + tree.rise, tree.dz + sz, tree.radius * fade], n * 4);
-      shared.uState.value.set(tree.state, n * 4);
-      shared.uShine.value.set(tree.hue, n * 3);
-      shared.uBlend.value.set([...tree.blend, (tree.beat * t + tree.own) % TAU], n * 3);
+      shared.uCrown.value.set(found[n] ? crownOf(found[n], t) : [0, -1e4, 0, 0], n * 4);
+      shared.uShine.value.set(found[n]?.hue ?? [0, 0, 0], n * 3);
     }
     trees.near = found;
   }
 
-  const trees = { meshes: [...close.meshes, ...distant.meshes], near: [], gather };
+  const crownOf = (tree, t) => {
+    const [sx, sz] = sway(tree, t), fade = Math.min(1, Math.max(0, (SHADY - tree.away) / 20));
+    return [tree.dx + sx, tree.height + tree.rise, tree.dz + sz, tree.radius * fade];
+  };
+
+  /** Plants those that you see, and lets those cast shadows whose shadows you see. */
+  function look(t) {
+    const seen = view(), inside = trees.near.map(({ dx, dz, radius }) => seen(dx, dz, radius + 1));
+    close.plant(trees.near.filter((_, n) => n < CLOSE && inside[n]), t);
+    distant.plant(trees.near.filter((_, n) => n >= CLOSE && inside[n]).slice(0, MOST), t);
+
+    const [lx, ly, lz] = shared.uLamp.value;
+    let count = 0;
+    for (const tree of trees.near) {
+      if (tree.away > SHADY || count === SHADOWS) break;
+      // look along its shadow, in lengthening steps
+      const { dx, dz, radius, rise, state } = tree, long = (rise + 2 * radius) / Math.max(0.02, ly);
+      for (let s = 0, next; s < long; s = next) {
+        next = 1.4 * s + 6;
+        if (!seen(dx - lx * (s + next) / 2, dz - lz * (s + next) / 2, radius + (next - s) / 2)) continue;
+        shared.uCaster.value.set(crownOf(tree, t), count * 4);
+        shared.uState.value.set(state, count * 4);
+        shared.uBlend.value.set(blend(tree, t), count++ * 3);
+        break;
+      }
+    }
+    shared.uCasters.value = count;
+  }
+
+  const trees = { meshes: [...close.meshes, ...distant.meshes], near: [], gather, look };
   return trees;
 }

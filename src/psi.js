@@ -39,36 +39,36 @@ export class Field {
   }
 
   observe(x, z, t) {
-    this.modes.forEach((m, i) => {
-      this.phases.value[i] = (m.phase + m.kx * x + m.kz * z - m.omega * t) % TAU;
-    });
+    const { modes, phases: { value } } = this;
+    for (let i = 0; i < modes.length; i++) value[i] = (modes[i].phase + modes[i].kx * x + modes[i].kz * z - modes[i].omega * t) % TAU;
   }
 
   /** [value, ∂/∂x, ∂/∂z] at an offset from the observer. */
   at(x, z) {
+    const { modes, phases: { value } } = this;
     let v = 0, gx = 0, gz = 0;
-    this.modes.forEach((m, i) => {
-      const theta = m.kx * x + m.kz * z + this.phases.value[i];
-      const bent = theta + m.skew * Math.sin(theta);
-      const slope = -im(m.a, bent) * (1 + m.skew * Math.cos(theta));
-      v += re(m.a, bent);
-      gx += slope * m.kx;
-      gz += slope * m.kz;
-    });
+    for (let i = 0; i < modes.length; i++) {
+      const { a, kx, kz, skew } = modes[i], theta = kx * x + kz * z + value[i];
+      const bent = skew ? theta + skew * Math.sin(theta) : theta;
+      const slope = -im(a, bent) * (skew ? 1 + skew * Math.cos(theta) : 1);
+      v += re(a, bent);
+      gx += slope * kx;
+      gz += slope * kz;
+    }
     return [v, gx, gz];
   }
 
   /** The same at a place in the world, at time 0 and at full amplitude: for planning, not for showing. */
   survey(x, z) {
-    const s = [0, 0, 0];
-    for (const m of this.modes) {
-      const theta = m.phase + m.kx * x + m.kz * z, bent = theta + m.skew * Math.sin(theta);
-      const slope = -m.a * Math.sin(bent) * (1 + m.skew * Math.cos(theta));
-      s[0] += m.a * Math.cos(bent);
-      s[1] += slope * m.kx;
-      s[2] += slope * m.kz;
+    let v = 0, gx = 0, gz = 0;
+    for (const { a, kx, kz, phase, skew } of this.modes) {
+      const theta = phase + kx * x + kz * z, bent = theta + skew * Math.sin(theta);
+      const slope = -a * Math.sin(bent) * (1 + skew * Math.cos(theta));
+      v += a * Math.cos(bent);
+      gx += slope * kx;
+      gz += slope * kz;
     }
-    return s;
+    return [v, gx, gz];
   }
 
   get uniforms() {
@@ -83,7 +83,7 @@ uniform float ${this.name}Phase[${this.modes.length}];
 vec4 ${this.name}(vec2 p, vec2 dx, vec2 dy) {
   vec4 s = vec4(0.);
 ${this.modes.map((m, i) =>
-    `  s += wave(p, dx, dy, vec2(${f(m.kx)}, ${f(m.kz)}), ${f(m.a)}, ${this.name}Phase[${i}], ${f(m.skew)});`).join('\n')}
+    `  s += wave(p, dx, dy, vec2(${f(m.kx)}, ${f(m.kz)}), ${f(m.a)}, ${this.name}Phase[${i}]${m.skew ? `, ${f(m.skew)}` : ''});`).join('\n')}
   return s;
 }`;
   }
@@ -103,12 +103,19 @@ float packet(float kappa, float cosine) { return exp(kappa * (cosine - 1.)); }
 // Steps dx, dy lead to the neighbouring samples. A wave fades out as they approach its
 // wavelength, which is exact antialiasing; what fades is returned as slope variance.
 vec4 wave(vec2 p, vec2 dx, vec2 dy, vec2 k, float a, float phase, float skew) {
-  float theta = dot(k, p) + phase;
   vec2 gap = vec2(dot(k, dx), dot(k, dy));
-  float seen = exp(-.25 * dot(gap, gap));
+  float fine = .25 * dot(gap, gap), steep = uPsi * a * length(k);
+  if (fine > 6.) return vec4(0., 0., 0., .5 * steep * steep);
+  float theta = dot(k, p) + phase, seen = exp(-fine);
   vec2 z = psi(a, theta + skew * sin(theta));
-  vec2 slope = -z.y * (1. + skew * cos(theta)) * k;
-  float steep = uPsi * a * length(k);
-  return vec4(seen * z.x, seen * slope, .5 * steep * steep * (1. - seen * seen));
+  return vec4(seen * z.x, -seen * z.y * (1. + skew * cos(theta)) * k, .5 * steep * steep * (1. - seen * seen));
+}
+vec4 wave(vec2 p, vec2 dx, vec2 dy, vec2 k, float a, float phase) {
+  vec2 gap = vec2(dot(k, dx), dot(k, dy));
+  float fine = .25 * dot(gap, gap), steep = uPsi * a * length(k);
+  if (fine > 6.) return vec4(0., 0., 0., .5 * steep * steep);
+  float seen = exp(-fine);
+  vec2 z = psi(a, dot(k, p) + phase);
+  return vec4(seen * z.x, -seen * z.y * k, .5 * steep * steep * (1. - seen * seen));
 }
 `;
