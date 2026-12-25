@@ -11,7 +11,7 @@ const check = (name, ok, detail = '') => {
 (async () => {
   const { PLACES, placesNear } = await import('../src/places.js');
   const { land, landWaves } = await import('../src/world.js');
-  const { around, TRASH, TREASURE } = await import('../src/buried.js');
+  const { around, missing, TRASH, TREASURE } = await import('../src/buried.js');
   const kinds = Object.keys(PLACES), all = placesNear(0, 300, 2500), many = kinds.map((kind) => all.filter((place) => place.kind === kind).length);
   check('there are places of every kind', many.every((n) => n > 5), kinds.map((kind, n) => `${many[n]} × ${kind}`).join(', '));
   check('each stands at its height', all.every(({ kind, x, z }) => Math.abs(land.survey(x, z)[0] - PLACES[kind].height) < 0.02));
@@ -29,6 +29,17 @@ const check = (name, ok, detail = '') => {
   check('around them, too, most of it is trash', trash > 65 && trash < 85 && treasure < 9, `${trash.toFixed(0)} % trash, ${treasure.toFixed(1)} % treasure, of ${lost.length}`);
   const often = (name, where) => { const there = lost.filter(([kind]) => kind === where); return there.filter(([, thing]) => thing.name === name).length / there.length; };
   check('what is lost there tells what they were', often('lead ball', 'wreck') > 4 * often('lead ball', 'fire') && often('old key', 'lighthouse') > 2 * often('old key', 'boat'));
+
+  // follow what you are told, by counting steps and looking for the sea
+  const told = all.map((place) => { landWaves.observe(place.x, place.z, 0); return [place, missing(place, place)]; }).filter(([, thing]) => thing);
+  const tide = (x, z, ux, uz) => [6, 12, 18, 24, 30].reduce((sum, r) => sum + Math.min(3, Math.max(-1, land.survey(x + r * ux, z + r * uz)[0])), 0);
+  const right = told.filter(([place, { x, z, words: [, way] }]) => {
+    const far = Math.hypot(x - place.x, z - place.z), ux = (x - place.x) / far, uz = (z - place.z) / far;
+    const sea = { right: [-uz, ux], left: [uz, -ux] }[/right|left/.exec(way)?.[0]] ?? (/to\S+ the sea/.test(way) ? [ux, uz] : [-ux, -uz]);
+    return Math.abs(1.05 * /\d+/.exec(way) - far) < 3 && tide(x, z, ...sea) < tide(x, z, -sea[0], -sea[1]);
+  });
+  check('at most places somebody misses something', told.length > 0.5 * all.length && told.every(([, { kind }]) => kind === TREASURE), `${told.length} of ${all.length}`);
+  check('and it lies where they say', right.length > 0.93 * told.length, `${right.length} of ${told.length} beyond doubt`);
 
   // walk, without drawing anything
   const { serve } = await import('../tools/serve.mjs');

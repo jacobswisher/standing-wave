@@ -6,7 +6,7 @@ import { shadeGLSL } from './shade.js';
 import { pastGLSL } from './trees.js';
 import { foam, late, water } from './water.js';
 import { tracesGLSL } from './traces.js';
-import { crumbs, drift, land, LINE, mirrorGLSL, ripples, shared, sunlitGLSL, wrack } from './world.js';
+import { clods, crumbs, drift, jag, land, LINE, mirrorGLSL, ripples, shared, sunlitGLSL, wrack } from './world.js';
 
 // Land and sea are one surface: whichever wave stands higher. The mesh carries no shape of
 // its own, only (ring, spoke) parameters: a fan, spread from the observer over the view.
@@ -37,14 +37,26 @@ const DUG = 12;   // holes and heaps in the sand around you
 
 const dugGLSL = /* glsl */ `
 uniform vec4 uDug[${DUG}]; // x, z, height (a hole's is below 0), width
-// Dug sand: packets of height, steep-sided where it is missing. Height, slope, how disturbed.
+uniform float jagPhase[${jag.modes.length}];
+// Dug sand: holes are packets of depth with steep sides, heaps are cones, and neither is quite round.
+// Height, slope, how disturbed.
 vec4 dug(vec2 p) {
   vec4 s = vec4(0.);
+  vec2 bent = vec2(9.);
   for (int i = 0; i < ${DUG}; i++) {
-    vec2 d = (p - uDug[i].xy) / uDug[i].w;
-    float r = dot(d, d), pit = step(uDug[i].z, 0.);
-    float h = psi(uDug[i].z, 0.).x * exp(-mix(r, r * r, pit));
-    s += vec4(h, -h * mix(2., 4. * r, pit) * d / uDug[i].w, abs(h));
+    vec2 d = p - uDug[i].xy;
+    float w = uDug[i].w, h = psi(uDug[i].z, 0.).x;
+    if (h == 0. || dot(d, d) > 9. * w * w) continue;
+    if (bent.x == 9.) bent = ${jag.modes.map((m, n) => `psi(${m.a.toFixed(4)}, dot(p, vec2(${m.kx.toFixed(5)}, ${m.kz.toFixed(5)})) + jagPhase[${n}])`).join(' + ')};
+    d = (d + bent) / w;
+    float r = dot(d, d);
+    if (h < 0.) {
+      h *= exp(-r * r);
+      s += vec4(h, -4. * r * h * d / w, -h);
+    } else {
+      float far = sqrt(r + .02), left = 1. - far, soft = sqrt(left * left + .01);
+      s += vec4(.5 * h * (left + soft), -.5 * h * (1. + left / soft) * d / (far * w), .5 * h * (left + soft));
+    }
   }
   return s;
 }
@@ -60,11 +72,11 @@ vec3 grains(vec3 p, vec3 n, float direct, float open, float wet, float fresh) {
   float lit = direct * mix(1., 1.75, uHour.x) / (direct + mix(.13, .75, uHour.x));
   float fill = .5 + .5 * dot(n, uLamp);           // |1 + e^{iα}|² / 4: light from all around
   float blue = uHour.x * (1. - lit);              // by day it is the blue sky that lights the shade
-  float nm = 625. - 100. * mix(.38, fill, .3 + .7 * uHour.w) - 215. * lit + 45. * wet - 70. * fresh * (1. - lit) + 150. * blue - 14. * uHour.x * lit;
+  float nm = 625. - 100. * mix(.38, fill, .3 + .7 * uHour.w) - 215. * lit + 45. * wet + fresh * (55. * lit - 45.) + 150. * blue - 14. * uHour.x * lit;
   vec3 light = film(nm, mix(.3, .58 - .11 * uHour.x, uHour.w) * (1. - .62 * blue)) * (uFill * (.12 + .42 * fill) + uBeam * lit);
   float dusk = smoothstep(.75, .25, uFill);       // what shines by itself shows as the sky darkens
   if (dusk > 0.) light += film(372., .55) * (8. * dusk * shed(p, n) + 2.2 * open * torch(p, n));
-  return light * (1. - .45 * max(wet, .5 * fresh));
+  return light * (1. - .45 * max(wet, fresh));
 }
 `;
 
@@ -119,7 +131,7 @@ export function makeGround() {
         gl_Position = projectionMatrix * viewMatrix * vec4(vPos.x, mirrored(vPos.y), vPos.z, 1.);
       }`,
     fragmentShader: /* glsl */ `
-      ${psiGLSL}${mirrorGLSL}${lightGLSL}${skyGLSL}${water.glsl}${foam.glsl}${tracesGLSL}${ripples.glsl}${drift.glsl}${wrack.glsl}${crumbs.glsl}${dugGLSL}
+      ${psiGLSL}${mirrorGLSL}${lightGLSL}${skyGLSL}${water.glsl}${foam.glsl}${tracesGLSL}${ripples.glsl}${drift.glsl}${wrack.glsl}${crumbs.glsl}${clods.glsl}${dugGLSL}
       uniform vec3 uEye, uLamp, uSparkle;
       uniform float uBeam;
       ${shedGLSL}${pastGLSL}${grainsGLSL}
@@ -148,8 +160,9 @@ export function makeGround() {
         return slope;
       }
 
-      // The same for what lies about your feet: the detector, and heaps of dug sand.
-      float pastNear(vec3 p) {
+      // The same for what lies about your feet: the detector, and heaps of dug sand, on which p may lie
+      // 'own' metres high.
+      float pastNear(vec3 p, float own) {
         float open = 1.;
         vec3 a = uRod[0] - p, u = uRod[1] - uRod[0];    // where beam and rod come closest
         float b = dot(u, uLamp), s = clamp((b * dot(uLamp, a) - dot(u, a)) / (dot(u, u) - b * b + 1e-5), 0., 1.);
@@ -162,8 +175,8 @@ export function makeGround() {
         for (int i = 0; i < ${DUG}; i++) {
           vec2 d = uDug[i].xy - p.xz;
           float ahead = dot(d, uLamp.xz) / low, aside = dot(d, d) - ahead * ahead, w = uDug[i].w;
-          float top = max(0., uDug[i].z) * exp(-aside / (w * w));
-          if (ahead > .3 * w) open *= 1. - .85 * smoothstep(0., .04, top - rise * ahead - .01);
+          float top = max(0., uDug[i].z) * max(0., 1. - sqrt(max(0., aside)) / w);
+          if (ahead > .3 * w) open *= 1. - .85 * smoothstep(0., .04, top - max(0., own) - rise * ahead - .01);
         }
         return open;
       }
@@ -182,7 +195,14 @@ export function makeGround() {
       vec3 sand(vec3 at, vec2 dx, vec2 dy, float wet, float dist) {
         vec4 slow = drift(at.xz, dx, dy);
         vec4 pit = dist < 16. ? dug(at.xz) : vec4(0.);
-        float fresh = min(1., pit.w * 14.), deep = smoothstep(.01, .12, -pit.x);
+        float fresh = 0., crease = 0., own = pit.x, deep = smoothstep(.01, .12, -pit.x);
+        if (pit.w > .0004) {
+          vec4 c = clods(at.xz, dx, dy);                // |ψ| is a clod, and creased where ψ is 0
+          float side = c.x / sqrt(c.x * c.x + 4e-7);
+          fresh = smoothstep(.002, .014, pit.w + 1.3 * abs(c.x) - .006);
+          pit.yz += fresh * side * c.yz;
+          crease = fresh * exp(-abs(c.x) * 900.) * smoothstep(.02, .004, length(dx) + length(dy));
+        }
         vec3 trodden = traces(at.xz, dx, dy, dist);
         pit.x += trodden.x;
         vec2 slope = vLand.yz + slow.yz * .6 + pit.yz + trodden.yz;
@@ -196,7 +216,7 @@ export function makeGround() {
         float facing = dot(n, uLamp);
         // while the sun is low it only reaches the rim of a hole
         float direct = max(0., facing) * vSunlit * (1. - .95 * (1. - uLamp.y) * smoothstep(.005, .045, -pit.x));
-        if (direct * uBeam > .0005) direct *= past(at) * shade(at) * (dist < 16. ? pastNear(at) : 1.);
+        if (direct * uBeam > .0005) direct *= past(at) * shade(at) * (dist < 16. ? pastNear(at, own) : 1.);
         float open = 1.;
         if (uTorch.w > 0. && dist < 14.) {
           vec3 way = uTorch.xyz - at;                   // the coil stands in the light of its lamp
@@ -214,7 +234,7 @@ export function makeGround() {
           }
         }
         if (dist < 14.) light += uSparkle * 1.6 * smoothstep(.75, .25, uFill) * wet * sparks(at.xz);
-        return light * (1. - .35 * deep);
+        return light * (1. - .35 * deep) * (1. - .45 * crease);
       }
 
       void main() {
@@ -264,9 +284,13 @@ export function makeGround() {
         }
         if (swash.z > .01) {
           vec2 uphill = vLand.yz / (length(vLand.yz) + .01);  // foam rides up and down with the wave
-          float white = foam(p - .7 * uphill * swash.x / RUN, swash.z, length(dx) + length(dy));
-          light = mix(light, film(300., .46) * (.5 * uFill + .85 * uBeam * vSunlit), white);
-          light += uSparkle * white * (.35 + .65 * swash.z);
+          vec3 white = foam(p - .7 * uphill * swash.x / RUN, swash.z, length(dx) + length(dy));
+          vec3 n = normalize(vec3(-.0022 * white.y, 1., -.0022 * white.z));
+          float lit = vSunlit * (1. + (dot(n, uLamp) - uLamp.y) / (uLamp.y + .3)), dusk = smoothstep(.75, .25, uFill);
+          vec3 shine = film(300., .46) * (.5 * uFill + .85 * uBeam * lit);
+          if (dusk > 0.) shine += film(300., .46) * (5. * dusk * shed(vPos, n) + 1.4 * torch(vPos, n));
+          light = mix(light, shine, white.x);
+          light += uSparkle * white.x * (.35 + .65 * swash.z);
         }
         if (depth > 0. && uFill < .75 && dist < 14.) light += uSparkle * smoothstep(.75, .25, uFill) * (2.5 * length(stirred) + .7 * sparks(p));
 

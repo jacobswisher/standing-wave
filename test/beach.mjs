@@ -41,6 +41,13 @@ check('iron reads below zero, foil low, silver high',
 check('no number tells a gold ring from a ring pull',
   read('gold ring').filter((id) => read('ring pull').includes(id)).length > read('gold ring').length / 4);
 
+const off = (name) => things.filter(([thing, { level }]) => thing.name === name && level > 0.3)
+  .map(([thing, { deep }]) => 100 * (deep - thing.deep)).sort((a, b) => a - b);
+const typical = (name) => { const all = off(name); return all[all.length >> 1]; }, coins = off('coin').map(Math.abs);
+check('the gauge tells how deep a coin lies', coins.filter((cm) => cm < 1.5).length > 0.9 * coins.length, `${coins.length} coins, ${Math.max(...coins).toFixed(1)} cm off at worst`);
+check('and is as wrong about the rest as a real one', typical('crushed can') < -4 && typical('scrap of foil') > 1,
+  ['crushed can', 'pocket watch', 'gold ring', 'scrap of foil'].map((name) => `${name} ${typical(name).toFixed(1)} cm`).join(', '));
+
 // ten minutes of strolling along the shore, swinging the coil as detector.js does
 let signals = 0, x = -16, z = 340, yaw = 1;
 const done = new Set(), MINUTES = 10, STEP = 1 / 20;

@@ -146,7 +146,7 @@ export function makeSound(ctx) {
     return { ...made, frequency: source.frequency };
   };
   const singing = reed(TONES[0], 6, 0.42), iron = reed(97, 14, 0.78);
-  let steps = 0, next = 0, sang = false;
+  let steps = 0, next = 0, sang = false, muted = false;
 
   /** One wave packet, from a loop or from a gliding sine. */
   function strike({ name, from, to, delay = 0, length, level, skew = 0.45, side = 0 }) {
@@ -190,11 +190,14 @@ export function makeSound(ctx) {
   return {
     ctx,
 
+    /** Turns all of it off, or on again. Tells whether it is off. */
+    mute: () => (muted = !muted),
+
     /** Retunes every steady voice to where you are and which way you face. */
     update(you, trees, places, grass, t, night) {
       if (t < next) return;
       next = t + 1 / 20;
-      glide(master.gain, vacuum.amplitude);
+      glide(master.gain, muted ? 0 : vacuum.amplitude);
       const rx = Math.cos(you.yaw), rz = -Math.sin(you.yaw); // your right hand
 
       // The land is a chord. Each of its waves is one note: loudest on that wave's crest,

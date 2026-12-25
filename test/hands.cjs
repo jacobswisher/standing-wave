@@ -1,0 +1,63 @@
+// What your hands do and feel: a gamepad, the shaking of what you hold, the key that turns the sound off.
+const { chromium } = require('playwright');
+
+let failed = 0;
+const check = (name, ok, detail = '') => {
+  failed += !ok;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail && ` (${detail})`}`);
+};
+
+(async () => {
+  const { serve } = await import('../tools/serve.mjs');
+  const { server, url } = await serve(), browser = await chromium.launch(), page = await browser.newPage();
+  page.on('pageerror', (e) => check('no errors', false, e.message));
+  await page.route('**/src/{main,hud}.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export const hud = { start() {} };' }));
+  await page.addInitScript(() => {
+    globalThis.shaken = [];
+    navigator.vibrate = (pattern) => shaken.push(pattern);
+    navigator.getGamepads = () => [null, globalThis.pad ?? null];
+  });
+  await page.goto(url);
+  const { pad, felt } = await page.evaluate(async () => {
+    const { makeInput } = await import('/src/input.js'), { shake } = await import('/src/shake.js'), { vacuum } = await import('/src/psi.js');
+    let begun = 0;
+    const read = makeInput({ touch: false, onSun: () => false, onPouch: () => false, point() {}, hold() {}, say() {}, greet() {} }, (first) => { begun += first; });
+    /** Holds a gamepad for a moment: where its sticks are, and which buttons are down. */
+    const hold = (axes, ...down) => {
+      globalThis.pad = { mapping: 'standard', axes, buttons: Array.from({ length: 17 }, (_, n) => ({ pressed: down.includes(n) })) };
+      return read(0.1);
+    };
+    const pad = { none: read(0.1), first: hold([0, 0, 0, 0], 0), begun };
+    hold([0, 0, 0, 0]);
+    Object.assign(pad, { rest: hold([0.08, -0.1, 0.05, 0]), dig: hold([0, 0, 0, 0], 0), still: hold([0, 0, 0, 0], 0) });
+    pad.go = hold([0, -1, 1, 0], 6);
+    pad.vacuum = hold([0, 0, 0, 0], 8);
+    globalThis.pad = null;
+    pad.gone = read(0.1);
+
+    const rest = () => new Promise((done) => setTimeout(done, 60)), felt = [];
+    for (const [amplitude, ...what] of [[1, 30], [1, 40, 5, 10], [0.7, 30], [0, 30], [0, 55, 9, 10]]) {
+      vacuum.amplitude = amplitude;
+      shaken.length = 0;
+      shake(...what);
+      shake(...what);           // too soon to be felt
+      felt.push([...shaken]);
+      await rest();
+      await rest();
+    }
+    return { pad, felt };
+  });
+  const quiet = ({ ahead, aside, turn, tilt, dig, run, vacuum }) => !ahead && !aside && !turn && !tilt && !dig && !run && !vacuum;
+  check('without a gamepad, and with one at rest, nothing moves', quiet(pad.none) && quiet(pad.rest) && quiet(pad.gone));
+  check('its first button only starts the walk', pad.begun === 1 && !pad.first.dig);
+  check('later ones dig, once per press', Boolean(pad.dig.dig) && !pad.still.dig);
+  check('its sticks walk and look', pad.go.ahead === 1 && pad.go.turn < -0.1 && pad.go.run && pad.vacuum.vacuum);
+  const [short, packet, weak, ...none] = felt;
+  check('a shake is a wave packet', `${short}` === '30,50' && packet.length === 1 && packet[0][0] < packet[0][2] && packet[0][2] < packet[0][4] && packet[0][4] === 40,
+    `${packet[0].filter((_, n) => n % 2 === 0).join(' ')} ms`);
+  check('a weaker wave is a weaker shake, and none is none', weak[0][0] === 15 && none.flat().length === 0);
+
+  await browser.close();
+  server.close();
+  process.exit(failed ? 1 : 0);
+})();
