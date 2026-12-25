@@ -75,7 +75,7 @@ function makeSheet() {
         float edge = min(hem.x, hem.y);
 
         // linen: threads over and under each other, blue ones along the hem
-        float weave = wave(vAt, dx, dy, vec2(2100., 0.), .5, 0., 0.).x + wave(vAt, dx, dy, vec2(0., 2100.), .5, 0., 0.).x;
+        float weave = wave(vAt, dx, dy, vec2(2100., 0.), .5, 0.).x + wave(vAt, dx, dy, vec2(0., 2100.), .5, 0.).x;
         float slub = psi(.5, 260. * vAt.x + 3. * sin(17. * vAt.y)).x + psi(.5, 233. * vAt.y + 3. * sin(19. * vAt.x)).x;
         float blue = thread(edge - .017, 620.) + .8 * thread(edge - .024, 1000.);
 

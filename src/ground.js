@@ -1,16 +1,17 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, ShaderMaterial } from 'three';
 import { psiGLSL, TAU } from './psi.js';
 import { lightGLSL, shedGLSL } from './light.js';
-import { skyGLSL } from './sky.js';
+import { airGLSL, hazeGLSL, skyGLSL } from './sky.js';
 import { shadeGLSL } from './shade.js';
 import { pastGLSL } from './trees.js';
-import { foam, late, water } from './water.js';
+import { foam, late, RUN, water } from './water.js';
 import { tracesGLSL } from './traces.js';
-import { clods, crumbs, drift, jag, land, LINE, mirrorGLSL, ripples, shared, sunlitGLSL, wrack } from './world.js';
+import { clods, crumbs, drift, jag, land, LINE, ripples, shared, sunlitGLSL, wrack } from './world.js';
 
 // Land and sea are one surface: whichever wave stands higher. The mesh carries no shape of
 // its own, only (ring, spoke) parameters: a fan, spread from the observer over the view.
-const RINGS = 240, SPOKES = 160, NEAR = 0.4, FAR = 1100;
+const RINGS = 240, NEAR = 0.4, FAR = 1100;
+const SPOKES = [104, 160], NARROW = 1.4; // the fewer are enough for a view less than so many radians wide
 const STRETCH = Math.log(FAR / NEAR);
 
 function parameters(rings, spokes) {
@@ -32,21 +33,22 @@ function parameters(rings, spokes) {
   return geometry;
 }
 
-const RINGS_ALIVE = 8; // footfalls whose waves are still running
-const DUG = 12;   // holes and heaps in the sand around you
+const RINGS_ALIVE = 8, DIED = 5; // footfalls whose waves are still running; s after which none does
+const DUG = 12;                  // holes and heaps in the sand around you
 
 const dugGLSL = /* glsl */ `
 uniform vec4 uDug[${DUG}]; // x, z, height (a hole's is below 0), width
+uniform int uDugs;
 uniform float jagPhase[${jag.modes.length}];
 // Dug sand: holes are packets of depth with steep sides, heaps are cones, and neither is quite round.
 // Height, slope, how disturbed.
 vec4 dug(vec2 p) {
   vec4 s = vec4(0.);
   vec2 bent = vec2(9.);
-  for (int i = 0; i < ${DUG}; i++) {
+  for (int i = 0; i < uDugs; i++) {
     vec2 d = p - uDug[i].xy;
     float w = uDug[i].w, h = psi(uDug[i].z, 0.).x;
-    if (h == 0. || dot(d, d) > 9. * w * w) continue;
+    if (dot(d, d) > 9. * w * w) continue;
     if (bent.x == 9.) bent = ${jag.modes.map((m, n) => `psi(${m.a.toFixed(4)}, dot(p, vec2(${m.kx.toFixed(5)}, ${m.kz.toFixed(5)})) + jagPhase[${n}])`).join(' + ')};
     d = (d + bent) / w;
     float r = dot(d, d);
@@ -80,79 +82,84 @@ vec3 grains(vec3 p, vec3 n, float direct, float open, float wet, float fresh) {
 }
 `;
 
-/** Tells what is in view: whether something is that lies at an offset from you, give or take `margin` metres. */
-export function inView(margin) {
-  const [heading, spread] = shared.uFan.value;
-  if (spread > 3) return () => true;
-  const fx = Math.sin(heading), fz = -Math.cos(heading), wide = Math.tan(spread / 2);
-  return (dx, dz) => Math.abs(dx * fz - dz * fx) < (dx * fx + dz * fz + margin) * wide + margin;
-}
-
 export function makeGround() {
-  const material = new ShaderMaterial({
-    side: DoubleSide,
-    uniforms: Object.assign(shared, {
-      uReflection: { value: null },  // the mirrored world, encoded, alpha = something there
-      uScreen: { value: [1, 1] },
-      uFan: { value: [0, TAU] },     // heading and spread of the mesh
-      uFootfall: { value: new Float32Array(RINGS_ALIVE * 4) }, // x, z, age, force
-      uDug: { value: Float32Array.from({ length: DUG * 4 }, (_, i) => +(i % 4 === 3)) },
-      uRod: { value: new Float32Array(6) },  // the detector's two ends
-      uCoil: { value: [0, -9, 0, 0.14] },    // its ring: centre and radius
-    }),
+  const uniforms = Object.assign(shared, {
+    uReflection: { value: null },  // the mirrored world, encoded, alpha = something there
+    uScreen: { value: [1, 1] },
+    uFootfall: { value: new Float32Array(RINGS_ALIVE * 4) }, // x, z, age, force
+    uFeet: { value: 0 },
+    uDug: { value: new Float32Array(DUG * 4).fill(1) },
+    uDugs: { value: 0 },
+    uRod: { value: new Float32Array(6) },  // the detector's two ends
+    uCoil: { value: [0, -9, 0, 0.14] },    // its ring: centre and radius
+  });
+
+  // What the land and its reflection share.
+  const fanGLSL = /* glsl */ `
+    ${psiGLSL}${hazeGLSL}${land.glsl}
+    attribute vec2 grid;
+    uniform vec3 uFan, uEye, uLamp;
+    uniform float uTide;
+    ${sunlitGLSL}
+    varying vec3 vPos;      // x, z from the observer; y absolute
+    varying vec4 vLand;     // height, slope, unresolved variance
+    varying vec4 vHaze;
+    varying float vDepth, vSunlit;
+    // Where a corner of the mesh is, and the steps to its neighbours.
+    vec2 fan(out vec2 dx, out vec2 dy) {
+      float heading = uFan.x + uFan.y * (grid.y - .5);
+      vec2 p = grid.x == 0. ? vec2(0.) : ${NEAR} * exp(grid.x * ${STRETCH.toFixed(6)}) * vec2(sin(heading), -cos(heading));
+      dx = p * ${(STRETCH / RINGS).toFixed(6)}; dy = vec2(-p.y, p.x) * uFan.y / uFan.z;
+      return p;
+    }`;
+
+  const surface = new ShaderMaterial({
+    side: DoubleSide, uniforms,
     vertexShader: /* glsl */ `
-      ${psiGLSL}${mirrorGLSL}${land.glsl}${water.glsl}${late.glsl}${dugGLSL}
-      attribute vec2 grid;
-      uniform vec3 uLamp;
-      ${sunlitGLSL}
-      uniform vec2 uFan;
-      varying vec3 vPos;      // x, z from the observer; y absolute
-      varying vec4 vLand;     // height, slope, unresolved variance
+      ${fanGLSL}${water.glsl}${late.glsl}${dugGLSL}
       varying vec2 vShore;    // depth of the still water, and how late its waves come in
-      varying float vDepth;
-      varying float vSunlit;
       void main() {
-        float radius = ${NEAR} * exp(grid.x * ${STRETCH.toFixed(6)});
-        float heading = uFan.x + uFan.y * (grid.y - .5);
-        vec2 p = grid.x == 0. ? vec2(0.) : radius * vec2(sin(heading), -cos(heading));
-        vec2 dx = p * ${(STRETCH / RINGS).toFixed(6)}, dy = vec2(-p.y, p.x) * uFan.y / ${SPOKES}.;
+        vec2 dx, dy, p = fan(dx, dy);
         vLand = land(p, dx, dy);
-        vShore = vec2(uTide - vLand.x, late(p, dx, dy).x);
-        float level = uTide;
+        vShore = vec2(uTide - vLand.x, 0.);
+        float level = uTide, far = dot(p, p);
+        if (vShore.x > -1.) vShore.y = late(p, dx, dy).x;
         if (vShore.x > -2. * RUN) {
           float gap = length(vec2(dot(vLand.yz, dx), dot(vLand.yz, dy)));
-          level += surf(vShore.x, vShore.y, gap).x + sea(p, dx, dy).x * settled(vShore.x);
+          level += surf(vShore.x, vShore.y, gap).x;
+          if (vShore.x > 0.) level += sea(p, dx, dy).x * settled(vShore.x);
         }
-        if (radius < 16.) vLand.x += dug(p).x;
+        if (far < 256.) vLand.x += dug(p).x;
         vDepth = level - vLand.x;
         vPos = vec3(p.x, max(vLand.x, level), p.y);
-        vSunlit = radius < 420. && vDepth < 1.5 ? sunlit(vPos) : 1.;
-
-        gl_Position = projectionMatrix * viewMatrix * vec4(vPos.x, mirrored(vPos.y), vPos.z, 1.);
+        vSunlit = far < 176400. && vDepth < 1.5 ? sunlit(vPos) : 1.;
+        vHaze = haze(vPos - uEye);
+        gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.);
       }`,
     fragmentShader: /* glsl */ `
-      ${psiGLSL}${mirrorGLSL}${lightGLSL}${skyGLSL}${water.glsl}${foam.glsl}${tracesGLSL}${ripples.glsl}${drift.glsl}${wrack.glsl}${crumbs.glsl}${clods.glsl}${dugGLSL}
+      ${psiGLSL}${lightGLSL}${airGLSL}${skyGLSL}${water.glsl}${foam.glsl}${tracesGLSL}${ripples.glsl}${drift.glsl}${wrack.glsl}${crumbs.glsl}${clods.glsl}${dugGLSL}
       uniform vec3 uEye, uLamp, uSparkle;
-      uniform float uBeam;
+      uniform float uBeam, uTide;
       ${shedGLSL}${pastGLSL}${grainsGLSL}
       uniform vec4 uFootfall[${RINGS_ALIVE}];
+      uniform int uFeet;
       uniform vec3 uRod[2];
       uniform vec4 uCoil;
       ${shadeGLSL}
       uniform sampler2D uReflection;
       uniform vec2 uScreen;
       varying vec3 vPos;
-      varying vec4 vLand;
+      varying vec4 vLand, vHaze;
       varying vec2 vShore;
-      varying float vDepth;
-      varying float vSunlit;
+      varying float vDepth, vSunlit;
 
       // Slope of the rings your feet send out: packets that widen as they run.
       vec2 wake(vec2 p, float speed, float life) {
         vec2 slope = vec2(0.);
-        for (int i = 0; i < ${RINGS_ALIVE}; i++) {
+        for (int i = 0; i < uFeet; i++) {
           vec2 away = p - uFootfall[i].xy;
           float r = length(away) + 1e-3, age = uFootfall[i].z;
+          if (age > 4. * life) break;
           float front = r - speed * age, wide = .07 + .16 * speed * age;
           float a = uFootfall[i].w * exp(-front * front / (wide * wide) - age / life) / (1. + 1.5 * r);
           slope += away / r * psi(a, 26. * front / (1. + .8 * age)).y;
@@ -160,23 +167,25 @@ export function makeGround() {
         return slope;
       }
 
-      // The same for what lies about your feet: the detector, and heaps of dug sand, on which p may lie
-      // 'own' metres high.
+      // Share of the lamp's light that gets past what lies about your feet: the detector, and heaps of
+      // dug sand, on which p may lie 'own' metres high.
       float pastNear(vec3 p, float own) {
-        float open = 1.;
-        vec3 a = uRod[0] - p, u = uRod[1] - uRod[0];    // where beam and rod come closest
-        float b = dot(u, uLamp), s = clamp((b * dot(uLamp, a) - dot(u, a)) / (dot(u, u) - b * b + 1e-5), 0., 1.);
-        vec3 q = a + s * u;
-        float along = dot(q, uLamp);
-        if (along > 0.) open *= 1. - .8 * smoothstep(.016 + .008 * along, .008, length(q - along * uLamp));
-        float t = (uCoil.y - p.y) / uLamp.y;            // where it passes the coil's height
-        if (t > 0.) open *= 1. - .8 * smoothstep(.018, .008, abs(length(uCoil.xz - p.xz - t * uLamp.xz) - uCoil.w));
-        float low = length(uLamp.xz), rise = uLamp.y / low;
-        for (int i = 0; i < ${DUG}; i++) {
+        float open = 1., low = length(uLamp.xz), rise = uLamp.y / low;
+        if (uCoil.y > -5. && abs(dot(p.xz - uCoil.xz, uAcross)) < 2.) {
+          vec3 a = uRod[0] - p, u = uRod[1] - uRod[0];  // where beam and rod come closest
+          float b = dot(u, uLamp), s = clamp((b * dot(uLamp, a) - dot(u, a)) / (dot(u, u) - b * b + 1e-5), 0., 1.);
+          vec3 q = a + s * u;
+          float along = dot(q, uLamp);
+          if (along > 0.) open *= 1. - .8 * smoothstep(.016 + .008 * along, .008, length(q - along * uLamp));
+          float t = (uCoil.y - p.y) / uLamp.y;          // where it passes the coil's height
+          if (t > 0.) open *= 1. - .8 * smoothstep(.018, .008, abs(length(uCoil.xz - p.xz - t * uLamp.xz) - uCoil.w));
+        }
+        for (int i = 0; i < uDugs; i++) {
           vec2 d = uDug[i].xy - p.xz;
           float ahead = dot(d, uLamp.xz) / low, aside = dot(d, d) - ahead * ahead, w = uDug[i].w;
-          float top = max(0., uDug[i].z) * max(0., 1. - sqrt(max(0., aside)) / w);
-          if (ahead > .3 * w) open *= 1. - .85 * smoothstep(0., .04, top - max(0., own) - rise * ahead - .01);
+          if (uDug[i].z < 0. || aside > w * w || ahead < .3 * w) continue;
+          float top = uDug[i].z * (1. - sqrt(max(0., aside)) / w);
+          open *= 1. - .85 * smoothstep(0., .04, top - max(0., own) - rise * ahead - .01);
         }
         return open;
       }
@@ -184,7 +193,7 @@ export function makeGround() {
       // Small things in wet sand and water light up where you step.
       float sparks(vec2 p) {
         float sum = 0.;
-        for (int i = 0; i < ${RINGS_ALIVE}; i++) {
+        for (int i = 0; i < uFeet; i++) {
           vec2 away = p - uFootfall[i].xy;
           float r = dot(away, away), age = uFootfall[i].z;
           sum += step(.01, uFootfall[i].w) * exp(-r / (.018 + .05 * age) - 1.1 * age);
@@ -192,10 +201,11 @@ export function makeGround() {
         return sum;
       }
 
+      // (A phone has few registers. What needs many of them, the shadows, comes first.)
       vec3 sand(vec3 at, vec2 dx, vec2 dy, float wet, float dist) {
-        vec4 slow = drift(at.xz, dx, dy);
         vec4 pit = dist < 16. ? dug(at.xz) : vec4(0.);
-        float fresh = 0., crease = 0., own = pit.x, deep = smoothstep(.01, .12, -pit.x);
+        float direct = vSunlit, fresh = 0., crease = 0., deep = smoothstep(.01, .12, -pit.x);
+        if (direct * uBeam > .0005) direct *= past(at) * shade(at) * (dist < 16. ? pastNear(at, pit.x) : 1.);
         if (pit.w > .0004) {
           vec4 c = clods(at.xz, dx, dy);                // |ψ| is a clod, and creased where ψ is 0
           float side = c.x / sqrt(c.x * c.x + 4e-7);
@@ -203,9 +213,9 @@ export function makeGround() {
           pit.yz += fresh * side * c.yz;
           crease = fresh * exp(-abs(c.x) * 900.) * smoothstep(.02, .004, length(dx) + length(dy));
         }
-        vec3 trodden = traces(at.xz, dx, dy, dist);
-        pit.x += trodden.x;
-        vec2 slope = vLand.yz + slow.yz * .6 + pit.yz + trodden.yz;
+        pit.xyz += traces(at.xz, dx, dy, dist);
+        vec4 slow = drift(at.xz, dx, dy);
+        vec2 slope = vLand.yz + slow.yz * .6 + pit.yz;
         if (dist < 110.) {
           const vec2 along = vec2(.315, .949);
           vec4 r = ripples(at.xz + along * slow.x * 3.2, dx, dy);
@@ -213,10 +223,8 @@ export function makeGround() {
         }
         if (dist < 14.) slope += .5 * wake(at.xz, 2.6, .28);
         vec3 n = normalize(vec3(-slope.x, 1., -slope.y));
-        float facing = dot(n, uLamp);
         // while the sun is low it only reaches the rim of a hole
-        float direct = max(0., facing) * vSunlit * (1. - .95 * (1. - uLamp.y) * smoothstep(.005, .045, -pit.x));
-        if (direct * uBeam > .0005) direct *= past(at) * shade(at) * (dist < 16. ? pastNear(at, own) : 1.);
+        direct *= max(0., dot(n, uLamp)) * (1. - .95 * (1. - uLamp.y) * smoothstep(.005, .045, -pit.x));
         float open = 1.;
         if (uTorch.w > 0. && dist < 14.) {
           vec3 way = uTorch.xyz - at;                   // the coil stands in the light of its lamp
@@ -233,12 +241,11 @@ export function makeGround() {
             light += film(300., .45) * (.3 * uFill + .7 * uBeam * direct) * line * mix(smoothstep(.55, .66, -bits), .012, blur);
           }
         }
-        if (dist < 14.) light += uSparkle * 1.6 * smoothstep(.75, .25, uFill) * wet * sparks(at.xz);
+        if (dist < 14. && uFill < .75) light += uSparkle * 1.6 * smoothstep(.75, .25, uFill) * wet * sparks(at.xz);
         return light * (1. - .35 * deep) * (1. - .45 * crease);
       }
 
       void main() {
-        if (uMirror < 0. && vDepth > 0.) discard;
         vec3 ray = vPos - uEye;
         float dist = length(ray);
         vec3 v = ray / dist;
@@ -246,41 +253,36 @@ export function makeGround() {
 
         // The mesh is too coarse for small waves, so the waterline is found again per pixel.
         vec4 s = vec4(0.), swash = vec4(0.);
-        vec2 stirred = vec2(0.);
-        float depth = vDepth, gap = length(vec2(dFdx(vShore.x), dFdy(vShore.x)));
-        if (uMirror > 0. && vShore.x > -2. * RUN) {
-          float rest = settled(vShore.x);
-          s = sea(p, dx, dy) * vec4(vec3(rest), rest * rest);
+        float depth = vDepth, stirred = 0., gap = length(vec2(dFdx(vShore.x), dFdy(vShore.x)));
+        if (vShore.x > -2. * RUN) {
           swash = surf(vShore.x, vShore.y, gap);
-          s.xyz += vec3(uTide + swash.x, -swash.y * vLand.yz);
-          if (dist < 14.) { stirred = .55 * wake(p, 1.1, 1.3); s.yz += stirred; }
+          s.xyz = vec3(uTide + swash.x, -swash.y * vLand.yz);
+          if (vShore.x > 0.) {
+            float rest = settled(vShore.x);
+            s += sea(p, dx, dy) * vec4(vec3(rest), rest * rest);
+          }
+          if (dist < 14.) {
+            vec2 rings = .55 * wake(p, 1.1, 1.3);
+            s.yz += rings;
+            stirred = length(rings);
+          }
           depth = s.x - vLand.x;
         }
-        vec3 light = vec3(0.);
-        if (depth < .1) {
-          float wet = packet(120., cos(clamp(vShore.x + RUN, -1., 0.)));
-          light = sand(vPos, dx, dy, wet, dist);
-        }
-        float skin = depth > 0. ? 1. - exp(-depth * 60.) : .9 * swash.w; // sheet of water, or the shine it left
-        if (skin > .01 && uMirror > 0.) {
-          vec3 n = normalize(vec3(-s.y, 1., -s.z));
-          vec3 r = reflect(v, n);
-          r.y = abs(r.y);
-          vec3 above = sky(r, s.w);
-          vec4 image = textureLod(uReflection, gl_FragCoord.xy / uScreen + n.xz * .25, 0.);
-          above = mix(above, decode(image.rgb / max(image.a, .01)), image.a);
 
-          // the bed, seen through the water, fading as the wave decays with depth
-          float bounced = fresnel(dot(v, n), 1.33), path = depth / max(.12, -v.y);
-          vec3 below = light;
-          if (depth > 0.) {
-            vec3 through = exp(-path * vec3(.9, .42, .34));
-            below = film(640., .7) * .22 * uFill;
-            if ((1. - bounced) * through.b > .02) {
-              below = mix(below, sand(vPos + .7 * path * vec3(v.x, 0., v.z), dx, dy, 1., dist), through);
-            }
-          }
-          light = mix(light, mix(below, above, bounced), skin);
+        // The bed is seen through the water, fading as the wave decays with depth.
+        float path = max(0., depth) / max(.12, -v.y);
+        vec3 light = film(640., .7) * .22 * uFill;
+        if ((1. - step(0., depth) * fresnel(v.y, 1.33)) * exp(-.34 * path) > .02) {
+          float wet = packet(120., cos(clamp(vShore.x + RUN, -1., 0.)));
+          light = mix(light, sand(vPos + .7 * path * vec3(v.x, 0., v.z), dx, dy, wet, dist), exp(-path * vec3(.9, .42, .34)));
+        }
+        // And a sheet of water, or the shine it left, throws back what is above it.
+        float skin = depth > 0. ? 1. - exp(-depth * 60.) : .9 * swash.w;
+        if (skin > .01) {
+          vec3 n = normalize(vec3(-s.y, 1., -s.z)), r = reflect(v, n);
+          r.y = abs(r.y);
+          vec4 image = textureLod(uReflection, gl_FragCoord.xy / uScreen + n.xz * .25, 0.);
+          light = mix(light, mix(sky(r, s.w), decode(image.rgb / max(image.a, .01)), image.a), skin * fresnel(dot(v, n), 1.33));
         }
         if (swash.z > .01) {
           vec2 uphill = vLand.yz / (length(vLand.yz) + .01);  // foam rides up and down with the wave
@@ -292,18 +294,47 @@ export function makeGround() {
           light = mix(light, shine, white.x);
           light += uSparkle * white.x * (.35 + .65 * swash.z);
         }
-        if (depth > 0. && uFill < .75 && dist < 14.) light += uSparkle * smoothstep(.75, .25, uFill) * (2.5 * length(stirred) + .7 * sparks(p));
-
-        // Distance: the wave decays and the air's own light takes over.
-        vec3 far = air(normalize(vec3(v.x, max(v.y, .015), v.z)));
-        light = mix(far, light, exp(-dist / 330.));
-        gl_FragColor = vec4(encode(light) + dither(gl_FragCoord.xy), 1.);
+        if (depth > 0. && uFill < .75 && dist < 14.) light += uSparkle * smoothstep(.75, .25, uFill) * (2.5 * stirred + .7 * sparks(p));
+        gl_FragColor = vec4(encode(mix(vHaze.rgb, light, vHaze.a)) + dither(gl_FragCoord.xy), 1.);
       }`,
   });
-  // one mesh for the eye, a coarser one for the reflection
-  const [direct, mirrored] = [1, 2].map((coarse) => {
-    const mesh = new Mesh(parameters(RINGS / coarse, SPOKES / coarse), material);
+
+  // What water shows of the land is dim and shaken: its shape and its light will do.
+  const reflection = new ShaderMaterial({
+    side: DoubleSide, uniforms,
+    vertexShader: /* glsl */ `
+      ${fanGLSL}${water.glsl}${late.glsl}
+      void main() {
+        vec2 dx, dy, p = fan(dx, dy);
+        vLand = land(p, dx, dy);
+        vPos = vec3(p.x, vLand.x, p.y);
+        vDepth = uTide - vLand.x;
+        if (vDepth > -2. * RUN) vDepth += surf(vDepth, late(p, dx, dy).x, length(vec2(dot(vLand.yz, dx), dot(vLand.yz, dy)))).x;
+        vSunlit = dot(p, p) < 176400. && vDepth < .5 ? sunlit(vPos) : 1.;
+        vHaze = haze(vPos - uEye);
+        gl_Position = projectionMatrix * viewMatrix * vec4(p.x, 2. * uTide - vPos.y, p.y, 1.);
+      }`,
+    fragmentShader: /* glsl */ `
+      ${psiGLSL}${lightGLSL}${airGLSL}
+      uniform vec3 uLamp;
+      uniform float uBeam, uTide;
+      ${shedGLSL}${grainsGLSL}
+      varying vec3 vPos;
+      varying vec4 vLand, vHaze;
+      varying float vDepth, vSunlit;
+      void main() {
+        if (vDepth > 0.) discard;
+        vec3 n = normalize(vec3(-vLand.y, 1., -vLand.z));
+        float wet = packet(120., cos(clamp(uTide - vPos.y + ${RUN}, -1., 0.)));
+        vec3 light = grains(vPos, n, max(0., dot(n, uLamp)) * vSunlit, 0., wet, 0.);
+        gl_FragColor = vec4(encode(mix(vHaze.rgb, light, vHaze.a)) + dither(gl_FragCoord.xy), 1.);
+      }`,
+  });
+
+  const [direct, mirrored] = [surface, reflection].map((material, n) => {
+    const shapes = SPOKES.map((spokes) => parameters(RINGS >> n, spokes >> n)), mesh = new Mesh(shapes[1], material);
     mesh.frustumCulled = false;
+    mesh.shapes = shapes;
     return mesh;
   });
 
@@ -314,18 +345,21 @@ export function makeGround() {
     fan(camera, { yaw, pitch }) {
       const rise = Math.tan(camera.fov * TAU / 720);
       const reach = Math.cos(pitch) - rise * Math.abs(Math.sin(pitch));
-      shared.uFan.value = [-yaw, reach > 0.05 ? 2 * Math.atan2(rise * camera.aspect, reach) + 0.2 : TAU];
+      const spread = reach > 0.05 ? 2 * Math.atan2(rise * camera.aspect, reach) + 0.2 : TAU, which = +(spread > NARROW);
+      shared.uFan.value = [-yaw, spread, SPOKES[which]];
+      for (const mesh of [direct, mirrored]) mesh.geometry = mesh.shapes[which];
     },
 
     /** Hands over the footfalls, newest first, whose rings are still running. */
     ring(footfalls, { x, z }, t) {
       footfalls.forEach((foot, i) =>
         shared.uFootfall.value.set([foot.x - x, foot.z - z, t - foot.at, foot.aloft ? 0 : foot.force], i * 4));
+      shared.uFeet.value = footfalls.filter(({ at }) => t - at < DIED).length;
     },
 
     /** Hands over the holes and heaps, as [x, z, height, width]. */
     dig(packets, { x, z }) {
-      shared.uDug.value.forEach((_, i, all) => { all[i] = +(i % 4 === 3); });
+      shared.uDugs.value = Math.min(DUG, packets.length);
       packets.slice(0, DUG).forEach(([px, pz, height, width], i) =>
         shared.uDug.value.set([px - x, pz - z, height, width], i * 4));
     },

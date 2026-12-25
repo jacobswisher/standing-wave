@@ -63,13 +63,12 @@ const rising = (geometry, vertex, fragment) => {
         gl_Position = projectionMatrix * viewMatrix * vec4(vPos.x, mirrored(vPos.y), vPos.z, 1.);
       }`,
     fragmentShader: /* glsl */ `
-      ${psiGLSL}${mirrorGLSL}${lightGLSL}
+      ${psiGLSL}${lightGLSL}
       uniform vec3 uFrom, uEye;
       uniform float uTime, uFill, uBeam;
       varying vec3 vPos;
       varying vec2 vGrid;
       void main() {
-        if (uMirror < 0. && vPos.y < uTide) discard;
         vec4 light = vec4(0.);
         ${fragment}
         light.a *= exp(-distance(vPos, uEye) / 330.);

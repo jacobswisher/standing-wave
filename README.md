@@ -154,4 +154,6 @@ wave amplitudes, and the amplitudes are all the app gets.
 - **Sound:** oscillators for notes, `superpose()` for noise.
 - **Words:** `hud.say([{ text, y, size }])`. New letterforms go in `tools/letters.mjs`.
 - **Chance:** `scatter(n)`, never dice.
+- **For phones:** `haze()` belongs in the vertex shader, and `view()` tells what need not be drawn. In
+  `src/ground.js` every pixel counts: put what is rare behind an `if`.
 - Then `npm test`.

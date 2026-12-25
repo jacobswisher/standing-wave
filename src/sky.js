@@ -20,11 +20,11 @@ Object.assign(shared, clouds.uniforms, rows.uniforms);
 
 const STARS = 9; // plane waves; a star is wherever nearly all of them happen to agree
 
-export const skyGLSL = /* glsl */ `
+/** Needs psiGLSL and lightGLSL. */
+export const airGLSL = /* glsl */ `
 uniform vec3 uSun, uMoon;
 uniform vec4 uHour;    // day, depth of the sun below the horizon, moonlight, sunlight
-uniform float uTime, uPixel, uFill;
-${clouds.glsl}${rows.glsl}
+uniform float uFill;
 
 // Clear air. The lower and the nearer the sun you look, the shorter the path difference. By day it
 // is much the same all over: blue. Once the sun is down the light ebbs away, overhead first.
@@ -54,6 +54,24 @@ vec3 sunlight(vec3 d, float spread) {
   if (uHour.z > 0. && spread > 1e-6) light += packet(kappa, dot(d, uMoon)) * share * 5. * uHour.z * film(300., .4);
   return light;
 }
+`;
+
+/**
+ * Distance: the wave decays, and the light of the air itself takes over. rgb: that light, a: the share of
+ * the wave that arrives. It changes so slowly that it is worked out for corners, not for pixels. Needs
+ * psiGLSL.
+ */
+export const hazeGLSL = /* glsl */ `${lightGLSL}${airGLSL}
+vec4 haze(vec3 ray) {
+  float dist = length(ray);
+  return vec4(air(normalize(vec3(ray.x, max(ray.y, .015 * dist), ray.z))), exp(-dist / 330.));
+}
+`;
+
+/** Needs airGLSL. */
+export const skyGLSL = /* glsl */ `
+uniform float uPixel;
+${clouds.glsl}${rows.glsl}
 
 vec3 sky(vec3 d, float spread) {
   vec3 light = air(d);
@@ -77,6 +95,7 @@ vec3 sky(vec3 d, float spread) {
 `;
 
 const nightGLSL = /* glsl */ `
+uniform float uTime;
 uniform mat3 uStars;
 uniform vec3 uEye, uShine[${LIGHTS}];
 uniform vec4 uCrown[${LIGHTS}];
@@ -170,7 +189,7 @@ export function makeSky() {
         gl_Position = vec4(corner, 1., 1.);
       }`,
     fragmentShader: /* glsl */ `
-      ${psiGLSL}${lightGLSL}${skyGLSL}${nightGLSL}
+      ${psiGLSL}${lightGLSL}${airGLSL}${skyGLSL}${nightGLSL}
       varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir), light = sky(d, 0.);

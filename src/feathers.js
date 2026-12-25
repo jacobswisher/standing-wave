@@ -4,10 +4,10 @@ import { grainsGLSL } from './ground.js';
 import { film, lightGLSL, shedGLSL } from './light.js';
 import { psiGLSL, TAU } from './psi.js';
 import { triangles, weave } from './sheets.js';
-import { skyGLSL } from './sky.js';
+import { airGLSL, hazeGLSL } from './sky.js';
 import { pastGLSL } from './trees.js';
 import { RUN } from './water.js';
-import { mirrorGLSL, shared } from './world.js';
+import { shared } from './world.js';
 
 // How birds look, in the air and on their feet. What they do is told in birds.js.
 
@@ -115,29 +115,32 @@ const feathers = (kind, rest) => new ShaderMaterial({
   uniforms: { ...shared, uHinge: hinge(kind, rest), uGaze: { value: rest ? BUILD[kind].eye : BUILD[kind].flying } },
   side: DoubleSide,
   vertexShader: /* glsl */ `
-    ${psiGLSL}${moveGLSL}
+    ${psiGLSL}${hazeGLSL}${moveGLSL}
+    uniform vec3 uEye;
     attribute vec3 coat;
     attribute float level;   // of the wet sand or the water that mirrors it
     uniform float uMirror;
     varying vec3 vPos, vNormal, vCoat, vAt;
     varying vec2 vSpot;      // how much sun it gets, and how much light gets through it
+    varying vec4 vHaze;
     void main() {
       vPos = move(vNormal); vCoat = coat; vAt = position;
-      vSpot = vec2(beat.w, limb == 1. ? 1. : 0.);
+      vSpot = vec2(beat.w, limb == 1. ? 1. : 0.); vHaze = haze(vPos - uEye);
       vec3 at = vPos;
       if (uMirror < 0.) at.y = 2. * level - at.y;
       gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.);
     }`,
   fragmentShader: /* glsl */ `
-    ${psiGLSL}${lightGLSL}${skyGLSL}
-    uniform vec3 uEye, uLamp;
+    ${psiGLSL}${lightGLSL}${airGLSL}
+    uniform vec3 uLamp;
     uniform vec4 uGaze;
     uniform float uBeam;
     ${shedGLSL}${pastGLSL}
     varying vec3 vPos, vNormal, vCoat, vAt;
     varying vec2 vSpot;
+    varying vec4 vHaze;
     void main() {
-      vec3 ray = vPos - uEye, n = normalize(vNormal);
+      vec3 n = normalize(vNormal);
       float facing = dot(n, uLamp), direct = max(0., facing) * vSpot.x, under = .5 - .5 * n.y;
       if (direct * uBeam > .0005) direct *= past(vPos);
       float eye = distance(vAt.xy, uGaze.xy), gap = fwidth(eye) + 1e-5, side = abs(vAt.z);
@@ -146,9 +149,7 @@ const feathers = (kind, rest) => new ShaderMaterial({
       vec3 light = coat * (uFill * (.62 - .3 * under) + uBeam * (.95 * direct + vSpot.x * (.16 * under * max(0., uLamp.y) + .34 * vSpot.y * max(0., -facing))));
       float dusk = smoothstep(.75, .25, uFill);
       if (dusk > 0.) light += coat * (8. * dusk * shed(vPos, n) + 1.6 * torch(vPos, n));
-      vec3 v = normalize(ray);
-      light = mix(air(normalize(vec3(v.x, max(v.y, .015), v.z))), light, exp(-length(ray) / 330.));
-      gl_FragColor = vec4(encode(light) + dither(gl_FragCoord.xy), 1.);
+      gl_FragColor = vec4(encode(mix(vHaze.rgb, light, vHaze.a)) + dither(gl_FragCoord.xy), 1.);
     }`,
 });
 
@@ -157,32 +158,33 @@ const shadow = (kind, rest) => new ShaderMaterial({
   uniforms: { ...shared, uHinge: hinge(kind, rest) },
   side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
   vertexShader: /* glsl */ `
-    ${psiGLSL}${moveGLSL}
-    uniform vec3 uLamp;
+    ${psiGLSL}${hazeGLSL}${moveGLSL}
+    uniform vec3 uEye, uLamp;
     varying vec3 vPos, vNormal;
+    varying vec4 vHaze;
     varying vec2 vDark;
     void main() {
       vec3 p = move(vNormal);
       float s = (p.y - fall.x - dot(fall.yz, p.xz)) / max(.03, uLamp.y - dot(fall.yz, uLamp.xz));
       vPos = p - uLamp * max(0., s) + vec3(0., .003, 0.);
       vNormal = normalize(vec3(-fall.y, 1., -fall.z));
-      vDark = vec2(fall.w, beat.w);
+      vDark = vec2(fall.w, beat.w); vHaze = haze(vPos - uEye);
       gl_Position = fall.w > .01 ? projectionMatrix * viewMatrix * vec4(vPos, 1.) : vec4(0., 0., -9., 1.);
     }`,
   fragmentShader: /* glsl */ `
-    ${psiGLSL}${mirrorGLSL}${lightGLSL}${skyGLSL}
+    ${psiGLSL}${lightGLSL}${airGLSL}
     uniform vec3 uEye, uLamp;
-    uniform float uBeam;
+    uniform float uBeam, uTide;
     ${shedGLSL}${grainsGLSL}
     varying vec3 vPos, vNormal;
+    varying vec4 vHaze;
     varying vec2 vDark;
     void main() {
-      vec3 ray = vPos - uEye, v = normalize(ray), n = normalize(vNormal);
+      vec3 v = normalize(vPos - uEye), n = normalize(vNormal);
       float wet = packet(120., cos(clamp(uTide - vPos.y + ${RUN}, -1., 0.)));
       vec3 light = grains(vPos, n, (1. - vDark.x) * max(0., dot(n, uLamp)) * vDark.y, 1., wet, 0.);
       light = mix(light, air(normalize(vec3(v.x, abs(v.y), v.z))), .5 * wet * fresnel(v.y, 1.33));  // wet sand shines
-      light = mix(air(normalize(vec3(v.x, max(v.y, .015), v.z))), light, exp(-length(ray) / 330.));
-      gl_FragColor = vec4(encode(light) + dither(gl_FragCoord.xy), 1.);
+      gl_FragColor = vec4(encode(mix(vHaze.rgb, light, vHaze.a)) + dither(gl_FragCoord.xy), 1.);
     }`,
 });
 

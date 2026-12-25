@@ -12,12 +12,12 @@ uniform vec3 uShadeAt;    // the middle of what casts it
 uniform vec2 uShadeSize;  // half the width and the height of the map; none: 0
 // How far p is to the right, up, and behind that middle, seen from the lamp.
 vec3 fromLamp(vec3 p) {
-  vec3 d = p - uShadeAt, right = normalize(vec3(uLamp.z, 0., -uLamp.x));
+  vec3 d = p - uShadeAt, right = vec3(uAcross, 0.).xzy;
   return vec3(dot(d, right), dot(d, cross(uLamp, right)), -dot(d, uLamp));
 }
 `;
 
-/** Needs uLamp. */
+/** Needs uLamp and uAcross. */
 export const shadeGLSL = /* glsl */ `
 ${frameGLSL}
 uniform sampler2D uShade;
@@ -47,6 +47,7 @@ export function makeShade(renderer) {
     side: DoubleSide, uniforms: shared,
     vertexShader: /* glsl */ `
       uniform vec3 uLamp;
+      uniform vec2 uAcross;
       uniform float uPsi;
       ${frameGLSL}
       varying float vBehind;

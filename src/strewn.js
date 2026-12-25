@@ -1,13 +1,13 @@
 import { BufferAttribute, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
 import { STREWN } from './forms.js';
-import { grainsGLSL, inView } from './ground.js';
+import { grainsGLSL } from './ground.js';
 import { lightGLSL, shedGLSL } from './light.js';
 import { placesNear } from './places.js';
 import { psiGLSL, scatter, TAU, vacuum } from './psi.js';
 import { triangles, weave } from './sheets.js';
-import { skyGLSL } from './sky.js';
+import { airGLSL, hazeGLSL } from './sky.js';
 import { pastGLSL } from './trees.js';
-import { land, shared, sunlit, wrack } from './world.js';
+import { land, shared, sunlit, view, wrack } from './world.js';
 
 // What the sea leaves on the sand: shells, pebbles, weed and sticks, most of it in the line where the
 // highest waves end.
@@ -76,30 +76,31 @@ vec4 lie(vec3 p) {
 const material = new ShaderMaterial({
   side: DoubleSide, uniforms: shared,
   vertexShader: /* glsl */ `
-    ${psiGLSL}${lieGLSL}
+    ${psiGLSL}${hazeGLSL}${lieGLSL}
+    uniform vec3 uEye;
     attribute vec2 grown;
     attribute vec4 tone;
     varying vec3 vPos, vNormal;
-    varying vec4 vTone, vGrown;
+    varying vec4 vTone, vGrown, vHaze;
     varying float vSunlit;
     void main() {
       vec3 n = vec3(normal.x, over.x * normal.y, normal.z);
       n = vec3(pose.x * n.x + pose.y * n.z, n.y, pose.x * n.z - pose.y * n.x);
       vNormal = vec3(n.x - pose.z * n.y, n.y, n.z - pose.w * n.y);
       vPos = lie(position).xyz; vTone = tone; vGrown = vec4(grown, over.zw);
-      vSunlit = sun;
+      vSunlit = sun; vHaze = haze(vPos - uEye);
       gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.);
     }`,
   fragmentShader: /* glsl */ `
-    ${psiGLSL}${lightGLSL}${skyGLSL}
+    ${psiGLSL}${lightGLSL}${airGLSL}
     uniform vec3 uEye, uLamp;
     uniform float uBeam;
     ${shedGLSL}${pastGLSL}
     varying vec3 vPos, vNormal;
-    varying vec4 vTone, vGrown;
+    varying vec4 vTone, vGrown, vHaze;
     varying float vSunlit;
     void main() {
-      vec3 ray = vPos - uEye, v = normalize(ray), n = normalize(vNormal);
+      vec3 v = normalize(vPos - uEye), n = normalize(vNormal);
       if (dot(n, v) > 0.) n = -n;
       float facing = dot(n, uLamp), direct = max(0., facing) * vSunlit;
       if (direct * uBeam > .0005) direct *= past(vPos);
@@ -112,8 +113,7 @@ const material = new ShaderMaterial({
       light += .55 * fresnel(dot(v, n), 1.5) * air(normalize(vec3(r.x, abs(r.y) + .05, r.z))) * smoothstep(-.3, .3, r.y);
       float dusk = smoothstep(.75, .25, uFill);
       if (dusk > 0.) light += coat * (8. * dusk * shed(vPos, n) + 1.6 * torch(vPos, n));
-      light = mix(air(normalize(vec3(v.x, max(v.y, .015), v.z))), light, exp(-length(ray) / 330.));
-      gl_FragColor = vec4(encode(light) + dither(gl_FragCoord.xy), 1.);
+      gl_FragColor = vec4(encode(mix(vHaze.rgb, light, vHaze.a)) + dither(gl_FragCoord.xy), 1.);
     }`,
 });
 
@@ -121,29 +121,31 @@ const material = new ShaderMaterial({
 const shadow = new ShaderMaterial({
   side: DoubleSide, uniforms: shared, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
   vertexShader: /* glsl */ `
-    ${psiGLSL}${lieGLSL}
-    uniform vec3 uLamp;
+    ${psiGLSL}${hazeGLSL}${lieGLSL}
+    uniform vec3 uEye, uLamp;
     varying vec3 vPos, vNormal;
+    varying vec4 vHaze;
     varying float vSunlit;
     void main() {
       vec4 p = lie(position);
       vSunlit = sun;
       vNormal = normalize(vec3(-pose.z, 1., -pose.w));
       vPos = p.xyz - uLamp * max(0., p.w) * vNormal.y / max(.13, dot(uLamp, vNormal)) + vec3(0., .0015, 0.);
+      vHaze = haze(vPos - uEye);
       gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.);
     }`,
   fragmentShader: /* glsl */ `
-    ${psiGLSL}${lightGLSL}${skyGLSL}
-    uniform vec3 uEye, uLamp;
+    ${psiGLSL}${lightGLSL}${airGLSL}
+    uniform vec3 uLamp;
     uniform float uBeam;
     ${shedGLSL}${grainsGLSL}
     varying vec3 vPos, vNormal;
+    varying vec4 vHaze;
     varying float vSunlit;
     void main() {
-      vec3 ray = vPos - uEye, v = normalize(ray), n = normalize(vNormal);
+      vec3 n = normalize(vNormal);
       vec3 light = grains(vPos, n, .25 * max(0., dot(n, uLamp)) * vSunlit, 1., 0., 0.);
-      light = mix(air(normalize(vec3(v.x, max(v.y, .015), v.z))), light, exp(-length(ray) / 330.));
-      gl_FragColor = vec4(encode(light) + dither(gl_FragCoord.xy), 1.);
+      gl_FragColor = vec4(encode(mix(vHaze.rgb, light, vHaze.a)) + dither(gl_FragCoord.xy), 1.);
     }`,
 });
 
@@ -211,11 +213,11 @@ export function makeStrewn() {
     gather(you, packets, covered, t) {
       if (Math.hypot(you.x - from[0], you.z - from[1]) > 1) look(you.x, you.z);
       for (const pair of Object.values(kinds)) for (const one of pair) one.count = 0;
-      const seen = inView(0.4);
+      const seen = view();
       for (const thing of near) {
         const { x, z, h, kind, large, size, pose, back, own, tone } = thing;
         const dx = x - you.x, dz = z - you.z, away = Math.hypot(dx, dz), reach = large ? FAR : REACH;
-        if (away > reach || !seen(dx, dz)) continue;
+        if (away > reach || !seen(dx, dz, 0.4)) continue;
         const one = kinds[kind][+(away > CLOSE)];
         if (one.count === one.most || covered(dx, dz)) continue;
         let height = vacuum.amplitude === 1 ? h : land.at(dx, dz)[0], gone = false;

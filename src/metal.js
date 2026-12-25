@@ -4,7 +4,7 @@ import { lightGLSL, shedGLSL } from './light.js';
 import { psiGLSL, TAU } from './psi.js';
 import { shadeGLSL } from './shade.js';
 import { triangles, weave } from './sheets.js';
-import { skyGLSL } from './sky.js';
+import { airGLSL, hazeGLSL } from './sky.js';
 import { land, mirrorGLSL, shared, sunlitGLSL } from './world.js';
 
 // Solid things: the finds, the detector itself, and what stands about on the shore. Their shapes are
@@ -103,14 +103,14 @@ vec2 grain(vec3 at) {
 const material = ({ uTurn = { value: [1, 0, 0, 1] }, uAlight }) => ((shore) => new ShaderMaterial({
   side: DoubleSide, uniforms: { ...shared, uTurn, ...(uAlight && { uAlight }) },
   vertexShader: /* glsl */ `
-    ${shore`${psiGLSL}${mirrorGLSL}${land.glsl}`}
-    attribute vec3 index, loss, film;
+    ${shore`${psiGLSL}${hazeGLSL}${mirrorGLSL}${land.glsl}`}
+    attribute vec3 index, loss, coat;
     attribute vec4 cover; // share, roughness, blotches per metre, how much the colour varies
     ${shore`
     attribute vec4 grain;                    // how far along, cosine, sine, how much of it shows
     attribute float alight;
-    uniform vec3 uLamp;
-    varying vec4 vGrain;
+    uniform vec3 uEye, uLamp;
+    varying vec4 vGrain, vHaze;
     varying float vAlight, vSunlit;
     ${sunlitGLSL}`}
     ${uAlight ? '' : 'uniform float uPsi;'}
@@ -120,23 +120,25 @@ const material = ({ uTurn = { value: [1, 0, 0, 1] }, uAlight }) => ((shore) => n
       vCover = cover.xyw;
       vec4 at = modelMatrix * vec4(position * uPsi, 1.);
       vPos = at.xyz; vNormal = mat3(modelMatrix) * normal; vAt = position * cover.z;
-      vIndex = index; vLoss = loss; vFilm = film;
+      vIndex = index; vLoss = loss; vFilm = coat;
       ${shore`
       vGrain = grain; vAlight = alight;
-      vSunlit = sunlit(at.xyz);
+      vSunlit = sunlit(at.xyz); vHaze = haze(at.xyz - uEye);
       at.y = mirrored(at.y);`}
       gl_Position = projectionMatrix * viewMatrix * at;
     }`,
   fragmentShader: /* glsl */ `
-    ${psiGLSL}${lightGLSL}${skyGLSL}${conductorGLSL}
+    ${psiGLSL}${lightGLSL}${airGLSL}${conductorGLSL}
     uniform vec3 uEye, uLamp;
     uniform float uBeam;
     uniform vec4 uTurn;
     varying vec3 vPos, vNormal, vAt, vIndex, vLoss, vFilm;
     varying vec3 vCover;
-    ${shore`${mirrorGLSL}${shadeGLSL}${shedGLSL}${grainGLSL}
+    ${shore`uniform vec2 uAcross;
+    ${shadeGLSL}${shedGLSL}${grainGLSL}
     uniform vec3 uAlight;
-    varying vec4 vGrain;
+    uniform float uTime;
+    varying vec4 vGrain, vHaze;
     varying float vAlight, vSunlit;`}
     vec3 turn(vec3 d) { return vec3(uTurn.x * d.x - uTurn.y * d.z, d.y, uTurn.y * d.x + uTurn.x * d.z); }
     vec3 bothWays(vec3 d) {
@@ -145,7 +147,6 @@ const material = ({ uTurn = { value: [1, 0, 0, 1] }, uAlight }) => ((shore) => n
       return d;
     }
     void main() {
-      ${shore`if (uMirror < 0. && vPos.y < uTide) discard;`}
       vec3 v = turn(normalize(vPos - uEye)), n = turn(normalize(vNormal));
       if (dot(n, v) > 0.) n = -n;
       vec3 r = bothWays(reflect(v, n));
@@ -195,8 +196,7 @@ const material = ({ uTurn = { value: [1, 0, 0, 1] }, uAlight }) => ((shore) => n
         float glow = smoothstep(-.5, 1.3, heat);
         light += film(482. - 62. * glow, .97) * glow * (.15 + glow) * uAlight.r;
       } else if (vAlight > .5) light += uAlight;
-      vec3 far = normalize(vPos - uEye);
-      light = mix(air(normalize(vec3(far.x, max(far.y, .015), far.z))), light, exp(-distance(vPos, uEye) / 330.));`}
+      light = mix(vHaze.rgb, light, vHaze.a);`}
       gl_FragColor = vec4(encode(light) + dither(gl_FragCoord.xy), 1.);
     }`,
 }))((strings, ...values) => (uAlight ? String.raw({ raw: strings }, ...values) : ''));
@@ -214,7 +214,7 @@ export function face(mesh, along, up) {
 
 /** The skins of a thing as one mesh of points, not yet put in place, and what covers them. */
 function knit(skins) {
-  const index = [], skin = { index: [], loss: [], film: [], cover: [] };
+  const index = [], skin = { index: [], loss: [], coat: [], cover: [] };
   let count = 0;
   for (const one of skins) for (const _ of one.copies) {
     const { size, metal, coat } = one;
@@ -223,7 +223,7 @@ function knit(skins) {
     for (let i = 0; i < size; i++) {
       skin.index.push(...n);
       skin.loss.push(...k);
-      skin.film.push(nm, strength, bright);
+      skin.coat.push(nm, strength, bright);
       skin.cover.push(cover, rough, 14, uneven);
     }
     count += size;
