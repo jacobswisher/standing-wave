@@ -4,7 +4,7 @@ import { land, shared } from './world.js';
 // The water: a tide, open sea, and what becomes of the swell where it meets the land.
 
 // Long swell down to capillary shimmer. Deep-water dispersion: ω² = gk.
-export const sea = new Field('sea', [
+const sea = new Field('sea', [
   [0.050, 19.0, 0.3], [0.035, 11.0, 1.1], [0.014, 5.20, -0.4], [0.0080, 2.90, 0.7],
   [0.0042, 1.60, 1.6], [0.0023, 0.93, -0.1], [0.0013, 0.55, 0.9], [0.0007, 0.31, 0.2],
 ].map(([a, wavelength, heading], n) =>
@@ -20,7 +20,7 @@ export const late = new Field('late', [
 
 const TIDE = { height: 0.13, period: 640 };       // m, s
 const SWELL = TAU / 8.6;                          // rad/s
-const RUN = 0.115;                                // m, how high the largest waves run up the sand
+export const RUN = 0.115;                         // m, how high the largest waves run up the sand
 const CROWD = 21, ROOT = 0.02;                    // the phase over a depth d is CROWD √(d + ROOT)
 const LEAN = 0.55, PEAK = 0.5;                    // how far crests lean forward, how sharp they are
 const SETS = 0.382;                               // waves come in sets: none is as high as the last

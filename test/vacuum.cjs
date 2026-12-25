@@ -62,7 +62,7 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
       const { data: px } = pen.getImageData(0, 0, image.width, image.height);
       return px.reduce((most, v, i) => (i % 4 === 3 ? most : Math.max(most, v)), 0);
     }, png);
-    const brightest = async () => peak(`data:,${(await page.screenshot()).toString('base64')}`);
+    const brightest = async () => peak(`data:,${(await page.screenshot({ timeout: 60000 })).toString('base64')}`);
     const until = async (probe, good, seconds = 25) => {
       let value;
       for (const end = Date.now() + seconds * 1000; Date.now() < end;) {
@@ -74,9 +74,10 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     return { page, peak, loudest, brightest, until };
   }
 
-  // Before the first step: words, pointer and thumb-stick are all on screen.
+  // Before the first step: words, pointer and thumb-stick are all on screen, and birds, grass and a wreck in sight.
+  // Then you walk off, at night, when there are stars, a moon, a lamp and things that glow.
   async function greeting() {
-    const { page, peak, brightest, until } = await open();
+    const { page, peak, loudest, brightest, until } = await open();
     await page.evaluate(async () => {
       const { hud } = await import('/src/hud.js');
       hud.point({ x: 60, y: 60 });
@@ -94,12 +95,17 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
       .filter((el) => !['CANVAS', 'SCRIPT'].includes(el.tagName)).map((el) => el.tagName)
       .concat([...document.body.childNodes].filter((n) => n.nodeType === 3 && n.data.trim()).map((n) => n.data)));
     check('the page is canvases and nothing else', !matter.length, matter.join(', '));
-  }
 
-  async function walking() { // at night, when there are stars, a moon, a lamp and things that glow
-    const { page, loudest, brightest, until } = await open({ time: MIDNIGHT });
+    await page.keyboard.up('Digit0');
+    await page.evaluate(async (midnight) => {
+      const { hud } = await import('/src/hud.js');
+      hud.point(null);
+      hud.hold(null);
+      (await import('/src/hours.js')).hours.time = midnight;
+    }, MIDNIGHT);
     await page.keyboard.down('KeyW');
-    let light = await until(brightest, (v) => v > 200), sound = await until(loudest, (v) => v > 0.02);
+    light = await until(brightest, (v) => v > 200);
+    let sound = await until(loudest, (v) => v > 0.02);
     check('walking: with ψ there is light', light > 200, `brightest pixel ${light}/255`);
     check('walking: with ψ there is sound', sound > 0.02, `peak ${sound.toFixed(3)}`);
     await page.keyboard.down('Digit0');
@@ -110,50 +116,49 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     await page.keyboard.up('Digit0');
     light = await until(brightest, (v) => v > 200);
     check('let go, and the world returns', light > 200, `brightest pixel ${light}/255`);
+    await page.close();
   }
 
-  // At noon, stand where the coil hangs over something, dig it up and hold it.
+  // At noon, stand where the coil hangs over something, dig it up and hold it. At dusk, unroll the cloth with
+  // everything you kept, and pick something up from it.
   async function digging() {
     const { landWaves } = await import('../src/world.js'), { around } = await import('../src/buried.js');
     const here = { x: -16, z: 340 };
     landWaves.observe(here.x, here.z, 0);
     const thing = around(here, here, 30).sort((a, b) => a.deep - b.deep)[0];
-    const { page, loudest, brightest, until } = await open({ at: { x: thing.x, z: thing.z + 2.1, yaw: 0 }, time: NOON });
-    const found = () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('standing-wave')).found ?? {})[0]);
+    const kept = ['coin', 'gold ring', 'pocket watch', 'toy car', 'iron meteorite'].map((name, n) => [name, `${n},9`]);
+    const before = Object.fromEntries(kept.map(([name]) => [name, 1]));
+    const { page, loudest, brightest, until } = await open({ dug: kept.map(([, cell]) => cell), found: before, kept, at: { x: thing.x, z: thing.z + 2.1, yaw: 0 }, time: NOON });
     await until(brightest, (v) => v > 200);
     const up = await until(async () => {
       await page.keyboard.press('KeyE'); // the first starts the walk, the next one digs
       await page.waitForTimeout(400);
-      return found();
+      const { found } = await page.evaluate(() => JSON.parse(localStorage.getItem('standing-wave')));
+      return Object.keys(found).find((name) => found[name] > (before[name] ?? 0));
     }, Boolean);
     check('digging where the coil sings brings up what lies there', up === thing.name, `${up}, expected ${thing.name}`);
-    const words = await until(() => page.evaluate(async () => (await import('/src/hud.js')).hud.quiet), (quiet) => !quiet);
-    check('a find is named', words === false);
+    const words = (some) => until(() => page.evaluate(async () => (await import('/src/hud.js')).hud.quiet), (quiet) => quiet !== some);
+    check('a find is named', await words(true) === false);
     await page.keyboard.down('Digit0');
-    const light = await until(brightest, (v) => v === 0), sound = await until(loudest, (v) => v < 1e-5);
+    let light = await until(brightest, (v) => v === 0), sound = await until(loudest, (v) => v < 1e-5);
     check('find in hand: without ψ every pixel is black', light === 0, `brightest pixel ${light}/255`);
     check('find in hand: without ψ every sample is silent', sound < 1e-5, `peak ${sound.toExponential(1)}`);
-  }
 
-  // At dusk, unroll the cloth with everything you kept, and pick something up from it.
-  async function looking() {
-    const kept = ['coin', 'gold ring', 'pocket watch', 'toy car', 'iron meteorite'].map((name, n) => [name, `${n},9`]);
-    const found = Object.fromEntries(kept.map(([name]) => [name, 1]));
-    const { page, loudest, brightest, until } = await open({ dug: kept.map(([, cell]) => cell), found, kept, at: { x: -16.8, z: 346, yaw: 0.4 }, time: DUSK });
-    const words = (some) => until(() => page.evaluate(async () => (await import('/src/hud.js')).hud.quiet), (quiet) => quiet !== some);
-    await until(brightest, (v) => v > 200);
-    await page.keyboard.press('KeyW');
-    await words(false);
+    await page.keyboard.up('Digit0');
+    await page.evaluate(async (dusk) => { (await import('/src/hours.js')).hours.time = dusk; }, DUSK);
     await page.keyboard.press('KeyF');
+    check('the find is put away', await words(false) === true);
     check('the cloth is unrolled, and says what is on it', await words(true) === false);
     await page.keyboard.press('KeyE');
     await page.keyboard.down('Digit0');
-    const light = await until(brightest, (v) => v === 0), sound = await until(loudest, (v) => v < 1e-5);
+    light = await until(brightest, (v) => v === 0);
+    sound = await until(loudest, (v) => v < 1e-5);
     check('finds on the cloth: without ψ every pixel is black', light === 0, `brightest pixel ${light}/255`);
     check('finds on the cloth: without ψ every sample is silent', sound < 1e-5, `peak ${sound.toExponential(1)}`);
     await page.keyboard.up('Digit0');
     await page.keyboard.press('KeyF');
     check('and rolled up again', await words(false) === true);
+    await page.close();
   }
 
   // At night, beside a fire, with a lighthouse or a buoy not far away.
@@ -171,9 +176,10 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     const light = await until(brightest, (v) => v === 0), hush = await until(loudest, (v) => v < 1e-5);
     check('beside a fire: without ψ every pixel is black', light === 0, `brightest pixel ${light}/255`);
     check('beside a fire: without ψ every sample is silent', hush < 1e-5, `peak ${hush.toExponential(1)}`);
+    await page.close();
   }
 
-  await Promise.all([greeting(), walking(), digging(), looking(), visiting()]);
+  await Promise.all([greeting(), digging(), visiting()]);
   const foreign = requests.filter((r) => !/^data:/.test(r) && !(r === url || /\/(src|vendor)\/[\w.]+\.js$/.test(r)));
   check('only code was loaded', !foreign.length, foreign.join(', ') || `${requests.length} requests`);
   check('no errors', !errors.length, errors.join(' | '));

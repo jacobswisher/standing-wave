@@ -1,12 +1,12 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, ShaderMaterial } from 'three';
 import { psiGLSL, TAU } from './psi.js';
-import { lightGLSL, SHADOWS, shedGLSL } from './light.js';
+import { lightGLSL, shedGLSL } from './light.js';
 import { skyGLSL } from './sky.js';
 import { shadeGLSL } from './shade.js';
-import { orbitalGLSL } from './trees.js';
+import { pastGLSL } from './trees.js';
 import { foam, late, water } from './water.js';
 import { tracesGLSL } from './traces.js';
-import { drift, land, mirrorGLSL, ripples, shared, sunlitGLSL } from './world.js';
+import { crumbs, drift, land, LINE, mirrorGLSL, ripples, shared, sunlitGLSL, wrack } from './world.js';
 
 // Land and sea are one surface: whichever wave stands higher. The mesh carries no shape of
 // its own, only (ring, spoke) parameters: a fan, spread from the observer over the view.
@@ -49,6 +49,32 @@ vec4 dug(vec2 p) {
   return s;
 }
 `;
+
+/**
+ * The light that comes back from sand at p facing n: the more sun a slope catches, the shorter the path
+ * difference. direct, open: shares of the sun's light and of your lamp's that get there; wet, fresh
+ * (just dug): 0..1. Needs lightGLSL, shedGLSL, uLamp and uBeam.
+ */
+export const grainsGLSL = /* glsl */ `
+vec3 grains(vec3 p, vec3 n, float direct, float open, float wet, float fresh) {
+  float lit = direct * mix(1., 1.75, uHour.x) / (direct + mix(.13, .75, uHour.x));
+  float fill = .5 + .5 * dot(n, uLamp);           // |1 + e^{iα}|² / 4: light from all around
+  float blue = uHour.x * (1. - lit);              // by day it is the blue sky that lights the shade
+  float nm = 625. - 100. * mix(.38, fill, .3 + .7 * uHour.w) - 215. * lit + 45. * wet - 70. * fresh * (1. - lit) + 150. * blue - 14. * uHour.x * lit;
+  vec3 light = film(nm, mix(.3, .58 - .11 * uHour.x, uHour.w) * (1. - .62 * blue)) * (uFill * (.12 + .42 * fill) + uBeam * lit);
+  float dusk = smoothstep(.75, .25, uFill);       // what shines by itself shows as the sky darkens
+  if (dusk > 0.) light += film(372., .55) * (8. * dusk * shed(p, n) + 2.2 * open * torch(p, n));
+  return light * (1. - .45 * max(wet, .5 * fresh));
+}
+`;
+
+/** Tells what is in view: whether something is that lies at an offset from you, give or take `margin` metres. */
+export function inView(margin) {
+  const [heading, spread] = shared.uFan.value;
+  if (spread > 3) return () => true;
+  const fx = Math.sin(heading), fz = -Math.cos(heading), wide = Math.tan(spread / 2);
+  return (dx, dz) => Math.abs(dx * fz - dz * fx) < (dx * fx + dz * fz + margin) * wide + margin;
+}
 
 export function makeGround() {
   const material = new ShaderMaterial({
@@ -93,16 +119,14 @@ export function makeGround() {
         gl_Position = projectionMatrix * viewMatrix * vec4(vPos.x, mirrored(vPos.y), vPos.z, 1.);
       }`,
     fragmentShader: /* glsl */ `
-      ${psiGLSL}${mirrorGLSL}${lightGLSL}${skyGLSL}${water.glsl}${foam.glsl}${tracesGLSL}${ripples.glsl}${drift.glsl}${orbitalGLSL}${dugGLSL}
-      ${shedGLSL}
-      uniform vec4 uState[${SHADOWS}];   // quantum numbers of a crown
-      uniform vec3 uBlend[${SHADOWS}];
+      ${psiGLSL}${mirrorGLSL}${lightGLSL}${skyGLSL}${water.glsl}${foam.glsl}${tracesGLSL}${ripples.glsl}${drift.glsl}${wrack.glsl}${crumbs.glsl}${dugGLSL}
+      uniform vec3 uEye, uLamp, uSparkle;
+      uniform float uBeam;
+      ${shedGLSL}${pastGLSL}${grainsGLSL}
       uniform vec4 uFootfall[${RINGS_ALIVE}];
       uniform vec3 uRod[2];
       uniform vec4 uCoil;
-      uniform vec3 uEye, uLamp, uSparkle;
       ${shadeGLSL}
-      uniform float uBeam;
       uniform sampler2D uReflection;
       uniform vec2 uScreen;
       varying vec3 vPos;
@@ -122,25 +146,6 @@ export function makeGround() {
           slope += away / r * psi(a, 26. * front / (1. + .8 * age)).y;
         }
         return slope;
-      }
-
-      // Share of the light arriving at p that no tree stands in the way of.
-      float past(vec3 p) {
-        float open = 1.;
-        for (int i = 0; i < ${SHADOWS}; i++) {
-          vec3 centre = uCrown[i].xyz - p;
-          float along = dot(centre, uLamp), size = uCrown[i].w;
-          vec3 miss = uLamp * along - centre;           // where the beam passes the crown
-          float d = max(length(miss), 1e-4);
-          if (along > 0. && d < size) {
-            float edge = size * orbital(miss / d, uState[i], uBlend[i]) - d;
-            open *= 1. - .8 * clamp(edge / (.04 + .012 * along) + .5, 0., 1.);
-          }
-          float t = dot(centre.xz, uLamp.xz) / dot(uLamp.xz, uLamp.xz);
-          float off = length(centre.xz - t * uLamp.xz) / (.09 + .004 * t);
-          if (t > 0. && uLamp.y * t < centre.y) open *= 1. - .8 * packet(1., cos(min(off, 3.14))) * step(off, 3.14) / (1. + .03 * t);
-        }
-        return open;
       }
 
       // The same for what lies about your feet: the detector, and heaps of dug sand.
@@ -174,7 +179,6 @@ export function makeGround() {
         return sum;
       }
 
-      // Sand: the more sun a slope catches, the shorter the path difference.
       vec3 sand(vec3 at, vec2 dx, vec2 dy, float wet, float dist) {
         vec4 slow = drift(at.xz, dx, dy);
         vec4 pit = dist < 16. ? dug(at.xz) : vec4(0.);
@@ -193,23 +197,24 @@ export function makeGround() {
         // while the sun is low it only reaches the rim of a hole
         float direct = max(0., facing) * vSunlit * (1. - .95 * (1. - uLamp.y) * smoothstep(.005, .045, -pit.x));
         if (direct * uBeam > .0005) direct *= past(at) * shade(at) * (dist < 16. ? pastNear(at) : 1.);
-        float lit = direct * mix(1., 1.75, uHour.x) / (direct + mix(.13, .75, uHour.x));
-        float fill = .5 + .5 * facing;                  // |1 + e^{iα}|² / 4: light from all around
-        float nm = 625. - 100. * mix(.38, fill, .3 + .7 * uHour.w) - 215. * lit + 45. * wet - 70. * fresh * (1. - lit);
+        float open = 1.;
+        if (uTorch.w > 0. && dist < 14.) {
+          vec3 way = uTorch.xyz - at;                   // the coil stands in the light of its lamp
+          float off = abs(length(at.xz + way.xz * (uCoil.y - at.y) / way.y - uCoil.xz) - uCoil.w);
+          open = 1. - .8 * smoothstep(.018, .008, off) * step(0., uCoil.y - at.y);
+        }
         // sand from below is damp and dark, and little light finds its way into a hole
-        vec3 light = film(nm - 14. * uHour.x * lit, mix(.3, .58 - .11 * uHour.x, uHour.w)) * (uFill * (.12 + .42 * fill) + uBeam * lit);
-        float dusk = smoothstep(.75, .25, uFill);       // what shines by itself shows as the sky darkens
-        if (dusk > 0.) {
-          vec3 dry = film(372., .55);
-          light += dry * 8. * dusk * shed(at, n);
-          if (dist < 14.) {
-            vec3 way = uTorch.xyz - at;                 // the coil stands in the light of its lamp
-            float off = abs(length(at.xz + way.xz * (uCoil.y - at.y) / way.y - uCoil.xz) - uCoil.w);
-            light += dry * 2.2 * torch(at, n) * (1. - .8 * smoothstep(.018, .008, off) * step(0., uCoil.y - at.y));
-            light += uSparkle * 1.6 * dusk * wet * sparks(at.xz);
+        vec3 light = grains(at, n, direct, open, wet, fresh);
+        if (abs(vLand.x - ${LINE}) < .08 && fresh < .9) { // crumbs of weed and shell, where the highest waves end
+          float off = abs(vLand.x - wrack(at.xz, dx, dy).x) * 95.;
+          if (off < 3.14) {
+            float line = packet(1., cos(off)) * (1. - fresh), bits = crumbs(at.xz, dx, dy).x, blur = smoothstep(3., 11., dist);
+            light *= 1. - .6 * line * mix(smoothstep(.4, .56, bits), .24, blur);
+            light += film(300., .45) * (.3 * uFill + .7 * uBeam * direct) * line * mix(smoothstep(.55, .66, -bits), .012, blur);
           }
         }
-        return light * (1. - .45 * max(wet, .5 * fresh)) * (1. - .35 * deep);
+        if (dist < 14.) light += uSparkle * 1.6 * smoothstep(.75, .25, uFill) * wet * sparks(at.xz);
+        return light * (1. - .35 * deep);
       }
 
       void main() {

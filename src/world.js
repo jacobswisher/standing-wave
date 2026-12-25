@@ -1,5 +1,5 @@
 import { LIGHTS } from './light.js';
-import { TAU, Field, mode } from './psi.js';
+import { Field, mode, re, TAU } from './psi.js';
 
 // One chord, used twice: these ratios set the wavelengths of the land, and the pitches you
 // hear while crossing it (see sound.js).
@@ -32,6 +32,21 @@ export const drift = new Field('drift', [
   mode(0.0450, 11.0, 2.60, { phase: 5.0, skew: 0.4 }),
 ]);
 
+// The line where the highest waves end and leave what they carry: how high it runs, m above the still
+// sea, in scallops along the shore. And the crumbs of weed and shell in it.
+export const LINE = 0.272;
+export const wrack = new Field('wrack', [
+  mode(LINE, Infinity, 0), mode(0.020, 9.7, 0.5), mode(0.014, 5.3, 2.0), mode(0.008, 2.9, 1.2),
+]);
+export const crumbs = new Field('crumbs', [0.071, 0.059, 0.05, 0.043, 0.037, 0.082].map((wavelength, n) =>
+  mode(1 / 6, wavelength, 2.4 * n + 0.3, { phase: 1.9 * n * n, skew: 0.3 })));
+
+// Gusts: waves in the wind, which run over the land with it, about as fast as you do. The grass
+// bends under them, and you hear them go by. The wind blows whither the dunes and ripples lean.
+export const WIND = 1.2; // radians, its heading
+export const gusts = new Field('gusts', [[0.34, 43, 0, 6.5], [0.26, 23, 0.24, 5.6], [0.2, 13.5, -0.2, 5.1], [0.13, 7.9, 0.38, 4.4], [0.07, 4.3, -0.33, 3.7]]
+  .map(([a, wavelength, aside, speed], n) => mode(a, wavelength, WIND + aside, { phase: 2.1 * n, omega: TAU * speed / wavelength, skew: 0.35 })));
+
 // The land folds its own height through one more sine, which flattens it around sea level:
 // wide beaches between steep dunes.
 const FOLD = { depth: 0.86, height: 8.5 };
@@ -39,6 +54,8 @@ const folded = ([h, gx, gz]) => {
   const q = Math.PI / FOLD.height, steep = 1 - FOLD.depth * Math.cos(h * q);
   return [h - FOLD.depth * Math.sin(h * q) / q, gx * steep, gz * steep];
 };
+
+const LONG = landWaves.modes.map((m, i) => ({ m, i })).filter(({ m }) => Math.hypot(m.kx, m.kz) < TAU / 50); // m
 
 export const land = {
   /** [height, ∂/∂x, ∂/∂z] at an offset from the observer. */
@@ -57,14 +74,29 @@ vec4 land(vec2 p, vec2 dx, vec2 dy) {
 // Height alone, from the waves longer than 50 m.
 float landFar(vec2 p) {
   float h = 0., theta;
-${landWaves.modes.map((m, i) => ({ m, i })).filter(({ m }) => Math.hypot(m.kx, m.kz) < TAU / 50).map(({ m, i }) =>
+${LONG.map(({ m, i }) =>
     `  theta = dot(p, vec2(${m.kx.toFixed(7)}, ${m.kz.toFixed(7)})) + landWavesPhase[${i}];
   h += psi(${m.a.toFixed(7)}, theta + ${m.skew.toFixed(3)} * sin(theta)).x;`).join('\n')}
   return fold(h);
 }`,
 };
 
-// Is a dune between p and the lamp? Looks towards it in lengthening steps. 1: no, 0: yes. Needs uLamp.
+/** Is a dune between the lamp and a point at an offset from the observer? 1: no, 0: yes. As the shader below. */
+export function sunlit(x, y, z) {
+  const [lx, ly, lz] = shared.uLamp.value, low = Math.hypot(lx, lz), rise = ly / low;
+  let cover = -1;
+  for (let d = 5; d < 175; d *= 1.8) {
+    let h = 0;
+    for (const { m, i } of LONG) {
+      const theta = m.kx * (x + lx / low * d) + m.kz * (z + lz / low * d) + landWaves.phases.value[i];
+      h += re(m.a, theta + m.skew * Math.sin(theta));
+    }
+    cover = Math.max(cover, (folded([h, 0, 0])[0] - y - rise * d) / (0.05 * d + 0.15));
+  }
+  return 0.5 - 0.5 * Math.sin(Math.min(1.57, Math.max(-1.57, 1.57 * cover)));
+}
+
+// Looks towards the lamp in lengthening steps. Needs uLamp.
 export const sunlitGLSL = /* glsl */ `
 float sunlit(vec3 p) {
   float cover = -1., low = length(uLamp.xz), rise = uLamp.y / low;
@@ -105,5 +137,5 @@ export const shared = {
   uMirror: { value: 1 },          // −1 while drawing the world's reflection
   uTide: { value: 0 },            // level of the still water
   uPixel: { value: 0.002 },       // radians one pixel covers
-  ...landWaves.uniforms, ...ripples.uniforms, ...drift.uniforms,
+  ...landWaves.uniforms, ...ripples.uniforms, ...drift.uniforms, ...wrack.uniforms, ...crumbs.uniforms, ...gusts.uniforms,
 };

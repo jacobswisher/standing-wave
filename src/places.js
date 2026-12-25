@@ -52,9 +52,11 @@ export const PLACES = {
 };
 const KINDS = Object.keys(PLACES), total = KINDS.reduce((sum, kind) => sum + PLACES[kind].common, 0);
 
-/** Slides from (x, z) up or down to the height that suits a kind of place, if it can stand there. */
-function slide(kind, [x0, z0]) {
-  const { height, steep } = PLACES[kind];
+/**
+ * Slides from (x, z) up or down to where the land has some height, `within` metres, if it is neither
+ * flatter nor steeper there than `steep` says.
+ */
+export function slide([x0, z0], height, steep, within) {
   let x = x0, z = z0;
   for (let n = 0; n < 40; n++) {
     const [h, gx, gz] = land.survey(x, z), off = h - height, grade = Math.hypot(gx, gz) + 1e-6;
@@ -62,7 +64,7 @@ function slide(kind, [x0, z0]) {
     const by = Math.sign(off) * Math.min(5, Math.abs(off) / Math.max(grade, 0.02)) / grade;
     x -= gx * by;
     z -= gz * by;
-    if (Math.hypot(x - x0, z - z0) > 0.27 * SPACING) return null;
+    if (Math.hypot(x - x0, z - z0) > within) return null;
   }
   return null;
 }
@@ -72,7 +74,7 @@ function settle(i, j) {
   const from = [i, j].map((n, k) => (n + 0.5 + 0.3 * (draw(k) - 0.5)) * SPACING);
   for (let n = 3; n < 7; n++) {   // what does not fit there is tried with something else
     let left = draw(n) * total;
-    const kind = KINDS.find((name) => (left -= PLACES[name].common) < 0), at = slide(kind, from);
+    const kind = KINDS.find((name) => (left -= PLACES[name].common) < 0), { height, steep } = PLACES[kind], at = slide(from, height, steep, 0.27 * SPACING);
     if (!at) continue;
     const [gx, gz] = at.slope, [turned, about] = PLACES[kind].turned;
     let way = Math.atan2(-gz, -gx) + (draw(8) < 0.5 ? -1 : 1) * turned + about * (2 * draw(9) - 1);
