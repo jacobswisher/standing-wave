@@ -1,5 +1,5 @@
 // The weather: how often it rains, and whether the rainbow is one. Its angles and colours must come out of
-// the waves in a drop as they do outdoors.
+// the waves in a drop as they do outdoors. And northern lights: when they come, where and how you see them.
 const { chromium } = require('playwright');
 
 const results = [];
@@ -45,20 +45,38 @@ const check = (name, ok, detail = '') => {
   const evening = Array.from({ length: 300 }, (_, s) => ({ s, ...forecast(begin + s) }));
   check('the first evening begins fair, and has a shower', evening.slice(0, 55).every(({ gloom }) => !gloom) && evening.some(({ rain }) => rain === 1));
 
+  const { storm } = await import('../src/hours.js');
+  let nights = 0, bright = 0, there = 0;
+  for (let t = 0; t < LONG; t += 5) {
+    const [much, wild] = storm(t);
+    if (much > 0.9 && wild > 0.9 && !there) nights++;
+    there = much > 0.9 && wild > 0.9;
+    hours.time = t;
+    hours.step(0, false);
+    if (much > 0.02) bright = Math.max(bright, shared.uFill.value);
+  }
+  check('northern lights come on some nights, and only in the dark', nights > 10 && nights < 30 && bright < 0.3, `${nights} of ${LONG / 1600} nights`);
+
   // Look for it in the sky, where its left leg must be: which colours are how far from the point opposite the sun?
   const { serve } = await import('../tools/serve.mjs');
   const { server, url } = await serve(), browser = await chromium.launch(), errors = [], SIZE = 360;
-  const page = await browser.newPage({ viewport: { width: SIZE, height: SIZE } });
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  /** The app as it is somewhere at some time: the page, and a picture of it. */
+  async function look(at, time) {
+    const page = await browser.newPage({ viewport: { width: SIZE, height: SIZE } });
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    await page.addInitScript((kept) => localStorage.setItem('standing-wave', kept), JSON.stringify({ dug: [], found: {}, kept: [], at, time: time - 3 }));
+    await page.goto(url);
+    await page.addStyleTag({ content: 'body > canvas ~ canvas { visibility: hidden !important }' }); // no words
+    await page.waitForTimeout(7000);
+    return { page, png: (await page.screenshot({ timeout: 60000 })).toString('base64') };
+  }
   const { s } = evening.find(({ gloom, beyond, s }) => s > 150 && gloom < 0.02 && beyond > 0.98);
   hours.time = begin + s;
   hours.step(0, false);
   const [x, , z] = shared.uSun.value, yaw = Math.atan2(x, z) + 0.55;
-  await page.addInitScript((kept) => localStorage.setItem('standing-wave', kept), JSON.stringify({ dug: [], found: {}, kept: [], at: { x: -16.8, z: 338, yaw }, time: hours.time - 3 }));
-  await page.goto(url);
-  await page.waitForTimeout(6000);
-  const png = (await page.screenshot({ timeout: 60000 })).toString('base64');
+  const NORTH = { x: 34, z: 286, yaw: 1.3 }; // over water
+  const [{ page, png }, ...midnights] = await Promise.all([look({ x: -16.8, z: 338, yaw }, hours.time), look(NORTH, 1600), look(NORTH, 3200)]);
   const sun = await page.evaluate(async () => (await import('/src/world.js')).shared.uSun.value);
   const rings = await page.evaluate(async ({ png, sun, yaw, SIZE }) => {
     const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))]));
@@ -80,6 +98,17 @@ const check = (name, ok, detail = '') => {
   const red = most(([, r, b]) => r - b), blue = most(([, r, b]) => b - r), hues = near.map(([, r, b]) => r - b);
   check('it stands in the sky opposite the sun', near.length > 15 && red > blue && Math.abs(red - 41.8) < 0.6 && Math.abs(blue - 40.9) < 0.6 && Math.max(...hues) - Math.min(...hues) > 25,
     `red ${red}°, blue ${blue}° from there, ${(Math.max(...hues) - Math.min(...hues)).toFixed(0)} steps apart`);
+  /** How many pixels in a thousand are green, in the sky and on the water. */
+  const green = (png) => page.evaluate(async ({ png, SIZE }) => {
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))]));
+    const pen = new OffscreenCanvas(SIZE, SIZE).getContext('2d'), sum = [0, 0];
+    pen.drawImage(image, 0, 0);
+    const { data } = pen.getImageData(0, 0, SIZE, SIZE);
+    for (let row = 0; row < SIZE; row++) for (let i = 4 * SIZE * row; i < 4 * SIZE * (row + 1); i += 4) sum[row < 0.4 * SIZE ? 0 : row > 0.65 * SIZE ? 1 : 2] += 2 * data[i + 1] - data[i] - data[i + 2] > 10;
+    return sum.slice(0, 2).map((n) => Math.round(1000 * n / (0.4 * SIZE * SIZE)));
+  }, { png, SIZE });
+  const [lit, dark] = await Promise.all(midnights.map(({ png }) => green(png)));
+  check('they are green, and the water shows them', lit[0] > 100 && lit[1] > 20 && dark[0] < 2 && dark[1] < 2, `${lit.join(' and ')} pixels in a thousand, the next night ${dark.join(' and ')}`);
   check('no errors', !errors.length, errors.join(' | '));
   await browser.close();
   server.close();
