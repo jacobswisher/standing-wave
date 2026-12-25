@@ -1,5 +1,6 @@
 import { re, scatter, TAU, vacuum } from './psi.js';
-import { CHORD, land, landWaves, sea } from './world.js';
+import { water } from './water.js';
+import { CHORD, land, landWaves } from './world.js';
 
 // Two kinds of source, both nothing but sums of sines: oscillators for the notes, and loops
 // of thousands of waves in random phase for whatever hisses, washes or crunches.
@@ -48,6 +49,8 @@ const LOOPS = {
   wash: superpose(17, band(900, 1.7), 2),
   sand: superpose(15, band(2300, 1.0), 3),
   splash: superpose(15, band(1300, 1.2), 4),
+  surf: superpose(17, band(420, 1.5), 6),
+  fizz: superpose(16, band(4600, 0.9), 7),
 };
 
 // The note each species of tree hums.
@@ -106,7 +109,7 @@ export function makeSound(ctx) {
 
   const chord = CHORD.map((ratio) => hum(A * ratio, 0.8));
   const song = SONG.map((frequency) => hum(frequency, 1));
-  const wind = loop('wind'), wash = loop('wash');
+  const wind = loop('wind'), wash = loop('wash'), surf = loop('surf'), fizz = loop('fizz');
   /** A reedy voice, its overtones fading by `fall` from one to the next. */
   const reed = (frequency, overtones, fall) => {
     const made = voice(0.07), source = node('Oscillator', made.gain, { frequency });
@@ -171,16 +174,18 @@ export function makeSound(ctx) {
         note.set(0.05 * Math.min(1, level), level > 1e-4 ? 0.9 * side / level : 0);
       });
 
-      // Water: how much of it lies around you, swelling with the long wave under your feet.
-      let wet = 0, lean = 0;
-      for (let i = 0; i < 16; i++) {
-        const angle = i * TAU / 8, r = i < 8 ? 4 : 15;
-        const x = r * Math.cos(angle), z = r * Math.sin(angle);
-        const here = Math.min(1, Math.max(0, -3 * land.at(x, z)[0])) / 16;
-        wet += here;
-        lean += here * (x * rx + z * rz) / r;
+      // Water, as you see it: how much of it lies around you, and where waves are breaking.
+      const heardAt = [0, 0, 0, 0]; // lying, its side; breaking, its side
+      for (const [r, share] of [[3, 0.42], [10, 0.33], [26, 0.25]]) for (let i = 0; i < 8; i++) {
+        const angle = (i + r) * TAU / 8, x = r * Math.cos(angle), z = r * Math.sin(angle);
+        const ground = land.at(x, z)[0], [level, breaking] = water.at(x, z, ground), side = (x * rx + z * rz) / r;
+        const lying = share / 8 * Math.min(1, Math.max(0, 3 * (level - ground))), rush = share / 8 * breaking;
+        [lying, lying * side, rush, rush * side].forEach((v, k) => { heardAt[k] += v; });
       }
-      wash.set(0.5 * Math.sqrt(wet) * (0.55 + re(0.45, sea.phases.value[0])), wet ? 0.8 * lean / wet : 0);
+      const [lying, itsSide, rush, rushSide] = heardAt;
+      wash.set(0.24 * Math.sqrt(lying), lying ? 0.8 * itsSide / lying : 0);
+      surf.set(4.2 * rush ** 0.9, rush ? 0.9 * rushSide / rush : 0);
+      fizz.set(0.8 * rush ** 0.7, rush ? 0.9 * rushSide / rush : 0);
       wind.set(0.09 * (1 + re(0.35, 0.23 * t) + re(0.25, 0.61 * t + 1)), re(0.4, 0.17 * t));
     },
 

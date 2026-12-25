@@ -1,7 +1,8 @@
 import { Vector3 } from 'three';
 import { around, describe, keep, pouch, TRASH } from './buried.js';
 import { cast, heldTo } from './metal.js';
-import { land, sea } from './world.js';
+import { water } from './water.js';
+import { land } from './world.js';
 import { makeTrowel } from './trowel.js';
 import { calm, GAZE } from './walker.js';
 
@@ -74,8 +75,8 @@ export function makeDigging(camera, hud, sound) {
     patience = thing ? 0 : 2.5; // if there is nothing, stay down a little: you may want to go on
 
     // down on your knees, eyes on it
-    const water = sea.at(spot.x - you.x, spot.z - you.z)[0] - surface(you, spot), wet = water > 0.02;
-    const { kneel: high, pitch, yaw } = you, low = Math.max(0.1, KNEEL - Math.max(0, water));
+    const flood = water.at(spot.x - you.x, spot.z - you.z)[0] - surface(you, spot), wet = flood > 0.02;
+    const { kneel: high, pitch, yaw } = you, low = Math.max(0.1, KNEEL - Math.max(0, flood));
     const turn = Math.atan2(you.x - hole.x, you.z - hole.z) - yaw, ready = high < low ? 0.45 : 0.25;
     site = hole;
     facing = yaw + turn;
