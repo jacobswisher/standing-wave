@@ -83,6 +83,17 @@ vec3 grains(vec3 p, vec3 n, float direct, float open, float wet, float fresh) {
 }
 `;
 
+/** What the wind has drawn in the sand. Needs ripples; slow: drift(p), which bends them. */
+export const wrinklesGLSL = /* glsl */ `
+vec2 wrinkles(vec2 p, vec4 slow, vec2 dx, vec2 dy) {
+  const vec2 along = vec2(.315, .949);
+  vec4 r = ripples(p + along * slow.x * 3.2, dx, dy);
+  return clamp(.55 + 9. * slow.x, .15, 1.) * (r.yz + dot(r.yz, along) * 3.2 * slow.yz); // slope
+}
+// How much of the rain is left in it, 0..1: the hollows stay damp the longest.
+float damp(float slow) { return smoothstep(0., 1., 1.5 * uWeather.w - .25 - 9. * slow * (1. - uWeather.w)); }
+`;
+
 export function makeGround() {
   const uniforms = Object.assign(shared, {
     uReflection: { value: null },  // the mirrored world, encoded, alpha = something there
@@ -142,7 +153,7 @@ export function makeGround() {
       uniform vec3 uEye, uLamp, uSparkle;
       uniform float uBeam, uTide, uTime;
       uniform vec2 uStorm;
-      ${nets.glsl}${shedGLSL}${pastGLSL}${grainsGLSL}
+      ${nets.glsl}${shedGLSL}${pastGLSL}${grainsGLSL}${wrinklesGLSL}
       uniform vec4 uFootfall[${RINGS_ALIVE}];
       uniform int uFeet;
       uniform vec3 uRod[2];
@@ -221,11 +232,7 @@ export function makeGround() {
         pit.xyz += traces(at.xz, dx, dy, dist);
         vec4 slow = drift(at.xz, dx, dy);
         vec2 slope = vLand.yz + slow.yz * .6 + pit.yz;
-        if (dist < 110.) {
-          const vec2 along = vec2(.315, .949);
-          vec4 r = ripples(at.xz + along * slow.x * 3.2, dx, dy);
-          slope += (1. - .9 * fresh) * (1. - .85 * wet) * clamp(.55 + 9. * slow.x, .15, 1.) * (r.yz + dot(r.yz, along) * 3.2 * slow.yz);
-        }
+        if (dist < 110.) slope += (1. - .9 * fresh) * (1. - .85 * wet) * wrinkles(at.xz, slow, dx, dy);
         if (dist < 14.) slope += .5 * wake(at.xz, 2.6, .28);
         vec3 n = normalize(vec3(-slope.x, 1., -slope.y));
         // while the sun is low it only reaches the rim of a hole
@@ -237,13 +244,13 @@ export function makeGround() {
           open = 1. - .8 * smoothstep(.018, .008, off) * step(0., uCoil.y - at.y);
         }
         if (uWeather.w > 0.) {
-          // the first drops of rain make dark spots, which soon run together. Later the hollows stay damp the longest
-          float damp = smoothstep(0., 1., 1.5 * uWeather.w - .25 - 9. * slow.x * (1. - uWeather.w));
+          // the first drops of rain make dark spots, which soon run together
+          float soaked = damp(slow.x);
           float early = smoothstep(.12, .02, uWeather.w - ${SOAK.toFixed(1)} * uWeather.z) * step(uWeather.w, .99);
           if (early > 0.) {
-            damp = mix(damp, mix(spots(at.xz, uWeather.w), uWeather.w, smoothstep(3., 9., dist)), early);
+            soaked = mix(soaked, mix(spots(at.xz, uWeather.w), uWeather.w, smoothstep(3., 9., dist)), early);
           }
-          wet = max(wet, .72 * damp * (1. - deep));
+          wet = max(wet, .72 * soaked * (1. - deep));
         }
         // sand from below is damp and dark, and little light finds its way into a hole
         vec3 light = grains(at, n, direct, open, wet, fresh);

@@ -9,7 +9,8 @@ import { shared } from './world.js';
 // From noon to night the light falls to a thirtieth, and your eyes open to make up for it. That is why
 // trees and surf seem to start glowing: they always do, it only takes the dark to see it.
 
-const DAY = 1600, LINGER = 0.45;                  // s; 0.5 would stop the sun
+export const DAY = 1600;                          // s
+const LINGER = 0.45;                              // 0.5 would stop the sun
 const LATITUDE = TAU / 8, SUMMER = 0.14;          // radians; the sun's height above the equator
 const EVENING = 0.677 * DAY;                      // when a first visit begins
 const MONTH = 4.7 * DAY;                          // the moon runs further ahead of being full, and falls back

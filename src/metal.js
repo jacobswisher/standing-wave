@@ -68,6 +68,7 @@ const COATS = {
   'red paint': [481, 0.94, 0.62, 1, 0.35, 7],
   'dark paint': [620, 0.4, 0.09, 1, 0.3],
   lamp: [300, 0.3, 0.16, 0.3, 0.04],
+  sand: [0, 0, 0, 1, 0.5], // no colour of its own: see castle.js
 };
 // Of some of them: how much the grain of the wood shows, or the streaks left by rain.
 const GRAIN = { oak: 1, driftwood: 1, charred: 0.8, 'faded blue': 0.45, whitewash: 0.22, 'red paint': 0.22, 'buoy red': 0.3 };

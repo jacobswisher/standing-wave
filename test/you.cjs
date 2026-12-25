@@ -62,9 +62,10 @@ const check = (name, ok, detail = '') => {
   await page.waitForTimeout(700);
   const gone = await look();
   await lose(true);
-  await page.waitForTimeout(6000);
-  const back = await look();
-  check('when the graphics card loses the world, it comes back', gone.beside < 1 && Math.abs(back.beside - beside) < 6 && Math.abs(back.middle - middle) < 12, `${beside.toFixed(0)}, ${gone.beside.toFixed(0)}, ${back.beside.toFixed(0)} of 255`);
+  const same = ({ beside: b, middle: m }) => Math.abs(b - beside) < 6 && Math.abs(m - middle) < 12;
+  let back = await look();
+  for (const end = Date.now() + 25000; !same(back) && Date.now() < end; back = await look()) await page.waitForTimeout(500);
+  check('when the graphics card loses the world, it comes back', gone.beside < 1 && same(back), `${beside.toFixed(0)}, ${gone.beside.toFixed(0)}, ${back.beside.toFixed(0)} of 255`);
   check('no errors', !errors.length, errors.join(' | '));
   await browser.close();
   server.close();

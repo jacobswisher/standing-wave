@@ -94,7 +94,7 @@ export function makeDigging(camera, hud, sound) {
   }
 
   function* behold(you, hole, thing, mesh) {
-    const { name, kind, notes, missed } = thing, again = take(thing);
+    const { name, kind, notes, missed, found } = thing, again = take(thing);
     keep(you);
 
     const size = handSize(mesh);
@@ -117,7 +117,7 @@ export function makeDigging(camera, hud, sound) {
     });
     const note = kind === TRASH ? notes[again - 1] ?? `your ${ordinal(again)}` : describe(thing, pouch.kept.slice(0, -1));
     hud.say([{ text: name, y: 0.76, size: kind === TRASH ? 17 : 24 }, { text: note, y: 0.84, size: 10 },
-      { text: missed && pouch.missed.includes(thing.key) ? 'the very one that was lost here' : '', y: 0.89, size: 10 }]);
+      { text: found ?? (missed && pouch.missed.includes(thing.key) ? 'the very one that was lost here' : ''), y: 0.89, size: 10 }]);
 
     // look at it as long as you like
     yield* over(0.5, (s, dt) => show(dt));
