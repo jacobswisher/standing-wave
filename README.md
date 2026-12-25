@@ -7,6 +7,7 @@ rainbows. Along the way there are places worth walking to, and birds.
 
 <p>
   <img src="docs/rainbow.jpg" width="99%" alt="A double rainbow over the water, mirrored in it, with trees on the shore and grey cloud behind.">
+  <img src="docs/shallows.jpg" width="99%" alt="Noon, up to the knees in clear water. Nets of sunlight on the sandy bed, the shadow of a tree with four lobes, lacy foam, and a school of little fish.">
   <img src="docs/sweeping.jpg" width="49%" alt="A wreck in front of the setting sun. The coil hangs over the sand in its long shadow, and the display reads 17.">
   <img src="docs/find.jpg" width="49%" alt="A gold ring with a sapphire held up in front of the wreck. The words say: the very one that was lost here.">
   <img src="docs/cloth.jpg" width="49%" alt="Finds laid out on a cloth, with stitched rings where some are still missing.">
@@ -85,6 +86,12 @@ sanderlings runs down after each wave to peck, and up again before the next. Fol
 ahead of you; press them and they fly a stretch along the shore. At nightfall the flock leaves and the
 gulls sit still.
 
+Little fish swim in the shallows. Stand still in the water and they come close; wade on and they dart
+away. In the dark, the water they stir lights up.
+
+The sun draws moving nets of light on the sea bed there. Every ripple is a lens, and `src/water.js` works
+out from its curvature how much light it gathers where.
+
 ## Day and night
 
 A day lasts 27 minutes. Sun, moon and stars turn about one pole; the sun lingers near the horizon, so
@@ -123,7 +130,8 @@ does the same at noon, dusk and midnight, in a shower, beside a burning fire, wi
 the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock
 shapes, literal colours and dice, surveys the beach, follows every hint, walks into everything solid from
 all sides, chases the birds, holds a gamepad, measures the rainbow in the finished picture, watches your
-shadow walk, takes the graphics card away and gives it back, looks for room between the words on windows of
+shadow walk, sends a quarter of a million rays of light through the ripples to see where they land, takes
+the graphics card away and gives it back, looks for room between the words on windows of
 six shapes, and compares the land, water and sunlight worked out in JavaScript with those in the shaders.
 All of it takes a minute.
 It cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a plain grey light
@@ -139,7 +147,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/psi.js` | the source: ψ, plane waves, `Field` (one superposition, same in JS and GLSL) |
 | `src/light.js` | colour, as the interference of two beams: `film(nm, strength)` |
 | `src/world.js` | land (18 waves tuned as a chord), sand ripples, clods, gusts |
-| `src/water.js` | tide, sea, surf that breaks and runs up the sand, foam, and where drops of rain fall |
+| `src/water.js` | tide, sea, surf that breaks and runs up the sand, foam, nets of light on the bed, and where drops of rain fall |
 | `src/ground.js` | the surface of land and sea: light, shadows, reflection, footfall rings, holes |
 | `src/traces.js` | footprints, until wind or water takes them |
 | `src/hours.js` | where sun, moon and stars are, how much light that makes, how wide your eyes open |
@@ -150,6 +158,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/grass.js` | marram on the dunes: each blade a quarter of a wave, bent by the gusts |
 | `src/strewn.js` | what the sea leaves where the highest waves end |
 | `src/birds.js`, `src/feathers.js` | what gulls and sanderlings do, and how they look: a wave runs out along each wing |
+| `src/fish.js` | little fish: a wave runs down each body, and pushes it along |
 | `src/places.js`, `src/landmarks.js` | what stands where along the shore, and how it looks, burns, shines, floats and rings |
 | `src/forms.js`, `src/sheets.js`, `src/metal.js` | finds, tools, landmarks, shells and birds: standing waves on a sheet; metals are coloured by how much of a light wave each reflects |
 | `src/body.js`, `src/shade.js` | your shadow, joint by joint; the shadow of the landmark next to you |

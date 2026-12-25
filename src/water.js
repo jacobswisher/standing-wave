@@ -134,6 +134,38 @@ ${SPOTS.map((size, n) => `  {
 }`,
 };
 
+// Ripples are lenses: their crests gather sunlight, their troughs spread it, and on the bed of the shallows it
+// draws moving nets. How much light falls where, their curvature tells, and that is Re ψ times k². They fit
+// into WRAP a whole number of times, like the lattices above, so uPlot places them. Two long waves bend them.
+const whole = (wavelength, turn, omega = 1) => {
+  const [x, z] = [Math.sin(turn), Math.cos(turn)].map((v) => TAU * Math.round(WRAP * v / wavelength) / WRAP), k = Math.hypot(x, z);
+  return { x, z, k, omega: omega * Math.sqrt(9.81 * k) };
+};
+const LENSES = [0.2, 0.24, 0.3, 0.38, 0.5, 0.68].map((wavelength, n) => ({ ...whole(wavelength, 2.4 * n), steep: 0.13 - 0.006 * n, phase: 2.1 * n }));
+const BENDS = [{ ...whole(0.9, 2.4, 0.6), a: 1, phase: 0 }, { ...whole(2.1, 0.6, 0.6), a: 1.9, phase: 1.3 }];
+const TURNS = 0.25;               // how much of a ripple's slope the light turns by, going from air into water
+const at = ({ x, z }) => `dot(q, vec2(${x.toFixed(6)}, ${z.toFixed(6)}))`;
+export const nets = {
+  glsl: /* glsl */ `
+// At a place q (with uPlot) on the bed under 'depth' m of water. Samples are 'gap' apart.
+// How much of the sunlight above gets there. 'slope' is that of the ripples, 'aside' how far from there it came in.
+float nets(vec2 q, float depth, float gap, out vec2 slope, out vec2 aside) {
+  float far = ${TURNS} * (depth + .25 * min(1., 7. * depth)), blur = gap * gap; // to where they focus: nearer than they would, near the shore
+  vec2 way = ${BENDS.map(({ a, omega, phase, ...k }) => `psi(${a.toFixed(1)}, ${at(k)} - ${omega.toFixed(4)} * uTime + ${phase.toFixed(1)})`).join(' + ')};
+  slope = vec2(0.);
+  vec3 curve = vec3(0.);
+${LENSES.map(({ k, steep, omega, phase, ...way }, n) => `  float t${n} = ${phase.toFixed(2)} - ${omega.toFixed(4)} * uTime + way.${n % 2 ? 'y' : 'x'}, w${n} = far * ${(steep * k / 0.55).toFixed(3)};
+  w${n} = ${(steep / k).toFixed(6)} / (1. + w${n} * w${n} + ${(0.3 * k * k).toFixed(2)} * blur); // behind their focus they only blur
+  slope -= psi(w${n}, ${at(way)} + t${n}).y * vec2(${way.x.toFixed(4)}, ${way.z.toFixed(4)});`).join('\n')}
+  aside = -far * slope;
+  q += aside;
+${LENSES.map(({ x, z }, n) => `  curve -= psi(w${n}, ${at({ x, z })} + t${n}).x * vec3(${(x * x).toFixed(3)}, ${(z * z).toFixed(3)}, ${(x * z).toFixed(3)});`).join('\n')}
+  curve *= far;
+  float wide = (1. + curve.x) * (1. + curve.y) - curve.z * curve.z; // what becomes of the width of a beam
+  return 1.06 * inversesqrt(wide * wide + .12);
+}`,
+};
+
 // Foam gathers along the lines where Re ψ or Im ψ is zero. Those lines close into cells of every
 // size, which is lace. The waves of ψ cross at 120°, three sets of them, bent by longer ones. Close up
 // it is bubbles: three more waves that cross like that make |ψ|² a raft of round crests, and three of

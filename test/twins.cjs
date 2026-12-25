@@ -50,6 +50,45 @@ const { chromium } = require('playwright');
         off.level = Math.max(off.level, Math.abs(level - seen[4 * i + 1]));
       }
     }
+
+    // The shadows of crowns. They have soft edges, all round: 2 mm farther on it is never much brighter. Looked
+    // for where the lobes of a crown end while its two states agree.
+    const { makeTrees, pastGLSL } = await import('/src/trees.js'), { makeBody } = await import('/src/body.js');
+    const LONG = 1024, LINES = 64, trees = makeTrees(), lamp = [0.36, 0.8, -0.48], middle = { value: [0, 0, 0, 0] };
+    makeBody();
+    shared.uLamp.value = lamp;
+    shared.uAcross.value = [lamp[2] / 0.6, -lamp[0] / 0.6];
+    const strip = new three.WebGLRenderTarget(LONG, LINES, { type: three.FloatType }), light = new Float32Array(LONG * LINES * 4);
+    scene.children[0].material = new three.ShaderMaterial({
+      uniforms: { ...shared, uMiddle: middle },
+      vertexShader: 'void main() { gl_Position = vec4(position, 1.); }',
+      fragmentShader: `uniform vec3 uLamp; uniform vec4 uMiddle;
+        ${psiGLSL}${pastGLSL}
+        void main() {
+          vec2 at = floor(gl_FragCoord.xy), way = normalize(uLamp.xz);
+          float side = (mod(at.y, 2.) * 2. - 1.) * (.9 * uMiddle.w + .002 * at.x), on = (at.y / ${LINES}. - .5) * 2.8 * uMiddle.w;
+          vec2 p = uMiddle.xz - uLamp.xz * (uMiddle.y - 1.) / uLamp.y + side * uAcross + on * way;
+          gl_FragColor = vec4(past(vec3(p.x, 1., p.y)), 0., 0., 1.);
+        }`,
+    });
+    Object.assign(off, { jump: 0, crowns: 0, reached: 0 });
+    for (const [x, z] of [[-16.8, 340], [300, 700]]) for (let t = 0; t < 18; t += 3) {
+      landWaves.observe(x, z, 0);
+      trees.gather(x, z, t);
+      trees.look(t);
+      for (let n = 0; n < Math.min(4, shared.uCasters.value); n++) {
+        middle.value = [...shared.uCaster.value.slice(4 * n, 4 * n + 4)];
+        renderer.setRenderTarget(strip);
+        renderer.render(scene, new three.Camera());
+        renderer.readRenderTargetPixels(strip, 0, 0, LONG, LINES, light);
+        off.crowns++;
+        for (let line = 0; line < LINES; line++) for (let i = 1; i < LONG; i++) {
+          const here = light[4 * (line * LONG + i)];
+          off.jump = Math.max(off.jump, Math.abs(here - light[4 * (line * LONG + i - 1)]));
+          if (0.9 * middle.value[3] + 0.002 * i > middle.value[3]) off.reached += here < 0.5;
+        }
+      }
+    }
     return off;
   });
   const say = (name, ok, detail) => {
@@ -59,6 +98,7 @@ const { chromium } = require('playwright');
   say('the land is where you see it', worst.ground < 0.002, `${(worst.ground * 1000).toFixed(2)} mm off at most, any place or time`);
   say('the water is where you see it', worst.level < 0.002, `${(worst.level * 1000).toFixed(2)} mm off at most, ${worst.wet} places under water`);
   say('the sun gets where you see it get', worst.sun < 0.01 && worst.shaded > 500, `${(worst.sun * 100).toFixed(1)} % off at most, ${worst.shaded} places in the shade`);
+  say('shadows of crowns are whole', worst.jump < 0.3 && worst.reached > 20, `${(100 * worst.jump).toFixed(0)} % brighter 2 mm farther on at most, ${worst.reached} places in the shade of lobes at their longest`);
   await browser.close();
   server.close();
 })();

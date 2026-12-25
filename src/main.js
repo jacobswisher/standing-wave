@@ -7,6 +7,7 @@ import { keep, missing, pouch } from './buried.js';
 import { makeCloth } from './cloth.js';
 import { makeDetector } from './detector.js';
 import { makeDigging } from './dig.js';
+import { makeFish } from './fish.js';
 import { makeGrass } from './grass.js';
 import { makeGround } from './ground.js';
 import { hud } from './hud.js';
@@ -80,12 +81,12 @@ async function main() {
   const camera = new PerspectiveCamera(60, 1, 0.05, 3000);
   const mirror = new WebGLRenderTarget(4, 4);
   const sky = makeSky(), trees = makeTrees(), ground = makeGround(), traces = makeTraces(renderer);
-  const landmarks = makeLandmarks(renderer), strewn = makeStrewn(), grass = makeGrass(), birds = makeBirds(), rain = makeRain();
+  const landmarks = makeLandmarks(renderer), strewn = makeStrewn(), grass = makeGrass(), birds = makeBirds(), fish = makeFish(), rain = makeRain();
   let sound = null, nod = 0, unroll = false;
   const detector = makeDetector(), digging = makeDigging(camera, hud, () => sound), cloth = makeCloth(camera, hud, () => sound);
   const body = makeBody();
   const yours = new Group().add(detector.mesh, digging.mesh, cloth.mesh, camera); // what you hold up hangs on the camera
-  const scene = new Scene().add(ground.direct, ground.mirrored, ...trees.meshes, landmarks.mesh, strewn.mesh, grass.mesh, ...birds.meshes, ...birds.shadows, yours, rain.mesh, sky);
+  const scene = new Scene().add(ground.direct, ground.mirrored, ...trees.meshes, landmarks.mesh, strewn.mesh, grass.mesh, ...birds.meshes, ...birds.shadows, fish.mesh, yours, rain.mesh, sky);
   sky.renderOrder = 1; // last: it only fills what is still empty
 
   const { you, footfalls, step } = makeWalker(pouch.at ?? { x: -16.8, z: 348, yaw: 0.4 });
@@ -212,6 +213,7 @@ async function main() {
     trees.gather(you.x, you.z, t);
     landmarks.gather(you, t);
     birds.step(you, landmarks.near, trees.near, t, dt);
+    fish.step(you, landmarks.near, t, dt);
     ground.ring(footfalls, you, t);
     if (landed && !you.aloft) traces.print(footfalls[0], you);
     traces.step(you, dt * (1 + 12 * weather.rain));
@@ -241,7 +243,7 @@ async function main() {
       shared.uRods.value = mirrored ? [0, 0, 0, 0] : rods; // eyes come after the water
       shared.uReflection.value = mirrored ? null : mirror.texture;
       ground.mirrored.visible = mirrored;
-      for (const one of [ground.direct, sky, strewn.mesh, grass.mesh, ...birds.shadows, yours, rain.mesh]) one.visible = !mirrored; // small things have no reflection
+      for (const one of [ground.direct, sky, strewn.mesh, grass.mesh, ...birds.shadows, fish.mesh, yours, rain.mesh]) one.visible = !mirrored; // small things have no reflection
       renderer.setRenderTarget(mirrored ? mirror : null);
       renderer.render(scene, camera);
     }
