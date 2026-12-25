@@ -134,7 +134,7 @@ export function makeGround() {
         vDepth = level - vLand.x;
         vPos = vec3(p.x, max(vLand.x, level), p.y);
         vSunlit = far < 176400. && vDepth < 1.5 ? sunlit(vPos) : 1.;
-        vHaze = haze(vPos - uEye);
+        vHaze = haze(vPos - uEye, vSunlit);
         gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.);
       }`,
     fragmentShader: /* glsl */ `
@@ -314,7 +314,8 @@ export function makeGround() {
           vec4 image = textureLod(uReflection, gl_FragCoord.xy / uScreen + n.xz * .25, 0.);
           vec3 there = image.a * decode(image.rgb / max(image.a, .01));
           if (uStorm.x > 0.) there += (1. - image.a) * decode(image.rgb);    // northern lights hide nothing
-          light = mix(light, there + (1. - image.a) * sky(r, s.w), skin);
+          vec3 above = mix(vHaze.rgb, sky(r, s.w), exp(-uMist.x * dot(DENSE, THINS) / max(r.y, .004))); // through mist
+          light = mix(light, there + (1. - image.a) * above, skin);
         }
         if (swash.z > .01) {
           vec2 uphill = vLand.yz / (length(vLand.yz) + .01);  // foam rides up and down with the wave
@@ -327,7 +328,9 @@ export function makeGround() {
           light += uSparkle * white.x * (.35 + .65 * swash.z);
         }
         if (depth > 0. && uFill < .75 && dist < 14.) light += uSparkle * smoothstep(.75, .25, uFill) * (2.5 * stirred + .7 * sparks(p));
-        gl_FragColor = vec4(encode(mix(vHaze.rgb, light, vHaze.a)) + dither(gl_FragCoord.xy), 1.);
+        vec3 hazy = vHaze.rgb;
+        if (uMist.x > 0.) hazy += uMist.x * back(v);
+        gl_FragColor = vec4(encode(mix(hazy, light, vHaze.a)) + dither(gl_FragCoord.xy), 1.);
       }`,
   });
 
@@ -343,7 +346,7 @@ export function makeGround() {
         vDepth = uTide - vLand.x;
         if (vDepth > -2. * RUN) vDepth += surf(vDepth, late(p, dx, dy).x, length(vec2(dot(vLand.yz, dx), dot(vLand.yz, dy)))).x;
         vSunlit = dot(p, p) < 176400. && vDepth < .5 ? sunlit(vPos) : 1.;
-        vHaze = haze(vPos - uEye);
+        vHaze = haze(vPos - uEye, vSunlit);
         gl_Position = projectionMatrix * viewMatrix * vec4(p.x, 2. * uTide - vPos.y, p.y, 1.);
       }`,
     fragmentShader: /* glsl */ `

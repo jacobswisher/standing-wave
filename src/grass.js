@@ -65,7 +65,7 @@ const material = new ShaderMaterial({
       vPos = at + across * sign(grid.y) * wide * uPsi;
       vNormal = normalize(vec3(cos(blade.x + own.x), .35, sin(blade.x + own.x)) - .6 * along);
       vBlade = vec4(grid.x, own.y, own.z, blade.w + own.x);
-      vHaze = haze(vPos - uEye);
+      vHaze = haze(vPos - uEye, own.z);
       gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.);
     }`,
   fragmentShader: /* glsl */ `

@@ -35,10 +35,17 @@ export function storm(time) {
   return [swell(x, -0.9, -0.62) * (1 - swell(x, 0.66, 0.92)), swell(x, breaks, breaks + 0.16) * (1 - 0.85 * swell(x, breaks + 0.35, breaks + 0.85))];
 }
 
+/** Mist, on some mornings: how dense it is, from 0 to 1. It is there before the sun, and goes when that stands high. */
+export function mist(time) {
+  const morning = Math.floor(time / DAY), since = time - morning * DAY;
+  if (scatter(morning * 3.1 + 42) > 0.5) return 0;
+  return swell(since, 190, 262) * (1 - swell(since, 470, 620));
+}
+
 export const hours = {
   time: EVENING,        // s since some midnight
   get tide() { return hours.time - EVENING; }, // the clock of the tides
-  night: 0,             // 0..1
+  night: 0, mist: 0,    // 0..1
   rate: 1,
 
   /** Moves the sky on. */
@@ -56,13 +63,14 @@ export const hours = {
     const fill = sky * (1 + 0.15 * day) + 0.03 + 0.02 * moonlight;
     weather.step(time);
     const clear = 1 - 0.94 * weather.gloom;                        // what heavy cloud leaves of the sun
+    hours.mist = mist(time) * (1 - weather.gloom) * (1 - weather.soaked);
 
     // one of them casts the shadows; they change places while neither does
     shared.uSun.value = sun;
     shared.uMoon.value = moon;
     const [x, , z] = shared.uLamp.value = up ? sun : moon, low = Math.hypot(x, z);
     shared.uAcross.value = [z / low, -x / low];
-    shared.uBeam.value = clear * (up ? up * (1 + 0.35 * day) : 0.11 * moonlight);
+    shared.uBeam.value = clear * (1 - 0.35 * hours.mist) * (up ? up * (1 + 0.35 * day) : 0.11 * moonlight);
     shared.uFill.value = fill * (1 - 0.25 * weather.gloom);
     shared.uHour.value = [day, 10 * Math.max(0, 0.03 - high), clear * moonlight, clear * up];
     shared.uStars.value = [0, 1, 2].flatMap((i) => [POLE[i],       // columns

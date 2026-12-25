@@ -125,7 +125,7 @@ const feathers = (kind, rest) => new ShaderMaterial({
     varying vec4 vHaze;
     void main() {
       vPos = move(vNormal); vCoat = coat; vAt = position;
-      vSpot = vec2(beat.w, limb == 1. ? 1. : 0.); vHaze = haze(vPos - uEye);
+      vSpot = vec2(beat.w, limb == 1. ? 1. : 0.); vHaze = haze(vPos - uEye, 1.);
       vec3 at = vPos;
       if (uMirror < 0.) at.y = 2. * level - at.y;
       gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.);
@@ -168,7 +168,7 @@ const shadow = (kind, rest) => new ShaderMaterial({
       float s = (p.y - fall.x - dot(fall.yz, p.xz)) / max(.03, uLamp.y - dot(fall.yz, uLamp.xz));
       vPos = p - uLamp * max(0., s) + vec3(0., .003, 0.);
       vNormal = normalize(vec3(-fall.y, 1., -fall.z));
-      vDark = vec2(fall.w, beat.w); vHaze = haze(vPos - uEye);
+      vDark = vec2(fall.w, beat.w); vHaze = haze(vPos - uEye, 1.);
       gl_Position = fall.w > .01 ? projectionMatrix * viewMatrix * vec4(vPos, 1.) : vec4(0., 0., -9., 1.);
     }`,
   fragmentShader: /* glsl */ `

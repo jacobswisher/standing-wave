@@ -1,5 +1,6 @@
 // The weather: how often it rains, and whether the rainbow is one. Its angles and colours must come out of
-// the waves in a drop as they do outdoors. And northern lights: when they come, where and how you see them.
+// the waves in a drop as they do outdoors, and so must what mist does with the sun at your back. And northern
+// lights: when they come, where and how you see them.
 const { chromium } = require('playwright');
 
 const results = [];
@@ -9,11 +10,12 @@ const check = (name, ok, detail = '') => {
 };
 
 (async () => {
-  const { airy, rainbow, SAMPLES, WIDEST } = await import('../src/bow.js');
+  const { airy, bessel, mistbow, rainbow, SAMPLES, WIDEST } = await import('../src/bow.js');
   const off = [[0, 0.355028], [-1.018793, 0.535657], [-2.338107, 0], [2, 0.034924], [-20, -0.176406]].map(([z, value]) => Math.abs(airy(z) - value));
   check('the waves in a drop add up to Airy’s function', Math.max(...off) < 0.002, `${Math.max(...off).toFixed(4)} off at most`);
 
-  const colours = rainbow(), degrees = (i) => i / (SAMPLES - 1) * WIDEST * 180 / Math.PI;
+  let colours = rainbow();
+  const degrees = (i) => i / (SAMPLES - 1) * WIDEST * 180 / Math.PI;
   const at = (angle) => Math.round(angle / degrees(1)), light = (angle) => [0, 1, 2].map((c) => colours[3 * at(angle) + c]);
   /** Where, between two angles, a colour is brightest: 0 red, 1 green, 2 blue. */
   const best = (c, from, to) => { let top = at(from); for (let i = top; i <= at(to); i++) if (colours[3 * i + c] > colours[3 * top + c]) top = i; return degrees(top); };
@@ -26,6 +28,14 @@ const check = (name, ok, detail = '') => {
   let again = 0;
   for (let i = at(37); i < at(40.4); i++) if (colours[3 * i + 1] > colours[3 * i - 2] && colours[3 * i + 1] >= colours[3 * i + 4]) again++;
   check('under the first there are fainter ones', again > 0, `${again} in green`);
+
+  const round = [[0, 1, 0.765198], [0, 10, -0.245936], [2, 3, 0.486091], [2, 40, -0.001070]].map(([n, u, value]) => Math.abs(bessel(n, u) - value));
+  check('and the waves round its rim to Bessel’s', Math.max(...round) < 1e-5, `${Math.max(...round).toExponential(0)} off at most`);
+  colours = mistbow();
+  const ring = [0, 1, 2].map((c) => best(c, [2.8, 2.3, 1.7][c], 4.5)), white = light(best(1, 30, 42)), dim = Math.min(...white) / 2;
+  const broad = Array.from({ length: 200 }, (_, n) => 25 + n / 8).filter((angle) => Math.min(...light(angle)) > dim).length / 8;
+  check('mist makes a glory: rings, red outside and blue inside', ring[0] > ring[1] && ring[1] > ring[2] && Math.abs(ring[0] / ring[2] - 650 / 450) < 0.2, say(ring));
+  check('and a bow which is broad and white', broad > 6 && Math.max(...white) < 1.12 * Math.min(...white), `${broad.toFixed(0)}° wide, about ${best(1, 30, 42).toFixed(0)}°`);
 
   const { forecast } = await import('../src/weather.js'), { hours } = await import('../src/hours.js'), { shared } = await import('../src/world.js');
   const begin = hours.time, LONG = 24 * 3600;
@@ -50,8 +60,8 @@ const check = (name, ok, detail = '') => {
   check('whoever faces the setting sun has north on their right, and at noon the sun is in the south',
     (-sunset[1] * px + sunset[0] * pz) / Math.hypot(px, pz) > 0.9 && (noon[0] * px + noon[1] * pz) / Math.hypot(px, pz) < -0.99);
 
-  const { storm } = await import('../src/hours.js');
-  let nights = 0, bright = 0, there = 0;
+  const { mist, storm } = await import('../src/hours.js');
+  let nights = 0, bright = 0, there = 0, mornings = 0, late = 0;
   for (let t = 0; t < LONG; t += 5) {
     const [much, wild] = storm(t);
     if (much > 0.9 && wild > 0.9 && !there) nights++;
@@ -59,10 +69,16 @@ const check = (name, ok, detail = '') => {
     hours.time = t;
     hours.step(0, false);
     if (much > 0.02) bright = Math.max(bright, shared.uFill.value);
+    if (t % 1600 === 300 && mist(t) === 1) mornings++;
+    if (mist(t)) late = Math.max(late, shared.uSun.value[1]);
   }
   check('northern lights come on some nights, and only in the dark', nights > 10 && nights < 30 && bright < 0.3, `${nights} of ${LONG / 1600} nights`);
 
-  // Look for it in the sky, where its left leg must be: which colours are how far from the point opposite the sun?
+  check('mist comes on some mornings, the first among them, and goes before the sun stands high', mist(1900) === 1 && mornings > 10 && mornings < 40 && late < 0.4,
+    `${mornings} of ${LONG / 1600}, till the sun is ${(Math.asin(late) * 180 / Math.PI).toFixed(0)}° high`);
+
+  // Look for them in the picture: which colours are how far from the point opposite the sun? The rainbow stands in the
+  // sky, where its left leg must be, and the glory in the mist below you.
   const { serve } = await import('../tools/serve.mjs');
   const { server, url } = await serve(), browser = await chromium.launch(), errors = [], SIZE = 360;
   /** The app as it is somewhere at some time: the page, and a picture of it. */
@@ -79,30 +95,38 @@ const check = (name, ok, detail = '') => {
   const { s } = evening.find(({ gloom, beyond, s }) => s > 150 && gloom < 0.02 && beyond > 0.98);
   hours.time = begin + s;
   hours.step(0, false);
-  const [x, , z] = shared.uSun.value, yaw = Math.atan2(x, z) + 0.55;
-  const NORTH = { x: -92, z: 280, yaw: -2.35 }; // over water
-  const [{ page, png }, ...midnights] = await Promise.all([look({ x: -16.8, z: 338, yaw }, hours.time), look(NORTH, 1600), look(NORTH, 3200)]);
-  const sun = await page.evaluate(async () => (await import('/src/world.js')).shared.uSun.value);
-  const rings = await page.evaluate(async ({ png, sun, yaw, SIZE }) => {
+  const away = () => Math.atan2(shared.uSun.value[0], shared.uSun.value[2]), yaw = away() + 0.55, bowtime = hours.time;
+  hours.time = 1945;
+  hours.step(0, false);
+  const NORTH = { x: -92, z: 280, yaw: -2.35 }, TOP = { x: 4, z: 384, yaw: away() }; // over water; on a dune
+  const [showery, misty, ...midnights] = await Promise.all([look({ x: -16.8, z: 338, yaw }, bowtime), look(TOP, 1945), look(NORTH, 1600), look(NORTH, 3200)]);
+  const { page } = showery;
+  /** How much red there is, and how much blue, so many degrees from there. */
+  const measure = async ({ page, png }, yaw, lowest) => page.evaluate(async ({ png, yaw, lowest, SIZE }) => {
+    const sun = (await import('/src/world.js')).shared.uSun.value;
     const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))]));
     const pen = new OffscreenCanvas(SIZE, SIZE).getContext('2d'), rings = {}, wide = Math.tan(Math.PI / 6);
     pen.drawImage(image, 0, 0);
     const { data } = pen.getImageData(0, 0, SIZE, SIZE);
-    for (let row = 0; row < SIZE / 2; row++) for (let column = 0; column < SIZE; column++) {
+    for (let row = 0; row < SIZE; row++) for (let column = 0; column < SIZE; column++) {
       const x = ((column + 0.5) / SIZE * 2 - 1) * wide, up = (1 - (row + 0.5) / SIZE * 2) * wide, far = Math.hypot(x, up, 1);
       const y = up - 0.02, z = -1 - 0.02 * up;          // you look down a little as you arrive
-      if (y / far < 0.26) continue;                     // no land
+      if (y / far < lowest) continue;
       const way = [x * Math.cos(yaw) + z * Math.sin(yaw), y, -x * Math.sin(yaw) + z * Math.cos(yaw)].map((v) => v / far);
       const angle = Math.acos(-way.reduce((sum, v, i) => sum + v * sun[i], 0)) * 180 / Math.PI, ring = rings[Math.round(angle * 4)] ??= [0, 0, 0, 0];
       for (let c = 0; c < 3; c++) ring[c] += data[4 * (SIZE * row + column) + c];
       ring[3]++;
     }
     return Object.entries(rings).filter(([, r]) => r[3] > 20).map(([angle, [r, g, b, n]]) => [angle / 4, r / n, b / n]);
-  }, { png, sun, yaw, SIZE });
+  }, { png, yaw, lowest, SIZE });
+  const rings = await measure(showery, yaw, 0.26);      // no land
   const near = rings.filter(([angle]) => angle > 38 && angle < 44), most = (value) => near.reduce((a, b) => (value(b) > value(a) ? b : a))[0];
   const red = most(([, r, b]) => r - b), blue = most(([, r, b]) => b - r), hues = near.map(([, r, b]) => r - b);
   check('it stands in the sky opposite the sun', near.length > 15 && red > blue && Math.abs(red - 41.8) < 0.6 && Math.abs(blue - 40.9) < 0.6 && Math.max(...hues) - Math.min(...hues) > 25,
     `red ${red}°, blue ${blue}° from there, ${(Math.max(...hues) - Math.min(...hues)).toFixed(0)} steps apart`);
+  const about = (await measure(misty, TOP.yaw, -1)).filter(([angle]) => angle > 1.4 && angle < 5), reddest = about.reduce((a, b) => (b[1] - b[2] > a[1] - a[2] ? b : a))[0];
+  const bluest = about.reduce((a, b) => (b[2] - b[1] > a[2] - a[1] ? b : a))[0];
+  check('and the glory about the shadow of your head', Math.abs(reddest - ring[0]) < 0.8 && Math.abs(bluest - ring[2]) < 0.8, `red ${reddest}°, blue ${bluest}° from there`);
   /** How green the sky is, and the water, all in all. */
   const green = (png) => page.evaluate(async ({ png, SIZE }) => {
     const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))]));
