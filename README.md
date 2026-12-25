@@ -11,6 +11,7 @@ rainbows. Along the way there are places worth walking to, and birds.
   <img src="docs/find.jpg" width="49%" alt="A gold ring with a sapphire held up in front of the wreck. The words say: the very one that was lost here.">
   <img src="docs/cloth.jpg" width="49%" alt="Finds laid out on a cloth, with stitched rings where some are still missing.">
   <img src="docs/night.jpg" width="49%" alt="The same wreck by night. Trees and surf glow.">
+  <img src="docs/shadow.jpg" width="99%" alt="Evening. The long shadow of somebody in a hat, in mid-step, a metal detector in their right hand, falls over rippled sand towards a lagoon.">
 </p>
 
 One hard rule: **everything you can see or hear is the result of a wave function**,
@@ -90,6 +91,9 @@ A day lasts 27 minutes. Sun, moon and stars turn about one pole; the sun lingers
 that golden light lasts five minutes, evening and morning, and the night in between takes six. The moon
 is never far from full. The tide comes and goes every eleven minutes.
 
+Your shadow walks with you, hat, detector and all, and kneels when you dig: short at noon, long in the
+evening, faint by moonlight.
+
 Light falls by a factor of thirty from noon to night and the picture's exposure opens to make up for
 it, losing colour as eyes do in the dark. So nothing is switched on at nightfall: trees always give off
 the lines of hydrogen and the surf always sparkles where it breaks, and the dark shows it. Only the
@@ -118,8 +122,10 @@ Hold **0** and it goes to zero: the page must turn black and silent, words and p
 does the same at noon, dusk and midnight, in a shower, beside a burning fire, with a find in hand and with
 the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock
 shapes, literal colours and dice, surveys the beach, follows every hint, walks into everything solid from
-all sides, chases the birds, holds a gamepad, measures the rainbow in the finished picture, and compares
-the land, water and sunlight worked out in JavaScript with those in the shaders. All of it takes a minute.
+all sides, chases the birds, holds a gamepad, measures the rainbow in the finished picture, watches your
+shadow walk, takes the graphics card away and gives it back, looks for room between the words on windows of
+six shapes, and compares the land, water and sunlight worked out in JavaScript with those in the shaders.
+All of it takes a minute.
 It cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a plain grey light
 on a tree stem, whose thickness is then zero.
 
@@ -146,7 +152,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/birds.js`, `src/feathers.js` | what gulls and sanderlings do, and how they look: a wave runs out along each wing |
 | `src/places.js`, `src/landmarks.js` | what stands where along the shore, and how it looks, burns, shines, floats and rings |
 | `src/forms.js`, `src/sheets.js`, `src/metal.js` | finds, tools, landmarks, shells and birds: standing waves on a sheet; metals are coloured by how much of a light wave each reflects |
-| `src/shade.js` | the shadow of the landmark next to you |
+| `src/body.js`, `src/shade.js` | your shadow, joint by joint; the shadow of the landmark next to you |
 | `src/buried.js` | what lies where, the wave the coil gets back, what you have found |
 | `src/detector.js`, `src/dig.js`, `src/trowel.js` | sweeping, digging, holding a find up |
 | `src/cloth.js`, `src/moves.js` | the cloth with what you kept, and how your body moves |

@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Mesh, ShaderMaterial, Vector3 } from 'three';
+import { bodyGLSL } from './body.js';
 import { FORMS, STANDING } from './forms.js';
 import { lightGLSL, shedGLSL } from './light.js';
 import { psiGLSL, TAU } from './psi.js';
@@ -135,7 +136,7 @@ const material = ({ uTurn = { value: [1, 0, 0, 1] }, uAlight }) => ((shore) => n
     varying vec3 vPos, vNormal, vAt, vIndex, vLoss, vFilm;
     varying vec3 vCover;
     ${shore`uniform vec2 uAcross;
-    ${shadeGLSL}${shedGLSL}${grainGLSL}
+    ${shadeGLSL}${bodyGLSL}${shedGLSL}${grainGLSL}
     uniform vec3 uAlight;
     uniform float uTime;
     varying vec4 vGrain, vHaze;
@@ -147,18 +148,21 @@ const material = ({ uTurn = { value: [1, 0, 0, 1] }, uAlight }) => ((shore) => n
       return d;
     }
     void main() {
+      float around = 1., open = 1.;            // is it in the shade of a dune, or of something nearer?
+      ${shore`
+      around = vSunlit;
+      if (around * uBeam > .0005) {            // (first, while few registers are taken)
+        vec3 lit = normalize(vNormal) * -sign(dot(vNormal, vPos - uEye));
+        if (dot(lit, uLamp) > 0.) open = around * pastYou(vPos) * shade(vPos + .03 * lit);
+      }`}
       vec3 v = turn(normalize(vPos - uEye)), n = turn(normalize(vNormal));
       if (dot(n, v) > 0.) n = -n;
       vec3 r = bothWays(reflect(v, n));
       r = normalize(vec3(r.x + .01, r.y * uTurn.w, r.z));
       float cosine = max(.02, -dot(v, n)), rough = vCover.y;
       n = bothWays(n);
-      float around = 1., open = 1.;            // is it in the shade of a dune, or of something nearer?
       vec2 fibre = vec2(0.);
-      ${shore`
-      around = vSunlit;
-      if (around * uBeam > .0005 && dot(n, uLamp) > 0.) open = around * shade(vPos + .03 * n);
-      if (vGrain.w > 0.) fibre = vGrain.w * grain(vGrain.xyz);`}
+      ${shore`if (vGrain.w > 0.) fibre = vGrain.w * grain(vGrain.xyz);`}
 
       // what it mirrors: sky above, sand below, their edge as blurred as the metal is rough
       vec3 up = air(normalize(vec3(r.x, abs(r.y) + .05, r.z)));

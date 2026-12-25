@@ -82,6 +82,7 @@ export function makeTraces(renderer) {
   const scene = new Scene().add(mesh), camera = new Camera(), prints = [];
   const middle = { x: 0, z: 0 };    // of the map, in the world
   let due = Infinity;               // seconds until it must be drawn again
+  renderer.domElement.addEventListener('webglcontextrestored', () => { due = 0; }); // a phone may take it away for a while
 
   function draw() {
     let count = 0;

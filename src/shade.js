@@ -43,6 +43,7 @@ export function makeShade(renderer) {
   shared.uShade.value = map.texture;
   const scene = new Scene(), camera = new Camera(), middle = new Vector3(), half = new Vector3(), axis = new Vector3();
   const drawn = { mesh: null, lamp: new Vector3(), psi: 0, size: [0, 0] }; // what is on the map
+  renderer.domElement.addEventListener('webglcontextrestored', () => { drawn.mesh = null; });
   scene.overrideMaterial = new ShaderMaterial({
     side: DoubleSide, uniforms: shared,
     vertexShader: /* glsl */ `

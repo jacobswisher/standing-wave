@@ -36,6 +36,7 @@ export function makeDetector() {
     at: { x: 0, z: 0 },   // the coil, in the world
     side: 0,              // how far to your right it is, −1..1
     reading: SILENCE,
+    hand: null,           // where yours is, from where you stand, while it holds it
 
     /** Moves it with you, or lays it down while you dig. */
     step(you, wish, { busy, clear }, dt, t) {
@@ -74,6 +75,7 @@ export function makeDetector() {
       const [right, below, back] = pose.hand, gait = 0.012 * swing * Math.cos(you.stride);
       const sin = Math.sin(you.yaw), cos = Math.cos(you.yaw);
       hand.set(right * cos + back * sin, you.eye - 0.75 * you.kneel - below + gait, back * cos - right * sin);
+      detector.hand = goal === SEARCH || goal === CARRY ? hand : null;
       foot.set(0, 0.036, 0).applyQuaternion(coil.quaternion).add(coil.position);
       rod.position.copy(foot);
       rod.scale.x = foot.distanceTo(hand);
