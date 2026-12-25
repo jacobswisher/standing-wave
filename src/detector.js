@@ -25,7 +25,7 @@ const SILENCE = { x: 0, y: 0, level: 0, id: 0 };
 export function makeDetector() {
   const [coil, rod, grip, pod] = ['coil', 'rod', 'grip', 'pod'].map((name) => cast(name));
   const along = new Vector3(), up = new Vector3(), foot = new Vector3(), hand = new Vector3();
-  const pose = structuredClone(AWAY);
+  const pose = structuredClone(AWAY), lamp = { from: new Vector3(), onto: new Vector3() };
   let swing = 0, x = 0, z = -FAR; // the coil, from where you stand
 
   const detector = {
@@ -91,6 +91,21 @@ export function makeDetector() {
       shared.uRod.value.set([...rod.position, ...hand]);
       shared.uCoil.value = [x, coil.position.y, z, COIL];
       if (!detector.mesh.visible) shared.uCoil.value[1] = shared.uRod.value[1] = shared.uRod.value[4] = -99; // no shadow
+    },
+
+    /**
+     * Shines the lamp: from the grip onto the coil while you search, and wherever you look from
+     * beside your head while your hands are busy.
+     */
+    shine(camera, strength, busy, dt) {
+      const ease = shared.uTorch.value[3] ? 1 - Math.exp(-7 * dt) : 1;
+      const from = busy ? along.set(0.3, 0.22, 0.05) : along.copy(pod.position);
+      if (busy) camera.localToWorld(from);
+      const onto = busy ? camera.localToWorld(up.set(0, 0, -1)) : up.copy(coil.position);
+      lamp.from.lerp(from, ease);
+      lamp.onto.lerp(onto, ease);
+      shared.uTorch.value = [...lamp.from, strength];
+      shared.uTorchWay.value = up.subVectors(lamp.onto, lamp.from).normalize().toArray();
     },
 
     /** Where the camera sees the display: its middle and its two half axes, in pixels. */

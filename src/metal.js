@@ -81,13 +81,14 @@ const material = (uTurn) => new ShaderMaterial({
     }`,
   fragmentShader: /* glsl */ `
     ${psiGLSL}${lightGLSL}${skyGLSL}${conductorGLSL}
-    uniform vec3 uEye;
+    uniform vec3 uEye, uLamp;
+    uniform float uBeam;
     uniform vec4 uTurn;
     varying vec3 vPos, vNormal, vAt, vIndex, vLoss, vFilm;
     varying vec2 vCover;
     vec3 turn(vec3 d) { return vec3(uTurn.x * d.x - uTurn.y * d.z, d.y, uTurn.y * d.x + uTurn.x * d.z); }
     vec3 bothWays(vec3 d) {
-      vec2 sun = normalize(uSun.xz);
+      vec2 sun = normalize(uLamp.xz);
       d.xz -= 2. * uTurn.z * min(0., dot(d.xz, sun)) * sun;
       return d;
     }
@@ -101,8 +102,8 @@ const material = (uTurn) => new ShaderMaterial({
 
       // what it mirrors: sky above, sand below, their edge as blurred as the metal is rough
       vec3 up = air(normalize(vec3(r.x, abs(r.y) + .05, r.z)));
-      float side = .5 + .5 * dot(normalize(r.xz + 1e-4), normalize(uSun.xz));
-      vec3 sand = film(430. - 80. * side, .58) * (.25 + .6 * side);
+      float side = .5 + .5 * dot(normalize(r.xz + 1e-4), normalize(uLamp.xz));
+      vec3 sand = film(430. - 80. * side, .58) * (.25 * uFill + .6 * uBeam * side);
       vec3 mirrored = mix(sand, up * 1.25, smoothstep(-rough, rough, r.y)) + sunlight(r, .002 + .12 * rough * rough) * (1. - .7 * rough);
       vec3 light = mirrored * conductor(cosine, vIndex, vLoss);
 
@@ -112,9 +113,18 @@ const material = (uTurn) => new ShaderMaterial({
                    + psi(.13, dot(vAt, vec3(-.9, 1.1, .75)) + 3.).x + psi(.13, dot(vAt, vec3(1.2, .8, 1.1))).x;
       float covered = clamp(vCover.x * 1.5 - .25 + (1. - vCover.x) * vCover.x * 3. * blotch, 0., 1.);
       if (vCover.x < .1 || vCover.x > .99) covered = vCover.x;
-      float facing = dot(n, uSun);
-      vec3 coat = film(vFilm.x + 26. * blotch, vFilm.y) * vFilm.z * (.4 + .5 * (.5 + .5 * n.y) + .3 * (.5 + .5 * facing) + .9 * max(0., facing));
+      float facing = dot(n, uLamp);
+      vec3 coat = film(vFilm.x + 26. * blotch, vFilm.y) * vFilm.z
+        * (uFill * (.4 + .5 * (.5 + .5 * n.y)) + uBeam * (.3 * (.5 + .5 * facing) + .9 * max(0., facing)));
       light = mix(light, coat + light * .1, covered);
+      if (uTorch.w > 0.) {
+        vec3 way = normalize(uTorch.xyz - vPos), m = normalize(vNormal), eye = normalize(uEye - vPos);
+        if (dot(m, eye) < 0.) m = -m;
+        float lamp = torch(vPos, m), shine = packet(1. / (rough * rough + .004), dot(reflect(-eye, m), way));
+        light += film(vFilm.x + 26. * blotch, vFilm.y) * vFilm.z * covered * lamp;
+        light += film(330., .3) * conductor(cosine, vIndex, vLoss) * (1. - .9 * covered) * uTorch.w
+               * (.26 + .8 * packet(1.5, dot(reflect(-eye, m), way)) + 2. * shine) * packet(9., -dot(way, uTorchWay));
+      }
       gl_FragColor = vec4(encode(light) + dither(gl_FragCoord.xy), 1.);
     }`,
 });

@@ -60,7 +60,8 @@ function makeSheet() {
       }`,
     fragmentShader: /* glsl */ `
       ${psiGLSL}${lightGLSL}
-      uniform vec3 uEye, uSun;
+      uniform vec3 uEye, uLamp;
+      uniform float uBeam, uFill;
       uniform vec2 uSize;
       uniform vec3 uPlace[${MOST}];
       uniform int uPlaces;
@@ -90,9 +91,9 @@ function makeSheet() {
             blue += .7 * thread(r - .034, 640.) * smoothstep(.3, .6, stitch);
           }
         }
-        float facing = dot(n, uSun), lit = max(0., facing) / (max(0., facing) + .2);
+        float facing = dot(n, uLamp), lit = max(0., facing) / (max(0., facing) + .2);
         vec3 linen = film(334. + 8. * slub, .47) * (.98 + .12 * weave + .05 * slub);
-        vec3 light = mix(linen, film(640., .9) * .3, clamp(blue, 0., 1.)) * (.3 + .3 * (.5 + .5 * facing) + .38 * lit) * shade;
+        vec3 light = mix(linen, film(640., .9) * .3, clamp(blue, 0., 1.)) * (uFill * (.3 + .3 * (.5 + .5 * facing)) + uBeam * .38 * lit + 1.2 * torch(vPos, n)) * shade;
         gl_FragColor = vec4(encode(light) + dither(gl_FragCoord.xy), 1.);
       }`,
   }));

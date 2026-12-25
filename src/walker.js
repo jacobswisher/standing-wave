@@ -20,7 +20,7 @@ export function makeWalker(start) {
   const footfalls = [];          // [{ x, z, at, depth, force }], newest first
 
   /** Advances by dt, observing the land at the new place. Returns true when a foot lands. */
-  function step(wish, dt, t, trees) {
+  function step(wish, dt, t, tide, trees) {
     you.yaw += wish.turn;
     you.pitch = Math.max(-1.45, Math.min(1.45, you.pitch + wish.tilt));
 
@@ -44,7 +44,7 @@ export function makeWalker(start) {
     you.x += dx;
     you.z += dz;
     landWaves.observe(you.x, you.z, t);
-    water.observe(you.x, you.z, t);
+    water.observe(you.x, you.z, t, tide);
 
     const ground = land.at(0, 0)[0], [level] = water.at(0, 0, ground);
     you.depth = Math.max(0, level - ground);

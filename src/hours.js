@@ -1,0 +1,63 @@
+import { emission, film } from './light.js';
+import { TAU } from './psi.js';
+import { shared } from './world.js';
+
+// The hours. Sun, moon and stars turn about one pole. The sun lingers where it is low: golden light
+// lasts five minutes, evening and morning, and so does the night in between.
+//
+// From noon to night the light falls to a thirtieth, and your eyes open to make up for it. That is why
+// trees and surf seem to start glowing: they always do, it only takes the dark to see it.
+
+const DAY = 1600, LINGER = 0.45;                  // s; 0.5 would stop the sun
+const LATITUDE = TAU / 8, SUMMER = 0.14;          // radians; the sun's height above the equator
+const EVENING = 0.677 * DAY;                      // when a first visit begins
+const MONTH = 4.7 * DAY;                          // the moon runs further ahead of being full, and falls back
+const HURRY = 45;                                 // times as fast
+
+const POLE = [-Math.cos(LATITUDE), Math.sin(LATITUDE), 0];
+const NOON = [Math.sin(LATITUDE), Math.cos(LATITUDE), 0], WEST = [0, 0, -1];
+
+/** The direction of something that stood at its highest `turned` radians ago. */
+const heaven = (turned, above) => POLE.map((p, i) =>
+  Math.sin(above) * p + Math.cos(above) * (Math.cos(turned) * NOON[i] + Math.sin(turned) * WEST[i]));
+
+/** From 0 to 1 as x goes from a to b, like a swell. */
+const swell = (x, a, b) => Math.sin(TAU / 4 * Math.min(1, Math.max(0, (x - a) / (b - a)))) ** 2;
+
+export const hours = {
+  time: EVENING,        // s since some midnight
+  get tide() { return hours.time - EVENING; }, // the clock of the tides
+  night: 0,             // 0..1
+  rate: 1,
+
+  /** Moves the sky on. */
+  step(dt, hurry) {
+    hours.rate += ((hurry ? HURRY : 1) - hours.rate) * (1 - Math.exp(-2.5 * dt));
+    hours.time += dt * hours.rate;
+    const { time } = hours, angle = TAU * time / DAY;
+    const turned = angle + LINGER * Math.sin(2 * angle) - TAU / 2;
+    const ahead = 0.4 + 0.3 * Math.sin(TAU * time / MONTH + 4);    // the moon, of being full
+    const sun = heaven(turned, SUMMER), moon = heaven(turned - TAU / 2 + ahead, -0.8 * SUMMER);
+
+    const high = sun[1], up = swell(high, -0.015, 0.06), day = swell(high, 0.14, 0.6);
+    const sky = 1 / (1 + Math.exp(-45 * (high + 0.04)));           // what comes from all around
+    const moonlight = (0.5 + 0.5 * Math.cos(ahead)) * swell(moon[1], 0, 0.22) * swell(-high, 0.03, 0.16);
+    const fill = sky * (1 + 0.15 * day) + 0.03 + 0.02 * moonlight;
+
+    // one of them casts the shadows; they change places while neither does
+    shared.uSun.value = sun;
+    shared.uMoon.value = moon;
+    shared.uLamp.value = up ? sun : moon;
+    shared.uBeam.value = up ? up * (1 + 0.35 * day) : 0.11 * moonlight;
+    shared.uFill.value = fill;
+    shared.uHour.value = [day, 10 * Math.max(0, 0.03 - high), moonlight, up];
+    shared.uStars.value = [0, 1, 2].flatMap((i) => [POLE[i],       // columns
+      Math.cos(turned) * NOON[i] + Math.sin(turned) * WEST[i], Math.cos(turned) * WEST[i] - Math.sin(turned) * NOON[i]]);
+
+    shared.uPupil.value = 1 / (0.25 + 0.75 * Math.min(1, fill));
+    hours.night = swell(1 - fill, 0.4, 0.97);
+    shared.uSparkle.value = emission(483, 0.55);                    // what stirs in the sea by night
+    const pale = film(640, 0.3), dim = 0.12 * pale[0] + 0.44 * (pale[1] + pale[2]);
+    shared.uRods.value = [...pale.map((c) => (dim ? c / dim : 0)), 0.92 * hours.night];
+  },
+};

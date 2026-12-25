@@ -4,7 +4,7 @@
 const KEYS = {
   KeyW: 'ahead', ArrowUp: 'ahead', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', KeyD: 'right',
   ArrowLeft: 'turnLeft', ArrowRight: 'turnRight', ShiftLeft: 'run', ShiftRight: 'run',
-  Digit0: 'vacuum', Numpad0: 'vacuum',
+  Digit0: 'vacuum', Numpad0: 'vacuum', KeyT: 'hurry',
   KeyE: 'dig', Space: 'dig', Enter: 'dig', KeyQ: 'stow', KeyF: 'finds',
 };
 const STICK = 56; // px of thumb travel for full speed
@@ -12,7 +12,7 @@ const STICK = 56; // px of thumb travel for full speed
 export function makeInput(hud, begin) {
   const held = new Set(), pressed = new Map(), fingers = new Map();
   const look = { turn: 0, tilt: 0 };
-  let stick = null, drag = null, travelled = 0, going = false, refused = false;
+  let stick = null, drag = null, travelled = 0, going = false, refused = false, hurrying = null;
   const locked = () => document.pointerLockElement !== null;
   const middle = { x: 0, y: 0 }, once = new Set(['dig', 'stow', 'finds']);
   /** The first press only starts the walk. Later ones do `what`, at some place on the screen. */
@@ -38,6 +38,7 @@ export function makeInput(hud, begin) {
 
   addEventListener('pointerdown', (e) => {
     travelled = 0;
+    if (going && hud.onSun(e.clientX, e.clientY)) { hurrying = e.pointerId; held.add('hurry'); return; }
     if (e.pointerType === 'touch') fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, at: e.timeStamp });
     if (e.pointerType === 'touch' && e.clientX < innerWidth / 2 && !stick) {
       stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
@@ -67,6 +68,7 @@ export function makeInput(hud, begin) {
   });
   const release = (e) => {
     fingers.delete(e.pointerId);
+    if (hurrying === e.pointerId) { hurrying = null; held.delete('hurry'); }
     if (stick?.id === e.pointerId) { stick = null; hud.hold(null); }
     if (drag?.id === e.pointerId) drag = null;
   };
@@ -114,6 +116,7 @@ export function makeInput(hud, begin) {
     const wish = {
       ahead: ahead / over, aside: aside / over, run,
       vacuum: held.has('vacuum') || fingers.size > 2, // "0", or three fingers
+      hurry: held.has('hurry'),
       turn: look.turn + 1.7 * dt * axis('turnLeft', 'turnRight'), tilt: look.tilt,
       dig: take('dig'), stow: take('stow'), finds: take('finds'), // once per press, and where on the screen
     };

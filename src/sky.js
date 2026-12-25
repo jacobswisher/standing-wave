@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Mesh, ShaderMaterial } from 'three';
 import { Field, mode, psiGLSL } from './psi.js';
 import { lightGLSL } from './light.js';
+import { SHADOWS } from './trees.js';
 import { shared } from './world.js';
 
 // Undulatus: gravity waves in the air, made visible as rows of thin cloud. `clouds` says where
@@ -21,29 +22,38 @@ Object.assign(shared, clouds.uniforms, rows.uniforms);
 const STARS = 9; // plane waves; a star is wherever nearly all of them happen to agree
 
 export const skyGLSL = /* glsl */ `
-uniform vec3 uSun;
-uniform float uTime, uPixel;
+uniform vec3 uSun, uMoon;
+uniform vec4 uHour;    // day, depth of the sun below the horizon, moonlight, sunlight
+uniform float uTime, uPixel, uFill;
 ${clouds.glsl}${rows.glsl}
 
-// Clear air. The lower and the nearer the sun you look, the shorter the path difference.
+// Clear air. The lower and the nearer the sun you look, the shorter the path difference. By day it
+// is much the same all over: blue. Once the sun is down the light ebbs away, overhead first.
 vec3 air(vec3 d) {
   float level = sqrt(max(0., 1. - d.y * d.y));             // cosine of the elevation
-  float toSun = dot(d, uSun);
   float side = .5 + .5 * dot(d.xz, uSun.xz) / max(1e-4, length(d.xz) * length(uSun.xz));
   side *= side;
-  float low = packet(11., level);
-  float glow = packet(7., toSun);
-  float nm = 648. - low * mix(150., 232., side) - 115. * glow;
-  float power = .34 + low * mix(.52, .50, side) + 1.1 * glow;
-  return power * film(nm, mix(.50, .66, side));
+  float low = packet(11., level), glow = packet(7., dot(d, uSun)), down = uHour.y;
+  // path difference, strength of the second beam, power
+  vec3 c = vec3(648. - low * mix(150., 232., side) - 115. * glow + 42. * down * low,
+                mix(.50, .66, side), .34 + low * mix(.52, .50, side) + 1.1 * glow);
+  c.z *= exp(-down * (.75 + 1.7 * max(0., d.y) + 1.1 * (1. - side)));
+  vec3 light = c.z * film(c.x, c.y);
+  if (uHour.x > 0.) {
+    c = vec3(652. - 16. * low - 34. * glow, mix(.58, .26, packet(4., level)), .95 + .62 * low + .6 * glow);
+    light = mix(light, c.z * film(c.x, c.y), uHour.x);
+  }
+  float moonlit = uHour.z * (.008 + .04 * packet(24., dot(d, uMoon)) + .12 * packet(500., dot(d, uMoon)));
+  return light + (.008 + .013 * low + moonlit) * film(668., .5);
 }
 
-// The sun is a narrow wave packet. 'spread' is the slope variance of the surface it is
-// mirrored in: rough water widens it into a glitter path.
+// The sun is a narrow wave packet, and so is the moon's reflection. 'spread' is the slope variance
+// of the surface they are mirrored in: rough water widens them into a glitter path.
 vec3 sunlight(vec3 d, float spread) {
-  float kappa = 1. / (.00016 + 4. * spread);
-  float core = packet(kappa, dot(d, uSun));
-  return core * (kappa / (kappa + 260.)) * 26. * film(300., .9);
+  float kappa = 1. / (.00016 + 4. * spread), share = kappa / (kappa + 260.);
+  vec3 light = packet(kappa, dot(d, uSun)) * share * 26. * uHour.w * film(300. + 130. * (1. - uHour.w), .9);
+  if (uHour.z > 0. && spread > 1e-6) light += packet(kappa, dot(d, uMoon)) * share * 5. * uHour.z * film(300., .4);
+  return light;
 }
 
 vec3 sky(vec3 d, float spread) {
@@ -58,11 +68,19 @@ vec3 sky(vec3 d, float spread) {
   float comb = rows(q + vec2(.36, .93) * cover * .16, dx, dy).x;
   float veil = .5 + .5 * sin(clamp(.9 * cover, -1.57, 1.57));
   veil *= haze * veil * (.72 + .5 * comb);
-  float near = packet(2.5, dot(d, uSun));
-  vec3 lit = film(470. - 140. * near, mix(.3, .55, near)) * (.5 + 1.35 * near * near);
+  float near = packet(2.5, dot(d, uSun)), down = uHour.y;
+  vec3 thin = mix(vec3(470. - 140. * near, mix(.3, .55, near), .5 + 1.35 * near * near), vec3(300., .3, 1.75 + .5 * near), uHour.x);
+  vec3 lit = film(thin.x + 38. * down, thin.y) * thin.z * exp(-1.25 * down)
+           + film(668., .3) * (.012 + uHour.z * (.02 + .12 * packet(5., dot(d, uMoon))));
   light = mix(light, lit, clamp(.62 * veil, 0., 1.));
   return light + (1. - .8 * clamp(veil, 0., 1.)) * sunlight(d, spread);
 }
+`;
+
+const nightGLSL = /* glsl */ `
+uniform mat3 uStars;
+uniform vec3 uEye, uShine[${SHADOWS}];
+uniform vec4 uCrown[${SHADOWS}];
 
 vec3 stars(vec3 d) {
   vec2 z = vec2(0.);
@@ -74,6 +92,52 @@ vec3 stars(vec3 d) {
   }
   float agree = dot(z, z);
   return pow(agree, 9.) * film(180. + 200. * fract(agree * 31.), .7);
+}
+
+// Our galaxy from within: a packet about a great circle, torn by lanes of dust. Every wave of the
+// dust is bent by the ones before it, and finer.
+vec3 milkyWay(vec3 d) {
+  const vec3 pole = vec3(-.817, .077, -.572), middle = vec3(.51, .56, -.653);
+  float off = dot(d, pole), dust = 0., a = .5;
+  if (abs(off) > .6) return vec3(0.);
+  vec3 p = 5. * d;
+  for (int i = 0; i < 6; i++) {
+    float bend = psi(1., p.x + 1.7 * p.y + float(i)).x, z = psi(1., p.z - .8 * p.x + 1.9 * bend).x;
+    dust += a * z;
+    p = 1.83 * vec3(.8 * p.x - .6 * p.z, p.y + .5 * z, .6 * p.x + .8 * p.z);
+    a *= .66;
+  }
+  float bulge = packet(3., dot(d, middle));
+  float band = packet(mix(60., 18., bulge), sqrt(1. - off * off));
+  float lane = packet(420., cos(off - .05 * dust));
+  float light = band * (.55 + .5 * dust) * (1. - .85 * lane) * (.45 + 1.5 * bulge);
+  return max(0., light) * film(mix(640., 400., .35 + .4 * bulge), .3);
+}
+
+// Salt in the air scatters the light of the crowns.
+vec3 halo(vec3 d) {
+  vec3 sum = vec3(0.);
+  for (int i = 0; i < ${SHADOWS}; i++) {
+    vec3 way = uCrown[i].xyz - uEye;
+    float far = length(way), wide = uCrown[i].w / far + 1e-4;
+    sum += uShine[i] * packet(1. / (wide * wide), dot(d, way) / far);
+  }
+  return sum;
+}
+
+// The moon, with its seas, lit by the sun from wherever that is now.
+vec4 moon(vec3 d) {
+  const float SIZE = .023;                                 // radians, five times what it should be
+  if (dot(d, uMoon) < 1. - .52 * SIZE * SIZE) return vec4(0.);
+  vec3 right = normalize(cross(uMoon, vec3(0., 1., 0.))), up = cross(right, uMoon);
+  vec2 q = vec2(dot(d, right), dot(d, up)) / SIZE;
+  float r = length(q);
+  vec3 n = vec3(q, sqrt(max(0., 1. - r * r)));             // z points at you
+  float sunlit = smoothstep(-.03, .22, dot(n, vec3(dot(uSun, right), dot(uSun, up), -dot(uSun, uMoon))));
+  float seas = psi(.5, 3.1 * q.x + 2.3 * q.y + .4).x + psi(.45, 4.7 * q.y - 2.9 * q.x + 2.6).x
+             + psi(.3, 7.9 * q.x + 5.2 * q.y + 1.).x + psi(.16, 17. * q.x - 11. * q.y).x + psi(.12, 13. * q.x + 23. * q.y).x;
+  float there = 1. - smoothstep(1. - uPixel / SIZE, 1. + uPixel / SIZE, r);
+  return vec4(film(300., .35) * sunlit * (1.05 - .42 * smoothstep(-.25, .75, seas)), there);
 }
 `;
 
@@ -93,12 +157,20 @@ export function makeSky() {
         gl_Position = vec4(corner, 1., 1.);
       }`,
     fragmentShader: /* glsl */ `
-      ${psiGLSL}${lightGLSL}${skyGLSL}
+      ${psiGLSL}${lightGLSL}${skyGLSL}${nightGLSL}
       varying vec3 vDir;
       void main() {
-        vec3 d = normalize(vDir);
-        vec3 light = sky(d, 0.);
-        light += 2.2 * stars(d) * (1. - packet(9., sqrt(1. - d.y * d.y))) * (1. - packet(1.5, dot(d, uSun)));
+        vec3 d = normalize(vDir), light = sky(d, 0.);
+        float dark = 1. / (1. + 60. * dot(light, light));  // the brighter the sky, the less gets through
+        if (d.y > 0. && uHour.x < 1.) {
+          vec3 at = uStars * d;
+          float clear = (1. - packet(9., sqrt(1. - d.y * d.y))) * dark;
+          vec3 way = milkyWay(at);
+          light += clear * ((2.2 + 60. * way.g) * stars(at) + .085 * min(uHour.y, 3.) * way);
+        }
+        if (uFill < .5) light += .3 * halo(d);
+        vec4 disc = moon(d);
+        light += disc.a * disc.rgb * (.25 + .75 * dark);
         gl_FragColor = vec4(encode(light) + dither(gl_FragCoord.xy), 1.);
       }`,
   });

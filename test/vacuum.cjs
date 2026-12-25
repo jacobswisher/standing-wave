@@ -27,6 +27,7 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
   const { server, url } = await serve();
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const requests = [], errors = [];
+  const NOON = 800, DUSK = 1385, MIDNIGHT = 1600; // hours.time, in seconds
 
   /** A page of the app. `pouch` is what an earlier visit would have left in the browser. */
   async function open(pouch) {
@@ -95,8 +96,8 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     check('the page is canvases and nothing else', !matter.length, matter.join(', '));
   }
 
-  async function walking() {
-    const { page, loudest, brightest, until } = await open();
+  async function walking() { // at night, when there are stars, a moon, a lamp and things that glow
+    const { page, loudest, brightest, until } = await open({ time: MIDNIGHT });
     await page.keyboard.down('KeyW');
     let light = await until(brightest, (v) => v > 200), sound = await until(loudest, (v) => v > 0.02);
     check('walking: with ψ there is light', light > 200, `brightest pixel ${light}/255`);
@@ -111,13 +112,13 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     check('let go, and the world returns', light > 200, `brightest pixel ${light}/255`);
   }
 
-  // Stand where the coil hangs over something, dig it up and hold it.
+  // At noon, stand where the coil hangs over something, dig it up and hold it.
   async function digging() {
     const { landWaves } = await import('../src/world.js'), { around } = await import('../src/buried.js');
     const here = { x: -16, z: 340 };
     landWaves.observe(here.x, here.z, 0);
     const thing = around(here, here, 30).sort((a, b) => a.deep - b.deep)[0];
-    const { page, loudest, brightest, until } = await open({ at: { x: thing.x, z: thing.z + 2.1, yaw: 0 } });
+    const { page, loudest, brightest, until } = await open({ at: { x: thing.x, z: thing.z + 2.1, yaw: 0 }, time: NOON });
     const found = () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('standing-wave')).found ?? {})[0]);
     await until(brightest, (v) => v > 200);
     const up = await until(async () => {
@@ -134,11 +135,11 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     check('find in hand: without ψ every sample is silent', sound < 1e-5, `peak ${sound.toExponential(1)}`);
   }
 
-  // Unroll the cloth with everything you kept, and pick something up from it.
+  // At dusk, unroll the cloth with everything you kept, and pick something up from it.
   async function looking() {
     const kept = ['coin', 'gold ring', 'pocket watch', 'toy car', 'iron meteorite'].map((name, n) => [name, `${n},9`]);
     const found = Object.fromEntries(kept.map(([name]) => [name, 1]));
-    const { page, loudest, brightest, until } = await open({ dug: kept.map(([, cell]) => cell), found, kept, at: { x: -16.8, z: 346, yaw: 0.4 } });
+    const { page, loudest, brightest, until } = await open({ dug: kept.map(([, cell]) => cell), found, kept, at: { x: -16.8, z: 346, yaw: 0.4 }, time: DUSK });
     const words = (some) => until(() => page.evaluate(async () => (await import('/src/hud.js')).hud.quiet), (quiet) => quiet !== some);
     await until(brightest, (v) => v > 200);
     await page.keyboard.press('KeyW');

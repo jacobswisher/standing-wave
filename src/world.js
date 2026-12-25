@@ -73,6 +73,17 @@ export const shared = {
   uTime: { value: 0 },
   uEye: { value: [0, 1.7, 0] },   // relative to the observer's feet, y absolute
   uSun: { value: [0, 0.1, -1] },  // unit vector towards the sun
+  uMoon: { value: [0, -0.1, 1] },
+  uLamp: { value: [0, 0.1, -1] }, // towards the one of them that casts the shadows
+  uBeam: { value: 1 },            // how bright it is; 1 is the low sun
+  uFill: { value: 1 },            // how bright the light from everywhere else is
+  uHour: { value: [0, 0, 0, 1] }, // day, depth of the sun below the horizon, moonlight, sunlight
+  uStars: { value: [1, 0, 0, 0, 1, 0, 0, 0, 1] }, // turns directions into the frame of the stars
+  uTorch: { value: [0, 2, 0, 0] }, // the lamp on the detector: place, strength
+  uTorchWay: { value: [0, -1, 0] },
+  uSparkle: { value: [0, 0, 0] },  // the light of small things in the sea
+  uPupil: { value: 1 },           // how wide your eyes are open
+  uRods: { value: [0, 0, 0, 0] }, // the one colour they see in the dark, and how much they do
   uMirror: { value: 1 },          // −1 while drawing the world's reflection
   uTide: { value: 0 },            // level of the still water
   uPixel: { value: 0.002 },       // radians one pixel covers

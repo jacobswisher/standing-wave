@@ -2,6 +2,7 @@
 
 A walk along an endless shore with a metal detector, in three.js. Sweep the sand, listen, dig. Most
 of what you find is trash. Now and then it is not. There is no clock, no score and no way to lose.
+Evening comes after a few minutes, and by night the trees and the surf glow.
 
 <p>
   <img src="docs/sweeping.jpg" width="49%" alt="The coil hangs over rippled sand by the sea; the display reads 16.">
@@ -28,6 +29,7 @@ No build step, nothing to install: three.js 0.185.1 (MIT) is in `vendor/`, unmod
 | dig, put a find away | click, E, Space or Enter | tap |
 | lay out what you kept, roll it up again | F | the pouch in the corner |
 | put the detector away, take it out | Q | |
+| let time run faster | hold T | hold the sun or moon in the corner |
 | set ψ = 0 | hold 0 | hold three fingers |
 
 ## Detecting
@@ -54,6 +56,17 @@ Whatever is not trash goes into the pouch with its own story. Unroll the cloth o
 it all: there is a place for each of the 19 kinds worth keeping, and a stitched ring around those still
 empty. Your pouch, and where you stood, are kept in the browser's `localStorage`.
 
+## Day and night
+
+A day lasts 27 minutes. Sun, moon and stars turn about one pole; the sun lingers near the horizon, so
+that golden light lasts five minutes, evening and morning, and the night in between takes six. The moon
+is never far from full. The tide comes and goes every eleven minutes.
+
+Light falls by a factor of thirty from noon to night and the picture's exposure opens to make up for
+it, losing colour as eyes do in the dark. So nothing is switched on at nightfall: trees always give off
+the lines of hydrogen and the surf always sparkles where it breaks, and the dark shows it. Only the
+lamp on the detector is lit by the hour.
+
 ## How the rule is held
 
 One number, `vacuum.amplitude` in `src/psi.js`, scales every ψ in JavaScript and in the shaders.
@@ -62,8 +75,8 @@ Hold **0** and it goes to zero: the page must turn black and silent, words and p
     npm install && npx playwright install chromium
     npm test
 
-does the same, also with a find in hand and with the cloth unrolled, and checks every pixel and sample.
-It also scans `src/` for assets, fonts, stock shapes, literal colours and dice, surveys the beach, and
+does the same at noon, dusk and midnight, also with a find in hand and with the cloth unrolled, and
+checks every pixel and sample. It also scans `src/` for assets, fonts, stock shapes, literal colours and dice, surveys the beach, and
 compares the land and water you walk on (JavaScript) with those you see (shaders). All of it takes half
 a minute. It cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a plain
 grey light on a tree stem, whose thickness is then zero.
@@ -81,13 +94,14 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/water.js` | tide, sea, surf that breaks and runs up the sand, foam |
 | `src/ground.js` | the surface of land and sea: light, shadows, reflection, footfall rings, holes |
 | `src/traces.js` | footprints, until wind or water takes them |
-| `src/sky.js` | air, sun, clouds, stars |
-| `src/trees.js` | crowns are hydrogen orbitals in two states at once, stems are vibrating strings |
+| `src/hours.js` | where sun, moon and stars are, how much light that makes, how wide your eyes open |
+| `src/sky.js` | air, clouds, sun, moon, stars, the Milky Way |
+| `src/trees.js` | crowns are hydrogen orbitals in two states at once, glowing in the lines of hydrogen; stems are vibrating strings |
 | `src/forms.js`, `src/metal.js` | finds and tools: standing waves on a sheet, coloured by how much of a light wave each metal reflects |
 | `src/buried.js` | what lies where, the wave the coil gets back, what you have found |
 | `src/detector.js`, `src/dig.js`, `src/trowel.js` | sweeping, digging, holding a find up |
 | `src/cloth.js`, `src/moves.js` | the cloth with what you kept, and how your body moves |
-| `src/sound.js` | the land's chord, humming trees, wind, surf, steps, echo, the detector |
+| `src/sound.js` | the land's chord, humming trees, wind, surf, insects, steps, echo, the detector |
 | `src/hud.js`, `src/spectra.js` | words, tab title, pointer, thumb-stick, the detector's display |
 | `src/walker.js`, `src/input.js` | walking and controls |
 | `src/pace.js`, `src/main.js` | resolution to match the device; start-up and the frame loop |

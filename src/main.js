@@ -7,6 +7,7 @@ import { makeDetector } from './detector.js';
 import { makeDigging } from './dig.js';
 import { hud } from './hud.js';
 import { makeGround } from './ground.js';
+import { hours } from './hours.js';
 import { makeInput } from './input.js';
 import { css, film } from './light.js';
 import { heldTo } from './metal.js';
@@ -39,7 +40,7 @@ function favicon() {
  * whoever has the first thing worth keeping.
  */
 function makeHint() {
-  let said = 0, still = 0, had = pouch.kept.length;
+  let said = 0, still = 0, had = pouch.kept.length, dark = hours.night > 0.5;
   const say = (stage, text, seconds) => {
     said = stage;
     hud.say([{ text, y: 0.7, size: 10 }], seconds);
@@ -48,6 +49,10 @@ function makeHint() {
     if (!busy && !had && pouch.kept.length) {
       hud.say([{ text: hud.touch ? 'tap the pouch to look at what you kept' : 'press f to look at what you kept', y: 0.7, size: 10 }], 7);
       had = 1;
+    }
+    if (!dark && hours.night > 0.5 && !busy && hud.quiet) {
+      hud.say([{ text: `night falls    hold ${hud.touch ? 'the moon' : 't'} to hurry it along`, y: 0.7, size: 10 }], 6);
+      dark = true;
     }
     if (hint.begun === undefined || pouch.dug.size || said > 3) return;
     still = pace < 0.2 && level > 0.45 ? still + 1 : 0; // frames
@@ -125,6 +130,7 @@ async function main() {
     vacuum.amplitude = swell(all) * swell(dawn);
     shared.uPsi.value = vacuum.amplitude;
     shared.uTime.value = t;
+    hours.step(dt, wish.hurry);
 
     unroll ||= Boolean(wish.finds && !(digging.busy && hud.quiet)); // not before a find is named
     if (unroll && digging.busy) digging.press(you);                 // put it away first
@@ -140,7 +146,7 @@ async function main() {
     wish.stroll = detector.out;
     const { ahead, aside } = wish;
     if (digging.still || cloth.busy) wish.ahead = wish.aside = 0;
-    const landed = step(wish, dt, t, trees.near);
+    const landed = step(wish, dt, t, hours.tide, trees.near);
     cloth.step(you, { ahead, aside }, dt);
     detector.step(you, wish, { busy: digging.busy || cloth.busy, clear: digging.clear }, dt, t);
     ground.dig(packets, you);
@@ -151,10 +157,8 @@ async function main() {
     if (landed) traces.print(footfalls[0], you);
     traces.step(you, dt);
 
-    // the sun hangs low and bobs, a five-minute wave
-    const height = 0.125 + 0.045 * Math.sin(TAU * t / 300), bearing = 0.12 * Math.sin(TAU * t / 700);
-    shared.uSun.value = [Math.cos(height) * Math.sin(bearing), Math.sin(height), -Math.cos(height) * Math.cos(bearing)];
     // whichever way you face, light falls on what you hold, or look down on
+    const [lx, , lz] = shared.uLamp.value, bearing = Math.atan2(lx, -lz);
     heldTo.value = [Math.cos(you.yaw + bearing + 0.5), Math.sin(you.yaw + bearing + 0.5), 1, cloth.busy ? 0.3 : 1];
 
     const [sway, bob] = you.bob;
@@ -163,9 +167,14 @@ async function main() {
     camera.rotation.set(you.pitch, you.yaw, 0, 'YXZ');
     shared.uEye.value = camera.position.toArray();
     ground.fan(camera, you);
+    camera.updateMatrixWorld();
+    const busy = digging.busy || cloth.busy;
+    detector.shine(camera, detector.out || busy ? hours.night : 0, busy, dt);
 
+    const rods = shared.uRods.value;
     for (const mirrored of [true, false]) {
       shared.uMirror.value = mirrored ? -1 : 1;
+      shared.uRods.value = mirrored ? [0, 0, 0, 0] : rods; // eyes come after the water
       shared.uReflection.value = mirrored ? null : mirror.texture;
       ground.mirrored.visible = mirrored;
       ground.direct.visible = sky.visible = yours.visible = !mirrored;
@@ -177,7 +186,7 @@ async function main() {
     hint(detector.reading.level, you.pace, digging, t);
     if (landed) sound?.step(footfalls[0]);
     sound?.sweep(detector.reading, detector.side);
-    sound?.update(you, trees.near, t);
+    sound?.update(you, trees.near, t, hours.night);
     vacuum.amplitude = swell(all);
   }
 

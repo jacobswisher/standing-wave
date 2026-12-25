@@ -52,12 +52,13 @@ export const water = {
     return [shared.uTide.value + high + (still > 0 ? sea.at(x, z)[0] * still / (still + STILL) : 0), breaking];
   },
 
-  observe(x, z, t) {
+  /** `tide` is the clock of the tides, in seconds. */
+  observe(x, z, t, tide = t) {
     sea.observe(x, z, t);
     late.observe(x, z, t);
     swells = [SWELL * t % TAU, SETS * SWELL * t % TAU];
     shared.uSwell.value = swells;
-    shared.uTide.value = -im(TIDE.height, TAU * t / TIDE.period);
+    shared.uTide.value = -im(TIDE.height, TAU * tide / TIDE.period);
   },
 
   glsl: /* glsl */ `

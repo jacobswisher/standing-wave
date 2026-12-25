@@ -3,7 +3,7 @@ import {
   Mesh, ShaderMaterial,
 } from 'three';
 import { im, psiGLSL, re, scatter, TAU } from './psi.js';
-import { lightGLSL } from './light.js';
+import { emission, lightGLSL } from './light.js';
 import { skyGLSL } from './sky.js';
 import { land, mirrorGLSL, shared } from './world.js';
 
@@ -33,6 +33,11 @@ const SPECIES = [
   [3, 1, 0, 2, 0.6], [5, 1, 0, 1, 0.5], [2, 2, 2, 0, 0.7], [0, 3, 1, 2, 0.6],
   [4, 0, 0, 2, 0.6], [6, 2, 0, 0, 0.35], [1, 3, 3, 1, 0.8], [3, 2, 0, 3, 0.5],
 ];
+
+// An electron that falls to the second level gives off light of these wavelengths, from the third,
+// the fourth and the fifth. How often it falls from each of them gives a tree its colour.
+const BALMER = [3, 4, 5].map((n) => 364.6 * n * n / (n * n - 4)), GLOW = 0.36;
+const FALLS = [[1, 0.35, 0.12], [0.06, 1.9, 0.35], [0.4, 0.35, 1], [0.85, 0.15, 0.8]];
 
 export const orbitalGLSL = /* glsl */ `
 float legendre(float m, float q, float c, float s) {
@@ -94,6 +99,7 @@ function site(i, j) {
     blend: [Math.cos(beta) / peak(m1, q1), Math.sin(beta) / peak(m2, q2)],
     beat: 0.5 + 0.5 * size, // ΔE
     pick,
+    falls: FALLS[Math.floor(scatter(i * 2.3 + j * 5.7 + 1) * FALLS.length)],
   };
 }
 
@@ -102,17 +108,18 @@ export function makeTrees() {
     uCrown: { value: new Float32Array(SHADOWS * 4) },
     uState: { value: new Float32Array(SHADOWS * 4) },
     uBlend: { value: new Float32Array(SHADOWS * 3) },
+    uShine: { value: new Float32Array(SHADOWS * 3) }, // the light their crowns give off
   });
   const common = /* glsl */ `
     ${psiGLSL}${mirrorGLSL}${orbitalGLSL}${stemGLSL}
     attribute vec2 grid;
-    attribute vec3 root, blend;
+    attribute vec3 root, blend, hue;
     attribute vec4 form, state;   // form: radius, rise, own phase
-    varying vec3 vPos, vNormal;
+    varying vec3 vPos, vNormal, vHue;
     varying vec2 vGrid;
     varying float vOwn;
     void place(vec3 at, vec3 normal) {
-      vPos = at; vNormal = normal; vGrid = grid; vOwn = form.z;
+      vPos = at; vNormal = normal; vGrid = grid; vOwn = form.z; vHue = hue;
       gl_Position = projectionMatrix * viewMatrix * vec4(at.x, mirrored(at.y), at.z, 1.);
     }
     vec3 tip() { return root + vec3(0., form.y * uPsi, 0.) + vec3(sway(1., form.z), 0.).xzy; }`;
@@ -133,11 +140,13 @@ export function makeTrees() {
         vec3 a = shell(theta, phi);
         vec3 b = shell(theta + .01, phi), c = shell(theta, phi + .01);
         place(tip() + a, cross(c - a, b - a));
+        vHue *= dot(a, a) / (form.x * form.x + 1e-4);     // |ψ|², as everything that shines
       }`,
     fragmentShader: /* glsl */ `
       ${psiGLSL}${mirrorGLSL}${lightGLSL}${skyGLSL}
-      uniform vec3 uEye;
-      varying vec3 vPos, vNormal;
+      uniform vec3 uEye, uLamp;
+      uniform float uBeam;
+      varying vec3 vPos, vNormal, vHue;
       varying vec2 vGrid;
       varying float vOwn;
       void main() {
@@ -153,8 +162,9 @@ export function makeTrees() {
         float swirl = psi(1., 9. * vGrid.x * TAU / 6. + 2. * sin(TAU * vGrid.y + .3 * uTime) + vOwn).x;
         float nm = (620. + 60. * swirl) * inside * inside + 40.;
         vec3 r = reflect(v, n);
-        vec3 light = film(nm, .8) * (.25 + 1.1 * air(vec3(r.x, abs(r.y), r.z)).g + .8 * packet(3., dot(v, uSun)));
+        vec3 light = film(nm, .8) * (.25 * uFill + 1.1 * air(vec3(r.x, abs(r.y), r.z)).g + .8 * uBeam * packet(3., dot(v, uLamp)));
         light += .5 * sunlight(r, .004);
+        light += vHue * (.45 + .4 / (facing + .3));        // thin gas: more of it where you look along it
         light = mix(air(normalize(vec3(v.x, max(v.y, .015), v.z))), light, exp(-dist / 330.));
         gl_FragColor = vec4(encode(light) + dither(gl_FragCoord.xy), 1.);
       }`,
@@ -173,8 +183,9 @@ export function makeTrees() {
       }`,
     fragmentShader: /* glsl */ `
       ${psiGLSL}${mirrorGLSL}${lightGLSL}${skyGLSL}
-      uniform vec3 uEye;
-      varying vec3 vPos, vNormal;
+      uniform vec3 uEye, uLamp;
+      uniform float uBeam;
+      varying vec3 vPos, vNormal, vHue;
       varying vec2 vGrid;
       varying float vOwn;
       void main() {
@@ -182,8 +193,8 @@ export function makeTrees() {
         vec3 ray = vPos - uEye;
         float dist = length(ray);
         vec3 v = ray / dist;
-        float lit = max(0., dot(normalize(vNormal), uSun));
-        vec3 light = film(560. - 230. * lit, .7) * (.22 + .9 * lit);
+        float lit = max(0., dot(normalize(vNormal), uLamp));
+        vec3 light = film(560. - 230. * lit, .7) * (.22 * uFill + .9 * uBeam * lit) + .3 * vHue * vGrid.x * vGrid.x;
         light = mix(air(normalize(vec3(v.x, max(v.y, .015), v.z))), light, exp(-dist / 330.));
         gl_FragColor = vec4(encode(light) + dither(gl_FragCoord.xy), 1.);
       }`,
@@ -192,7 +203,7 @@ export function makeTrees() {
   /** Up to `most` trees whose crowns are drawn as nu × nv patches. */
   function stand(most, nu, nv) {
     const buffers = {}, crown = parameters(nu, nv), stem = parameters(20, 7);
-    for (const [name, size] of Object.entries({ root: 3, form: 4, state: 4, blend: 3 })) {
+    for (const [name, size] of Object.entries({ root: 3, form: 4, state: 4, blend: 3, hue: 3 })) {
       buffers[name] = new InstancedBufferAttribute(new Float32Array(most * size), size).setUsage(DynamicDrawUsage);
       crown.setAttribute(name, buffers[name]);
       stem.setAttribute(name, buffers[name]);
@@ -209,6 +220,7 @@ export function makeTrees() {
           buffers.form.setXYZW(n, tree.radius * grown, tree.rise * grown, tree.own, 0);
           buffers.state.setXYZW(n, ...tree.state);
           buffers.blend.setXYZ(n, ...tree.blend, (tree.beat * t + tree.own) % TAU);
+          buffers.hue.setXYZ(n, ...tree.hue);
         });
         for (const buffer of Object.values(buffers)) buffer.needsUpdate = true;
         crown.instanceCount = stem.instanceCount = trees.length;
@@ -220,12 +232,16 @@ export function makeTrees() {
   /** Lists the trees around the observer at (x, z) in `near`, nearest first, and plants them. */
   function gather(x, z, t) {
     const ci = Math.round(x / SPACING), cj = Math.round(z / SPACING), found = [];
+    const lines = BALMER.map((nm) => emission(nm, GLOW));
     for (let i = ci - REACH; i <= ci + REACH; i++) for (let j = cj - REACH; j <= cj + REACH; j++) {
       const tree = site(i, j);
       if (!tree) continue;
       const dx = tree.x - x, dz = tree.z - z, height = land.at(dx, dz)[0];
       const away = Math.hypot(dx, dz);
-      if (away < HORIZON && height > -0.9 && height < 6) found.push({ ...tree, dx, dz, height, away });
+      if (away > HORIZON || height < -0.9 || height > 6) continue;
+      const bright = 1 + 0.35 * Math.cos(0.7 * tree.beat * t + 2 * tree.own);
+      const hue = [0, 1, 2].map((c) => bright * tree.falls.reduce((sum, share, k) => sum + share * lines[k][c], 0));
+      found.push({ ...tree, dx, dz, height, away, hue });
     }
     found.sort((a, b) => a.away - b.away);
     close.plant(found.slice(0, CLOSE), t);
@@ -233,10 +249,11 @@ export function makeTrees() {
 
     for (let n = 0; n < SHADOWS; n++) {
       const tree = found[n];
-      if (!tree) { shared.uCrown.value.set([0, -1e4, 0, 0], n * 4); continue; } // shades nothing
+      if (!tree) { shared.uCrown.value.set([0, -1e4, 0, 0], n * 4); shared.uShine.value.fill(0, n * 3, n * 3 + 3); continue; }
       const [sx, sz] = sway(tree, t), fade = Math.min(1, Math.max(0, (95 - tree.away) / 20));
       shared.uCrown.value.set([tree.dx + sx, tree.height + tree.rise, tree.dz + sz, tree.radius * fade], n * 4);
       shared.uState.value.set(tree.state, n * 4);
+      shared.uShine.value.set(tree.hue, n * 3);
       shared.uBlend.value.set([...tree.blend, (tree.beat * t + tree.own) % TAU], n * 3);
     }
     trees.near = found;
