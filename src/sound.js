@@ -41,6 +41,14 @@ function superpose(bits, spectrum, seed, rate = RATE) {
   return [x, y].map((channel) => Float32Array.from(channel, (v) => v * scale));
 }
 
+/** Two channels of an insect: a high note in packets, and those in packets again. */
+function chirp(bits, pitch, beat, song) {
+  const N = 1 << bits, turns = (hertz) => Math.round(hertz * N / RATE) * TAU / N; // so that the loop closes
+  const [k, b, s] = [pitch, beat, song].map(turns), packet = (kappa, theta) => Math.exp(kappa * (Math.cos(theta) - 1));
+  return [0, 0.3].map((lag) => Float32Array.from({ length: N }, (_, i) =>
+    0.5 * packet(3, b * i) * packet(7, s * i) * (Math.sin(k * i + lag) + 0.25 * Math.sin(2 * k * i + lag))));
+}
+
 /** A hump of loudness around `centre` Hz, `octaves` wide. */
 const band = (centre, octaves) => (f) => Math.exp(-((Math.log2(f / centre) / octaves) ** 2)) / Math.sqrt(f);
 
@@ -51,6 +59,8 @@ const LOOPS = {
   splash: superpose(15, band(1300, 1.2), 4),
   surf: superpose(17, band(420, 1.5), 6),
   fizz: superpose(16, band(4600, 0.9), 7),
+  cricket: chirp(17, 4150, 29, 1.35),
+  katydid: chirp(17, 5200, 46, 0.67),
 };
 
 // The note each species of tree hums.
@@ -110,6 +120,7 @@ export function makeSound(ctx) {
   const chord = CHORD.map((ratio) => hum(A * ratio, 0.8));
   const song = SONG.map((frequency) => hum(frequency, 1));
   const wind = loop('wind'), wash = loop('wash'), surf = loop('surf'), fizz = loop('fizz');
+  const insects = [loop('cricket'), loop('katydid')];
   /** A reedy voice, its overtones fading by `fall` from one to the next. */
   const reed = (frequency, overtones, fall) => {
     const made = voice(0.07), source = node('Oscillator', made.gain, { frequency });
@@ -145,7 +156,7 @@ export function makeSound(ctx) {
     ctx,
 
     /** Retunes every steady voice to where you are and which way you face. */
-    update(you, trees, t) {
+    update(you, trees, t, night) {
       if (t < next) return;
       next = t + 1 / 20;
       glide(master.gain, vacuum.amplitude);
@@ -169,6 +180,20 @@ export function makeSound(ctx) {
         slot[0] += near * breath;
         slot[1] += near * breath * (tree.dx * rx + tree.dz * rz) / Math.max(2, tree.away);
       }
+      // By night there are insects in some of them, which fall silent when you come near.
+      const chirps = [[0, 0], [0, 0]];
+      if (night) for (const { away, own, pick, dx, dz } of trees) {
+        if (away > 70 || own % 1 > 0.7) continue;
+        const loud = Math.sin(TAU / 4 * Math.min(1, Math.max(0, (away - 5) / 7))) ** 2 / (1 + (away / 16) ** 2);
+        const slot = chirps[pick < 0.6 ? 0 : 1];
+        slot[0] += loud;
+        slot[1] += loud * (dx * rx + dz * rz) / away;
+      }
+      insects.forEach((insect, n) => {
+        const [level, side] = chirps[n];
+        insect.set(0.14 * night * Math.min(1, level), level > 1e-4 ? 0.9 * side / level : 0);
+      });
+
       song.forEach((note, n) => {
         const [level, side] = heard[n];
         note.set(0.05 * Math.min(1, level), level > 1e-4 ? 0.9 * side / level : 0);
@@ -186,7 +211,7 @@ export function makeSound(ctx) {
       wash.set(0.24 * Math.sqrt(lying), lying ? 0.8 * itsSide / lying : 0);
       surf.set(4.2 * rush ** 0.9, rush ? 0.9 * rushSide / rush : 0);
       fizz.set(0.8 * rush ** 0.7, rush ? 0.9 * rushSide / rush : 0);
-      wind.set(0.09 * (1 + re(0.35, 0.23 * t) + re(0.25, 0.61 * t + 1)), re(0.4, 0.17 * t));
+      wind.set(0.09 * (1 - 0.4 * night) * (1 + re(0.35, 0.23 * t) + re(0.25, 0.61 * t + 1)), re(0.4, 0.17 * t));
     },
 
     /** What the detector hears, as it hears it. Pitch tells the metal; iron only grunts. */

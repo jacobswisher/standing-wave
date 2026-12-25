@@ -1,4 +1,5 @@
 import { pouch, tally } from './buried.js';
+import { hours } from './hours.js';
 import { css, film } from './light.js';
 import { re, TAU } from './psi.js';
 import { GLYPHS, TITLE } from './spectra.js';
@@ -60,6 +61,27 @@ function write(text, x, y, size, clock, light, dpr) {
   ink.stroke();
 }
 
+/** In the other corner, on a phone: the sun, or the moon. Hold it, and time runs faster. */
+const SUN = [34, 34, 9], sunLight = () => (touch ? 0.6 : 0);
+function sunSign(light, t, dpr) {
+  const [x, y, r] = SUN, moon = hours.night, hurry = (hours.rate - 1) / 44;
+  ink.beginPath();
+  for (let i = 0; i <= 96; i++) { // the sun's rays are a wave around it; they sink in as it gets dark
+    const angle = TAU * i / 96, far = r * (1 + 0.2 * (1 - moon) * Math.cos(9 * angle - (0.4 + 5 * hurry) * t));
+    ink[i ? 'lineTo' : 'moveTo'](x + far * Math.cos(angle), y + far * Math.sin(angle));
+  }
+  for (let i = 0; i <= 40; i++) { // and the shadow on the moon comes in from one side
+    const angle = TAU * (i / 40 - 0.5) / 2, wide = r * (1 - 0.45 * moon);
+    ink[i ? 'lineTo' : 'moveTo'](x - (moon < 0.5 ? r * 5 : r * 0.1 + wide * Math.cos(angle) * 0.6), y + r * Math.sin(angle));
+  }
+  ink.shadowColor = css(film(545, 0.8).map((c) => c * 0.2), 0.75 * light);
+  ink.shadowBlur = 12 * dpr;
+  ink.lineWidth = 1.7;
+  ink.strokeStyle = css(film(262), Math.min(1, light + 0.4 * hurry));
+  ink.stroke();
+  ink.stroke();
+}
+
 /** How bright the pouch in the corner is: there to be tapped, or lit up when something goes in. */
 const pouchLight = () => (carried ? Math.min(1, Math.max(touch ? 0.6 : 0, 4 * glow)) : 0);
 
@@ -83,7 +105,7 @@ function draw(ms) {
   if (pouch.kept.length > carried) glow = 1;
   carried = pouch.kept.length;
   glow = Math.max(0, glow - dt / 8);
-  const sign = pouchLight(), busy = shown > 0.01 || pointer || stick || sign;
+  const sign = pouchLight(), sun = sunLight(), busy = shown > 0.01 || pointer || stick || sign || sun;
   canvas.style.display = busy ? '' : 'none';
   if (!busy) return;
 
@@ -104,6 +126,7 @@ function draw(ms) {
     const text = `@ ${carried}`;
     write(text, w - 18 - width(text) * 13, 42, 13, 0.3 * Math.max(0, glow - 0.8), sign, dpr);
   }
+  if (sun) sunSign(sun, t, dpr);
   ink.shadowBlur = 0;
   if (pointer) rings(pointer.x, pointer.y, 20, t);
   if (stick) {
@@ -211,7 +234,8 @@ export const hud = {
     const matrix = [r[0] * 2 / w, r[1] * 2 / w, -u[0] * 2 / h, -u[1] * 2 / h, m[0] - r[0] + u[0], m[1] - r[1] + u[1]];
     dial.style.transform = `matrix(${matrix.map((v) => v.toFixed(4)).join(',')})`;
   },
-  /** Whether a place on the screen is the pouch's sign. */
+  /** Whether a place on the screen is the sun's sign, or the pouch's. */
+  onSun: (x, y) => sunLight() > 0.1 && x < 72 && y < 72,
   onPouch: (x, y) => pouchLight() > 0.1 && x > innerWidth - 96 && y < 64,
   point(at) { pointer = at; },
   hold(at) { stick = at; },

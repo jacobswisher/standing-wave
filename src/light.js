@@ -13,6 +13,10 @@ export const film = (nm, v = 1) =>
 export const css = (rgb, alpha = 1) =>
   `rgb(${rgb.map((c) => Math.round(255 * Math.min(1, c) ** (1 / 2.2))).join(' ')} / ${alpha})`;
 
+/** A single line of the spectrum: how much light of one wavelength is near what a screen emits. */
+export const emission = (nm, power = 1) => WAVELENGTHS.map((l) =>
+  power * re(Math.exp(3 * (Math.cos(Math.min(Math.PI, Math.abs(nm - l) / 62)) - 1)), 0) ** 2);
+
 export const lightGLSL = /* glsl */ `
 const vec3 WAVELENGTHS = vec3(${WAVELENGTHS.map((l) => l.toFixed(1)).join(', ')});
 
@@ -34,9 +38,28 @@ float fresnel(float cosine, float n) {
   return .5 * (s * s + p * p);
 }
 
-// Light → screen and back (the reflection pass is stored encoded).
-vec3 encode(vec3 light) { return pow(1. - exp(-light), vec3(1. / 2.2)); }
-vec3 decode(vec3 stored) { return -log(1. - pow(min(stored, .997), vec3(2.2))); }
+// The lamp on the detector: a beam from a point. How much of it falls on what lies at p, facing n.
+uniform vec4 uTorch;     // place, strength
+uniform vec3 uTorchWay;
+float torch(vec3 p, vec3 n) {
+  vec3 way = uTorch.xyz - p;
+  float far = dot(way, way);
+  way /= sqrt(far);
+  return uTorch.w * packet(9., -dot(way, uTorchWay)) * max(0., dot(n, way)) / (.35 + far);
+}
+
+// Light → eye → screen, and back (the reflection pass is stored encoded). Where it is dark, the
+// eye sees brightness but hardly any colour.
+uniform float uPupil;
+uniform vec4 uRods;
+vec3 encode(vec3 light) {
+  light *= uPupil;
+  float dim = dot(light, vec3(.12, .44, .44));
+  float most = max(light.r, max(light.g, light.b));
+  light = mix(light, dim * uRods.rgb, uRods.a / (1. + 5. * most * most));
+  return pow(1. - exp(-light), vec3(1. / 2.2));
+}
+vec3 decode(vec3 stored) { return -log(1. - pow(min(stored, .997), vec3(2.2))) / uPupil; }
 
 // Sub-step noise so slow gradients do not band.
 vec3 dither(vec2 pixel) {

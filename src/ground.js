@@ -64,7 +64,7 @@ export function makeGround() {
     vertexShader: /* glsl */ `
       ${psiGLSL}${mirrorGLSL}${land.glsl}${water.glsl}${late.glsl}${dugGLSL}
       attribute vec2 grid;
-      uniform vec3 uSun;
+      uniform vec3 uLamp;
       uniform vec2 uFan;
       varying vec3 vPos;      // x, z from the observer; y absolute
       varying vec4 vLand;     // height, slope, unresolved variance
@@ -87,11 +87,11 @@ export function makeGround() {
         vDepth = level - vLand.x;
         vPos = vec3(p.x, max(vLand.x, level), p.y);
 
-        // Is a dune between here and the sun? Look towards it in lengthening steps.
+        // Is a dune between here and the lamp? Look towards it in lengthening steps.
         float cover = -1.;
         if (radius < 420. && vDepth < 1.5) {
-          float rise = uSun.y / length(uSun.xz);
-          vec2 way = normalize(uSun.xz);
+          float rise = uLamp.y / length(uLamp.xz);
+          vec2 way = normalize(uLamp.xz);
           for (float d = 5.; d < 175.; d *= 1.8) {
             cover = max(cover, (landFar(p + way * d) - vPos.y - rise * d) / (.05 * d + .15));
           }
@@ -103,11 +103,12 @@ export function makeGround() {
     fragmentShader: /* glsl */ `
       ${psiGLSL}${mirrorGLSL}${lightGLSL}${skyGLSL}${water.glsl}${foam.glsl}${tracesGLSL}${ripples.glsl}${drift.glsl}${orbitalGLSL}${dugGLSL}
       uniform vec4 uCrown[${SHADOWS}], uState[${SHADOWS}];  // centre and radius; quantum numbers
-      uniform vec3 uBlend[${SHADOWS}];
+      uniform vec3 uBlend[${SHADOWS}], uShine[${SHADOWS}];
       uniform vec4 uFootfall[${RINGS_ALIVE}];
       uniform vec3 uRod[2];
       uniform vec4 uCoil;
-      uniform vec3 uEye;
+      uniform vec3 uEye, uLamp, uSparkle;
+      uniform float uBeam;
       uniform sampler2D uReflection;
       uniform vec2 uScreen;
       varying vec3 vPos;
@@ -129,21 +130,21 @@ export function makeGround() {
         return slope;
       }
 
-      // Share of the sunbeam arriving at p that no tree stands in the way of.
+      // Share of the light arriving at p that no tree stands in the way of.
       float past(vec3 p) {
         float open = 1.;
         for (int i = 0; i < ${SHADOWS}; i++) {
           vec3 centre = uCrown[i].xyz - p;
-          float along = dot(centre, uSun), size = uCrown[i].w;
-          vec3 miss = uSun * along - centre;            // where the beam passes the crown
+          float along = dot(centre, uLamp), size = uCrown[i].w;
+          vec3 miss = uLamp * along - centre;           // where the beam passes the crown
           float d = max(length(miss), 1e-4);
           if (along > 0. && d < size) {
             float edge = size * orbital(miss / d, uState[i], uBlend[i]) - d;
             open *= 1. - .8 * clamp(edge / (.04 + .012 * along) + .5, 0., 1.);
           }
-          float t = dot(centre.xz, uSun.xz) / dot(uSun.xz, uSun.xz);
-          float off = length(centre.xz - t * uSun.xz) / (.09 + .004 * t);
-          if (t > 0. && uSun.y * t < centre.y) open *= 1. - .8 * packet(1., cos(min(off, 3.14))) * step(off, 3.14) / (1. + .03 * t);
+          float t = dot(centre.xz, uLamp.xz) / dot(uLamp.xz, uLamp.xz);
+          float off = length(centre.xz - t * uLamp.xz) / (.09 + .004 * t);
+          if (t > 0. && uLamp.y * t < centre.y) open *= 1. - .8 * packet(1., cos(min(off, 3.14))) * step(off, 3.14) / (1. + .03 * t);
         }
         return open;
       }
@@ -152,20 +153,42 @@ export function makeGround() {
       float pastNear(vec3 p) {
         float open = 1.;
         vec3 a = uRod[0] - p, u = uRod[1] - uRod[0];    // where beam and rod come closest
-        float b = dot(u, uSun), s = clamp((b * dot(uSun, a) - dot(u, a)) / (dot(u, u) - b * b + 1e-5), 0., 1.);
+        float b = dot(u, uLamp), s = clamp((b * dot(uLamp, a) - dot(u, a)) / (dot(u, u) - b * b + 1e-5), 0., 1.);
         vec3 q = a + s * u;
-        float along = dot(q, uSun);
-        if (along > 0.) open *= 1. - .8 * smoothstep(.016 + .008 * along, .008, length(q - along * uSun));
-        float t = (uCoil.y - p.y) / uSun.y;             // where it passes the coil's height
-        if (t > 0.) open *= 1. - .8 * smoothstep(.018, .008, abs(length(uCoil.xz - p.xz - t * uSun.xz) - uCoil.w));
-        float low = length(uSun.xz), rise = uSun.y / low;
+        float along = dot(q, uLamp);
+        if (along > 0.) open *= 1. - .8 * smoothstep(.016 + .008 * along, .008, length(q - along * uLamp));
+        float t = (uCoil.y - p.y) / uLamp.y;            // where it passes the coil's height
+        if (t > 0.) open *= 1. - .8 * smoothstep(.018, .008, abs(length(uCoil.xz - p.xz - t * uLamp.xz) - uCoil.w));
+        float low = length(uLamp.xz), rise = uLamp.y / low;
         for (int i = 0; i < ${DUG}; i++) {
           vec2 d = uDug[i].xy - p.xz;
-          float ahead = dot(d, uSun.xz) / low, aside = dot(d, d) - ahead * ahead, w = uDug[i].w;
+          float ahead = dot(d, uLamp.xz) / low, aside = dot(d, d) - ahead * ahead, w = uDug[i].w;
           float top = max(0., uDug[i].z) * exp(-aside / (w * w));
           if (ahead > .3 * w) open *= 1. - .85 * smoothstep(0., .04, top - rise * ahead - .01);
         }
         return open;
+      }
+
+      // Light that the crowns near you shed on a place facing n.
+      vec3 shed(vec3 p, vec3 n) {
+        vec3 sum = vec3(0.);
+        for (int i = 0; i < ${SHADOWS}; i++) {
+          vec3 way = uCrown[i].xyz - p;
+          float far = dot(way, way), size = uCrown[i].w * uCrown[i].w;
+          sum += uShine[i] * size * max(0., .3 + .7 * dot(n, way) / sqrt(far)) / (far + size);
+        }
+        return sum;
+      }
+
+      // Small things in wet sand and water light up where you step.
+      float sparks(vec2 p) {
+        float sum = 0.;
+        for (int i = 0; i < ${RINGS_ALIVE}; i++) {
+          vec2 away = p - uFootfall[i].xy;
+          float r = dot(away, away), age = uFootfall[i].z;
+          sum += exp(-r / (.018 + .05 * age) - 1.1 * age);
+        }
+        return sum;
       }
 
       // Sand: the more sun a slope catches, the shorter the path difference.
@@ -183,15 +206,26 @@ export function makeGround() {
         }
         if (dist < 14.) slope += .5 * wake(at.xz, 2.6, .28);
         vec3 n = normalize(vec3(-slope.x, 1., -slope.y));
-        float facing = dot(n, uSun);
-        // the sun is low: it only reaches the rim of a hole
-        float direct = max(0., facing) * vSunlit * (1. - .95 * smoothstep(.005, .045, -pit.x));
-        if (direct > .001) direct *= past(at) * (dist < 16. ? pastNear(at) : 1.);
-        float lit = direct / (direct + .13);
+        float facing = dot(n, uLamp);
+        // while the sun is low it only reaches the rim of a hole
+        float direct = max(0., facing) * vSunlit * (1. - .95 * (1. - uLamp.y) * smoothstep(.005, .045, -pit.x));
+        if (direct * uBeam > .0005) direct *= past(at) * (dist < 16. ? pastNear(at) : 1.);
+        float lit = direct * mix(1., 1.75, uHour.x) / (direct + mix(.13, .75, uHour.x));
         float fill = .5 + .5 * facing;                  // |1 + e^{iα}|² / 4: light from all around
-        float nm = 625. - 100. * fill - 215. * lit + 45. * wet - 70. * fresh * (1. - lit);
+        float nm = 625. - 100. * mix(.38, fill, .3 + .7 * uHour.w) - 215. * lit + 45. * wet - 70. * fresh * (1. - lit);
         // sand from below is damp and dark, and little light finds its way into a hole
-        return film(nm, .58) * (.12 + .42 * fill + 1.0 * lit) * (1. - .45 * max(wet, .5 * fresh)) * (1. - .35 * deep);
+        vec3 light = film(nm - 14. * uHour.x * lit, mix(.3, .58 - .11 * uHour.x, uHour.w)) * (uFill * (.12 + .42 * fill) + uBeam * lit);
+        if (uFill < .6) {
+          vec3 dry = film(372., .55);
+          light += dry * 8. * shed(at, n);
+          if (dist < 14.) {
+            vec3 way = uTorch.xyz - at;                 // the coil stands in the light of its lamp
+            float off = abs(length(at.xz + way.xz * (uCoil.y - at.y) / way.y - uCoil.xz) - uCoil.w);
+            light += dry * 2.2 * torch(at, n) * (1. - .8 * smoothstep(.018, .008, off) * step(0., uCoil.y - at.y));
+            light += uSparkle * 1.6 * wet * sparks(at.xz);
+          }
+        }
+        return light * (1. - .45 * max(wet, .5 * fresh)) * (1. - .35 * deep);
       }
 
       void main() {
@@ -203,13 +237,14 @@ export function makeGround() {
 
         // The mesh is too coarse for small waves, so the waterline is found again per pixel.
         vec4 s = vec4(0.), swash = vec4(0.);
+        vec2 stirred = vec2(0.);
         float depth = vDepth, gap = length(vec2(dFdx(vShore.x), dFdy(vShore.x)));
         if (uMirror > 0. && vShore.x > -2. * RUN) {
           float rest = settled(vShore.x);
           s = sea(p, dx, dy) * vec4(vec3(rest), rest * rest);
           swash = surf(vShore.x, vShore.y, gap);
           s.xyz += vec3(uTide + swash.x, -swash.y * vLand.yz);
-          if (dist < 14.) s.yz += .55 * wake(p, 1.1, 1.3);
+          if (dist < 14.) { stirred = .55 * wake(p, 1.1, 1.3); s.yz += stirred; }
           depth = s.x - vLand.x;
         }
         vec3 light = vec3(0.);
@@ -231,7 +266,7 @@ export function makeGround() {
           vec3 below = light;
           if (depth > 0.) {
             vec3 through = exp(-path * vec3(.9, .42, .34));
-            below = film(640., .7) * .22;
+            below = film(640., .7) * .22 * uFill;
             if ((1. - bounced) * through.b > .02) {
               below = mix(below, sand(vPos + .7 * path * vec3(v.x, 0., v.z), dx, dy, 1., dist), through);
             }
@@ -241,8 +276,10 @@ export function makeGround() {
         if (swash.z > .01) {
           vec2 uphill = vLand.yz / (length(vLand.yz) + .01);  // foam rides up and down with the wave
           float white = foam(p - .7 * uphill * swash.x / RUN, swash.z, length(dx) + length(dy));
-          light = mix(light, film(300., .46) * (.5 + .85 * vSunlit), white);
+          light = mix(light, film(300., .46) * (.5 * uFill + .85 * uBeam * vSunlit), white);
+          light += uSparkle * white * (.35 + .65 * swash.z);
         }
+        if (depth > 0. && uFill < .6 && dist < 14.) light += uSparkle * (2.5 * length(stirred) + .7 * sparks(p));
 
         // Distance: the wave decays and the air's own light takes over.
         vec3 far = air(normalize(vec3(v.x, max(v.y, .015), v.z)));

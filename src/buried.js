@@ -1,3 +1,4 @@
+import { hours } from './hours.js';
 import { re, scatter } from './psi.js';
 import { land, landWaves } from './world.js';
 
@@ -162,14 +163,15 @@ export function describe({ notes = [], years, draw }) {
   return years ? note.replace('9', Math.round(years[0] + (years[1] - years[0]) * draw(8))) : note;
 }
 
-// What you carry, and where you stood when you left. Kept in this browser if it allows that.
+// What you carry, and where and when you left. Kept in this browser if it allows that.
 //
 // dug: cells that are empty now. found: how many of each thing. kept: [name, cell] of everything
 // that is not trash, in the order you found it; the cell tells the rest of its story.
 const KEY = 'standing-wave';
 export const pouch = { dug: new Set(), found: {}, kept: [], at: null };
 try {
-  const { dug, found, kept, at } = JSON.parse(localStorage.getItem(KEY)) ?? {};
+  const { dug, found, kept, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
+  hours.time = time ?? hours.time;
   Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, at: at ?? null });
   pouch.kept = kept ?? remember();
 } catch { /* a new pouch, then */ }
@@ -205,7 +207,7 @@ export const collection = () => NAMES.filter((name) => THINGS[name].kind !== TRA
 export function keep({ x, z, yaw }) {
   pouch.at = { x, z, yaw };
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...pouch, dug: [...pouch.dug] }));
+    localStorage.setItem(KEY, JSON.stringify({ ...pouch, dug: [...pouch.dug], time: Math.round(hours.time) }));
   } catch { /* it lasts until you leave */ }
 }
 
