@@ -99,6 +99,41 @@ vec4 surf(float still, float lag, float gap) {
 }`,
 };
 
+// Where drops of rain fall: in every cell of a lattice now one, now another. On water they send out rings,
+// on dry sand they leave spots.
+const LATTICE = [0.5, 0.32], SPOTS = [0.064, 0.04, 0.025], WRAP = 64;   // m; all go into WRAP a whole number of times
+export const drops = {
+  observe(x, z) { shared.uPlot.value = [x % WRAP, z % WRAP]; },
+  glsl: /* glsl */ `
+uniform vec2 uPlot;
+// For whole q. Whole turns are left out of these numbers: far along a wave, phones lose count.
+float chance(vec2 q, float n) { return fract(psi(43758.5453, dot(q, vec2(.42343, 2.83478)) + 4.1414 * n).y / max(uPsi, 1e-4)); }
+// Their slope at p, at the time t, where so much of the rain falls.
+vec2 drops(vec2 p, float t, float rain) {
+  vec2 slope = vec2(0.);
+${LATTICE.map((size, n) => `  {
+    vec2 q = (p + uPlot) / ${size.toFixed(3)}, cell = floor(q), own = mod(cell, ${(WRAP / size).toFixed(1)});
+    float clock = ${(1.5 + 0.4 * n).toFixed(1)} * t + 7. * chance(own, ${n + 1}.), age = fract(clock), turn = mod(floor(clock), 97.);
+    if (chance(own + turn, ${n + 3}.) < rain) {
+      vec2 away = (q - cell - .5 - .4 * (vec2(chance(own + turn, 5.), chance(own - turn, 6.)) - .5)) * ${size.toFixed(3)};
+      float r = length(away) + 1e-4, front = (r - ${(0.42 * size).toFixed(3)} * age) / ${(0.05 * size).toFixed(4)};
+      slope += away / r * psi(.34 * (1. - age) * (1. - age) * exp(-front * front), 2.2 * front).y;
+    }
+  }`).join('\n')}
+  return slope;
+}
+// How dark their spots make the sand at p, where so much of it has been hit.
+float spots(vec2 p, float much) {
+  float dry = 1.;
+${SPOTS.map((size, n) => `  {
+    vec2 q = (p + uPlot) / ${size.toFixed(3)}, cell = floor(q), own = mod(cell, ${(WRAP / size).toFixed(1)});
+    float late = chance(own, ${n + 7}.), r = length(q - cell - .5 - .4 * (vec2(chance(own, ${n + 10}.), chance(own, ${n + 13}.)) - .5));
+    dry *= 1. - step(late, 1.4 * much) * smoothstep(.24 + .1 * late, .14 + .06 * late, r);
+  }`).join('\n')}
+  return 1. - dry * smoothstep(1., .45, much);
+}`,
+};
+
 // Foam gathers along the lines where Re ψ or Im ψ is zero. Those lines close into cells of every
 // size, which is lace. The waves of ψ cross at 120°, three sets of them, bent by longer ones. Close up
 // it is bubbles: three more waves that cross like that make |ψ|² a raft of round crests, and three of
@@ -148,4 +183,4 @@ ${raft.modes.slice(0, 3).map((m, i) => `    vec2 b${i} = psi(${m.a.toFixed(5)}, 
 }`,
 };
 
-Object.assign(shared, { uSwell: { value: swells }, ...sea.uniforms, ...late.uniforms, ...lace.uniforms, ...raft.uniforms });
+Object.assign(shared, { uSwell: { value: swells }, uPlot: { value: [0, 0] }, ...sea.uniforms, ...late.uniforms, ...lace.uniforms, ...raft.uniforms });

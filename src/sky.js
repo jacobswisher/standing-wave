@@ -1,4 +1,5 @@
-import { BufferAttribute, BufferGeometry, Mesh, ShaderMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, ShaderMaterial } from 'three';
+import { rainbow, SAMPLES, WIDEST } from './bow.js';
 import { Field, mode, psiGLSL } from './psi.js';
 import { lightGLSL, LIGHTS } from './light.js';
 import { shared } from './world.js';
@@ -24,6 +25,7 @@ const STARS = 9; // plane waves; a star is wherever nearly all of them happen to
 export const airGLSL = /* glsl */ `
 uniform vec3 uSun, uMoon;
 uniform vec4 uHour;    // day, depth of the sun below the horizon, moonlight, sunlight
+uniform vec4 uWeather; // heavy cloud overhead, and opposite the sun; rain; how wet it left the sand
 uniform float uFill;
 
 // Clear air. The lower and the nearer the sun you look, the shorter the path difference. By day it
@@ -43,7 +45,10 @@ vec3 air(vec3 d) {
     light = mix(light, c.z * film(c.x, c.y), uHour.x);
   }
   float moonlit = uHour.z * (.008 + .04 * packet(24., dot(d, uMoon)) + .12 * packet(500., dot(d, uMoon)));
-  return light + (.008 + .013 * low + moonlit) * film(668., .5);
+  light += (.008 + .013 * low + moonlit) * film(668., .5);
+  // heavy cloud is grey. Under it a gap stays open where the sun is low
+  float heavy = mix(uWeather.y, uWeather.x, smoothstep(.1, .75, side)) * (1. - .75 * low * side * (1. - uHour.x));
+  return mix(light, film(652. - 34. * side * (1. - uHour.x), .17) * (.03 + uFill * (.5 + .34 * low)), .93 * heavy);
 }
 
 // The sun is a narrow wave packet, and so is the moon's reflection. 'spread' is the slope variance
@@ -64,14 +69,22 @@ vec3 sunlight(vec3 d, float spread) {
 export const hazeGLSL = /* glsl */ `${lightGLSL}${airGLSL}
 vec4 haze(vec3 ray) {
   float dist = length(ray);
-  return vec4(air(normalize(vec3(ray.x, max(ray.y, .015 * dist), ray.z))), exp(-dist / 330.));
+  return vec4(air(normalize(vec3(ray.x, max(ray.y, .015 * dist), ray.z))), exp(-dist * (1. + 1.7 * uWeather.z) / 330.));
 }
 `;
 
 /** Needs airGLSL. */
 export const skyGLSL = /* glsl */ `
 uniform float uPixel;
+uniform sampler2D uBow;
 ${clouds.glsl}${rows.glsl}
+
+// The rainbow, about the point opposite the sun: where there is rain and the sun shines on it.
+vec3 bow(vec3 d) {
+  float angle = acos(clamp(-dot(d, uSun), -1., 1.)) / ${WIDEST.toFixed(5)};
+  if (angle > 1.) return vec3(0.);
+  return uPsi * uPsi * texture2D(uBow, vec2(angle, .5)).rgb * smoothstep(1., .93, angle) * smoothstep(-.02, .05, d.y);
+}
 
 vec3 sky(vec3 d, float spread) {
   vec3 light = air(d);
@@ -89,7 +102,13 @@ vec3 sky(vec3 d, float spread) {
   vec3 thin = mix(vec3(470. - 140. * near, mix(.3, .55, near), .5 + 1.35 * near * near), vec3(300., .3, 1.75 + .5 * near), uHour.x);
   vec3 lit = film(thin.x + 38. * down, thin.y) * thin.z * exp(-1.25 * down)
            + film(668., .3) * (.012 + uHour.z * (.02 + .12 * packet(5., dot(d, uMoon))));
-  light = mix(light, lit, clamp(.62 * veil, 0., 1.));
+  float side = .5 + .5 * dot(d.xz, uSun.xz) / max(1e-4, length(d.xz) * length(uSun.xz));
+  float heavy = mix(uWeather.y, uWeather.x, smoothstep(.3, .87, side));
+  light = mix(light, lit, clamp(.62 * veil, 0., 1.) * (1. - heavy));
+  if (heavy > 0.) {
+    light *= 1. + heavy * haze * (.16 * cover + .13 * comb);
+    if (uHour.w > 0.) light += heavy * (1. - uWeather.x) * uHour.w * .3 * bow(d);
+  }
   return light + (1. - .8 * clamp(veil, 0., 1.)) * sunlight(d, spread);
 }
 `;
@@ -174,6 +193,10 @@ vec4 moon(vec3 d) {
 `;
 
 export function makeSky() {
+  const colours = rainbow(), texels = Uint16Array.from({ length: 4 * SAMPLES }, (_, i) => DataUtils.toHalfFloat(i % 4 === 3 ? 1 : colours[3 * (i >> 2) + i % 4]));
+  const table = new DataTexture(texels, SAMPLES, 1);
+  Object.assign(table, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter, needsUpdate: true });
+  shared.uBow = { value: table };
   const geometry = new BufferGeometry();
   geometry.setAttribute('corner', new BufferAttribute(new Float32Array([-1, -1, 3, -1, -1, 3]), 2));
   geometry.setIndex([0, 1, 2]);
@@ -196,14 +219,14 @@ export function makeSky() {
         float dark = 1. / (1. + 60. * dot(light, light));  // the brighter the sky, the less gets through
         if (d.y > 0. && uHour.x < 1.) {
           vec3 at = uStars * d;
-          float clear = (1. - packet(9., sqrt(1. - d.y * d.y))) * dark;
+          float clear = (1. - packet(9., sqrt(1. - d.y * d.y))) * dark * (1. - uWeather.x);
           vec3 way = milkyWay(at);
           light += clear * ((2.2 + 60. * way.g) * stars(at) + .085 * min(uHour.y, 3.) * way);
         }
         if (uFill < .75) light += .3 * smoothstep(.75, .25, uFill) * halo(d);
         if (uRay.w > 0.) light += rays(d);
         vec4 disc = moon(d);
-        light += disc.a * disc.rgb * (.25 + .75 * dark);
+        light += disc.a * disc.rgb * (.25 + .75 * dark) * (1. - .96 * uWeather.x);
         gl_FragColor = vec4(encode(light) + dither(gl_FragCoord.xy), 1.);
       }`,
   });

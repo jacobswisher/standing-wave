@@ -4,6 +4,7 @@ import { hours } from './hours.js';
 import { slide } from './places.js';
 import { scatter, TAU } from './psi.js';
 import { water } from './water.js';
+import { weather } from './weather.js';
 import { land, shared, sunlit, WIND } from './world.js';
 
 // Birds. Gulls circle over the shore, and sit on whatever stands there until you come too close. A flock of
@@ -59,7 +60,7 @@ const bird = (n) => ({
 });
 
 export function makeBirds() {
-  const gulls = Array.from({ length: GULLS }, (_, n) => ({ ...bird(n), mode: 'air', until: 0, call: 4 + 5 * n, look: 0, drift: [0, 0], lift: 0, perch: null }));
+  const gulls = Array.from({ length: GULLS }, (_, n) => ({ ...bird(n), mode: 'air', until: 0, wet: 0, call: 4 + 5 * n, look: 0, drift: [0, 0], lift: 0, perch: null }));
   const flock = { mode: 'away', next: 0, fled: 0, birds: Array.from({ length: FLOCK }, (_, n) => ({ ...bird(n + 20), air: false, trip: null })) };
   const many = makeFeathers('gull', GULLS), small = makeFeathers('sanderling', FLOCK), at = new Vector3();
   let you, near, trees, now = 0, dice = 0, begun = false;
@@ -212,11 +213,11 @@ export function makeBirds() {
     const want = WIND + TAU / 2 + 0.7 * Math.cos(0.11 * now + 3 * gull.own) + 0.5 * Math.sin(5 * gull.own); // it faces the wind
     gull.way += around(want - gull.way) * Math.min(1, 0.8 * dt);
     const startled = far < (gull.y - you.eye > 5 ? 8.5 : you.pace > 4.5 ? 19 : you.pace > 0.3 ? 11.5 : 8);
-    if (!spot || startled || far > 150 || (now > gull.until && hours.night < 0.5)) leave(gull, startled);
+    if (!spot || startled || far > 150 || (now > gull.until && hours.night < 0.5 && !weather.rain)) leave(gull, startled);
   }
 
   function sail(gull, dt) {
-    if (gull.mode === 'air' && now > gull.until) settle(gull);
+    if (gull.mode === 'air' && (now > gull.until || (weather.rain > 0.5 && now > gull.wet))) { settle(gull); gull.wet = now + 5; }
     gull.lift += (clamp(height(gull) - gull.high, gull.mode === 'air' ? -2.5 : 0, 4.5) - gull.lift) * Math.min(1, 2.5 * dt);
     gull.high += gull.lift * dt;
     let [x, z] = circling(gull, now), y = gull.high, brake = 0, work = 0;
@@ -241,7 +242,7 @@ export function makeBirds() {
   function stepGull(gull, dt) {
     follow(gull, dt);
     (gull.mode === 'sat' ? sit : sail)(gull, dt);
-    if (now > gull.call && hours.night < 0.5) {
+    if (now > gull.call && hours.night < 0.5 && weather.rain < 0.3) {
       gull.call = now + 6 + 22 * chance();
       if (away(gull) < 90) call(gull.mode === 'sat' ? 'long' : 'cry', gull);
     }

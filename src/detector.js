@@ -2,6 +2,7 @@ import { Group, Vector3 } from 'three';
 import { listen } from './buried.js';
 import { cast } from './metal.js';
 import { water } from './water.js';
+import { weather } from './weather.js';
 import { land, shared } from './world.js';
 
 // The metal detector in your right hand. Walking, you sweep it in time with your steps. Standing
@@ -88,7 +89,7 @@ export function makeDetector() {
 
       const wet = Math.min(1, Math.max(0, 8 * (water.at(x, z, height)[0] - height)));
       detector.reading = detector.out && !busy
-        ? listen(detector.at, you, t, { clear, wet, above: coil.position.y - height - HOVER }) : SILENCE;
+        ? listen(detector.at, you, t, { clear, wet, damp: weather.soaked, above: coil.position.y - height - HOVER }) : SILENCE;
       shared.uRod.value.set([...rod.position, ...hand]);
       shared.uCoil.value = [x, coil.position.y, z, COIL];
       if (!detector.mesh.visible) shared.uCoil.value[1] = shared.uRod.value[1] = shared.uRod.value[4] = -99; // no shadow

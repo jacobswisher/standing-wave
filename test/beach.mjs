@@ -48,6 +48,10 @@ check('the gauge tells how deep a coin lies', coins.filter((cm) => cm < 1.5).len
 check('and is as wrong about the rest as a real one', typical('crushed can') < -4 && typical('scrap of foil') > 1,
   ['crushed can', 'pocket watch', 'gold ring', 'scrap of foil'].map((name) => `${name} ${typical(name).toFixed(1)} cm`).join(', '));
 
+const deep = things.filter(([{ deep }, { level }]) => deep > 0.18 && level > 0.05 && level < 0.9);
+const gain = deep.map(([thing, { level }]) => listen({ x: thing.x, z: thing.z }, stand(thing.x, thing.z), 0, { damp: 1 }).level - level).sort((a, b) => a - b);
+check('after rain it hears a little deeper', gain[gain.length >> 1] > 0.04 && gain[gain.length >> 1] < 0.15, `what lies deep sounds ${(100 * gain[gain.length >> 1]).toFixed(0)} % louder`);
+
 // ten minutes of strolling along the shore, swinging the coil as detector.js does
 let signals = 0, x = -16, z = 340, yaw = 1;
 const done = new Set(), MINUTES = 10, STEP = 1 / 20;

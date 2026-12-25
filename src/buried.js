@@ -156,18 +156,19 @@ const FAINTEST = 0.003;
 /**
  * The wave the coil at `place` receives: the sum of what every thing around it sends back.
  * `clear` tells how deep the sand has been dug away at a place, `above` how high over the sand
- * the coil is held, `wet` 0..1 whether salt water washes round it.
+ * the coil is held, `wet` 0..1 whether salt water washes round it, `damp` 0..1 whether rain has soaked
+ * the sand. Then, people who do this say, you hear a little deeper.
  *
  * `level` is how loud that is, `id` which metal it means, and `deep` how far down it is, in metres, if it is
  * a coin and right under the coil. Large things seem shallower, small ones and those off to a side deeper.
  */
-export function listen(place, you, t, { clear = () => 0, above = 0, wet = 0 } = {}) {
+export function listen(place, you, t, { clear = () => 0, above = 0, wet = 0, damp = 0 } = {}) {
   let x = 0, y = 0;
   for (const thing of around(place, you)) {
     const dx = thing.x - place.x, dz = thing.z - place.z, off = Math.hypot(dx, dz);
     const down = 0.03 + above + Math.max(0, thing.deep - clear(thing.x, thing.z));
     // the field weakens on its way down, and its echo again on the way up
-    let a = thing.strength * (A2 / (A2 + off * off + down * down)) ** 3, id = thing.id;
+    let a = (1 + 0.5 * damp) * thing.strength * (A2 / (A2 + off * off + down * down)) ** 3, id = thing.id;
     if (thing.edge !== undefined) id += (thing.edge - id) * (1 - Math.exp(-((off / 0.1) ** 2)));
     if (thing.broken) a *= 1 - thing.broken * (0.5 + 0.5 * Math.cos(75 * dx + 50 * dz + 9 * t + thing.id));
     x += re(a, id * PHASE);

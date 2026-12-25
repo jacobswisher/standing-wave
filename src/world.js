@@ -141,6 +141,7 @@ export const shared = {
   uBeam: { value: 1 },            // how bright it is; 1 is the low sun
   uFill: { value: 1 },            // how bright the light from everywhere else is
   uHour: { value: [0, 0, 0, 1] }, // day, depth of the sun below the horizon, moonlight, sunlight
+  uWeather: { value: [0, 0, 0, 0] }, // heavy cloud: overhead, opposite the sun; rain; how wet it left the sand
   uStars: { value: [1, 0, 0, 0, 1, 0, 0, 0, 1] }, // turns directions into the frame of the stars
   uTorch: { value: [0, 2, 0, 0] }, // the lamp on the detector: place, strength
   uTorchWay: { value: [0, -1, 0] },
