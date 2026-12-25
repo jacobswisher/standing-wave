@@ -12,8 +12,10 @@ import { makePace } from './pace.js';
 import { TAU, vacuum } from './psi.js';
 import { clouds, makeSky, rows } from './sky.js';
 import { makeSound } from './sound.js';
+import { makeTraces } from './traces.js';
 import { makeTrees } from './trees.js';
 import { calm, GAZE, makeWalker } from './walker.js';
+import { foam } from './water.js';
 import { drift, ripples, shared } from './world.js';
 
 const MOST_PIXELS = 3.2e6;
@@ -54,7 +56,7 @@ async function main() {
   document.body.prepend(renderer.domElement);
   const camera = new PerspectiveCamera(60, 1, 0.05, 3000);
   const mirror = new WebGLRenderTarget(4, 4);
-  const sky = makeSky(), trees = makeTrees(), ground = makeGround();
+  const sky = makeSky(), trees = makeTrees(), ground = makeGround(), traces = makeTraces(renderer);
   let sound = null, nod = 0;
   const detector = makeDetector(), digging = makeDigging(camera, hud, () => sound);
   const yours = new Group().add(detector.mesh, digging.mesh, camera); // what you hold up hangs on the camera
@@ -127,10 +129,12 @@ async function main() {
     const landed = step(wish, dt, t, trees.near);
     detector.step(you, wish, digging, dt, t);
     ground.dig(packets, you);
-    for (const field of [ripples, drift]) field.observe(you.x, you.z, t);
+    for (const field of [ripples, drift, foam]) field.observe(you.x, you.z, t);
     for (const field of [clouds, rows]) field.observe(0, 0, t);
     trees.gather(you.x, you.z, t);
     ground.ring(footfalls, you, t);
+    if (landed) traces.print(footfalls[0], you);
+    traces.step(you, dt);
 
     // the sun hangs low and bobs, a five-minute wave
     const height = 0.125 + 0.045 * Math.sin(TAU * t / 300), bearing = 0.12 * Math.sin(TAU * t / 700);

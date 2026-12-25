@@ -60,7 +60,8 @@ Hold **0** and it goes to zero: the page must turn black and silent, words and p
     npm test
 
 does the same, with a find in hand as well, and checks every pixel and sample. It also scans `src/`
-for assets, fonts, stock shapes, literal colours and dice, and surveys the beach. It cannot catch a
+for assets, fonts, stock shapes, literal colours and dice, surveys the beach, and compares the land
+and water you walk on (JavaScript) with those you see (shaders). It cannot catch a
 constant added to something that disappears at ψ = 0 anyway, such as a plain grey light on a tree
 stem, whose thickness is then zero.
 
@@ -73,14 +74,16 @@ wave amplitudes, and the amplitudes are all the app gets.
 |---|---|
 | `src/psi.js` | the source: ψ, plane waves, `Field` (one superposition, same in JS and GLSL) |
 | `src/light.js` | colour, as the interference of two beams: `film(nm, strength)` |
-| `src/world.js` | land (18 waves tuned as a chord), sea, sand ripples |
+| `src/world.js` | land (18 waves tuned as a chord), sand ripples |
+| `src/water.js` | tide, sea, surf that breaks and runs up the sand, foam |
 | `src/ground.js` | the surface of land and sea: light, shadows, reflection, footfall rings, holes |
+| `src/traces.js` | footprints, until wind or water takes them |
 | `src/sky.js` | air, sun, clouds, stars |
 | `src/trees.js` | crowns are hydrogen orbitals in two states at once, stems are vibrating strings |
 | `src/forms.js`, `src/metal.js` | finds and tools: standing waves on a sheet, coloured by how much of a light wave each metal reflects |
 | `src/buried.js` | what lies where, the wave the coil gets back, what you have found |
 | `src/detector.js`, `src/dig.js`, `src/trowel.js` | sweeping, digging, holding a find up |
-| `src/sound.js` | the land's chord, humming trees, wind, water, steps, echo, the detector |
+| `src/sound.js` | the land's chord, humming trees, wind, surf, steps, echo, the detector |
 | `src/hud.js`, `src/spectra.js` | words, tab title, pointer, thumb-stick, the detector's display |
 | `src/walker.js`, `src/input.js` | walking and controls |
 | `src/pace.js`, `src/main.js` | resolution to match the device; start-up and the frame loop |

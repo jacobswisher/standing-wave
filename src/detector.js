@@ -1,7 +1,8 @@
 import { Group, Vector3 } from 'three';
 import { listen } from './buried.js';
 import { cast } from './metal.js';
-import { land, sea, shared } from './world.js';
+import { water } from './water.js';
+import { land, shared } from './world.js';
 
 // The metal detector in your right hand. Walking, you sweep it in time with your steps. Standing
 // still, you hold the coil wherever you look, to find where the sand sings loudest.
@@ -84,7 +85,7 @@ export function makeDetector() {
       along.set(cos, 0, -sin);
       pod.face(along.addScaledVector(foot, -along.dot(foot) / foot.lengthSq()), up.crossVectors(foot, along));
 
-      const wet = Math.min(1, Math.max(0, 8 * (sea.at(x, z)[0] - height)));
+      const wet = Math.min(1, Math.max(0, 8 * (water.at(x, z, height)[0] - height)));
       detector.reading = detector.out && !busy
         ? listen(detector.at, you, t, { clear, wet, above: coil.position.y - height - HOVER }) : SILENCE;
       shared.uRod.value.set([...rod.position, ...hand]);

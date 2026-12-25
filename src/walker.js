@@ -1,5 +1,6 @@
 import { re } from './psi.js';
-import { land, landWaves, sea } from './world.js';
+import { water } from './water.js';
+import { land, landWaves } from './world.js';
 
 const STROLL = 1.5, WALK = 3.0, RUN = 7.0; // m/s; you stroll with the detector out
 const EYE = 1.68, WADE = 0.95;             // m; deeper than WADE you float
@@ -42,9 +43,9 @@ export function makeWalker(start) {
     you.x += dx;
     you.z += dz;
     landWaves.observe(you.x, you.z, t);
-    sea.observe(you.x, you.z, t);
+    water.observe(you.x, you.z, t);
 
-    const ground = land.at(0, 0)[0], level = sea.at(0, 0)[0];
+    const ground = land.at(0, 0)[0], [level] = water.at(0, 0, ground);
     you.depth = Math.max(0, level - ground);
     const stand = Math.max(ground, level - WADE) + EYE;
     you.eye = you.eye === null ? stand : you.eye + (stand - you.eye) * (1 - Math.exp(-14 * dt));

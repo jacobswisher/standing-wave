@@ -5,7 +5,7 @@ import {
 import { im, psiGLSL, re, scatter, TAU } from './psi.js';
 import { lightGLSL } from './light.js';
 import { skyGLSL } from './sky.js';
-import { land, shared } from './world.js';
+import { land, mirrorGLSL, shared } from './world.js';
 
 // A tree is an atom on a string. The crown is a hydrogen electron in two states at once,
 //     ψ = cos β · Y₁ + sin β · Y₂ e^{−iΔEt},
@@ -104,17 +104,16 @@ export function makeTrees() {
     uBlend: { value: new Float32Array(SHADOWS * 3) },
   });
   const common = /* glsl */ `
-    ${psiGLSL}${orbitalGLSL}${stemGLSL}
+    ${psiGLSL}${mirrorGLSL}${orbitalGLSL}${stemGLSL}
     attribute vec2 grid;
     attribute vec3 root, blend;
     attribute vec4 form, state;   // form: radius, rise, own phase
-    uniform float uMirror;
     varying vec3 vPos, vNormal;
     varying vec2 vGrid;
     varying float vOwn;
     void place(vec3 at, vec3 normal) {
       vPos = at; vNormal = normal; vGrid = grid; vOwn = form.z;
-      gl_Position = projectionMatrix * viewMatrix * vec4(at.x, at.y * uMirror, at.z, 1.);
+      gl_Position = projectionMatrix * viewMatrix * vec4(at.x, mirrored(at.y), at.z, 1.);
     }
     vec3 tip() { return root + vec3(0., form.y * uPsi, 0.) + vec3(sway(1., form.z), 0.).xzy; }`;
 
@@ -136,14 +135,13 @@ export function makeTrees() {
         place(tip() + a, cross(c - a, b - a));
       }`,
     fragmentShader: /* glsl */ `
-      ${psiGLSL}${lightGLSL}${skyGLSL}
+      ${psiGLSL}${mirrorGLSL}${lightGLSL}${skyGLSL}
       uniform vec3 uEye;
-      uniform float uMirror;
       varying vec3 vPos, vNormal;
       varying vec2 vGrid;
       varying float vOwn;
       void main() {
-        if (uMirror < 0. && vPos.y < 0.) discard;
+        if (uMirror < 0. && vPos.y < uTide) discard;
         vec3 ray = vPos - uEye;
         float dist = length(ray);
         vec3 v = ray / dist;
@@ -174,14 +172,13 @@ export function makeTrees() {
         place(root + vec3(at.x, (u * (form.y + .5) - .5) * uPsi, at.y), vec3(round.x, 0., round.y));
       }`,
     fragmentShader: /* glsl */ `
-      ${psiGLSL}${lightGLSL}${skyGLSL}
+      ${psiGLSL}${mirrorGLSL}${lightGLSL}${skyGLSL}
       uniform vec3 uEye;
-      uniform float uMirror;
       varying vec3 vPos, vNormal;
       varying vec2 vGrid;
       varying float vOwn;
       void main() {
-        if (uMirror < 0. && vPos.y < 0.) discard;
+        if (uMirror < 0. && vPos.y < uTide) discard;
         vec3 ray = vPos - uEye;
         float dist = length(ray);
         vec3 v = ray / dist;

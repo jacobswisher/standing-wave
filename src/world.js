@@ -17,13 +17,6 @@ export const landWaves = new Field('landWaves', [
   )),
 ]);
 
-// Long swell down to capillary shimmer. Deep-water dispersion: ω² = gk.
-export const sea = new Field('sea', [
-  [0.050, 19.0, 0.3], [0.035, 11.0, 1.1], [0.014, 5.20, -0.4], [0.0080, 2.90, 0.7],
-  [0.0042, 1.60, 1.6], [0.0023, 0.93, -0.1], [0.0013, 0.55, 0.9], [0.0007, 0.31, 0.2],
-].map(([a, wavelength, heading], n) =>
-  mode(a, wavelength, heading, { phase: n * 2.1, omega: Math.sqrt(9.81 * TAU / wavelength), skew: 0.3 })));
-
 // Wind ripples in the sand, and the slower undulation that pushes their phase about so that
 // crests wander, split and rejoin.
 export const ripples = new Field('ripples', [
@@ -68,6 +61,12 @@ ${landWaves.modes.map((m, i) => ({ m, i })).filter(({ m }) => Math.hypot(m.kx, m
 }`,
 };
 
+// Still water shows the world upside down about its own level.
+export const mirrorGLSL = /* glsl */ `
+uniform float uMirror, uTide;
+float mirrored(float y) { return uTide + uMirror * (y - uTide); }
+`;
+
 // Uniforms every shader shares.
 export const shared = {
   uPsi: { value: 1 },
@@ -75,6 +74,7 @@ export const shared = {
   uEye: { value: [0, 1.7, 0] },   // relative to the observer's feet, y absolute
   uSun: { value: [0, 0.1, -1] },  // unit vector towards the sun
   uMirror: { value: 1 },          // −1 while drawing the world's reflection
+  uTide: { value: 0 },            // level of the still water
   uPixel: { value: 0.002 },       // radians one pixel covers
-  ...landWaves.uniforms, ...sea.uniforms, ...ripples.uniforms, ...drift.uniforms,
+  ...landWaves.uniforms, ...ripples.uniforms, ...drift.uniforms,
 };

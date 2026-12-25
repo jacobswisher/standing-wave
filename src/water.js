@@ -1,0 +1,124 @@
+import { TAU, Field, im, mode, re } from './psi.js';
+import { land, shared } from './world.js';
+
+// The water: a tide, open sea, and what becomes of the swell where it meets the land.
+
+// Long swell down to capillary shimmer. Deep-water dispersion: ω² = gk.
+export const sea = new Field('sea', [
+  [0.050, 19.0, 0.3], [0.035, 11.0, 1.1], [0.014, 5.20, -0.4], [0.0080, 2.90, 0.7],
+  [0.0042, 1.60, 1.6], [0.0023, 0.93, -0.1], [0.0013, 0.55, 0.9], [0.0007, 0.31, 0.2],
+].map(([a, wavelength, heading], n) =>
+  mode(a, wavelength, heading, { phase: n * 2.1, omega: Math.sqrt(9.81 * TAU / wavelength), skew: 0.3 })));
+
+// How early or late, in radians, a wave comes in along the shore. It drifts, so that no wave
+// draws the line of the one before.
+export const late = new Field('late', [
+  mode(1.5, 74.0, 0.8, { omega: 0.021 }), mode(1.1, 37.0, 2.2, { omega: 0.037, phase: 1.7 }),
+  mode(0.7, 21.0, 0.1, { omega: 0.061, phase: 3.9 }), mode(0.42, 12.0, 1.5, { omega: 0.083, phase: 0.6 }),
+  mode(0.25, 6.70, 2.8, { omega: 0.114, phase: 5.1 }),
+]);
+
+const TIDE = { height: 0.13, period: 640 };       // m, s
+const SWELL = TAU / 8.6;                          // rad/s
+const RUN = 0.115;                                // m, how high the largest waves run up the sand
+const CROWD = 21, ROOT = 0.02;                    // the phase over a depth d is CROWD √(d + ROOT)
+const LEAN = 0.55, PEAK = 0.5;                    // how far crests lean forward, how sharp they are
+const SETS = 0.382;                               // waves come in sets: none is as high as the last
+const STILL = 0.22;                               // m, the depth where the open sea has half died down
+
+let swells = [0, 0];
+
+/**
+ * The swell over `still` metres of water (below 0: sand above the still level), where waves come
+ * in `lag` radians late. A wave slows as it gets shallower, so crests crowd together, turn along
+ * the shore, lean forward, break, and run up the sand. Returns how high it stands there, and how
+ * much it is breaking, 0..1.
+ */
+function surf(still, lag) {
+  const d = Math.max(0, still), own = CROWD * (Math.sqrt(d + ROOT) - Math.sqrt(ROOT)) + lag;
+  const theta = own + swells[0], high = RUN * (0.7 + 0.3 * Math.cos(SETS * own + swells[1])) / (1 + 2 * d);
+  const bent = theta + PEAK * Math.sin(theta) + LEAN * (Math.cos(theta) - 1);
+  const since = (((bent + 0.7) % TAU) + TAU) % TAU;
+  const breaking = Math.min(1, Math.max(0, (high / (d + 0.03) - 0.2) / 0.6));
+  return [re(0.5 * high, 0) + re(0.5 * high, bent), still > -high ? breaking * Math.exp(-0.75 * since) : 0];
+}
+
+export const water = {
+  /** The surface at an offset from the observer: [height, how much is breaking there]. */
+  at(x, z, ground = land.at(x, z)[0]) {
+    const still = shared.uTide.value - ground;
+    if (still < -2 * RUN) return [shared.uTide.value, 0]; // no wave gets there
+    const [high, breaking] = surf(still, late.at(x, z)[0]);
+    return [shared.uTide.value + high + (still > 0 ? sea.at(x, z)[0] * still / (still + STILL) : 0), breaking];
+  },
+
+  observe(x, z, t) {
+    sea.observe(x, z, t);
+    late.observe(x, z, t);
+    swells = [SWELL * t % TAU, SETS * SWELL * t % TAU];
+    shared.uSwell.value = swells;
+    shared.uTide.value = -im(TIDE.height, TAU * t / TIDE.period);
+  },
+
+  glsl: /* glsl */ `
+${sea.glsl}
+uniform vec2 uSwell;
+const float RUN = ${RUN};
+// Share of the open sea's waves that is left over so much still water.
+float settled(float still) { return max(still, 0.) / (max(still, 0.) + ${STILL}); }
+
+// The same surf() again. 'gap' is how much 'still' differs between neighbouring samples.
+// x: height, y: its change with 'still', z: foam, w: the film of water left on the sand.
+vec4 surf(float still, float lag, float gap) {
+  float d = max(still, 0.), root = sqrt(d + ${ROOT});
+  float own = ${CROWD}. * (root - ${Math.sqrt(ROOT).toFixed(6)}) + lag, crowd = ${CROWD / 2} / root * step(0., still);
+  float theta = own + uSwell.x, high = RUN * (.7 + .3 * cos(${SETS} * own + uSwell.y)) / (1. + 2. * d);
+  float seen = exp(-.25 * gap * gap * crowd * crowd);
+  float bent = theta + ${PEAK} * sin(theta) + ${LEAN} * (cos(theta) - 1.);
+  vec2 z = psi(.5 * high, bent) * seen;
+  float level = psi(.5 * high, 0.).x + z.x;
+  float tilt = -z.y * (1. + ${PEAK} * cos(theta) - ${LEAN} * sin(theta)) * crowd;
+
+  // the front throws up foam, which thins out until the next wave
+  float since = mod(bent + .7, TAU);
+  float breaking = clamp((high / (d + .03) - .2) / .6, 0., 1.);
+  float foam = breaking * mix(.2, exp(-.75 * since) * smoothstep(0., .12, since), seen);
+
+  // above the still level: how long ago did the last wave leave this place?
+  float top = uPsi * high, dry = acos(clamp(2. * max(0., -still) / max(top, 1e-5) - 1., -1., 1.));
+  float film = exp(-.4 * max(0., mod(bent, TAU) - dry)) * smoothstep(-top, -.9 * top, still);
+  foam *= smoothstep(-top, -.96 * top, still);
+  return vec4(level, tilt, foam, film);
+}`,
+};
+
+// Foam gathers along the lines where Re ψ or Im ψ is zero. Those lines close into cells of every
+// size, which is lace. The waves of ψ cross at 120°, three sets of them, bent by longer ones.
+const comb = (wavelength, a, turn, phase) => [0, 1, 2].map((n) =>
+  mode(a, wavelength, turn + n * TAU / 3, { phase: phase + 2.3 * n }));
+const lace = new Field('lace', [
+  ...comb(0.71, 1, 0.3, 0), ...comb(0.3, 0.7, 1.1, 1), ...comb(0.125, 0.4, 0.5, 3), ...comb(3.7, 1.5, 0.7, 2),
+]);
+const SPREAD = Math.sqrt(1.5 * (1 + 0.7 ** 2 + 0.4 ** 2)); // of Re ψ and of Im ψ, about 0
+
+export const foam = {
+  observe: (x, z, t) => lace.observe(x, z, t),
+  glsl: /* glsl */ `
+uniform float lacePhase[${lace.modes.length}];
+// How white it is where a share 'much' of the water is foam; samples are 'gap' apart.
+float foam(vec2 p, float much, float gap) {
+  float bend = 0.;
+  vec2 z = vec2(0.);
+${lace.modes.map((m, i) => ({ m, i })).reverse().map(({ m, i }) => {
+    const k = `dot(p, vec2(${m.kx.toFixed(5)}, ${m.kz.toFixed(5)})) + lacePhase[${i}]`;
+    return i < 9 ? `  z += psi(${m.a.toFixed(3)}, ${k} + bend);` : `  bend += psi(${m.a.toFixed(3)}, ${k}).x;`;
+  }).join('\n')}
+  float off = abs(z.x * z.y) / (length(z) + 1e-4);      // from the nearest such line
+  float q = 1. - sqrt(1. - .98 * much), edge = ${(1.25 * SPREAD).toFixed(3)} * q / sqrt(1.03 - q * q);
+  float wide = edge + 4. * gap;                          // no thinner than a pixel, but paler
+  float line = smoothstep(1.35 * wide + .05, .55 * wide, off) * edge / wide;
+  return mix(line * (.5 + .5 * much), much, smoothstep(.05, .25, gap));
+}`,
+};
+
+Object.assign(shared, { uSwell: { value: swells }, ...sea.uniforms, ...late.uniforms, ...lace.uniforms });
