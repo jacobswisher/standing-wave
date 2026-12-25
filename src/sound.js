@@ -1,3 +1,4 @@
+import { PIPES } from './organ.js';
 import { re, scatter, TAU, vacuum } from './psi.js';
 import { water } from './water.js';
 import { CHORD, gusts, land, landWaves, WIND } from './world.js';
@@ -123,6 +124,7 @@ const REED = [[1, 1], [1.007, 0.6], [2, 0.7], [3, 0.45], [4, 0.24], [5, 0.12]];
 const PEA = [[1, 1], [1.017, 0.6], [0.983, 0.6], [2, 0.2], [2.034, 0.12]]; // the pea in it makes three notes of one, which beat
 const COMB = [[1, 1], [6.2, 0.12]];
 const TUNES = {
+  'tuning fork': { voice: [[1, 1], [6.27, 0.05]], skew: 0.13, level: 0.09, notes: [[8, 0, 6]] }, // 440 Hz
   'whistle': { voice: PEA, skew: 0.55, level: 0.035, notes: [[42, 0, 0.16], [42, 0.24, 0.6]] },
   'mouth organ': { voice: REED, skew: 0.5, level: 0.023, notes: [[4, 0, 1], [5, 0, 1], [6, 0, 1], [9 / 2, 1, 0.9], [27 / 4, 1, 0.9], [4, 1.9, 1.7], [6, 1.9, 1.7], [10, 1.9, 1.7]] },
   'music box': { voice: COMB, skew: 0.13, level: 0.06, // a waltz that slows down as its spring does
@@ -184,14 +186,16 @@ export function makeSound(ctx) {
   const insects = [loop('cricket'), loop('katydid')], fire = loop('fire');
   const showers = [loop('rain'), loop('rain', 0.79)]; // which are never in step again
   /** A reedy voice, its overtones fading by `fall` from one to the next. */
-  const reed = (frequency, overtones, fall) => {
-    const made = voice(0.07), source = node('Oscillator', made.gain, { frequency });
+  const reed = (frequency, overtones, fall, wet = 0.07) => {
+    const made = voice(wet), source = node('Oscillator', made.gain, { frequency });
     const waves = Float32Array.from({ length: overtones + 1 }, (_, n) => (n ? fall ** (n - 1) : 0));
     source.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(overtones + 1), waves));
     source.start();
     return { ...made, frequency: source.frequency };
   };
   const singing = reed(TONES[0], 6, 0.42), iron = reed(97, 14, 0.78);
+  // The pipes of a sea organ, the long ones richer in overtones, and the air that hisses at their mouths.
+  const pipes = PIPES.map(({ ratio, long }) => reed(A * ratio, 9, 0.22 + 0.11 * long, 0.55)), hiss = loop('fizz', 0.45);
   let steps = 0, next = 0, sang = false, muted = false;
 
   /** One wave packet, from a loop or from a gliding sine. */
@@ -289,6 +293,20 @@ export function makeSound(ctx) {
 
       const burning = places.find(({ kind }) => kind === 'fire');
       fire.set(burning ? 1 / (1 + (burning.away / 4.2) ** 1.7) : 0, burning ? 0.9 * (burning.dx * rx + burning.dz * rz) / Math.max(2, burning.away) : 0);
+
+      // A pipe that is blown harder is louder, and a little sharper.
+      const organ = places.find(({ pipes }) => pipes)?.pipes;
+      const many = Math.sqrt(1 + (organ ?? []).reduce((sum, { breath }) => sum + breath, 0) / 3); // together they are not as many times as loud
+      let air = 0, itsWay = 0;
+      pipes.forEach((pipe, n) => {
+        if (!organ) return pipe.set(0, 0);
+        const { ratio, dx, dz, breath } = organ[n], away = Math.hypot(dx, dz), near = 1 / (1 + (away / 10) ** 1.2), side = 0.9 * (dx * rx + dz * rz) / Math.max(2, away);
+        pipe.set(0.22 * near * breath ** 1.2 * (ratio / 4) ** 0.25 / many, side);
+        glide(pipe.frequency, A * ratio * (1 - 0.018 * (1 - breath) ** 2));
+        air += near ** 1.5 * breath;
+        itsWay += near ** 1.5 * breath * side;
+      });
+      hiss.set(0.05 * Math.min(1.5, air), air > 1e-4 ? itsWay / air : 0);
 
       song.forEach((note, n) => {
         const [level, side] = heard[n];

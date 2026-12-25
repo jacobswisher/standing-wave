@@ -69,9 +69,10 @@ const COATS = {
   'dark paint': [620, 0.4, 0.09, 1, 0.3],
   lamp: [300, 0.3, 0.16, 0.3, 0.04],
   sand: [0, 0, 0, 1, 0.5], // no colour of its own: see castle.js
+  bone: [318, 0.3, 0.66, 1, 0.45],
 };
 // Of some of them: how much the grain of the wood shows, or the streaks left by rain.
-const GRAIN = { oak: 1, driftwood: 1, charred: 0.8, 'faded blue': 0.45, whitewash: 0.22, 'red paint': 0.22, 'buoy red': 0.3 };
+const GRAIN = { oak: 1, driftwood: 1, charred: 0.8, 'faded blue': 0.45, whitewash: 0.22, 'red paint': 0.22, 'buoy red': 0.3, bone: 0.3 };
 // What shines by itself: 1 evenly, 2 in glowing spots.
 const ALIGHT = { lamp: 1, embers: 2 };
 
@@ -255,9 +256,9 @@ export function stand(kind, coarse) {
   for (const skin of skins) for (const copy of skin.copies) {
     skin.sum(0, position.array, start);
     if (copy) for (let i = start; i < start + skin.size; i++) {
-      const [x, y, z, turn] = copy, c = Math.cos(turn), s = Math.sin(turn);
+      const [x, y, z, turn, wide = 1, tall = wide] = copy, c = wide * Math.cos(turn), s = wide * Math.sin(turn);
       X.fromBufferAttribute(position, i);
-      position.setXYZ(i, X.x * c + X.z * s + x / 1000, X.y + y / 1000, X.z * c - X.x * s + z / 1000);
+      position.setXYZ(i, X.x * c + X.z * s + x / 1000, X.y * tall + y / 1000, X.z * c - X.x * s + z / 1000);
     }
     along += 3.7; // no two have the same grain
     for (let i = 0; i < skin.rows; i++) {

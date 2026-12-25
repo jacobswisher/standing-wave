@@ -96,6 +96,10 @@ const THINGS = {
     notes: ['it still knows where north is', 'it never lost its way. somebody lost it'] },
   'horseshoe': { kind: KEEPER, common: [0.3, 0.3], id: [-3, 2], broken: 0.25, strength: 7, depth: [8, 28], ring: [980, 0.9],
     notes: ['keep the ends up, or the luck runs out', 'horses like the sea too'], after: ['horseshoe', 'twice as lucky now'] },
+  'tuning fork': { kind: KEEPER, common: [0, 0], id: [-2, 2], broken: 0.25, strength: 2.4, depth: [4, 18], ring: [440, 3],
+    notes: ['it gives the a, as pure as the day it was made', 'whoever tuned the organ went home without it'] },
+  'harpoon head': { kind: KEEPER, common: [0, 0], id: [-4, 2], broken: 0.35, strength: 4.5, depth: [6, 24], ring: [1150, 0.35],
+    notes: ['somebody threw this. the whale swam on with it for years', 'the point turns across, so that it holds. it held'] },
   "ship's nail": { kind: KEEPER, common: [0.25, 0.5], id: [28, 2], strength: 1.8, depth: [6, 26], ring: [2050, 0.35],
     notes: ['copper, and square. it held a ship together', 'made by hand, one at a time'] },
 
@@ -166,6 +170,7 @@ function lost(i, j, x, z) {
   const place = placesNear(at.x, at.z, WIDEST).map(({ kind, away }) => ({ ...PLACES[kind], away })).find(({ away, reach }) => away < reach);
   const often = Math.max(0.9 * Math.exp(-(((height - 0.4) / 1.5) ** 2)), place ? 0.65 : 0);
   if (draw(3) > often || height < -0.7 || place?.away < place?.core) return null;
+  if (draw(10) < place?.own?.[1]) return lying(place.own[0], at, key, draw);
   return lying(pick(draw(4), NAMES, (name) => THINGS[name].common[height < 0.12 ? 1 : 0] * (place?.more[name] ?? 1)), at, key, draw);
 }
 

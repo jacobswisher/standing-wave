@@ -141,11 +141,16 @@ async function main() {
   screen.addEventListener('webglcontextrestored', () => { screen.style.visibility = ''; dawn = 0; });
 
   /** Tells you what it is that you have come to, the first time, and every time what is missing there. */
-  let told = null; // where you heard that last
+  let told = null, felt = null; // where you heard that last; and where a heart was
   function arrive() {
     const [here] = landmarks.near;
     if (!here || hint.begun === undefined || !hud.quiet || digging.busy || cloth.busy) return;
-    const { words: [name, more], near } = PLACES[here.kind];
+    const { words: [name, more], near, heart } = PLACES[here.kind];
+    if (heart && here.away < 0.9 && felt !== here.key && told === here.key) {
+      felt = here.key;
+      hud.say([{ text: heart, y: 0.79, size: 10 }], 8);
+      return;
+    }
     if (here.away > 4 * near) told = null;
     if (here.away > near || told === here.key) return;
     if (!pouch.places.some(([key]) => key === here.key)) {

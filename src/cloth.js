@@ -136,7 +136,8 @@ export function makeCloth(camera, hud, sound) {
     .reduce((best, one) => (one[0] < best[0] ? one : best), [NEAR, null])[1];
 
   function arrange() {
-    const kinds = collection(), columns = Math.min(8, Math.max(4, Math.round(Math.sqrt(1.3 * kinds.length * camera.aspect))));
+    const kinds = collection(), many = Math.min(8, Math.max(4, Math.round(Math.sqrt(1.3 * kinds.length * camera.aspect))));
+    const empty = (columns) => Math.ceil(kinds.length / columns) * columns - kinds.length, columns = empty(many - 1) < empty(many) ? many - 1 : many;
     const rows = Math.ceil(kinds.length / columns), at = (n, of) => (n - (of - 1) / 2) * CELL;
     uniforms.uSize.value = [columns * CELL + 2 * HEM, rows * CELL + 2 * HEM];
     uniforms.uPlaces.value = kinds.length;
@@ -183,7 +184,7 @@ export function makeCloth(camera, hud, sound) {
 
     const waiting = places.filter(({ stories }) => stories.length), have = waiting.length;
     hud.say((have ? [
-      `${have} of the ${places.length} kinds of things worth keeping`,
+      have < places.length ? `${have} of the ${places.length} kinds of things worth keeping` : `one of every kind there is, all ${have} of them`,
       trash && `and ${trash} bit${trash > 1 ? 's' : ''} of trash that no longer lie${trash > 1 ? '' : 's'} on the beach`,
       hud.touch ? 'tap one to pick it up' : 'look at one and click to pick it up',
     ] : ['nothing worth keeping yet', 'there is a place here for every kind'])

@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, ShaderMateria
 import { hours } from './hours.js';
 import { emission, film, lightGLSL, LIGHTS, SHADOWS } from './light.js';
 import { face, stand, standing } from './metal.js';
+import { breathe, PIPES } from './organ.js';
 import { placesNear } from './places.js';
 import { psiGLSL, re, TAU } from './psi.js';
 import { makeShade } from './shade.js';
@@ -14,8 +15,8 @@ const HORIZON = 330;               // m
 const SHADED = 120;                // m, no farther are shadows cast
 const FAR = 65;                    // m, beyond it fewer points will do
 
-// Half the length and width over which a thing settles into the sand (none: it stands upright), and
-// what of it is solid, as [x, z, radius]…, in metres along and across it.
+// Half the length and width over which a thing settles into the sand (none: it stands upright), whether it lies on it all
+// along, up and down, and what of it is solid, as [x, z, radius]…, in metres along and across it.
 const row = (from, to, step, z, r) => Array.from({ length: Math.round((to - from) / step) + 1 }, (_, n) => [from + n * step, z, r]);
 const STANCE = {
   wreck: { foot: [5, 1.6], solid: [...row(-4.8, 4.2, 1, -1.75, 0.5), ...row(-3.8, 3.2, 1.05, 1.8, 0.35), [6.4, 0, 0.6], [5.5, -0.6, 0.6], [5.5, 0.6, 0.5], [-6.2, 0, 0.7], [0.7, 0, 0.3]] },
@@ -24,11 +25,14 @@ const STANCE = {
   fire: { foot: [1, 1], solid: [[0, 0, 0.95], [-0.8, -1.55, 0.4], [0, -1.7, 0.4], [0.8, -1.55, 0.4], [1.7, 0.4, 0.38], [1.55, 1.05, 0.38]] },
   buoy: { solid: [[0, 0, 1.35]] },
   lighthouse: { solid: [[0, 0, 3], [3.2, 0, 1]] },
+  organ: { solid: [...PIPES.map(({ x, round }) => [x, 0, round + 0.04]), [PIPES[0].x - 0.34, 0, 0.08], [PIPES.at(-1).x + 0.42, 0, 0.12]] },
+  bones: { foot: [4.5, 1.2], lies: true, solid: [...row(-1.6, 2.3, 0.3, -1.02, 0.25), ...row(-1.6, 2.3, 0.3, 1.02, 0.25), [3, 0, 1], ...row(4.1, 5.9, 0.45, 0.08, 0.4)] },
 };
 const DECK = { height: 0.17, from: -0.1, to: 16.9, half: 1.05 }; // of a jetty, over the sand where it begins
 
 const TURN = TAU / 12;             // rad/s, of the lighthouse's lamp, which shines two ways
 const BLAST = 24, EARSHOT = 900;   // s between two of its horn, in mist; m from which you hear it
+const HEARD = 120;                 // m, how far an organ is
 
 const billboard = (nu, nv) => {
   const grid = [], index = [];
@@ -119,7 +123,7 @@ export function makeLandmarks(renderer) {
   const along = new Vector3(), up = new Vector3(), middle = new Vector3();
   const flames = makeFlames(), smoke = makeSmoke();
   let lamps = 0;                // lit this frame
-  let blasts = 0;
+  let blasts = 0, last = 0;
   smoke.renderOrder = 2;
   flames.renderOrder = 3;
   // only there so that what draws the places is ready before the first of them is
@@ -137,13 +141,34 @@ export function makeLandmarks(renderer) {
     return { c, s, rise, sink: (ends[0] + ends[1] + sides[0] + sides[1]) / 4 - at(0, 0), up: [-rise * c + tilt * s, 1, -rise * s - tilt * c] };
   }
 
-  const shape = (kind, far) => shapes[kind + far] ??= stand(kind, far);
+  /** The shape of a place, or of what can be seen of it from `far` off. */
+  function shape(it, far) {
+    const { kind, own } = it, found = own[far] ?? (shapes[kind + far] ??= stand(kind, far));
+    if (STANCE[kind].lies && !own[far]) own[far] = drape(found.clone(), it);
+    return own[far] ?? found;
+  }
+
+  /** Bends what lies on the sand to its ups and downs. */
+  function drape(geometry, { x, z, height, c, s, rise, sink }) {
+    const { position } = geometry.attributes, { min, max } = geometry.boundingBox, off = new Map(), tilt = (a, b) => land.survey(x + a * c - b * s, z + a * s + b * c)[0] - height - sink - rise * a;
+    const lean = (tilt(0, 1.2) - tilt(0, -1.2)) / 2.4, at = (i, j) => { // on a grid of metres: it has no shorter waves
+      const key = 100 * i + j;
+      if (!off.has(key)) off.set(key, tilt(min.x + i, min.z + j) - lean * (min.z + j));
+      return off.get(key);
+    };
+    for (let n = 0; n < position.count; n++) {
+      const a = Math.min(max.x, position.getX(n)) - min.x, b = Math.min(max.z, position.getZ(n)) - min.z, i = Math.floor(a), j = Math.floor(b), p = a - i, q = b - j;
+      position.setY(n, position.getY(n) + (1 - p) * ((1 - q) * at(i, j) + q * at(i, j + 1)) + p * ((1 - q) * at(i + 1, j) + q * at(i + 1, j + 1)));
+    }
+    return geometry;
+  }
 
   function raise(place) {
-    const uAlight = { value: [0, 0, 0] }, mesh = new Mesh(shape(place.kind, place.away > FAR), standing(uAlight));
-    mesh.frustumCulled = false;
-    group.add(mesh);
-    return { ...place, ...settle(place), mesh, uAlight, rocking: [[0, 0], [0, 0]] }; // lean, and its change
+    const uAlight = { value: [0, 0, 0] }, it = { ...place, ...settle(place), own: {}, uAlight, rocking: [[0, 0], [0, 0]] }; // lean, and its change
+    it.mesh = new Mesh(shape(it, place.away > FAR), standing(uAlight));
+    it.mesh.frustumCulled = false;
+    group.add(it.mesh);
+    return it;
   }
 
   const landmarks = {
@@ -156,10 +181,11 @@ export function makeLandmarks(renderer) {
     /** Puts everything where it is, seen from where you are. */
     gather(you, t) {
       const near = placesNear(you.x, you.z, HORIZON);
-      for (const [key, { mesh }] of standingNow) {
+      for (const [key, { mesh, own }] of standingNow) {
         if (near.some((place) => place.key === key)) continue;
         group.remove(mesh);
         mesh.material.dispose();
+        for (const geometry of Object.values(own)) geometry.dispose();
         standingNow.delete(key);
       }
       const missing = near.find(({ key }) => !standingNow.has(key)); // one at a time, as it takes a moment
@@ -172,7 +198,7 @@ export function makeLandmarks(renderer) {
       landmarks.tolls = [];
       landmarks.near = near.filter(({ key }) => standingNow.has(key)).map(({ key, away }) => {
         const it = standingNow.get(key), { mesh, kind, c, s } = it;
-        mesh.geometry = shape(kind, away > FAR);
+        mesh.geometry = shape(it, away > FAR);
         mesh.visible = true;
         const dx = it.x - you.x, dz = it.z - you.z, ground = land.at(dx, dz)[0];
         let height = ground + it.sink, upright = it.up, own = it.x + it.z;
@@ -188,6 +214,7 @@ export function makeLandmarks(renderer) {
         face(mesh, along.set(c, (it.rise ?? 0), s), up.set(...upright));
         mesh.updateMatrixWorld();
         if (kind in SHINING) SHINING[kind](it, t);
+        if (kind === 'organ') it.pipes = away < HEARD ? breathe(it.pipes, { dx, dz, c, s }, t - last) : null;
         if (away < 40) for (const [x, z, girth] of STANCE[kind].solid) {
           landmarks.solid.push({ dx: dx + x * c - z * s, dz: dz + x * s + z * c, girth });
         }
@@ -206,6 +233,7 @@ export function makeLandmarks(renderer) {
       }
       blasts = blast;
 
+      last = t;
       const [first] = landmarks.near;
       cast(first?.away < SHADED ? first.mesh : null, first?.kind !== 'buoy');
     },

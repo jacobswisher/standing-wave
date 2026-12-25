@@ -21,7 +21,7 @@ export class Skin {
     Object.assign(this, { loop, open, n, u, v, metal, coat, faint, modes: new Map(), copies: [] });
   }
 
-  /** Lays it down again and again, each time moved by x, y, z in mm and turned about y, in radians. */
+  /** Lays it down again and again, each time moved by x, y, z in mm, turned about y, in radians, and so many times as wide and as tall. */
   again(copies) {
     this.copies = copies;
     return this;

@@ -11,6 +11,8 @@ to, birds, fish in the shallows, and the footprints of whoever was here before y
   <img src="docs/aurora.jpg" width="99%" alt="Midnight. Green and violet curtains of northern lights over a lagoon, a glowing blue tree in the shallows, and the reflections of both between lines of glowing foam.">
   <img src="docs/mist.jpg" width="99%" alt="Sunrise in pink mist. A lighthouse on a dune, its lamp still lit. A long shadow falls across foam and sand towards it, with small rings of colour, a glory, about its head. On both sides stand the feet of a broad white bow.">
   <img src="docs/trail.jpg" width="99%" alt="Evening. The bare footprints of a grown-up and a child come over the rippled sand from a lighthouse. Where the child stopped stands a sand castle with five crowned towers, a moat and a red flag. Its long shadow falls to the right, and in front of it is the hole the sand came out of.">
+  <img src="docs/organ.jpg" width="99%" alt="Evening. Ten copper pipes, each longer than the one before, stand in a wooden frame in the surf. The sun is just above the longest, and their shadows lie side by side on the water.">
+  <img src="docs/whale.jpg" width="99%" alt="The skeleton of a whale on the beach in the evening sun. Its ribs stand up out of the sand and throw a fan of long shadows. The vertebrae run on, ever smaller, towards the right.">
   <img src="docs/shallows.jpg" width="99%" alt="Noon, up to the knees in clear water. Nets of sunlight on the sandy bed, the shadow of a tree with four lobes, lacy foam, and a school of little fish.">
   <img src="docs/sweeping.jpg" width="49%" alt="A wreck in front of the setting sun. The coil hangs over the sand in its long shadow, and the display reads 17.">
   <img src="docs/find.jpg" width="49%" alt="A gold ring with a sapphire held up in front of the wreck. The words say: the very one that was lost here.">
@@ -66,10 +68,10 @@ the thing were a coin: a can lies deeper than it says, foil less deep. The numbe
 So the numbers cannot tell a ring from a ring pull, and you dig a lot of trash. About 83 % of what is
 buried is trash, 13 % is worth keeping, 4 % is treasure; a signal comes every 20 seconds or so. Rings
 and fishing weights lie in the wet sand, foil and bottle caps where people sit. The commonest thing is a
-crown cap, one in nine; the rarest a bronze axe, one in a thousand.
+crown cap, one in nine; the rarest that may lie anywhere a bronze axe, one in a thousand.
 
 Whatever is not trash goes into the pouch with its own story. Unroll the cloth on dry sand to look at
-it all: there is a place for each of the 32 kinds worth keeping, and a stitched ring around those still
+it all: there is a place for each of the 34 kinds worth keeping, and a stitched ring around those still
 empty. Pick one up again whenever you like. The compass still points north, the music box still knows its
 tune, a whistle whistles, somebody wrote the letter in the bottle, and some finds have to do with one
 another. Your pouch, and where you stood, are kept in the browser's `localStorage`.
@@ -82,6 +84,13 @@ one every 150 m or so, each where land and water suit it. You can walk out on a 
 what they lost belongs there: lead shot and old coins around a wreck, hooks and keys under a jetty,
 toys and caps round a fire. It is still mostly trash. But at most of them somebody still misses
 something: you are told what, how many steps from there, which way, and what number to look for.
+
+Two are rarer, and stand where none of the others fits. One is the skeleton of a whale; you can walk in among its
+ribs. The other is a sea organ, ten copper pipes in the shallows that nobody plays but the waves. Each is open below
+the water. When a wave comes in, the sea stands a few centimetres higher outside a pipe than in it, and that much
+water presses on the air inside, as much as the bellows of a church organ do. The air leaves through a slit and
+the pipe speaks: as low as it is long, for it holds half a wave of its note (`src/organ.js`). Something lies near each
+of the two that lies nowhere else.
 
 ## Footprints
 
@@ -157,15 +166,15 @@ Hold **0** and it goes to zero: the page must turn black and silent, words and p
     npm install && npx playwright install chromium
     npm test
 
-does the same at noon, dusk and midnight, in a shower, in mist, beside a burning fire, with a find in hand
-and with the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts,
-stock shapes, literal colours and dice, surveys the beach, follows every hint and every trail, looks for a
-quicker way than people took, walks into everything solid from all sides, chases the birds, holds a gamepad,
-turns round with a compass in hand, measures the rainbow, the glory and the northern lights in the finished
-picture, watches your shadow walk, sends a quarter of a million rays of light through the ripples to see where
-they land, takes the graphics card away and gives it back, looks for room between the words on windows of six
-shapes, and compares the land, water and sunlight worked out in JavaScript with those in the shaders. All of it
-takes a minute or two.
+does the same at noon, dusk and midnight, in a shower, in mist, beside a burning fire, with a find in hand and
+with the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock
+shapes, literal colours and dice, surveys the beach, follows every hint and every trail, looks for a quicker way
+than people took, walks into everything solid from all sides, keeps an ear on each pipe of a dozen organs,
+chases the birds, holds a gamepad, turns round with a compass in hand, measures the rainbow, the glory and the
+northern lights in the finished picture, watches your shadow walk, sends a quarter of a million rays of light
+through the ripples to see where they land, takes the graphics card away and gives it back, looks for room
+between the words on windows of six shapes, and compares the land, water and sunlight worked out in JavaScript
+with those in the shaders. All of it takes a minute or two.
 It cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a plain grey light
 on a tree stem, whose thickness is then zero.
 
@@ -195,12 +204,13 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/birds.js`, `src/feathers.js` | what gulls and sanderlings do, and how they look: a wave runs out along each wing |
 | `src/fish.js` | little fish: a wave runs down each body, and pushes it along |
 | `src/places.js`, `src/landmarks.js` | what stands where along the shore, and how it looks, burns, shines, floats and rings |
+| `src/organ.js` | the pipes of a sea organ, and how waves blow them |
 | `src/forms.js`, `src/sheets.js`, `src/metal.js` | finds, tools, landmarks, shells and birds: standing waves on a sheet; metals are coloured by how much of a light wave each reflects |
 | `src/body.js`, `src/shade.js` | your shadow, joint by joint; the shadow of the landmark next to you |
 | `src/buried.js` | what lies where, the wave the coil gets back, what you have found |
 | `src/detector.js`, `src/dig.js`, `src/trowel.js` | sweeping, digging, holding a find up |
 | `src/cloth.js`, `src/moves.js` | the cloth with what you kept, and how your body moves |
-| `src/sound.js` | the land's chord, humming trees, wind, surf, rain, insects, birds, steps, echo, fire, bells, the detector |
+| `src/sound.js` | the land's chord, humming trees, wind, surf, rain, insects, birds, steps, echo, fire, bells, organs, the detector |
 | `src/hud.js`, `src/spectra.js` | words, tab title, pointer, thumb-stick, the detector's display |
 | `src/walker.js`, `src/input.js`, `src/shake.js` | walking, controls, and what your hand feels |
 | `src/pace.js`, `src/main.js` | resolution to match the device; start-up and the frame loop |
@@ -212,7 +222,7 @@ wave amplitudes, and the amplitudes are all the app gets.
   about it. If it plays something, that goes into `TUNES` in `src/sound.js`.
 - **Somewhere to walk to:** draw it in `tools/forms.mjs` and add it to `standing` there, run
   `npm run spectra`, then describe it in `PLACES` in `src/places.js` (how common, on what ground, what
-  people lost there) and in `STANCE` in `src/landmarks.js` (what of it you can bump into).
+  people lost there; what is not `common` only fills gaps and moves nothing else) and in `STANCE` in `src/landmarks.js` (what of it you can bump into).
 - **Something to read in the sand:** give it a line in `STORIES` in `src/trails.js` (what is said or written there,
   what lies there) and one in the `stops` of whoever leaves it. What they do there goes into `DEEDS`.
 - **Something the sea leaves:** draw it in `tools/life.mjs`, run `npm run spectra`, then give it a line in

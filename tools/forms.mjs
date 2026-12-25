@@ -2,9 +2,10 @@
 // bent into shape by standing waves (see skins.mjs). The outlines below stay here: the app gets
 // amplitudes. Run `npm run spectra` after a change. Lengths are millimetres.
 import { writeFileSync } from 'node:fs';
+import { MOUTH, PIPES } from '../src/organ.js';
 import { LETTERS } from './letters.mjs';
 import { birds, strewn } from './life.mjs';
-import { arc } from './series.mjs';
+import { arc, even } from './series.mjs';
 import { BEAM, blunt, BOARD, circle, disc, drawn, emboss, line, ramp, S, scatter, sheet, Skin, strokes, turned } from './skins.mjs';
 
 const { PI, cos, sin, min, max, abs, sqrt, hypot } = Math;
@@ -314,6 +315,18 @@ const things = {
     drawn(line([-31, 5, 1.8], [-44, 5, 1.8]), { wide: blunt(1.3, 0.03), u: 14, v: 10, metal: 'iron', coat: 'dull' }),
     ...[-1, 1].map((side) => drawn(circle(4.2, 0, 0, 3.4), { loop: true, wide: 1, u: 32, v: 8, metal: 'iron', coat: 'dull' }).placed(0, 0, [-47, 5 + 3.9 * side, 1.8])),
   ],
+  'harpoon head': [ // it goes in like a knife, then turns across, so that it holds
+    drawn(line([-96, -9], [-70, -4], [-30, 0], [14, 0]), { wide: blunt((s) => 6.4 - 1.6 * s, 0.01), n: 24, u: 48, v: 20, metal: 'iron', coat: 'rust' }).crumple('out', 0.9, { waves: 8, rounds: 4, seed: 41 }),
+    turned([[-112, 0], [-112, 8.6], [-104, 9.4], [-94, 7.6], [-88, 5.8], [-88, 0]], { n: 18, u: 26, v: 24, metal: 'iron', coat: 'rust' }).crumple('out', 0.8, { waves: 3, rounds: 3, seed: 12 }).placed(2, 11, [1, 11, 0]),
+    drawn(line([-42, 14], [-20, 7], [6, 1.5], [40, -0.5], [86, 0]), { up: [0, 0, 1], wide: blunt((s) => 4.6 - 2.4 * s, 0.02), thin: blunt((s) => 4 + 15 * ramp(0, 0.62, s) * ramp(1.02, 0.6, s) + 5 * ramp(0.3, 0, s), 0.02), n: 32, u: 64, v: 24, metal: 'iron', coat: 'rusty' })
+      .crumple('out', 1, { waves: 7, rounds: 4, seed: 23 }),
+    turned([[-7.4, 0], [-7.4, 4.4], [7.4, 4.4], [7.4, 0]], { n: 12, u: 14, v: 16, metal: 'iron', coat: 'rust' }).placed(1, 90, [6, 1, 0]),
+  ],
+  'tuning fork': [
+    drawn([[70, 8.4], [0, 8.2], ...arc(-3, 0, 8.2, 8.2, 90, 270, 20), [0, -8.2], [70, -8.4]], { wide: blunt(3.4, 0.006), thin: blunt((s) => 2.5 + 0.9 * Math.exp(-(((s - 0.5) / 0.07) ** 2)), 0.006), corner: 0.1, n: 44, u: 96, v: 16, metal: 'nickel', coat: 'worn' }),
+    drawn(line([-9, 0], [-20, 0], [-52, 0]), { wide: blunt((s) => 4.2 - 1.1 * ramp(0, 0.3, s), 0.01), n: 16, u: 24, v: 18, metal: 'nickel', coat: 'worn' }),
+    turned([[-60, 0], [-59.3, 2.6], [-56, 4.9], [-52, 3.4], [-50.5, 0]], { n: 14, u: 18, v: 20, metal: 'nickel', coat: 'worn' }),
+  ],
   'bronze axe': [
     drawn(line([-66, 0], [58, 0]), { beam: 0.8, wide: blunt((s) => 8.6 * (1 - ramp(0.45, 1, s) * 0.86) * (0.7 + 0.3 * ramp(0, 0.3, s)), 0.012), corner: 0.06, n: 36, u: 72, v: 56, metal: 'copper', coat: 'verdigris',
       thin: blunt((s) => 14 + 2.5 * s + 24 * ramp(0.6, 1.04, s) ** 1.5, 0.006) })
@@ -564,6 +577,86 @@ const lighthouse = () => {
   ];
 };
 
+/** Copies as large as one of many: `at(one)` is where it stands, m; `wide` and `tall` how much larger it is there. */
+const sized = (skin, all, at, wide = () => 1, tall = wide) =>
+  skin.again(all.map((one, n) => [...at(one, n).map((v) => Math.round(1000 * v)), 0, +wide(one).toFixed(3), +tall(one).toFixed(3)]));
+
+/** A row of pipes that goes out into the sea (see src/organ.js), each held by a curved rail. */
+const organ = () => {
+  const most = PIPES.at(-1), r = most.wide, thick = ({ wide }) => wide / r, high = ({ long }) => MOUTH + 0.6 * long;
+  const at = (y) => (one) => [one.x, typeof y === 'function' ? y(one) : y, 0], copper = { metal: 'copper', coat: 'verdigris' }, dark = { metal: 'iron', coat: 'black' };
+  const patch = (reach, from, to, out, skin) => sheet((s, v) => { // on the front of a pipe: `reach`, how far round it at a height, radians
+    const a = PI / 2 + reach(s) * cos(v), R = 1000 * r * (out + 0.02 * sin(v));
+    return [R * cos(a), 1000 * (from + (to - from) * s), R * sin(a)];
+  }, { rounds: 5, n: 14, u: 9, v: 12, faint: 1, ...skin });
+  const ends = [{ ...PIPES[0], x: PIPES[0].x - 0.34 }, ...PIPES, { ...most, x: most.x + 0.42, long: most.long * 1.13 }];
+  const rail = (side, y, out, skin) => beam(ends.map((one) => [one.x, typeof y === 'function' ? y(one) : y, side * (one[out] + 0.03)]), { wide: 0.045, thin: 0.026, end: 0.006, n: 20, u: 24, ...skin });
+  return [
+    sized(upright([[0, r], [most.long, r]], { ...copper, open: true, n: 6, u: 6, v: 28 }), PIPES, at(MOUTH), thick, ({ long }) => long / most.long),
+    sized(hoop(r + 0.004, 0, 0.012, { ...copper, u: 28, v: 6 }), PIPES, at(({ long }) => MOUTH + long), thick),
+    sized(upright([[-0.006, 0], [-0.006, r], [0.006, r], [0.006, 0]], { ...dark, n: 10, u: 6, v: 20 }), PIPES, at(({ long, wide }) => MOUTH + long - 1.3 * wide), ({ wide }) => 0.985 * wide / r),
+    // the mouth: a slit, the lip below it, and above it one that comes to a point
+    sized(patch(() => 0.86, 0, 0.11, 1.005, dark), PIPES, at(MOUTH + 0.015), thick),
+    sized(patch((s) => 0.95 * sqrt(max(0, 1 - s ** 2)), 0.1, 0.52, 1.02, copper), PIPES, at(MOUTH + 0.015), thick),
+    sized(patch(() => 0.98, -0.09, 0.02, 1.03, copper), PIPES, at(MOUTH + 0.015), thick),
+    sized(upright([[0.47, 1.08 * r], [0.52, 0.94 * r], [0.68, 0.5 * r], [MOUTH - 0.05, 0.62 * r], [MOUTH, r], [MOUTH + 0.02, r]], { ...copper, open: true, n: 16, u: 12, v: 28 }), PIPES, at(0), thick, () => 1),
+    ...[[{ u: 2 }, [-1.4, 1], [0.45, 1]], [{ u: 6 }, [0.45, 1], [0.49, 0.97], [0.5, 0.88], [0.5, 0.4]]].map(([skin, ...profile]) =>
+      sized(upright(profile.map(([y, r]) => [y, r * most.round]), { metal: 'iron', coat: 'crust', open: true, n: 12, v: 24, ...skin }), PIPES, at(0), ({ round }) => round / most.round, () => 1)),
+    sized(hoop(r + 0.012, 0, 0.014, { metal: 'iron', coat: 'rusty', u: 24, v: 6 }), PIPES, at(high), thick),
+    ...[-1, 1].flatMap((side) => [rail(side, high, 'wide'), rail(side, 0.4, 'round')]),
+    pole([[ends[0].x, -2.4, 0], [ends[0].x - 0.02, high(ends[0]) + 0.13, 0.01]], 0.062, { coat: 'oak' }),
+    pole([[ends.at(-1).x, -3, 0], [ends.at(-1).x + 0.05, high(ends.at(-1)) + 0.75, -0.03]], (s) => 0.1 - 0.025 * s, { coat: 'oak', v: 14 }),
+  ];
+};
+
+/** What is left of a whale that lies on its back: x runs towards its nose. */
+const bones = () => {
+  const bone = { metal: 'stone', coat: 'bone' }, spine = (x) => 0.16 * sin(0.55 * x + 0.4) + 0.012 * max(0, -2 - x) ** 2;
+  const rib = (k, side, whole = 1) => { // k: 0 at its throat, 1 at the last
+    const long = 0.72 + 0.33 * sin(PI * min(1, 0.16 + 0.78 * k)), x = 2.05 - 3.7 * k, back = 0.3 + 0.35 * k, a = scatter(17 * k + side) - 0.5;
+    const path = [[0, 0.02, 0.15], [0.04, 0.16, 0.5], [0.12, 0.55, 0.92], [0.3, 1.05, 1.07], [0.55, 1.52, 0.98], [0.82, 1.88, 0.72], [1, 2.05, 0.5]].map(([back1, y, z]) =>
+      [x - back * back1 + 0.07 * a, y * long, spine(x) + side * z * (0.55 + 0.45 * long) + 0.12 * a * y]);
+    const most = even(path, 60).slice(0, Math.ceil(60 * whole)), taper = (s) => 1 - 0.42 * s * whole;
+    return beam(most, { up: [1, 0, 0], wide: (s) => 0.052 * taper(s), thin: (s) => 0.026 * taper(s), corner: 0, end: 0.02, n: 12, u: 18, v: 8, ...bone });
+  };
+  const parts = [];
+  for (let k = 0; k < 13; k++) for (const side of [-1, 1]) {
+    const gone = { '4-1': 0, '91': 0, '71': 0.42, '10-1': 0.55, '21': 0.7, '12-1': 0 }[`${k}${side}`] ?? 1;
+    if (gone) parts.push(rib(k / 12, side, gone));
+  }
+  // its back: drums that get larger, then ever smaller, each with a wing on either side
+  const drums = [];
+  for (let x = 2.1, n = 0; x > -7.6; n++) {
+    const size = x > -3 ? 0.78 + 0.22 * ramp(2, -2, x) : 0.24 + 0.76 * ramp(-7.8, -3, x), off = n > 25 ? 0.16 * (scatter(n * 5.3) - 0.5) : 0.03 * (scatter(n) - 0.5);
+    drums.push({ x, size, z: spine(x) + off, turn: 0.12 * (scatter(n * 3.1) - 0.5) * (n > 25 ? 6 : 1), y: 0.12 * size - 0.03 });
+    x -= 0.33 * size + 0.02;
+  }
+  const row = (skin, all, wide = 1) => skin.again(all.map(({ x, y, z, turn, size }) => [...[x, y, z].map((v) => Math.round(1000 * v)), +turn.toFixed(2), +(size * wide).toFixed(2), +size.toFixed(2)]));
+  parts.push(
+    row(turned(metres([[-0.145, 0], [-0.145, 0.15], [-0.12, 0.172], [0, 0.146], [0.12, 0.172], [0.145, 0.15], [0.145, 0]]), { n: 14, u: 12, v: 18, faint: 1, ...bone }), drums),
+    row(beam([[0, 0, -0.62], [0.02, 0.05, -0.35], [0, 0.03, 0], [0.02, 0.05, 0.35], [0, 0, 0.62]], { up: [0, 1, 0], wide: 0.02, thin: (s) => 0.075 + 0.035 * cos(4 * PI * s), corner: 0, end: 0.05, n: 14, u: 14, ...bone }), drums.filter(({ x }) => x < 0.3 && x > -5.6)),
+    // the skull, upside down and half sunk: wings behind the eyes, a long narrow snout with a keel, and its ear bones
+    sheet((s, v) => {
+      const wide = 0.1 + 0.52 * (1 - s) ** 1.15 + 0.52 * ramp(0.23, 0.15, s) * ramp(-0.01, 0.06, s) - 0.12 * Math.exp(-(((s - 0.235) / 0.03) ** 2));
+      const end = sqrt(max(0, 1 - max(0, abs(2 * s - 1) - 0.94) ** 2 / 0.0036)), tall = 0.1 + 0.24 * ramp(0.42, 0.05, s), across = cos(v), top = sin(v) > 0 ? 1 : 0;
+      const keel = 0.1 * ramp(0.12, 0.3, s) * Math.exp(-((across / 0.16) ** 2)), groove = 0.07 * ramp(0.2, 0.35, s) * Math.exp(-(((abs(across) - 0.45) / 0.2) ** 2));
+      return [1000 * (2.4 + 3.7 * s - 0.35 * across ** 2 * ramp(0.2, 0.05, s)), 1000 * (0.03 + 0.1 * s + end * (sin(v) * tall + top * (keel - groove))), 1000 * (0.1 * s + end * across * wide)];
+    }, { rounds: 10, n: 26, u: 40, v: 36, faint: 1.5, ...bone }),
+    ...[-1, 1].map((side) => boulder([2.85, 0.33, 0.36 * side], [0.15, 0.1, 0.09], 11 + side, bone)),
+    // and its jaws, each as long as three people
+    beam([[2.5, 0.12, -1.02], [2.9, 0.22, -1.24], [3.9, 0.3, -1.46], [5, 0.26, -1.22], [5.9, 0.14, -0.66], [6.5, 0.02, -0.12]], { up: [0, 1, 0], wide: (s) => 0.15 - 0.075 * ramp(0, 0.3, s) + 0.02 * s, thin: (s) => 0.075 - 0.02 * s, corner: 0, end: 0.03, n: 16, u: 26, v: 12, ...bone }),
+    beam([[2.7, 0.06, 1.3], [3.1, 0.12, 1.55], [4.1, 0.16, 1.98], [5.2, 0.14, 1.95], [6.2, 0.05, 1.5], [6.8, -0.06, 1.02]], { up: [0, 1, 0.5], wide: (s) => 0.15 - 0.075 * ramp(0, 0.3, s) + 0.02 * s, thin: (s) => 0.075 - 0.02 * s, corner: 0, end: 0.03, n: 16, u: 26, v: 12, ...bone }),
+    // a shoulder blade, and ribs that have fallen
+    sheet((s, v) => {
+      const a = 1.25 * (s - 0.5), R = 0.26 + 0.5 * (0.5 + 0.5 * cos(v)) * (1 - 0.18 * (2 * s - 1) ** 2), end = sqrt(max(0, 1 - max(0, abs(2 * s - 1) - 0.9) ** 2 / 0.01));
+      return [1000 * (1.35 + R * sin(a)), 1000 * (0.05 + 0.022 * sin(v) * end + 0.05 * cos(v)), 1000 * (1.45 + R * cos(a))];
+    }, { rounds: 4, n: 12, u: 14, v: 14, faint: 1, ...bone }),
+    beam([[-1.1, 0.03, -1.95], [-0.5, 0.07, -1.72], [0.3, 0.07, -1.75], [1, 0.02, -2.1]], { up: [0, 1, 0], wide: (s) => 0.026 - 0.008 * s, thin: (s) => 0.05 - 0.02 * s, corner: 0, end: 0.02, n: 12, u: 16, ...bone }),
+    beam([[-2.9, 0.02, 1.0], [-2.2, 0.06, 1.35], [-1.4, 0.05, 1.42], [-0.7, 0, 1.2]], { up: [0, 1, 0], wide: (s) => 0.026 - 0.008 * s, thin: (s) => 0.05 - 0.02 * s, corner: 0, end: 0.02, n: 12, u: 16, ...bone }),
+  );
+  return parts;
+};
+
 /** Made of sand, with a bucket. The crown of each tower is five waves round. */
 const castle = () => {
   const tower = (y, r, high) => {
@@ -580,7 +673,7 @@ const castle = () => {
     beam([[0.008, 0.425, 0.002], [0.05, 0.43, 0.012], [0.12, 0.418, 0]], { wide: 0.03, thin: 0.0012, end: 0.01, coat: 'faded red', n: 12, u: 10, v: 8, faint: 0.05 }),
   ];
 };
-const standing = { wreck: wreck(), jetty: jetty(), boat: boat(), fire: fire(), buoy: buoy(), lighthouse: lighthouse(), castle: castle() };
+const standing = { wreck: wreck(), jetty: jetty(), boat: boat(), fire: fire(), buoy: buoy(), lighthouse: lighthouse(), organ: organ(), bones: bones(), castle: castle() };
 
 const print = (all) => `{
 ${Object.entries(all).map(([name, skins]) => `  ${JSON.stringify(name)}: [\n${skins.map((s) => `    ${JSON.stringify(s)},`).join('\n')}\n  ],`).join('\n')}
@@ -589,7 +682,7 @@ writeFileSync(new URL('../src/forms.js', import.meta.url), `// Generated by tool
 
 // thing: [skin…], skin: [is u a loop? (2: no, and it is open at both ends), mesh along u, mesh along v, metal, coat, waves, copies…],
 // wave: [coordinate, m, amplitudes over n…]. A negative m stands for sin |m|v. Millimetres.
-// copy: [x, y, z, turned about y], for a skin that is there more than once.
+// copy: [x, y, z, turned about y, times as wide, times as tall], for a skin that is there more than once.
 export const FORMS = ${print(things)};
 
 // What stands about on the shore (see landmarks.js).

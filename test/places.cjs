@@ -1,5 +1,5 @@
 // The places worth walking to: they stand where they should, more is lost around them, you can walk
-// out on a jetty, and not through anything.
+// out on a jetty and in among the ribs of a whale, and not through anything. The waves play the organ.
 const { chromium } = require('playwright');
 
 let failed = 0;
@@ -41,6 +41,32 @@ const check = (name, ok, detail = '') => {
   check('at most places somebody misses something', told.length > 0.5 * all.length && told.every(([, { kind }]) => kind === TREASURE), `${told.length} of ${all.length}`);
   check('and it lies where they say', right.length > 0.93 * told.length, `${right.length} of ${told.length} beyond doubt`);
 
+  // an organ, over a minute and a half: when does each of its pipes sound?
+  const { breathe, PIPES } = await import('../src/organ.js'), { water } = await import('../src/water.js'), { vacuum } = await import('../src/psi.js');
+  const { STANDING: { organ: [tubes] } } = await import('../src/forms.js'), DT = 1 / 20;
+  const played = all.filter(({ kind }) => kind === 'organ').slice(0, 12).map(({ x, z, way }) => {
+    const breaths = PIPES.map(() => []), c = Math.cos(way), s = Math.sin(way);
+    let pipes = null;
+    for (let t = 0; t < 90; t += DT) {
+      landWaves.observe(x, z, t);
+      water.observe(x, z, t, 160);
+      pipes = breathe(pipes, { dx: 0, dz: 0, c, s }, DT);
+      pipes.forEach(({ breath }, n) => breaths[n].push(breath));
+    }
+    return breaths;
+  });
+  const sounding = played.flat().map((breaths) => breaths.filter((breath) => breath > 0.1).length / breaths.length);
+  const notes = played.flat().map((breaths) => breaths.filter((breath, n) => breath > 0.1 && !(breaths[n - 1] > 0.1)).length / 1.5);
+  check('the waves play every pipe of an organ, and none all the time', Math.min(...sounding) > 0.1 && Math.max(...sounding) < 0.7 && Math.min(...notes) > 5 && Math.max(...notes) < 40,
+    `each sounds ${(100 * Math.min(...sounding)).toFixed(0)} to ${(100 * Math.max(...sounding)).toFixed(0)} % of the time, in ${Math.min(...notes).toFixed(0)} to ${Math.max(...notes).toFixed(0)} notes a minute`);
+  const unit = Math.max(...PIPES.map(({ long }) => long)), off = PIPES.map(({ ratio, long }, n) => Math.max(Math.abs(long * 2 * 55 * ratio / 343 - 1), Math.abs(tubes.at(-1)[n][5] * unit / long - 1)));
+  check('and each is half as long as the wave of its note', Math.max(...off) < 0.005, PIPES.map(({ long }) => long.toFixed(2)).join(', ') + ' m');
+  vacuum.amplitude = 0;
+  water.observe(0, 0, 1);
+  const still = breathe(breathe(null, { dx: 0, dz: 0, c: 1, s: 0 }, DT), { dx: 0, dz: 0, c: 1, s: 0 }, DT);
+  vacuum.amplitude = 1;
+  check('without ψ nothing blows them', still.every(({ breath }) => breath === 0));
+
   // walk, without drawing anything
   const { serve } = await import('../tools/serve.mjs');
   const { server, url } = await serve(), browser = await chromium.launch(), page = await browser.newPage();
@@ -76,13 +102,20 @@ const check = (name, ok, detail = '') => {
     const beside = (a, b) => ({ x: jetty.x + a * c - b * s, z: jetty.z + a * s + b * c });
     const where = ({ x, z }) => [(x - jetty.x) * c + (z - jetty.z) * s, (z - jetty.z) * c - (x - jetty.x) * s];
     const out = walk(beside(-4, 0), Math.atan2(-c, -s), 6), under = walk(beside(14, 6), Math.atan2(-s, c), 6);
-    return { close, height: jetty.height, out: [...where(out.you), out.highest, out.you.depth], under: [...where(under.you), under.highest] };
+    const whale = found.find(({ kind }) => kind === 'bones'), along = [Math.cos(whale.way), Math.sin(whale.way)];
+    const heart = Math.min(...[2, 2.5, 3, 3.5, 4].map((seconds) => {
+      const { you } = walk({ x: whale.x - 7 * along[0], z: whale.z - 7 * along[1] }, Math.atan2(-along[0], -along[1]), seconds);
+      return Math.hypot(you.x - whale.x, you.z - whale.z);
+    }));
+    return { close, heart, height: jetty.height, out: [...where(out.you), out.highest, out.you.depth], under: [...where(under.you), under.highest] };
   });
   const closest = Math.min(...Object.values(walks.close));
   check('nothing solid can be walked through', closest > -0.05 && closest < 0.1, `${(100 * closest).toFixed(1)} cm at the closest`);
   const [far, , high, wet] = walks.out;
   check('you can walk out on a jetty with dry feet', far > 11 && wet === 0 && Math.abs(high - walks.height - 0.17) < 0.02, `${far.toFixed(0)} m out`);
   check('but not climb onto it from the sea', walks.under[1] > 1 && walks.under[2] === 0, `stopped ${(walks.under[1] - 1.05).toFixed(2)} m from it`);
+
+  check('you can walk in among the ribs of a whale, to where its heart was', walks.heart < 0.9, `${walks.heart.toFixed(2)} m from it`);
 
   await browser.close();
   server.close();
