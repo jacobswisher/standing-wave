@@ -2,12 +2,14 @@ import {
   Group, LinearSRGBColorSpace, PerspectiveCamera, Scene, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { keep, pouch } from './buried.js';
+import { makeCloth } from './cloth.js';
 import { makeDetector } from './detector.js';
 import { makeDigging } from './dig.js';
 import { hud } from './hud.js';
 import { makeGround } from './ground.js';
 import { makeInput } from './input.js';
 import { css, film } from './light.js';
+import { heldTo } from './metal.js';
 import { makePace } from './pace.js';
 import { TAU, vacuum } from './psi.js';
 import { clouds, makeSky, rows } from './sky.js';
@@ -32,14 +34,21 @@ function favicon() {
   document.querySelector('link[rel=icon]').href = tile.toDataURL();
 }
 
-/** A few words for whoever holds a detector for the first time, until something is out. */
+/**
+ * A few words for whoever holds a detector for the first time, until something is out, and for
+ * whoever has the first thing worth keeping.
+ */
 function makeHint() {
-  let said = 0, still = 0;
+  let said = 0, still = 0, had = pouch.kept.length;
   const say = (stage, text, seconds) => {
     said = stage;
     hud.say([{ text, y: 0.7, size: 10 }], seconds);
   };
-  return function hint(level, pace, open, t) {
+  return function hint(level, pace, { open, busy }, t) {
+    if (!busy && !had && pouch.kept.length) {
+      hud.say([{ text: hud.touch ? 'tap the pouch to look at what you kept' : 'press f to look at what you kept', y: 0.7, size: 10 }], 7);
+      had = 1;
+    }
     if (hint.begun === undefined || pouch.dug.size || said > 3) return;
     still = pace < 0.2 && level > 0.45 ? still + 1 : 0; // frames
     if (!said && t > hint.begun + 1.5 && hud.quiet) say(1, 'sweep the sand and listen', 6);
@@ -57,9 +66,9 @@ async function main() {
   const camera = new PerspectiveCamera(60, 1, 0.05, 3000);
   const mirror = new WebGLRenderTarget(4, 4);
   const sky = makeSky(), trees = makeTrees(), ground = makeGround(), traces = makeTraces(renderer);
-  let sound = null, nod = 0;
-  const detector = makeDetector(), digging = makeDigging(camera, hud, () => sound);
-  const yours = new Group().add(detector.mesh, digging.mesh, camera); // what you hold up hangs on the camera
+  let sound = null, nod = 0, unroll = false;
+  const detector = makeDetector(), digging = makeDigging(camera, hud, () => sound), cloth = makeCloth(camera, hud, () => sound);
+  const yours = new Group().add(detector.mesh, digging.mesh, cloth.mesh, camera); // what you hold up hangs on the camera
   const scene = new Scene().add(ground.direct, ground.mirrored, ...trees.meshes, yours, sky);
   sky.renderOrder = 1; // last: it only fills what is still empty
 
@@ -117,7 +126,11 @@ async function main() {
     shared.uPsi.value = vacuum.amplitude;
     shared.uTime.value = t;
 
-    if (wish.dig && (digging.busy || detector.steady)) digging.press(you, detector.at);
+    unroll ||= Boolean(wish.finds && !(digging.busy && hud.quiet)); // not before a find is named
+    if (unroll && digging.busy) digging.press(you);                 // put it away first
+    else if (unroll) { cloth.toggle(you, digging); unroll = false; }
+    if (cloth.busy) { if (wish.dig) cloth.press(wish.dig); }
+    else if (wish.dig && (digging.busy || detector.steady)) digging.press(you, detector.at);
     else if (wish.stow || (wish.dig && !detector.out)) detector.out = !detector.out;
     const packets = digging.step(you, wish, dt);
     const tilt = nod * (calm ? 1 : 1 - Math.exp(-2.2 * dt));
@@ -125,9 +138,11 @@ async function main() {
     nod -= tilt;
 
     wish.stroll = detector.out;
-    if (digging.still) wish.ahead = wish.aside = 0;
+    const { ahead, aside } = wish;
+    if (digging.still || cloth.busy) wish.ahead = wish.aside = 0;
     const landed = step(wish, dt, t, trees.near);
-    detector.step(you, wish, digging, dt, t);
+    cloth.step(you, { ahead, aside }, dt);
+    detector.step(you, wish, { busy: digging.busy || cloth.busy, clear: digging.clear }, dt, t);
     ground.dig(packets, you);
     for (const field of [ripples, drift, foam]) field.observe(you.x, you.z, t);
     for (const field of [clouds, rows]) field.observe(0, 0, t);
@@ -139,7 +154,8 @@ async function main() {
     // the sun hangs low and bobs, a five-minute wave
     const height = 0.125 + 0.045 * Math.sin(TAU * t / 300), bearing = 0.12 * Math.sin(TAU * t / 700);
     shared.uSun.value = [Math.cos(height) * Math.sin(bearing), Math.sin(height), -Math.cos(height) * Math.cos(bearing)];
-    digging.light(you.yaw, bearing);
+    // whichever way you face, light falls on what you hold, or look down on
+    heldTo.value = [Math.cos(you.yaw + bearing + 0.5), Math.sin(you.yaw + bearing + 0.5), 1, cloth.busy ? 0.3 : 1];
 
     const [sway, bob] = you.bob;
     const sin = Math.sin(you.yaw), cos = Math.cos(you.yaw);
@@ -158,7 +174,7 @@ async function main() {
     }
 
     hud.meter(detector.reading, detector.screen(camera, innerWidth, innerHeight), dt);
-    hint(detector.reading.level, you.pace, digging.open, t);
+    hint(detector.reading.level, you.pace, digging, t);
     if (landed) sound?.step(footfalls[0]);
     sound?.sweep(detector.reading, detector.side);
     sound?.update(you, trees.near, t);

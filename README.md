@@ -26,6 +26,7 @@ No build step, nothing to install: three.js 0.185.1 (MIT) is in `vendor/`, unmod
 | walk | W A S D or arrows, Shift to run | left thumb, far out to run |
 | look | mouse after a click, or drag | right thumb |
 | dig, put a find away | click, E, Space or Enter | tap |
+| lay out what you kept, roll it up again | F | the pouch in the corner |
 | put the detector away, take it out | Q | |
 | set ψ = 0 | hold 0 | hold three fingers |
 
@@ -49,7 +50,9 @@ So the numbers cannot tell a ring from a ring pull, and you dig a lot of trash. 
 buried is trash, 12 % is worth keeping, 4 % is treasure; a signal comes every 20 seconds or so. Rings
 and fishing weights lie in the wet sand, foil and bottle caps where people sit.
 
-What you found, and where you stood, is kept in the browser's `localStorage`.
+Whatever is not trash goes into the pouch with its own story. Unroll the cloth on dry sand to look at
+it all: there is a place for each of the 19 kinds worth keeping, and a stitched ring around those still
+empty. Your pouch, and where you stood, are kept in the browser's `localStorage`.
 
 ## How the rule is held
 
@@ -59,11 +62,11 @@ Hold **0** and it goes to zero: the page must turn black and silent, words and p
     npm install && npx playwright install chromium
     npm test
 
-does the same, with a find in hand as well, and checks every pixel and sample. It also scans `src/`
-for assets, fonts, stock shapes, literal colours and dice, surveys the beach, and compares the land
-and water you walk on (JavaScript) with those you see (shaders). It cannot catch a
-constant added to something that disappears at ψ = 0 anyway, such as a plain grey light on a tree
-stem, whose thickness is then zero.
+does the same, also with a find in hand and with the cloth unrolled, and checks every pixel and sample.
+It also scans `src/` for assets, fonts, stock shapes, literal colours and dice, surveys the beach, and
+compares the land and water you walk on (JavaScript) with those you see (shaders). All of it takes half
+a minute. It cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a plain
+grey light on a tree stem, whose thickness is then zero.
 
 Letters and solid things do start as drawn curves, in `tools/`. `npm run spectra` turns those into
 wave amplitudes, and the amplitudes are all the app gets.
@@ -83,6 +86,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/forms.js`, `src/metal.js` | finds and tools: standing waves on a sheet, coloured by how much of a light wave each metal reflects |
 | `src/buried.js` | what lies where, the wave the coil gets back, what you have found |
 | `src/detector.js`, `src/dig.js`, `src/trowel.js` | sweeping, digging, holding a find up |
+| `src/cloth.js`, `src/moves.js` | the cloth with what you kept, and how your body moves |
 | `src/sound.js` | the land's chord, humming trees, wind, surf, steps, echo, the detector |
 | `src/hud.js`, `src/spectra.js` | words, tab title, pointer, thumb-stick, the detector's display |
 | `src/walker.js`, `src/input.js` | walking and controls |

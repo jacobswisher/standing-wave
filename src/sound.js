@@ -231,6 +231,15 @@ export function makeSound(ctx) {
         strike({ from: TONES[n], to: TONES[n], delay: 0.55 + 0.17 * i, length: 1.9, level: 0.055, skew: 0.22, side: 0.12 * (i % 3 - 1) }));
     },
 
+    /** You pick something up from the cloth. */
+    touch({ ring = [3100, 0.04] }) {
+      const [pitch, lasts] = ring;
+      for (const [ratio, share] of [[1, 1], [2.76, 0.4]]) {
+        const from = pitch * ratio;
+        if (from < 15000) strike({ from, to: from, length: 0.03 + lasts * share, level: 0.06 * share, skew: 0.16 });
+      }
+    },
+
     /** A foot lands: `depth` metres of water, `force` 0..1. */
     step({ depth, force }) {
       const side = steps++ % 2 ? 0.15 : -0.15, chance = scatter(steps);

@@ -1,5 +1,5 @@
 import { re, scatter } from './psi.js';
-import { land } from './world.js';
+import { land, landWaves } from './world.js';
 
 // What lies in the sand, and how it answers a detector.
 //
@@ -94,12 +94,11 @@ function pick(chance, zone) {
 
 const CELL = 3.5;    // metres. At most one thing per cell
 const SHUFFLE = 255; // another number, another beach
+const drawing = (i, j) => (n) => scatter(i * 5.17 + j * 8.39 + n * 77.7 + SHUFFLE);
 
-/** What was lost in cell (i, j), seen from an observer at (x, z). Null if nothing, or dug up. */
+/** What was lost in cell (i, j), seen from an observer at (x, z), if anything. */
 function lost(i, j, x, z) {
-  const key = `${i},${j}`;
-  if (pouch.dug.has(key)) return null;
-  const draw = (n) => scatter(i * 5.17 + j * 8.39 + n * 77.7 + SHUFFLE);
+  const key = `${i},${j}`, draw = drawing(i, j);
   const at = { x: (i + 0.04 + 0.92 * draw(1)) * CELL, z: (j + 0.04 + 0.92 * draw(2)) * CELL };
   const height = land.at(at.x - x, at.z - z)[0];
   // people lose things where they sit and swim: just above the water's edge, less and less inland
@@ -117,7 +116,7 @@ function lost(i, j, x, z) {
 export function around(place, you, reach = 0.8) {
   const found = [], from = (v) => Math.floor((v - reach) / CELL), to = (v) => Math.floor((v + reach) / CELL);
   for (let i = from(place.x); i <= to(place.x); i++) for (let j = from(place.z); j <= to(place.z); j++) {
-    const thing = lost(i, j, you.x, you.z);
+    const thing = pouch.dug.has(`${i},${j}`) ? null : lost(i, j, you.x, you.z);
     if (thing && Math.hypot(thing.x - place.x, thing.z - place.z) < reach) found.push(thing);
   }
   return found;
@@ -164,12 +163,44 @@ export function describe({ notes = [], years, draw }) {
 }
 
 // What you carry, and where you stood when you left. Kept in this browser if it allows that.
+//
+// dug: cells that are empty now. found: how many of each thing. kept: [name, cell] of everything
+// that is not trash, in the order you found it; the cell tells the rest of its story.
 const KEY = 'standing-wave';
-export const pouch = { dug: new Set(), found: {}, at: null };
+export const pouch = { dug: new Set(), found: {}, kept: [], at: null };
 try {
-  const { dug, found, at } = JSON.parse(localStorage.getItem(KEY)) ?? {};
+  const { dug, found, kept, at } = JSON.parse(localStorage.getItem(KEY)) ?? {};
   Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, at: at ?? null });
+  pouch.kept = kept ?? remember();
 } catch { /* a new pouch, then */ }
+
+/** For pouches from before there was `kept`: works out which cell held which of the finds. */
+function remember() {
+  const left = Object.fromEntries(Object.entries(pouch.found).filter(([name]) => THINGS[name]?.kind > TRASH));
+  const kept = [], others = [];
+  for (const cell of pouch.dug) {
+    const [i, j] = cell.split(',').map(Number), x = i * CELL, z = j * CELL;
+    landWaves.observe(x, z, 0);
+    const name = lost(i, j, x, z)?.name;
+    if (left[name] > 0) { left[name]--; kept.push([name, cell]); } else others.push(cell);
+  }
+  for (const [name, n] of Object.entries(left)) for (let k = 0; k < n; k++) kept.push([name, others.pop() ?? '0,0']);
+  return kept;
+}
+
+/** Puts a thing in the pouch. Returns how many of its kind you have now. */
+export function take({ name, kind, key }) {
+  pouch.dug.add(key);
+  if (kind !== TRASH) pouch.kept.push([name, key]);
+  return pouch.found[name] = (pouch.found[name] ?? 0) + 1;
+}
+
+/** Every kind of thing worth keeping that the beach holds, with the stories of those you have. */
+export const collection = () => NAMES.filter((name) => THINGS[name].kind !== TRASH).map((name) => ({
+  ...THINGS[name], name,
+  stories: pouch.kept.filter(([one]) => one === name)
+    .map(([, cell]) => describe({ ...THINGS[name], draw: drawing(...cell.split(',').map(Number)) })),
+}));
 
 export function keep({ x, z, yaw }) {
   pouch.at = { x, z, yaw };

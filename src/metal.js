@@ -61,8 +61,9 @@ vec3 conductor(float c, vec3 n, vec3 k) {
 /**
  * You hold a find to the light: its sky is turned by an angle (given as cosine and sine), and
  * as bright behind you as ahead (third number 1), so that it shows its colour from any side.
+ * The fourth, below 1, tilts what it mirrors towards the bright horizon.
  */
-export const heldTo = { value: [1, 0, 1] };
+export const heldTo = { value: [1, 0, 1, 1] };
 
 const material = (uTurn) => new ShaderMaterial({
   side: DoubleSide, uniforms: { ...shared, uTurn },
@@ -81,7 +82,7 @@ const material = (uTurn) => new ShaderMaterial({
   fragmentShader: /* glsl */ `
     ${psiGLSL}${lightGLSL}${skyGLSL}${conductorGLSL}
     uniform vec3 uEye;
-    uniform vec3 uTurn;
+    uniform vec4 uTurn;
     varying vec3 vPos, vNormal, vAt, vIndex, vLoss, vFilm;
     varying vec2 vCover;
     vec3 turn(vec3 d) { return vec3(uTurn.x * d.x - uTurn.y * d.z, d.y, uTurn.y * d.x + uTurn.x * d.z); }
@@ -94,6 +95,7 @@ const material = (uTurn) => new ShaderMaterial({
       vec3 v = turn(normalize(vPos - uEye)), n = turn(normalize(vNormal));
       if (dot(n, v) > 0.) n = -n;
       vec3 r = bothWays(reflect(v, n));
+      r = normalize(vec3(r.x + .01, r.y * uTurn.w, r.z));
       float cosine = max(.02, -dot(v, n)), rough = vCover.y;
       n = bothWays(n);
 
@@ -152,12 +154,12 @@ function weave([loop, u, v, metal, coat, waves]) {
   };
 }
 
-const lying = material({ value: [1, 0, 0] }), held = material(heldTo);
+const lying = material({ value: [1, 0, 0, 1] }), held = material(heldTo);
 const frame = new Matrix4(), X = new Vector3(), Y = new Vector3(), Z = new Vector3();
 
 /**
- * A mesh of the named thing, in metres. `reach` is the distance from its middle to its farthest
- * point, `flat` tells a disc. focus(clock) sums its waves out of step; at clock 0 they agree.
+ * A mesh of the named thing, in metres. `span` is its size along x, y and z, `reach` the distance
+ * from its middle to its farthest point, `flat` tells a disc. focus(clock) sums its waves out of step; at clock 0 they agree.
  * face(along, up) turns its x axis one way and its y axis as nearly as possible another.
  */
 export function cast(name, inHand = false) {
@@ -204,6 +206,7 @@ export function cast(name, inHand = false) {
   geometry.computeBoundingBox();
   const span = geometry.boundingBox.getSize(new Vector3());
   geometry.boundingBox.getCenter(middle);
+  mesh.span = span;
   mesh.reach = span.length() / 2;
   mesh.flat = span.x < 0.7 * Math.min(span.y, span.z);
   geometry.attributes.cover.array.forEach((_, i, cover) => { if (i % 3 === 2) cover[i] = 14 / mesh.reach; });

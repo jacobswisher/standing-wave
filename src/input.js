@@ -5,21 +5,25 @@ const KEYS = {
   KeyW: 'ahead', ArrowUp: 'ahead', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', KeyD: 'right',
   ArrowLeft: 'turnLeft', ArrowRight: 'turnRight', ShiftLeft: 'run', ShiftRight: 'run',
   Digit0: 'vacuum', Numpad0: 'vacuum',
-  KeyE: 'dig', Space: 'dig', Enter: 'dig', KeyQ: 'stow',
+  KeyE: 'dig', Space: 'dig', Enter: 'dig', KeyQ: 'stow', KeyF: 'finds',
 };
 const STICK = 56; // px of thumb travel for full speed
 
 export function makeInput(hud, begin) {
-  const held = new Set(), pressed = new Set(), fingers = new Map();
+  const held = new Set(), pressed = new Map(), fingers = new Map();
   const look = { turn: 0, tilt: 0 };
   let stick = null, drag = null, travelled = 0, going = false, refused = false;
   const locked = () => document.pointerLockElement !== null;
-  /** The first press only starts the walk. Later ones do `what`. */
-  const press = (what) => {
-    if (going && what) pressed.add(what);
+  const middle = { x: 0, y: 0 }, once = new Set(['dig', 'stow', 'finds']);
+  /** The first press only starts the walk. Later ones do `what`, at some place on the screen. */
+  const press = (what, at = middle) => {
+    if (going && what) pressed.set(what, at);
     begin(!going);
     going = true;
   };
+  /** What a click or tap there means: the pouch in the corner, or else dig. */
+  const pressAt = ({ clientX: x, clientY: y }) =>
+    press(hud.onPouch(x, y) ? 'finds' : 'dig', { x: 2 * x / innerWidth - 1, y: 1 - 2 * y / innerHeight });
   const turn = (dx, dy, rate) => { look.turn -= dx * rate; look.tilt -= dy * rate; };
 
   addEventListener('keydown', (e) => {
@@ -27,7 +31,7 @@ export function makeInput(hud, begin) {
     e.preventDefault();
     const what = KEYS[e.code];
     held.add(what);
-    if (what !== 'vacuum' && !e.repeat) press((what === 'dig' || what === 'stow') && what);
+    if (what !== 'vacuum' && !e.repeat) press(once.has(what) && what);
   });
   addEventListener('keyup', (e) => held.delete(KEYS[e.code]));
   addEventListener('blur', () => { held.clear(); fingers.clear(); stick = drag = null; hud.hold(null); });
@@ -70,15 +74,18 @@ export function makeInput(hud, begin) {
     const down = fingers.get(e.pointerId);
     release(e);
     // a tap is short and stays where it is
-    if (down) press(e.timeStamp - down.at < 300 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12 && 'dig');
+    if (!down) return;
+    if (e.timeStamp - down.at < 300 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12) pressAt(e);
+    else press();
   });
   addEventListener('pointercancel', release);
   document.documentElement.addEventListener('pointerleave', () => hud.point(null));
 
   addEventListener('click', (e) => {
     if (e.pointerType === 'touch' || hud.touch || travelled > 6) return;
-    press((locked() || refused) && 'dig');
-    if (locked() || refused) return;
+    if (locked()) return press('dig');
+    if (refused) return pressAt(e);
+    press();
     try { document.body.requestPointerLock()?.catch?.(() => {}); } catch { refused = true; }
   });
   document.addEventListener('pointerlockchange', () => {
@@ -93,6 +100,7 @@ export function makeInput(hud, begin) {
   });
   addEventListener('contextmenu', (e) => e.preventDefault());
 
+  const take = (what) => { const at = pressed.get(what); pressed.delete(what); return at; };
   return function read(dt) {
     const axis = (plus, minus) => held.has(plus) - held.has(minus);
     let ahead = axis('ahead', 'back'), aside = axis('right', 'left');
@@ -107,7 +115,7 @@ export function makeInput(hud, begin) {
       ahead: ahead / over, aside: aside / over, run,
       vacuum: held.has('vacuum') || fingers.size > 2, // "0", or three fingers
       turn: look.turn + 1.7 * dt * axis('turnLeft', 'turnRight'), tilt: look.tilt,
-      dig: pressed.delete('dig'), stow: pressed.delete('stow'), // once per press
+      dig: take('dig'), stow: take('stow'), finds: take('finds'), // once per press, and where on the screen
     };
     look.turn = look.tilt = 0;
     return wish;

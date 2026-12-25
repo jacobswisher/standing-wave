@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
-import { around, describe, keep, pouch, TRASH } from './buried.js';
-import { cast, heldTo } from './metal.js';
+import { around, describe, keep, take, TRASH } from './buried.js';
+import { cast } from './metal.js';
+import { handSize, inHand, mix, over, tilting, turn } from './moves.js';
 import { water } from './water.js';
 import { land } from './world.js';
 import { makeTrowel } from './trowel.js';
@@ -11,48 +12,30 @@ import { calm, GAZE } from './walker.js';
 
 const WIDE = 0.17, HEAP = 0.24; // m, half-widths of a hole and of the sand beside it
 const SCOOP = 0.12, DEEPEST = 0.4;
-const KNEEL = 0.72, HELD = 0.45; // m: down to the sand, from your eye to the find
+const KNEEL = 0.72;             // m, down to the sand
 const MOST = 6;                 // holes that are remembered
-
-const mix = (a, b, s) => a + (b - a) * s;
-
-/** Goes on for some seconds. Each frame sends in its dt; `each` gets the share done, 0..1. */
-function* over(seconds, each) {
-  for (let passed = 0; passed < seconds;) {
-    const dt = yield;
-    passed += dt;
-    const s = Math.min(1, passed / seconds);
-    each(s * s * (3 - 2 * s), dt);
-  }
-}
-
-/** Tilts your head to an angle, leaving room for you to look about meanwhile. */
-function tilting(you, angle) {
-  const by = calm ? 0 : angle - you.pitch;
-  let done = 0;
-  return (s) => { you.pitch += by * (s - done); done = s; };
-}
 
 const ordinal = (n) => n + ((n % 100 > 10 && n % 100 < 14 ? 0 : [0, 'st', 'nd', 'rd'][n % 10]) || 'th');
 
 export function makeDigging(camera, hud, sound) {
   const holes = [];             // newest first: { x, z, deep, heap: { x, z, high }, filling }
   const trowel = makeTrowel(), place = new Vector3();
-  const from = new Vector3(), to = new Vector3(0, 0.012, -HELD);
-  let act = null, pressed = false, moving = false, patience = 0;
+  const from = new Vector3(), to = new Vector3(...inHand);
+  let act = null, pressed = false, moving = false, down = false, patience = 0; // down: on your knees
   let site = null, facing = 0;  // the hole you are at, and which way you look at it
 
   const surface = (you, { x, z }) => land.at(x - you.x, z - you.z)[0];
   const away = (you, hole) => Math.hypot(hole.x - you.x, hole.z - you.z);
   const eye = (you, hole) =>    // where it is from the hole: right, up, back
     [0, you.eye - you.kneel - surface(you, hole), away(you, hole) - you.lean];
-  const down = (you, hole) => { // the pitch at which you look at it
+  const slant = (you, hole) => { // the pitch at which you look at it
     const [, up, back] = eye(you, hole);
     return -Math.atan2(up, back);
   };
 
   /** Goes down some metres, leaning over the hole. */
   function kneel(you, hole, metres) {
+    down = metres > 0;
     you.kneel = metres;
     you.lean = metres / KNEEL * Math.min(0.5, Math.max(0, away(you, hole) - 0.8));
   }
@@ -86,7 +69,7 @@ export function makeDigging(camera, hud, sound) {
     yield* over(ready, (s) => {
       if (calm) return;
       kneel(you, hole, mix(high, low, s));
-      you.pitch = mix(pitch, down(you, hole), s);
+      you.pitch = mix(pitch, slant(you, hole), s);
       you.yaw = yaw + s * Math.atan2(Math.sin(turn), Math.cos(turn));
     });
 
@@ -97,7 +80,7 @@ export function makeDigging(camera, hud, sound) {
     trowel.go([[-0.04, 0.16, -0.02], [0.15, 0.3, 1], 0], 0.22);
     yield* over(0.22, (s) => { hole.deep = deep + more * (1 + s) / 2; });
     trowel.go([above, [1, 0.4, 0.55], 2.2], 0.24);
-    yield* over(0.24, () => {});
+    yield* over(0.24);
     sound()?.toss(wet);
     yield* over(0.3, (s) => { heap.high = heaped + 0.55 * more * s; });
     trowel.go(null, 0.4);
@@ -105,17 +88,12 @@ export function makeDigging(camera, hud, sound) {
   }
 
   function* behold(you, hole, thing, mesh) {
-    const { name, kind } = thing, again = pouch.found[name] = (pouch.found[name] ?? 0) + 1;
-    pouch.dug.add(thing.key);
+    const { name, kind } = thing, again = take(thing);
     keep(you);
 
-    const size = 0.27 * HELD / mesh.reach * (mesh.reach / 0.025) ** 0.25; // near enough to see
+    const size = handSize(mesh);
     let turned = 0;
-    const show = (dt) => {      // coins and the like face you and rock, the rest turns slowly
-      turned += dt;
-      if (mesh.flat) mesh.rotation.set(-0.2, 0.6 * Math.sin(0.8 * turned) - Math.PI / 2, 0);
-      else mesh.rotation.set(-0.2, 0.55 * turned + 0.5, 0.35);
-    };
+    const show = (dt) => turn(mesh, turned += dt);
     camera.add(mesh);
     sound()?.find(thing);
 
@@ -186,12 +164,12 @@ export function makeDigging(camera, hud, sound) {
         digging.busy = digging.still = false;
       }
       if (site) trowel.step(place.set(site.x - you.x, surface(you, site), site.z - you.z), eye(you, site), facing, dt);
-      if (!act && you.kneel) {
+      if (!act && down) {
         patience = moving ? 0 : patience - dt;
         if (patience <= 0) {    // up again, your eyes still on the same sand
-          const before = down(you, site);
+          const before = slant(you, site);
           kneel(you, site, you.kneel < 0.002 ? 0 : you.kneel * Math.exp(-5 * dt));
-          you.pitch += down(you, site) - before;
+          you.pitch += slant(you, site) - before;
         }
       }
       for (const hole of holes) {
@@ -204,9 +182,10 @@ export function makeDigging(camera, hud, sound) {
       return holes.flatMap(({ x, z, deep, heap }) => [[x, z, -deep, WIDE], [heap.x, heap.z, heap.high, HEAP]]);
     },
 
-    /** Holds the find so that light falls on it, whichever way you face. The sun is at `bearing`. */
-    light(yaw, bearing) {
-      heldTo.value = [Math.cos(yaw + bearing + 0.5), Math.sin(yaw + bearing + 0.5), 1];
+    /** Fills in what is open about a place, and leaves your body to somebody else. */
+    level(x, z, reach) {
+      down = false;
+      for (const hole of holes) hole.filling ||= Math.hypot(hole.x - x, hole.z - z) < reach;
     },
   };
   return digging;
