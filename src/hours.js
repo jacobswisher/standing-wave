@@ -16,8 +16,9 @@ const MONTH = 4.7 * DAY;                          // the moon runs further ahead
 const HURRY = 45;                                 // times as fast
 const DARK = 222;                                 // s before and after midnight
 
-const POLE = [-Math.cos(LATITUDE), Math.sin(LATITUDE), 0];
-const NOON = [Math.sin(LATITUDE), Math.cos(LATITUDE), 0], WEST = [0, 0, -1];
+// North is down the x axis, east down the z axis: whoever faces the setting sun has north on their right.
+const POLE = [Math.cos(LATITUDE), Math.sin(LATITUDE), 0];
+const NOON = [-Math.sin(LATITUDE), Math.cos(LATITUDE), 0], WEST = [0, 0, -1];
 
 /** The direction of something that stood at its highest `turned` radians ago. */
 const heaven = (turned, above) => POLE.map((p, i) =>

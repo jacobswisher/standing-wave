@@ -1,7 +1,7 @@
 import { hours } from './hours.js';
 import { PLACES, placesNear } from './places.js';
 import { re, scatter } from './psi.js';
-import { land, landWaves } from './world.js';
+import { land } from './world.js';
 
 // What lies in the sand, and how it answers a detector.
 //
@@ -15,74 +15,119 @@ export const TRASH = 0, KEEPER = 1, TREASURE = 2;
 
 // kind; how common on dry sand and in the wet; ID and its spread; strength (a coin is 1);
 // depth in cm; how it rings when the scoop hits it (Hz, seconds). And, where it applies:
-// `edge`, the ID off centre; `broken`, how much the signal breaks up; `notes`, with a year; `missed`,
-// what is said about it where it was lost.
+// `edge`, the ID off centre; `broken`, how much the signal breaks up; `notes`, for trash told one after
+// the other, for the rest by where it lay, with a year; `after`, what you must have kept before to be told
+// something else; `missed`, what is said about it where it was lost.
 const THINGS = {
-  'ring pull': { kind: TRASH, common: [15, 9], id: [13, 2], strength: 0.8, depth: [2, 16], ring: [2600, 0.12],
-    notes: ['from when they still came off the can'] },
-  'can tab': { kind: TRASH, common: [11, 5], id: [15, 2], strength: 0.6, depth: [1, 12], ring: [3100, 0.1],
-    notes: ['it sings like a gold ring. they all do'] },
-  'crown cap': { kind: TRASH, common: [17, 9], id: [19, 3], edge: -5, broken: 0.35, strength: 1.4, depth: [1, 14], ring: [1700, 0.08],
-    notes: ['somebody had a good evening'] },
-  'scrap of foil': { kind: TRASH, common: [12, 3], id: [3, 2.5], strength: 0.4, depth: [1, 9],
-    notes: ['somebody had chocolate'] },
-  'nail': { kind: TRASH, common: [8, 6], id: [-6, 2], broken: 0.85, strength: 0.9, depth: [3, 20], ring: [2100, 0.09],
-    notes: ['the driftwood it held is gone'] },
+  'ring pull': { kind: TRASH, common: [13, 8], id: [13, 2], strength: 0.8, depth: [2, 16], ring: [2600, 0.12],
+    notes: ['from when they still came off the can', 'somebody wore it as a ring, for a minute', 'nobody has made these for decades'] },
+  'can tab': { kind: TRASH, common: [10, 4.5], id: [15, 2], strength: 0.6, depth: [1, 12], ring: [3100, 0.1],
+    notes: ['it sings like a gold ring. they all do', 'still not gold', 'one day it will be gold'] },
+  'crown cap': { kind: TRASH, common: [14, 7.5], id: [19, 3], edge: -5, broken: 0.35, strength: 1.4, depth: [1, 14], ring: [1700, 0.08],
+    notes: ['somebody had a good evening', 'somebody had another one', 'a party, then'] },
+  'scrap of foil': { kind: TRASH, common: [10.5, 2.5], id: [3, 2.5], strength: 0.4, depth: [1, 9],
+    notes: ['somebody had chocolate', 'more chocolate', 'it must be good chocolate'] },
+  'nail': { kind: TRASH, common: [7, 5], id: [-6, 2], broken: 0.85, strength: 0.9, depth: [3, 20], ring: [2100, 0.09],
+    notes: ['the driftwood it held is gone', 'a fire took the wood and left this', 'bent. somebody was in a hurry'] },
   'crushed can': { kind: TRASH, common: [3, 3], id: [30, 3], strength: 9, depth: [5, 28], ring: [620, 0.12],
-    notes: ['a loud one. it always is'] },
-  'hairgrip': { kind: TRASH, common: [4, 3], id: [-3, 2], broken: 0.7, strength: 0.4, depth: [1, 8],
-    notes: ['the wind took the rest'] },
-  'twist of wire': { kind: TRASH, common: [4, 4], id: [10, 7], strength: 0.5, depth: [2, 14],
-    notes: ['for tying something to something'] },
-  'tent peg': { kind: TRASH, common: [2.2, 0.8], id: [-5, 2], broken: 0.5, strength: 2.2, depth: [4, 20], ring: [1450, 0.3],
-    notes: ['the tent left without it'] },
+    notes: ['a loud one. it always is', 'somebody stood on it and was proud'] },
+  'hairgrip': { kind: TRASH, common: [3.5, 2.5], id: [-3, 2], broken: 0.7, strength: 0.4, depth: [1, 8],
+    notes: ['the wind took the rest', 'they come in cards of fifty. forty eight to go'] },
+  'twist of wire': { kind: TRASH, common: [3.5, 3.5], id: [10, 7], strength: 0.5, depth: [2, 14],
+    notes: ['for tying something to something', 'whatever it held is free now'] },
+  'tent peg': { kind: TRASH, common: [2, 0.7], id: [-5, 2], broken: 0.5, strength: 2.2, depth: [4, 20], ring: [1450, 0.3],
+    notes: ['the tent left without it', 'that tent had a restless night'] },
   'old battery': { kind: TRASH, common: [1.3, 1.3], id: [11, 3], edge: -4, broken: 0.2, strength: 2.4, depth: [2, 14], ring: [900, 0.05],
-    notes: ['good that this is out of the sand'] },
-  'fishing weight': { kind: TRASH, common: [3, 16], id: [20, 4], strength: 1, depth: [4, 22], ring: [480, 0.05],
-    notes: ['the one that got away took the rest'] },
-  'fish hook': { kind: TRASH, common: [1.7, 7], id: [-2, 2], broken: 0.6, strength: 0.35, depth: [1, 10],
-    notes: ['better here than in a foot'] },
+    notes: ['good that this is out of the sand', 'whatever it ran has stopped'] },
+  'fishing weight': { kind: TRASH, common: [3, 15], id: [20, 4], strength: 1, depth: [4, 22], ring: [480, 0.05],
+    notes: ['the one that got away took the rest', 'it sank. that was the idea'] },
+  'fish hook': { kind: TRASH, common: [1.7, 6.5], id: [-2, 2], broken: 0.6, strength: 0.35, depth: [1, 10],
+    notes: ['better here than in a foot', 'the fish was quicker'] },
   'screw cap': { kind: TRASH, common: [4, 3], id: [22, 2], strength: 1.5, depth: [2, 14], ring: [1300, 0.07],
-    notes: ['no message, no bottle'] },
+    notes: ['no message, no bottle', 'still no message', 'the bottle is halfway to somewhere'] },
+  'tealight cup': { kind: TRASH, common: [3, 0.7], id: [16, 3], strength: 1.4, depth: [1, 10], ring: [2050, 0.07],
+    notes: ['one candle, one evening', 'they stayed until it got dark'] },
+  'scrap of can': { kind: TRASH, common: [2.6, 1.8], id: [9, 6], strength: 1.1, depth: [1, 12], ring: [1500, 0.05],
+    notes: ['the beach rake got to it before you did', 'the rake again'] },
+  'rusty bolt': { kind: TRASH, common: [1.2, 1.6], id: [-4, 2], broken: 0.6, strength: 2.2, depth: [4, 22], ring: [1200, 0.22],
+    notes: ['it held until it did not', 'the nut got away'] },
+  'lighter': { kind: TRASH, common: [1, 0.6], id: [-1, 3], broken: 0.5, strength: 1.3, depth: [1, 10], ring: [1000, 0.04],
+    notes: ['three thousand flames, all used up', 'empty. it was a long evening'] },
+  'safety pin': { kind: TRASH, common: [1, 0.6], id: [3, 3], broken: 0.2, strength: 0.35, depth: [1, 8], ring: [5200, 0.06],
+    notes: ['it let go', 'something slipped that day'] },
+  'spring': { kind: TRASH, common: [0.8, 0.8], id: [-2, 2], broken: 0.5, strength: 1.2, depth: [2, 14], ring: [880, 0.6],
+    notes: ['it still springs', 'something has not bounced since'] },
+  'sardine lid': { kind: TRASH, common: [0.8, 0.6], id: [5, 5], broken: 0.3, strength: 3.4, depth: [2, 18], ring: [760, 0.15],
+    notes: ['lunch for one', 'and one for the gulls'] },
 
-  'coin': { kind: KEEPER, common: [4.2, 4], id: [25, 1.5], strength: 1, depth: [3, 22], ring: [3900, 0.5],
+  'coin': { kind: KEEPER, common: [3.4, 3.2], id: [25, 1.5], strength: 1, depth: [3, 22], ring: [3900, 0.5],
     notes: ['9, worn thin by the sand', '9, and only just legible', '9. it has bought nothing since'], years: [1931, 1998] },
-  'nickel coin': { kind: KEEPER, common: [2.6, 2.4], id: [13, 1], strength: 1, depth: [3, 20], ring: [4300, 0.45],
+  'nickel coin': { kind: KEEPER, common: [2.1, 1.9], id: [13, 1], strength: 1, depth: [3, 20], ring: [4300, 0.45],
     notes: ['9. it sounded just like a ring pull', '9, pitted by the salt'], years: [1946, 2009] },
-  'old key': { kind: KEEPER, common: [1, 0.7], id: [21, 2], strength: 1.4, depth: [6, 24], ring: [2300, 0.35],
-    notes: ['whatever it opened is long gone', 'heavy for its size. a front door, once'] },
-  'toy car': { kind: KEEPER, common: [0.9, 0.3], id: [17, 2], strength: 2.6, depth: [3, 18], ring: [1100, 0.08],
+  'old key': { kind: KEEPER, common: [0.9, 0.6], id: [21, 2], strength: 1.4, depth: [6, 24], ring: [2300, 0.35],
+    notes: ['whatever it opened is long gone', 'heavy for its size. a front door, once'], after: ['padlock', 'not the one for your padlock'] },
+  'toy car': { kind: KEEPER, common: [0.8, 0.3], id: [17, 2], strength: 2.6, depth: [3, 18], ring: [1100, 0.08],
     notes: ['most of the red is still there', 'the front wheels still turn'] },
-  'brass button': { kind: KEEPER, common: [0.7, 0.6], id: [18, 2], strength: 0.8, depth: [8, 24], ring: [3300, 0.25],
+  'brass button': { kind: KEEPER, common: [0.6, 0.5], id: [18, 2], strength: 0.8, depth: [8, 24], ring: [3300, 0.25],
     notes: ["an anchor, off a sailor's coat"] },
-  'thimble': { kind: KEEPER, common: [0.35, 0.2], id: [24, 2], strength: 1, depth: [6, 22], ring: [4700, 0.5],
+  'thimble': { kind: KEEPER, common: [0.3, 0.2], id: [24, 2], strength: 1, depth: [6, 22], ring: [4700, 0.5],
     notes: ['silver, and too small for your finger'] },
-  'teaspoon': { kind: KEEPER, common: [0.5, 0.5], id: [28, 2], strength: 2.4, depth: [5, 22], ring: [2700, 0.7],
+  'teaspoon': { kind: KEEPER, common: [0.45, 0.45], id: [28, 2], strength: 2.4, depth: [5, 22], ring: [2700, 0.7],
     notes: ['silver plate. somebody had a picnic'] },
-  'small bell': { kind: KEEPER, common: [0.3, 0.3], id: [23, 2], strength: 2, depth: [6, 24], ring: [1568, 2.6],
+  'small bell': { kind: KEEPER, common: [0.3, 0.25], id: [23, 2], strength: 2, depth: [6, 24], ring: [1568, 2.6],
     notes: ['it still rings'] },
-  'lead ball': { kind: KEEPER, common: [0.6, 0.8], id: [18, 2], strength: 1.1, depth: [10, 26], ring: [420, 0.05],
+  'lead ball': { kind: KEEPER, common: [0.5, 0.7], id: [18, 2], strength: 1.1, depth: [10, 26], ring: [420, 0.05],
     notes: ['a musket ball, flat where it hit something'] },
-  'shoe buckle': { kind: KEEPER, common: [0.4, 0.4], id: [20, 3], strength: 1.3, depth: [10, 26], ring: [2500, 0.25],
+  'shoe buckle': { kind: KEEPER, common: [0.35, 0.35], id: [20, 3], strength: 1.3, depth: [10, 26], ring: [2500, 0.25],
     notes: ['brass, from about 9'], years: [1720, 1790] },
+  'dog tag': { kind: KEEPER, common: [0.4, 0.2], id: [19, 2], strength: 1.3, depth: [2, 16], ring: [4400, 0.4],
+    notes: ['biscuit, it says. good dog', 'luna, and a number nobody answers', 'pepper. the rest wore off with digging'],
+    after: ['whistle', 'you blew the whistle. nobody came'] },
+  'whistle': { kind: KEEPER, common: [0.35, 0.3], id: [20, 2], strength: 1.6, depth: [4, 20], ring: [3500, 0.2],
+    notes: ['it still works. sorry, gulls', 'some match here has no end'], after: ['dog tag', 'you blow it. no dog comes'] },
+  'spectacles': { kind: KEEPER, common: [0.25, 0.45], id: [5, 2], strength: 0.8, depth: [2, 14], ring: [4100, 0.12],
+    notes: ['everything was a blur from then on', 'one lens is left. the sea looks the same through it'] },
+  'padlock': { kind: KEEPER, common: [0.35, 0.35], id: [22, 3], edge: -4, broken: 0.15, strength: 3.4, depth: [6, 24], ring: [1350, 0.15],
+    notes: ['shut for good', 'whoever has the key does not know it'], after: ['old key', 'shut for good. your old key does not fit'] },
+  'mouth organ': { kind: KEEPER, common: [0.3, 0.2], id: [18, 3], broken: 0.1, strength: 4.2, depth: [4, 20], ring: [1250, 0.08],
+    notes: ['sand in the reeds, and still a chord', 'somebody played this by a fire'] },
+  'compass': { kind: KEEPER, common: [0.3, 0.25], id: [21, 3], strength: 2.4, depth: [5, 22], ring: [2900, 0.3],
+    notes: ['it still knows where north is', 'it never lost its way. somebody lost it'] },
+  'horseshoe': { kind: KEEPER, common: [0.3, 0.3], id: [-3, 2], broken: 0.25, strength: 7, depth: [8, 28], ring: [980, 0.9],
+    notes: ['keep the ends up, or the luck runs out', 'horses like the sea too'], after: ['horseshoe', 'twice as lucky now'] },
+  "ship's nail": { kind: KEEPER, common: [0.25, 0.5], id: [28, 2], strength: 1.8, depth: [6, 26], ring: [2050, 0.35],
+    notes: ['copper, and square. it held a ship together', 'made by hand, one at a time'] },
 
-  'silver ring': { kind: TREASURE, common: [0.6, 1.2], id: [23, 4], strength: 1.1, depth: [5, 24], ring: [5200, 0.7],
+  'silver ring': { kind: TREASURE, common: [0.5, 0.95], id: [23, 4], strength: 1.1, depth: [5, 24], ring: [5200, 0.7],
     notes: ['black outside, bright where a finger was', 'hallmarked 9'], years: [1897, 1966], missed: 'a silver ring slipped off here' },
-  'gold ring': { kind: TREASURE, common: [0.45, 1], id: [12, 5], strength: 0.9, depth: [5, 24], ring: [4900, 0.8],
+  'gold ring': { kind: TREASURE, common: [0.4, 0.8], id: [12, 5], strength: 0.9, depth: [5, 24], ring: [4900, 0.8],
     notes: ['engraved inside: always, 9', 'eighteen carat, and heavier than it looks'], years: [1919, 1988], missed: 'a wedding ring was lost here' },
-  'gold ring with a stone': { kind: TREASURE, common: [0.15, 0.35], id: [8, 3], strength: 0.7, depth: [5, 20], ring: [5600, 0.7],
+  'gold ring with a stone': { kind: TREASURE, common: [0.14, 0.3], id: [8, 3], strength: 0.7, depth: [5, 20], ring: [5600, 0.7],
     notes: ['a sapphire. somebody searched for days'], missed: 'a gold ring with a blue stone was lost here' },
-  'gold earring': { kind: TREASURE, common: [0.4, 0.5], id: [3, 2], strength: 0.3, depth: [2, 10], ring: [6100, 0.3],
+  'gold earring': { kind: TREASURE, common: [0.35, 0.45], id: [3, 2], strength: 0.3, depth: [2, 10], ring: [6100, 0.3],
     notes: ['the other one is still out here somewhere'], missed: 'somebody went home from here with one gold earring' },
-  'silver penny': { kind: TREASURE, common: [0.35, 0.3], id: [16, 3], strength: 0.6, depth: [12, 26], ring: [5900, 0.4],
+  'gold chain': { kind: TREASURE, common: [0.15, 0.25], id: [2, 1.5], strength: 0.3, depth: [2, 9], ring: [6400, 0.12],
+    notes: ['so fine that the coil hardly noticed', 'not one knot in it, which is the real wonder'], after: ['locket', 'your locket could have a chain again'],
+    missed: 'a gold chain as thin as a hair broke here' },
+  'silver penny': { kind: TREASURE, common: [0.3, 0.25], id: [16, 3], strength: 0.6, depth: [12, 26], ring: [5900, 0.4],
     notes: ['struck by hand, with a hammer, about 9'], years: [1247, 1351], missed: 'very old silver has turned up here before' },
   'gold coin': { kind: TREASURE, common: [0.15, 0.15], id: [21, 1], strength: 1.1, depth: [12, 26], ring: [4100, 1],
     notes: ['9. gold comes up as bright as it went in'], years: [1794, 1869], missed: 'they say there is a gold coin in the sand here' },
-  'locket': { kind: TREASURE, common: [0.35, 0.35], id: [22, 3], strength: 1, depth: [6, 22], ring: [3700, 0.4],
-    notes: ['two faces inside, too faded to know'], missed: 'a locket came off its chain here' },
-  'pocket watch': { kind: TREASURE, common: [0.3, 0.2], id: [27, 2], strength: 3, depth: [8, 26], ring: [1900, 0.3],
+  'locket': { kind: TREASURE, common: [0.3, 0.3], id: [22, 3], strength: 1, depth: [6, 22], ring: [3700, 0.4],
+    notes: ['two faces inside, too faded to know'], after: ['gold chain', 'your gold chain would suit it'], missed: 'a locket came off its chain here' },
+  'pocket watch': { kind: TREASURE, common: [0.25, 0.18], id: [27, 2], strength: 3, depth: [8, 26], ring: [1900, 0.3],
     notes: ['silver. it stopped at twelve past four'], missed: 'somebody dropped a silver watch here' },
-  'iron meteorite': { kind: TREASURE, common: [0.25, 0.15], id: [-7, 1], broken: 0.3, strength: 5, depth: [8, 28], ring: [760, 0.2],
+  'music box': { kind: TREASURE, common: [0.2, 0.12], id: [20, 3], strength: 3.6, depth: [5, 20], ring: [1800, 0.2],
+    notes: ['it still knows its tune', 'wound up, and only a little hoarse'], missed: 'a music box was left here one evening' },
+  'bottle with a letter': { kind: TREASURE, common: [0.2, 0.4], id: [24, 2], strength: 1.6, depth: [3, 14], ring: [1150, 0.5],
+    notes: ['anna was here, and happy. summer of 9', 'if you read this, wave. i am waving back', 'nothing is wrong. i just like writing letters',
+      'we sailed past on a calm day in 9', 'good morning, whoever you are'], years: [1951, 1996], missed: 'sometimes the sea brings a letter here' },
+  'roman brooch': { kind: TREASURE, common: [0.15, 0.12], id: [17, 2], strength: 1.1, depth: [12, 26], ring: [3600, 0.25],
+    notes: ['it held a cloak together, around the year 9', 'the pin still springs, after all those centuries'], years: [70, 240], missed: 'a roman lost the pin of a cloak here, they say' },
+  'bronze axe': { kind: TREASURE, common: [0.1, 0.1], id: [29, 2], strength: 5, depth: [16, 30], ring: [1480, 0.8],
+    notes: ['four thousand years old, and still an edge', 'somebody searched for this until it got dark, in the bronze age'],
+    missed: 'people lived here when axes were made of bronze' },
+  'iron meteorite': { kind: TREASURE, common: [0.2, 0.12], id: [-7, 1], broken: 0.3, strength: 5, depth: [8, 28], ring: [760, 0.2],
     notes: ['older than the beach, older than the sea'], missed: 'one night something fell out of the sky here' },
 };
 
@@ -101,13 +146,13 @@ const drawing = (i, j) => (n) => scatter(i * 5.17 + j * 8.39 + n * 77.7 + SHUFFL
 const WIDEST = Math.max(...Object.values(PLACES).map(({ reach }) => reach));
 
 /** What was lost in cell (i, j), seen from an observer at (x, z), if anything. */
-function lost(i, j, x, z, places = placesNear) {
+function lost(i, j, x, z) {
   const key = `${i},${j}`, draw = drawing(i, j);
   const at = { x: (i + 0.04 + 0.92 * draw(1)) * CELL, z: (j + 0.04 + 0.92 * draw(2)) * CELL };
   const height = land.at(at.x - x, at.z - z)[0];
   // people lose things where they sit and swim: just above the water's edge, less and less inland,
   // and wherever there is something to see
-  const place = places(at.x, at.z, WIDEST).map(({ kind, away }) => ({ ...PLACES[kind], away })).find(({ away, reach }) => away < reach);
+  const place = placesNear(at.x, at.z, WIDEST).map(({ kind, away }) => ({ ...PLACES[kind], away })).find(({ away, reach }) => away < reach);
   const often = Math.max(0.9 * Math.exp(-(((height - 0.4) / 1.5) ** 2)), place ? 0.65 : 0);
   if (draw(3) > often || height < -0.7 || place?.away < place?.core) return null;
   const name = pick(draw(4), height < 0.12 ? 1 : 0, place?.more), thing = THINGS[name];
@@ -188,9 +233,11 @@ export function listen(place, you, t, { clear = () => 0, above = 0, wet = 0, dam
   };
 }
 
-/** What to say about a thing once it is out: a note, with its year filled in. */
-export function describe({ notes = [], years, draw }) {
-  const note = notes[Math.floor(draw(7) * notes.length)] ?? '';
+/** What to say about something you keep: a note, with its year filled in. `before`: what you had kept by then. */
+export function describe({ name, notes, years, after: [mate, words] = [], draw }, before = []) {
+  const have = (one) => before.filter(([kept]) => kept === one).length;
+  if (have(mate) && have(name) === (mate === name ? 1 : 0)) return words;
+  const note = notes[Math.floor(draw(7) * notes.length)];
   return years ? note.replace('9', Math.round(years[0] + (years[1] - years[0]) * draw(8))) : note;
 }
 
@@ -208,18 +255,11 @@ try {
   pouch.kept = kept ?? remember();
 } catch { /* a new pouch, then */ }
 
-/** For pouches from before there was `kept`: works out which cell held which of the finds. */
+/** For pouches from before there was `kept`. Which cell held what is forgotten, so any will do. */
 function remember() {
-  const left = Object.fromEntries(Object.entries(pouch.found).filter(([name]) => THINGS[name]?.kind > TRASH));
-  const kept = [], others = [];
-  for (const cell of pouch.dug) {
-    const [i, j] = cell.split(',').map(Number), x = i * CELL, z = j * CELL;
-    landWaves.observe(x, z, 0);
-    const name = lost(i, j, x, z, () => [])?.name; // nor were there places then
-    if (left[name] > 0) { left[name]--; kept.push([name, cell]); } else others.push(cell);
-  }
-  for (const [name, n] of Object.entries(left)) for (let k = 0; k < n; k++) kept.push([name, others.pop() ?? '0,0']);
-  return kept;
+  const cells = [...pouch.dug];
+  return Object.entries(pouch.found).filter(([name]) => THINGS[name]?.kind > TRASH)
+    .flatMap(([name, n]) => Array.from({ length: n }, () => [name, cells.pop() ?? '0,0']));
 }
 
 /** Puts a thing in the pouch. Returns how many of its kind you have now. */
@@ -232,8 +272,8 @@ export function take({ name, kind, key }) {
 /** Every kind of thing worth keeping that the beach holds, with the stories of those you have. */
 export const collection = () => NAMES.filter((name) => THINGS[name].kind !== TRASH).map((name) => ({
   ...THINGS[name], name,
-  stories: pouch.kept.filter(([one]) => one === name)
-    .map(([, cell]) => describe({ ...THINGS[name], draw: drawing(...cell.split(',').map(Number)) })),
+  stories: pouch.kept.flatMap(([one, cell], n) => (one !== name ? []
+    : [describe({ ...THINGS[name], name, draw: drawing(...cell.split(',').map(Number)) }, pouch.kept.slice(0, n))])),
 }));
 
 export function keep({ x, z, yaw }) {
@@ -243,7 +283,7 @@ export function keep({ x, z, yaw }) {
   } catch { /* it lasts until you leave */ }
 }
 
-const several = (name) => name.replace(/(ny|ty|ch|)(?= with|$)/, (end) => ({ ny: 'nies', ty: 'ties', ch: 'ches' })[end] ?? 's');
+const several = (name) => name.replace(/(ny|ty|ch|ss|x|s|)(?= with|$)/, (end) => ({ ny: 'nies', ty: 'ties', ch: 'ches', ss: 'sses', x: 'xes' })[end] ?? 's');
 
 /** Where you have been, in at most `most` letters. */
 function travels(most) {

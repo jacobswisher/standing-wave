@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Mesh, ShaderMaterial, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector3 } from 'three';
 import { bodyGLSL } from './body.js';
 import { FORMS, STANDING } from './forms.js';
 import { lightGLSL, shedGLSL } from './light.js';
@@ -30,7 +30,7 @@ const METALS = {
 };
 
 // What lies on top: path difference and strength of its colour (see light.js), how bright it
-// is, how much it covers, and how rough the metal under it is. Then, unless it is 26 nm, how much
+// is, how much it covers, and how rough it is: what is smoother than 0.08 mirrors like glass. Then, unless it is 26 nm, how much
 // the path varies from place to place.
 const COATS = {
   bare: [300, 0.5, 0.5, 0.06, 0.05],
@@ -48,11 +48,15 @@ const COATS = {
   label: [610, 0.7, 0.3, 0.75, 0.3],
   black: [560, 0.3, 0.035, 1, 0.25],
   carbon: [590, 0.4, 0.05, 1, 0.1],
-  screen: [590, 0.5, 0.02, 1, 0.03],
+  screen: [590, 0.5, 0.02, 1, 0.1],
   sapphire: [606, 0.97, 0.9, 0.7, 0.03],
   'faded red': [480, 0.85, 0.6, 0.7, 0.3],
   'chipped red': [492, 0.97, 0.75, 0.8, 0.2],
   'faded gold': [400, 0.8, 0.7, 0.66, 0.25],
+  'orange plastic': [424, 0.86, 0.8, 0.94, 0.12, 8],
+  'bottle green': [1314, 0.3, 0.13, 1, 0.03, 5],
+  'letter in green glass': [1306, 0.17, 0.95, 1, 0.03, 5],
+  cork: [402, 0.3, 1, 1, 0.5],
   oak: [452, 0.6, 0.2, 1, 0.5],
   driftwood: [372, 0.42, 0.42, 1, 0.5],
   charred: [580, 0.3, 0.035, 1, 0.4],
@@ -179,7 +183,7 @@ const material = ({ uTurn = { value: [1, 0, 0, 1] }, uAlight }) => ((shore) => n
       if (vCover.x < .1 || vCover.x > .99) covered = vCover.x;
       float facing = dot(n, uLamp);
       vec3 coat = film(vFilm.x + vCover.z * (blotch + 1.3 * fibre.x), vFilm.y) * vFilm.z * (1. + .3 * fibre.x) * (1. - .75 * fibre.y);
-      light = mix(light, light * .1 + coat * (uFill * (.4 + .5 * (.5 + .5 * n.y))
+      light = mix(light, light * mix(1., .1, smoothstep(.04, .08, rough)) + coat * (uFill * (.4 + .5 * (.5 + .5 * n.y))
         + uBeam * (.3 * around * (.5 + .5 * facing) + .9 * open * max(0., facing))), covered);
       if (uTorch.w > 0.) {
         vec3 way = normalize(uTorch.xyz - vPos), m = normalize(vNormal), eye = normalize(uEye - vPos);
@@ -278,9 +282,27 @@ export function stand(kind, coarse) {
 /** What it is drawn with; `uAlight.value` is the light its lamps or embers give off. */
 export const standing = (uAlight) => material({ uAlight });
 
+/** What a compass has inside: it swings to and fro, ever less, until it points north, as hours.js has it. */
+function needle(inHand) {
+  const mesh = cast('needle', inHand), north = new Vector3(), way = new Quaternion();
+  let angle = 2, speed = 0, last = 0;
+  mesh.onBeforeRender = () => {
+    const passed = Math.min(0.3, Math.max(0, shared.uTime.value - last)), steps = Math.ceil(60 * passed), dt = passed / steps;
+    north.set(1, 0, 0).applyQuaternion(mesh.parent.getWorldQuaternion(way).invert());
+    for (let n = 0; n < steps; n++) {
+      speed -= dt * (30 * Math.sin(angle - Math.atan2(north.z, north.y)) + 1.3 * speed);
+      angle += dt * speed;
+    }
+    last = shared.uTime.value;
+    mesh.rotation.x = angle;
+    mesh.updateMatrixWorld();
+  };
+  return mesh;
+}
+
 /**
  * A mesh of the named thing, in metres. `span` is its size along x, y and z, `reach` the distance
- * from its middle to its farthest point, `flat` tells a disc. focus(clock) sums its waves out of step; at clock 0 they agree.
+ * from its `middle` to its farthest point, `flat` tells a disc. focus(clock) sums its waves out of step; at clock 0 they agree.
  * face(along, up) turns its x axis one way and its y axis as nearly as possible another.
  */
 export function cast(name, inHand = false) {
@@ -289,6 +311,7 @@ export function cast(name, inHand = false) {
   mesh.frustumCulled = false;
   mesh.face = (along, up) => face(mesh, along, up);
   mesh.focus = (clock = 0) => {
+    for (const part of mesh.children) part.focus(clock);
     let start = 0;
     for (const one of skins) { one.sum(clock, position.array, start); start += one.size; }
     if (inHand) geometry.translate(-middle.x, -middle.y, -middle.z);
@@ -300,9 +323,14 @@ export function cast(name, inHand = false) {
   geometry.computeBoundingBox();
   const span = geometry.boundingBox.getSize(new Vector3());
   geometry.boundingBox.getCenter(middle);
+  mesh.middle = middle;
   mesh.span = span;
   mesh.reach = span.length() / 2;
   mesh.flat = span.x < 0.7 * Math.min(span.y, span.z);
+  if (name === 'compass') {
+    mesh.add(needle(inHand));
+    mesh.children[0].position.copy(mesh.children[0].middle).sub(middle);
+  }
   geometry.attributes.cover.array.forEach((_, i, cover) => { if (i % 4 === 2) cover[i] = 14 / mesh.reach; });
   return mesh.focus();
 }

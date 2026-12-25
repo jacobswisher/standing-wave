@@ -45,6 +45,11 @@ const check = (name, ok, detail = '') => {
   const evening = Array.from({ length: 300 }, (_, s) => ({ s, ...forecast(begin + s) }));
   check('the first evening begins fair, and has a shower', evening.slice(0, 55).every(({ gloom }) => !gloom) && evening.some(({ rain }) => rain === 1));
 
+  const flat = (time) => { hours.time = time; hours.step(0, false); const [x, , z] = shared.uSun.value, far = Math.hypot(x, z); return [x / far, z / far]; };
+  const [px, , pz] = shared.uStars.value.filter((_, n) => n % 3 === 0), noon = flat(800), sunset = flat(1240);
+  check('whoever faces the setting sun has north on their right, and at noon the sun is in the south',
+    (-sunset[1] * px + sunset[0] * pz) / Math.hypot(px, pz) > 0.9 && (noon[0] * px + noon[1] * pz) / Math.hypot(px, pz) < -0.99);
+
   const { storm } = await import('../src/hours.js');
   let nights = 0, bright = 0, there = 0;
   for (let t = 0; t < LONG; t += 5) {
@@ -75,7 +80,7 @@ const check = (name, ok, detail = '') => {
   hours.time = begin + s;
   hours.step(0, false);
   const [x, , z] = shared.uSun.value, yaw = Math.atan2(x, z) + 0.55;
-  const NORTH = { x: 34, z: 286, yaw: 1.3 }; // over water
+  const NORTH = { x: -92, z: 280, yaw: -2.35 }; // over water
   const [{ page, png }, ...midnights] = await Promise.all([look({ x: -16.8, z: 338, yaw }, hours.time), look(NORTH, 1600), look(NORTH, 3200)]);
   const sun = await page.evaluate(async () => (await import('/src/world.js')).shared.uSun.value);
   const rings = await page.evaluate(async ({ png, sun, yaw, SIZE }) => {
@@ -98,17 +103,18 @@ const check = (name, ok, detail = '') => {
   const red = most(([, r, b]) => r - b), blue = most(([, r, b]) => b - r), hues = near.map(([, r, b]) => r - b);
   check('it stands in the sky opposite the sun', near.length > 15 && red > blue && Math.abs(red - 41.8) < 0.6 && Math.abs(blue - 40.9) < 0.6 && Math.max(...hues) - Math.min(...hues) > 25,
     `red ${red}°, blue ${blue}° from there, ${(Math.max(...hues) - Math.min(...hues)).toFixed(0)} steps apart`);
-  /** How many pixels in a thousand are green, in the sky and on the water. */
+  /** How green the sky is, and the water, all in all. */
   const green = (png) => page.evaluate(async ({ png, SIZE }) => {
     const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))]));
-    const pen = new OffscreenCanvas(SIZE, SIZE).getContext('2d'), sum = [0, 0];
+    const pen = new OffscreenCanvas(SIZE, SIZE).getContext('2d');
     pen.drawImage(image, 0, 0);
-    const { data } = pen.getImageData(0, 0, SIZE, SIZE);
-    for (let row = 0; row < SIZE; row++) for (let i = 4 * SIZE * row; i < 4 * SIZE * (row + 1); i += 4) sum[row < 0.4 * SIZE ? 0 : row > 0.65 * SIZE ? 1 : 2] += 2 * data[i + 1] - data[i] - data[i + 2] > 10;
-    return sum.slice(0, 2).map((n) => Math.round(1000 * n / (0.4 * SIZE * SIZE)));
+    return [0, 0.65].map((from) => {
+      const { data } = pen.getImageData(0, from * SIZE, SIZE, 0.35 * SIZE);
+      return data.reduce((sum, v, i) => sum + v * [-1, 2, -1, 0][i % 4], 0) / data.length * 4;
+    });
   }, { png, SIZE });
   const [lit, dark] = await Promise.all(midnights.map(({ png }) => green(png)));
-  check('they are green, and the water shows them', lit[0] > 100 && lit[1] > 20 && dark[0] < 2 && dark[1] < 2, `${lit.join(' and ')} pixels in a thousand, the next night ${dark.join(' and ')}`);
+  check('they are green, and the water shows them', lit[0] - dark[0] > 4 && lit[1] - dark[1] > 1.5, [lit, dark].map(([sky, water]) => `${sky.toFixed(1)} and ${water.toFixed(1)}`).join(', the next night '));
   check('no errors', !errors.length, errors.join(' | '));
   await browser.close();
   server.close();

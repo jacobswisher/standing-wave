@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs';
 import { LETTERS } from './letters.mjs';
 import { birds, strewn } from './life.mjs';
 import { arc } from './series.mjs';
-import { BEAM, blunt, BOARD, circle, disc, drawn, emboss, line, ramp, S, scatter, Skin, strokes, turned } from './skins.mjs';
+import { BEAM, blunt, BOARD, circle, disc, drawn, emboss, line, ramp, S, scatter, sheet, Skin, strokes, turned } from './skins.mjs';
 
 const { PI, cos, sin, min, max, abs, sqrt, hypot } = Math;
 
@@ -80,6 +80,47 @@ const things = {
       { n: 32, u: 60, v: 160, metal: 'aluminium', coat: 'faded gold' })
       .swell(36, (s) => 0.42 * ramp(0.24, 0.28, s) * ramp(0.42, 0.38, s)).crumple('out', 0.5, { waves: 2, rounds: 2, seed: 9 }),
   ],
+  'tealight cup': [
+    turned([[0, 0], [0, 17.6], [0.7, 18.7], [15.2, 19.2], [15.8, 20.2], [16.3, 19.9], [15.7, 18.8], [1.5, 18.3], [0.8, 17.4], [0.8, 0]],
+      { n: 44, u: 72, v: 56, metal: 'aluminium', coat: 'dull' }).swell(28, (s) => 0.16 * ramp(0.26, 0.3, s) * ramp(0.74, 0.7, s)).crumple('out', 2.2, { waves: 2, rounds: 3, seed: 12 }),
+    turned([[0.6, 0], [0.7, 5.2], [1.3, 5.2], [1.7, 1.4], [3, 1.1], [3, 0]], { u: 16, v: 20, metal: 'iron', coat: 'rusty' }),
+    drawn(line([1.5, 0, 0], [5, 0.3, 0.2], [7.6, 1.6, 0.6]), { wide: blunt(0.7, 0.08), u: 12, v: 8, metal: 'wood', coat: 'black' }),
+  ],
+  'rusty bolt': [
+    turned([[0, 0], [0, 8], [0.6, 9.2], [1.2, 9.8], [6.4, 9.8], [7.2, 9], [7.2, 0]], { n: 32, u: 36, v: 48, metal: 'iron', coat: 'rusty' })
+      .swell(6, (s) => 0.62 * ramp(0.16, 0.4, s) * ramp(0.86, 0.62, s)).swell(12, (s) => 0.17 * ramp(0.16, 0.4, s) * ramp(0.86, 0.62, s)).placed(0, 0, [-27, 0, 0]),
+    drawn(line([-21, 0], [24, 0]), { wide: blunt((s) => 4.7 + 0.42 * ramp(0.36, 0.4, s) * cos(2 * PI * 26 * s), 0.03), n: 72, u: 130, v: 14, metal: 'iron', coat: 'rust' })
+      .crumple('out', 0.35, { waves: 7, rounds: 3, seed: 5 }),
+  ],
+  'spring': [
+    drawn(Array.from({ length: 420 }, (_, i) => {
+      const t = i / 419, a = 2 * PI * 9 * t, x = 44 * t - 22 + 0.4 * sin(5 * t);
+      return [x, 7 * cos(a) + 5 * t * t, 7 * sin(a)];
+    }), { up: [1, 0, 0], wide: blunt(1.15, 0.004), n: 56, u: 260, v: 8, metal: 'iron', coat: 'rusty' }),
+  ],
+  'scrap of can': [0.16, -0.16].map((z, side) =>
+    drawn(line([-23, 0, z], [22, 0, z]), { wide: 0.12, thin: blunt((s) => 12.5 + 4 * sin(5 * s + 1) + 2.2 * sin(17 * s) + 1.2 * sin(41 * s), 0.05), corner: 0.11, n: 40, u: 64, v: 48,
+      metal: 'aluminium', coat: side ? 'bare' : 'faded red' }).crumple(2, 6, { waves: 5, rounds: 3, seed: 23 }).crumple(1, 3, { waves: 5, rounds: 1, seed: 6 })),
+  'lighter': [
+    drawn(line([0, -40, 0], [0, 16, 0]), { up: [0, 0, 1], wide: blunt(6.2, 0.04), thin: blunt(12.4, 0.03), corner: 0.05, n: 32, u: 40, v: 40, metal: 'plastic', coat: 'orange plastic' }),
+    drawn(line([0, 14, 0], [0, 27, 0]), { up: [0, 0, 1], wide: blunt(6.5, 0.03), thin: blunt((s) => 12.7 - 1.4 * s, 0.03), corner: 0.05, u: 24, v: 40, metal: 'iron', coat: 'rusty' }),
+    turned([[-3, 0], [-3, 4.6], [-2.5, 5.2], [2.5, 5.2], [3, 4.6], [3, 0]], { n: 24, u: 24, v: 72, metal: 'iron', coat: 'dull' }).swell(24, (s) => 0.35 * ramp(0.3, 0.4, s) * ramp(0.7, 0.6, s)).placed(1, 90, [4, 28, 0]),
+    drawn(line([-3, 26, 0], [-9, 29.5, 0], [-13.6, 29.8, 0]), { up: [0, 0, 1], wide: blunt(4.8, 0.05), thin: blunt(1.6, 0.05), corner: 0.08, u: 16, v: 16, metal: 'plastic', coat: 'black' }),
+  ],
+  'safety pin': [
+    drawn([[22, 4.2, 0], [6, 4, 0], [-14, 3.6, 0], ...arc(-18, 0.6, 3, 3, 88, 352, 24).map(([x, y], i) => [x, y, 0.06 * i]), [-6, -2.6, 1.2], [6, -6, 0.9], [23, -10.6, 0.4]],
+      { wide: blunt((s) => 0.72 * (1 - 0.7 * ramp(0.94, 1, s)), 0.008), n: 64, u: 130, v: 8, metal: 'brass', coat: 'grimy' }),
+    drawn(line([17.6, 3.4, 0], [28.6, 2.6, 0]), { wide: blunt(1.2, 0.08), thin: blunt((s) => 3.4 - 1.2 * s, 0.16), u: 20, v: 16, metal: 'brass', coat: 'grimy' }),
+  ],
+  'sardine lid': [
+    drawn(Array.from({ length: 160 }, (_, i) => {
+      const t = i / 159, a = 2 * PI * 2.4 * min(1, t / 0.76), r = 10.5 - 5.4 * min(1, t / 0.76);
+      const out = 0.24 - t; // the last of it is still flat
+      return out > 0 ? [10.5 - 34 * out / 0.24, 0, 0] : [10.5 * 1 + r * sin(2 * PI * 2.4 * (t - 0.24) / 0.76) * 1, 0, 10.5 - r * cos(2 * PI * 2.4 * (t - 0.24) / 0.76) * 1 + 0 * a];
+    }), { up: [0, 1, 0], wide: blunt(29, 0.012), thin: 0.3, corner: 0.11, n: 48, u: 160, v: 24, metal: 'iron', coat: 'faded gold' }),
+    drawn(line([10.5, -48, 10.5], [10.5, 31, 10.5]), { up: [1, 0, 0], wide: blunt(1.5, 0.02), u: 20, v: 10, metal: 'iron', coat: 'dull' }),
+    drawn(circle(8, 0, -56, 9), { loop: true, wide: 1.5, u: 40, v: 10, metal: 'iron', coat: 'dull' }).placed(0, 0, [10.5, 0, 10.5]),
+  ],
 
   // ---------------------------------------------------------------- what you would pocket
   'coin': [
@@ -142,6 +183,64 @@ const things = {
     drawn(line([0, -18, 0], [0, 18, 0]), { wide: 1, u: 20, v: 8, metal: 'iron', coat: 'rust' }),
     ...[-4, 4].map((y) => drawn(line([-2, y, 0], [8, y * 1.2, 1.4], [20, y * 1.3, 0.2]), { wide: blunt((s) => 1.5 - 0.9 * s, 0.05), u: 20, v: 8, metal: 'iron', coat: 'rust' })),
   ],
+  'whistle': [
+    turned([[-8.6, 0], [-8.6, 8.4], [-8.1, 10.4], [-7.4, 11], [7.4, 11], [8.1, 10.4], [8.6, 8.4], [8.6, 0]], { n: 32, u: 44, v: 48, metal: 'nickel', coat: 'worn' }).placed(1, 90),
+    drawn(line([-1, 7, 0], [31, 7.4, 0]), { up: [0, 0, 1], wide: blunt((s) => 8.6 - 0.8 * s, 0.02), thin: blunt((s) => 4 - 1.2 * s, 0.02), corner: 0.1, n: 28, u: 36, v: 32, metal: 'nickel', coat: 'worn' }),
+    drawn(line([29.6, 7.4, 0], [31.4, 7.4, 0]), { up: [0, 0, 1], wide: 6.4, thin: 1.5, corner: 0.1, u: 6, v: 24, metal: 'plastic', coat: 'black' }),
+    drawn(line([8.4, 10.9, 0], [14.4, 10.6, 0]), { up: [0, 0, 1], wide: blunt(7.2, 0.05), thin: blunt(0.55, 0.05), corner: 0.1, u: 12, v: 24, metal: 'plastic', coat: 'black' }),
+    drawn(circle(2.6, -12.4), { loop: true, wide: 0.9, u: 24, v: 8, metal: 'nickel', coat: 'worn' }),
+    drawn(circle(7.4, -20.4, -1.5), { loop: true, wide: 0.8, u: 48, v: 8, metal: 'nickel', coat: 'worn' }).placed(0, 62, [0, 0, 0]),
+  ],
+  'padlock': [
+    drawn(line([0, -20, 0], [0, 15, 0]), { up: [0, 0, 1], wide: blunt(7.6, 0.08), thin: blunt((s) => 20.5 - 2.5 * (1 - s) ** 2, 0.08), corner: 0.1, n: 36, u: 52, v: 48, metal: 'brass', coat: 'verdigris' }),
+    drawn([[-12.5, 12], [-12.5, 24], ...arc(0, 25, 12.5, 13.5, 180, 0, 32), [12.5, 24], [12.5, 12]], { wide: 3.3, n: 32, u: 72, v: 16, metal: 'iron', coat: 'rusty' }),
+    turned([[7.2, 0], [7.2, 6.8], [8.2, 6.6], [8.4, 5.6], [8.2, 0]], { u: 20, v: 32, metal: 'brass', coat: 'grimy' }).placed(1, -90, [0, -4, 0]),
+    turned([[8, 0], [8, 2.3], [8.6, 2.1], [8.6, 0]], { u: 10, v: 20, metal: 'plastic', coat: 'black' }).placed(1, -90, [0, -2.6, 0]),
+    drawn(line([0, -3, 8.3], [0, -8.2, 8.3]), { up: [0, 0, 1], wide: blunt(0.4, 0.1), thin: blunt(1.1, 0.1), u: 10, v: 12, metal: 'plastic', coat: 'black' }),
+    ...[[-14.5, 9.5], [14.5, 9.5], [-13, -14], [13, -14]].map(([x, y]) => turned([[7, 0], [7, 2.3], [8, 1.7], [8.5, 0]], { u: 10, v: 16, metal: 'brass', coat: 'grimy' }).placed(1, -90, [x, y, 0])),
+  ],
+  'dog tag': [ // with a paw on it
+    emboss(disc(14.2, 1.7, { v: 112, metal: 'brass', coat: 'grimy' }), (x, y) => {
+      const pad = (cx, cy, rx, ry) => ramp(1.2, 0.8, hypot((x - cx) / rx, (y - cy) / ry));
+      return max(pad(0, -4.4, 4.3, 3.4), pad(-6.3, 0.6, 1.8, 2.4), pad(-2.4, 3.8, 1.9, 2.7), pad(2.4, 3.8, 1.9, 2.7), pad(6.3, 0.6, 1.8, 2.4));
+    }, 24),
+    drawn(circle(5.4, 0, 18.2), { loop: true, wide: 0.75, u: 32, v: 8, metal: 'iron', coat: 'rusty' }).placed(1, 24),
+  ],
+  'horseshoe': [
+    drawn([[-33, -52], [-41, -36], [-47, -14], [-47, 8], [-40, 32], [-24, 49], [0, 56], [24, 49], [40, 32], [47, 8], [47, -14], [41, -36], [33, -52]],
+      { beam: BEAM, wide: blunt(4.6, 0.006), thin: blunt((s) => 8.5 + 4 * sin(PI * s), 0.006), corner: 0.1, n: 36, u: 72, v: 24, metal: 'iron', coat: 'rust' })
+      .crumple('out', 1.4, { waves: 9, rounds: 4, seed: 31 }),
+    ...[[-46.6, -8], [-45, 14], [-34, 36], [46.6, -8], [45, 14], [34, 36]].map(([x, y], n) =>
+      turned([[-4.9, 0], [-4.9, 2.5], [4.9, 2.5], [4.9, 0]], { n: 12, u: 14, v: 14, metal: 'iron', coat: 'black' }).placed(1, 90, [x, y, 0.2 * (n % 2)])),
+  ],
+  "ship's nail": [
+    drawn(line([-56, 0], [-20, -0.8], [18, 0.6], [44, 4.6], [58, 9.6]), { wide: blunt((s) => 6 - 4.3 * s ** 1.4, 0.01), corner: 0.11, n: 28, u: 64, v: 24, metal: 'copper', coat: 'verdigris' })
+      .crumple('out', 0.6, { waves: 6, rounds: 3, seed: 8 }),
+    turned([[-62, 0], [-59.4, 6.4], [-56.8, 11.4], [-55.2, 12], [-53.6, 9.6], [-53.6, 0]], { u: 28, v: 40, metal: 'copper', coat: 'verdigris' })
+      .swell(4, (s) => 1.3 * sin(PI * s)).crumple('out', 0.8, { waves: 2, rounds: 3, seed: 3 }),
+  ],
+  'mouth organ': [
+    drawn(line([-50, 0], [50, 0]), { wide: blunt(3.4, 0.01), thin: blunt(13.4, 0.012), corner: 0.1, n: 28, u: 40, v: 32, metal: 'wood', coat: 'brown' }),
+    ...[-4.1, 4.1].map((z) => drawn(line([-50.4, 0, z], [50.4, 0, z]), { wide: blunt(0.8, 0.006), thin: blunt(13.8, 0.012), corner: 0.1, n: 28, u: 40, v: 32, metal: 'brass', coat: 'worn' })),
+    ...[-1, 1].map((side) => drawn(line([-45, -1.6, 4.6 * side], [45, -1.6, 4.6 * side]), { up: [0, 0, side], wide: blunt((s) => 6 + 0.5 * cos(2 * PI * s), 0.05), thin: blunt(11.4, 0.03), corner: 0.04, n: 32, u: 48, v: 40,
+      metal: 'nickel', coat: 'worn' })),
+    ...Array.from({ length: 10 }, (_, k) => drawn(line([-40.5 + 9 * k - 2.6, 13.2, 0], [-40.5 + 9 * k + 2.6, 13.2, 0]), { wide: blunt(2.5, 0.08), thin: blunt(0.5, 0.08), corner: 0.1, n: 14, u: 10, v: 16, metal: 'plastic', coat: 'black' })),
+  ],
+  'compass': [ // its needle is a thing of its own, further down
+    turned([[5.4, 0], [5.4, 18.6], [6.6, 19.8], [6.6, 21.4], [5.4, 22.6], [-3.4, 22.8], [-5.6, 21.4], [-6.2, 18], [-6.2, 0]], { n: 40, u: 64, v: 72, metal: 'brass', coat: 'grimy' }),
+    turned([[5.7, 0], [5.7, 18.3], [5.2, 18.6], [5.2, 0]], { n: 32, u: 24, v: 48, metal: 'glass', coat: 'enamel' }),
+    drawn(circle(15.6), { loop: true, n: 73, u: 216, v: 8, wide: 0.4, thin: (s) => 0.1 + 1.5 * Math.exp(16 * (cos(2 * PI * 16 * s) - 1)) + 1.3 * Math.exp(40 * (cos(2 * PI * 4 * s) - 1)), metal: 'iron', coat: 'black' }).placed(1, 90, [5.8, 0, 0]),
+    turned([[5.6, 0], [5.6, 1.7], [7.4, 1.4], [7.7, 0]], { u: 12, v: 20, metal: 'brass', coat: 'worn' }),
+    turned([[22, 0], [22, 2.4], [25.6, 2.6], [26, 0]], { n: 24, u: 16, v: 24, metal: 'brass', coat: 'grimy' }).placed(2, 90),
+    drawn(circle(5.2, 0, 30, 5.6), { loop: true, wide: 0.9, metal: 'brass', coat: 'grimy', u: 48, v: 10 }).placed(1, 90),
+  ],
+  'spectacles': [
+    ...[-1, 1].map((side) => drawn(circle(19, 0, 0, 18.4), { loop: true, wide: 0.95, thin: 0.8, u: 96, v: 8, metal: 'brass', coat: 'grimy' }).placed(1, 7 * side, [24 * side, 0, 0])),
+    drawn(arc(0, 0, 5.6, 6, 172, 8, 24).map(([x, y]) => [x, y + 2, 0.8]), { wide: 0.9, u: 28, v: 8, metal: 'brass', coat: 'grimy' }),
+    drawn([[42.5, 3, 2], [44.6, 4, -4], [44, 4, -30], [40, 3, -62], [36, -3, -84], [35, -13, -92]], { up: [0, 1, 0], wide: blunt(0.8, 0.01), n: 32, u: 72, v: 8, metal: 'brass', coat: 'grimy' }),
+    drawn([[-42.5, 3, 2], [-44, 4, -3], [-30, 5, -12], [-2, 4, -17], [24, 2, -20], [38, -4, -24], [42, -13, -26]], { up: [0, 1, 0], wide: blunt(0.8, 0.01), n: 32, u: 72, v: 8, metal: 'brass', coat: 'grimy' }),
+    turned([[-0.6, 0], [-0.7, 17.4], [0, 18.4], [0.7, 17.4], [1.6, 0]], { u: 28, v: 48, metal: 'glass', coat: 'bare' }).placed(1, 97, [24, 0, 0]),
+  ],
 
   // ---------------------------------------------------------------- what you will tell people about
   'silver ring': [
@@ -203,8 +302,59 @@ const things = {
     turned([[24, 0], [22, 9], [15, 16], [4, 19.5], [-8, 18], [-18, 12.5], [-23, 5], [-24, 0]], { n: 32, u: 80, v: 80, metal: 'iron', coat: 'crust' })
       .crumple('out', 4.2, { waves: 9, rounds: 6, seed: 21, only: (s) => sin(PI * s) ** 0.6 }).crumple(0, 2.4, { waves: 5, rounds: 3, seed: 33 }),
   ],
+  'music box': [
+    drawn(line([-31, 0, -8], [31, 0, -8]), { wide: blunt(1.6, 0.02), thin: blunt(20, 0.03), corner: 0.1, n: 28, u: 36, v: 40, metal: 'brass', coat: 'grimy' }),
+    turned([[-17.4, 0], [-17.4, 6.6], [-16.8, 7.4], [16.8, 7.4], [17.4, 6.6], [17.4, 0]], { n: 72, u: 130, v: 64, metal: 'brass', coat: 'worn' }) // the pins, each a note
+      .swell(5, (s) => 0.5 * cos(2 * PI * 12 * s) * ramp(0.2, 0.26, s) * ramp(0.8, 0.74, s)).swell(8, (s) => 0.42 * cos(2 * PI * 17 * s) * ramp(0.2, 0.26, s) * ramp(0.8, 0.74, s), 1).placed(0, 0, [4, 5, 1.4]),
+    ...Array.from({ length: 12 }, (_, k) => // the comb
+      drawn(line([-10.6 + 2.65 * k, -15 + 0.45 * k, 3], [-10.6 + 2.65 * k, -3.4, 2.6]), { wide: blunt(0.5, 0.04), thin: blunt(1, 0.05), corner: 0.1, n: 14, u: 12, v: 8, metal: 'iron', coat: 'dull' })),
+    drawn(line([-13.4, -15.6, 1.4], [21.6, -15.6, 1.4]), { wide: blunt(2.4, 0.03), thin: blunt(3.6, 0.03), corner: 0.1, u: 24, v: 24, metal: 'iron', coat: 'dull' }),
+    ...[-6, 14].map((x) => turned([[3.4, 0], [3.4, 2.1], [4.4, 1.7], [4.9, 0]], { u: 12, v: 20, metal: 'brass', coat: 'grimy' }).placed(1, -90, [x, -15.6, 0])),
+    turned([[-5, 0], [-5, 7.6], [-4.2, 8.6], [4.2, 8.6], [5, 7.6], [5, 0]], { n: 28, u: 32, v: 48, metal: 'brass', coat: 'worn' }).placed(0, 0, [-23.4, 5, 1.8]),
+    drawn(line([-31, 5, 1.8], [-44, 5, 1.8]), { wide: blunt(1.3, 0.03), u: 14, v: 10, metal: 'iron', coat: 'dull' }),
+    ...[-1, 1].map((side) => drawn(circle(4.2, 0, 0, 3.4), { loop: true, wide: 1, u: 32, v: 8, metal: 'iron', coat: 'dull' }).placed(0, 0, [-47, 5 + 3.9 * side, 1.8])),
+  ],
+  'bronze axe': [
+    drawn(line([-66, 0], [58, 0]), { beam: 0.8, wide: blunt((s) => 8.6 * (1 - ramp(0.45, 1, s) * 0.86) * (0.7 + 0.3 * ramp(0, 0.3, s)), 0.012), corner: 0.06, n: 36, u: 72, v: 56, metal: 'copper', coat: 'verdigris',
+      thin: blunt((s) => 14 + 2.5 * s + 24 * ramp(0.6, 1.04, s) ** 1.5, 0.006) })
+      .shift(2, 3, (s) => 2.6 * ramp(0.02, 0.12, s) * ramp(0.66, 0.5, s), -PI / 2) // the edges stand up, to hold the haft
+      .shift(0, 2, (s) => -7 * ramp(0.7, 1, s)).shift(0, 0, (s) => 6 * ramp(0.7, 1, s))
+      .crumple('out', 0.7, { waves: 6, rounds: 5, seed: 13 }),
+    drawn([[2, -13.6, 0], [3.4, -6, 5.6], [4, 0, 6], [3.4, 6, 5.6], [2, 13.6, 0]], { up: [1, 0, 0], wide: blunt(1.7, 0.06), thin: blunt(1.6, 0.06), u: 28, v: 12, metal: 'copper', coat: 'verdigris' }),
+  ],
+  'roman brooch': [
+    drawn([[-23, 2, 0], [-22, 9, 0], [-15, 16, 0], [-4, 18, 0], [8, 13, 0], [19, 5, 0], [28, 1.6, 0]], { up: [0, 0, 1], n: 32, u: 72, v: 24, metal: 'copper', coat: 'verdigris',
+      wide: blunt((s) => 6.4 - 4.2 * s + 0.5 * cos(2 * PI * 7 * s) * ramp(0.1, 0.2, s) * ramp(0.75, 0.6, s), 0.03), thin: blunt((s) => 2.7 - 1.3 * s, 0.03) }),
+    drawn(Array.from({ length: 240 }, (_, i) => { const t = i / 239, a = 2 * PI * 7 * t; return [-23 + 3.4 * cos(a), 3.4 * sin(a), 22 * t - 11]; }), { up: [0, 0, 1], wide: blunt(1.05, 0.006), n: 44, u: 180, v: 8, metal: 'copper', coat: 'verdigris' }),
+    drawn([[-22, -3.4, 0], [-8, -4, 0.4], [10, -3, 0.5], [27, 0.4, 0]], { wide: blunt((s) => 1.1 - 0.6 * s, 0.015), n: 28, u: 48, v: 8, metal: 'copper', coat: 'verdigris' }),
+    drawn(line([15, 1.6, 0], [29, 0.8, 0]), { up: [0, 0, 1], wide: blunt(0.8, 0.05), thin: blunt((s) => 4.6 - 1.8 * s, 0.1), corner: 0.08, u: 20, v: 20, metal: 'copper', coat: 'verdigris' }),
+    turned([[-2.6, 0], [-1.6, 2.4], [0, 2.8], [1.6, 2.4], [2.6, 0]], { u: 14, v: 20, metal: 'copper', coat: 'verdigris' }).placed(0, 0, [30, 1.6, 0]),
+  ],
+  'gold chain': [
+    drawn(Array.from({ length: 200 }, (_, i) => {
+      const a = 2 * PI * i / 200, r = 21 + 5 * sin(3 * a + 1) + 3 * cos(5 * a) + 1.6 * sin(8 * a + 2);
+      return [1.25 * r * cos(a), 0.86 * r * sin(a), 2 * sin(4 * a)];
+    }), { loop: true, up: [0, 0, 1], wide: (s) => 0.7 + 0.42 * cos(2 * PI * 80 * s), thin: (s) => 0.7 - 0.42 * cos(2 * PI * 80 * s), n: 165, u: 480, v: 6, metal: 'gold', coat: 'bare' }),
+    turned([[-3.2, 0], [-2.6, 1.6], [2.6, 1.6], [3.2, 0]], { u: 16, v: 14, metal: 'gold', coat: 'bare' }).placed(2, 78, [27.4, 0.4, 0]),
+    drawn(circle(2.2, 27.8, -5), { loop: true, wide: 0.5, u: 24, v: 8, metal: 'gold', coat: 'bare' }),
+  ],
+  'bottle with a letter': [
+    turned([[-70, 0], [-72, 14], [-79, 27], [-80, 31], [-76, 34.5], [-68, 35.5], [12, 35.5], [28, 33], [42, 24], [52, 15.6], [64, 13], [82, 12.4], [83, 14.6], [91, 14.6], [92, 12.6], [92, 9], [88, 8.4], [88, 0]],
+      { n: 44, u: 96, v: 56, metal: 'glass', coat: 'bottle green' }).crumple('out', 0.4, { waves: 5, rounds: 3, seed: 7 }),
+    ...[1, -1].map((side) => sheet((s, v) => { // the letter, rolled up inside, as the glass shows it
+      const wide = blunt((r) => 0.56 + 0.05 * sin(9 * r), 0.03)(s), a = side * (PI / 2 + 0.14) + wide * cos(v) + 0.1 * (s - 0.5), r = 35.75 + 0.35 * sin(v);
+      return [-56 + 74 * s, r * cos(a), r * sin(a)];
+    }, { rounds: 3, n: 24, u: 32, v: 24, metal: 'glass', coat: 'letter in green glass' })),
+    turned([[84, 0], [84, 8.8], [98, 9.8], [104, 10], [106, 9.2], [106, 0]], { u: 24, v: 28, metal: 'wood', coat: 'cork' }).crumple('out', 0.4, { waves: 4, rounds: 4, seed: 2 }),
+    ...[80.6, 78.4].map((x, n) => drawn(circle(13.6), { loop: true, wide: 0.9, u: 40, v: 8, metal: 'copper', coat: 'verdigris' }).placed(1, 90, [x, 0, 0.3 * n])),
+    ...[0, 90].map((a) => drawn([[80, -14.4], [92, -15.4], [103, -11], [107.4, 0], [103, 11], [92, 15.4], [80, 14.4]], { wide: blunt(0.85, 0.01), n: 28, u: 48, v: 8, metal: 'copper', coat: 'verdigris' }).placed(0, a)),
+  ],
 
   // ---------------------------------------------------------------- the tools
+  'needle': [ // the compass's, turning about x; red points north
+    ...[1, -1].map((way) => drawn(line([6.9, -1 * way, 0], [6.9, 14.6 * way, 0]), { up: [1, 0, 0], wide: blunt(0.4, 0.03), thin: blunt((s) => 2.5 * (1 - 0.94 * s), 0.03), u: 20, v: 12,
+      metal: way > 0 ? 'iron' : 'nickel', coat: way > 0 ? 'chipped red' : 'worn' })),
+  ],
   'trowel': [ // its tip at 0, x runs up the handle, y is the hollow side
     drawn(line([0, 0], [165, 0]), { wide: blunt((s) => 54 - 8 * s, 0.55, 0.12), thin: blunt(1.8, 0.04), n: 32, u: 44, v: 40, metal: 'aluminium', coat: 'bare' })
       .shift(1, 2, (s) => -14 * sin(PI * min(0.5, s))),
