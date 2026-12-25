@@ -1,6 +1,7 @@
 import {
   Group, LinearSRGBColorSpace, PerspectiveCamera, Scene, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
+import { makeAurora } from './aurora.js';
 import { makeBirds } from './birds.js';
 import { makeBody } from './body.js';
 import { keep, missing, pouch } from './buried.js';
@@ -81,12 +82,12 @@ async function main() {
   const camera = new PerspectiveCamera(60, 1, 0.05, 3000);
   const mirror = new WebGLRenderTarget(4, 4);
   const sky = makeSky(), trees = makeTrees(), ground = makeGround(), traces = makeTraces(renderer);
-  const landmarks = makeLandmarks(renderer), strewn = makeStrewn(), grass = makeGrass(), birds = makeBirds(), fish = makeFish(), rain = makeRain();
+  const landmarks = makeLandmarks(renderer), strewn = makeStrewn(), grass = makeGrass(), birds = makeBirds(), fish = makeFish(), rain = makeRain(), aurora = makeAurora();
   let sound = null, nod = 0, unroll = false;
   const detector = makeDetector(), digging = makeDigging(camera, hud, () => sound), cloth = makeCloth(camera, hud, () => sound);
   const body = makeBody();
   const yours = new Group().add(detector.mesh, digging.mesh, cloth.mesh, camera); // what you hold up hangs on the camera
-  const scene = new Scene().add(ground.direct, ground.mirrored, ...trees.meshes, landmarks.mesh, strewn.mesh, grass.mesh, ...birds.meshes, ...birds.shadows, fish.mesh, yours, rain.mesh, sky);
+  const scene = new Scene().add(ground.direct, ground.mirrored, ...trees.meshes, landmarks.mesh, strewn.mesh, grass.mesh, ...birds.meshes, ...birds.shadows, fish.mesh, yours, rain.mesh, sky, aurora.mesh);
   sky.renderOrder = 1; // last: it only fills what is still empty
 
   const { you, footfalls, step } = makeWalker(pouch.at ?? { x: -16.8, z: 348, yaw: 0.4 });
@@ -157,8 +158,8 @@ async function main() {
     hud.say(thing.words.map((text, n) => ({ text, y: 0.79 + 0.065 * n, size: 10 })), 11);
   }
 
-  /** Tells you what the rain is good for, once, and once of a rainbow, if you look the other way. */
-  let rained = false, bowed = false;
+  /** Tells you what the rain is good for, once, and once of a rainbow and of northern lights, if you look the other way. */
+  let rained = false, bowed = false, danced = false;
   function skies() {
     if (!hud.quiet || digging.busy || cloth.busy) return;
     const say = (text) => hud.say([{ text, y: 0.7, size: 10 }], 6);
@@ -166,6 +167,10 @@ async function main() {
       say('rain    the coil hears deeper in damp sand');
       rained = true;
       return;
+    }
+    if (!danced && shared.uStorm.value[1] > 0.8 && weather.gloom < 0.3) {
+      if (Math.sin(you.yaw) < 0.5 || you.pitch < -0.35) say('northern lights    look up');
+      danced = true;
     }
     const [x, y, z] = shared.uSun.value, shines = shared.uHour.value[3] * (weather.beyond - weather.gloom);
     if (bowed || shines < 0.6 || y > 0.5) return;
@@ -186,6 +191,7 @@ async function main() {
     shared.uPsi.value = vacuum.amplitude;
     shared.uTime.value = t;
     hours.step(dt, wish.hurry);
+    aurora.step();
 
     unroll ||= Boolean(wish.finds && !(digging.busy && hud.quiet)); // not before a find is named
     if (unroll && digging.busy) digging.press(you);                 // put it away first

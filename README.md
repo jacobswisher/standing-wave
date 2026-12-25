@@ -2,11 +2,13 @@
 
 A walk along an endless shore with a metal detector, in three.js. Sweep the sand, listen, dig. Most
 of what you find is trash. Now and then it is not. There is no clock, no score and no way to lose.
-Evening comes after a few minutes, and by night the trees and the surf glow. Showers pass over and leave
-rainbows. Along the way there are places worth walking to, and birds.
+Evening comes after a few minutes, by night the trees and the surf glow, and some nights bring northern
+lights. Showers pass over and leave rainbows. Along the way there are places worth walking to, birds, and
+fish in the shallows.
 
 <p>
   <img src="docs/rainbow.jpg" width="99%" alt="A double rainbow over the water, mirrored in it, with trees on the shore and grey cloud behind.">
+  <img src="docs/aurora.jpg" width="99%" alt="Midnight. Green and violet curtains of northern lights over a lagoon, and in the water between the reflections of glowing trees. The foam glows where it breaks.">
   <img src="docs/shallows.jpg" width="99%" alt="Noon, up to the knees in clear water. Nets of sunlight on the sandy bed, the shadow of a tree with four lobes, lacy foam, and a school of little fish.">
   <img src="docs/sweeping.jpg" width="49%" alt="A wreck in front of the setting sun. The coil hangs over the sand in its long shadow, and the display reads 17.">
   <img src="docs/find.jpg" width="49%" alt="A gold ring with a sapphire held up in front of the wreck. The words say: the very one that was lost here.">
@@ -106,6 +108,11 @@ it, losing colour as eyes do in the dark. So nothing is switched on at nightfall
 the lines of hydrogen and the surf always sparkles where it breaks, and the dark shows it. Only the
 lamp on the detector is lit by the hour.
 
+On some nights, the first among them, there are northern lights. At first a quiet arc stands in the north.
+Around midnight it breaks up into folds and rays that come almost overhead, lie on the water, and turn the
+sand a little green. The hem of each curtain is the path of ψ in the complex plane: where long and short
+waves turn against each other, it curls. The colours are lines of oxygen and nitrogen.
+
 ## Weather
 
 The first shower comes in on the first evening, and then one every quarter of an hour or so, for a minute
@@ -129,11 +136,11 @@ Hold **0** and it goes to zero: the page must turn black and silent, words and p
 does the same at noon, dusk and midnight, in a shower, beside a burning fire, with a find in hand and with
 the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock
 shapes, literal colours and dice, surveys the beach, follows every hint, walks into everything solid from
-all sides, chases the birds, holds a gamepad, measures the rainbow in the finished picture, watches your
-shadow walk, sends a quarter of a million rays of light through the ripples to see where they land, takes
-the graphics card away and gives it back, looks for room between the words on windows of
-six shapes, and compares the land, water and sunlight worked out in JavaScript with those in the shaders.
-All of it takes a minute.
+all sides, chases the birds, holds a gamepad, measures the rainbow and the northern lights in the finished
+picture, watches your shadow walk, sends a quarter of a million rays of light through the ripples to see
+where they land, takes the graphics card away and gives it back, looks for room between the words on
+windows of six shapes, and compares the land, water and sunlight worked out in JavaScript with those in
+the shaders. All of it takes a minute.
 It cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a plain grey light
 on a tree stem, whose thickness is then zero.
 
@@ -150,10 +157,11 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/water.js` | tide, sea, surf that breaks and runs up the sand, foam, nets of light on the bed, and where drops of rain fall |
 | `src/ground.js` | the surface of land and sea: light, shadows, reflection, footfall rings, holes |
 | `src/traces.js` | footprints, until wind or water takes them |
-| `src/hours.js` | where sun, moon and stars are, how much light that makes, how wide your eyes open |
+| `src/hours.js` | where sun, moon and stars are, how much light that makes, how wide your eyes open, which nights bring northern lights |
 | `src/weather.js` | when cloud and rain come and go, and how wet they leave the sand |
 | `src/rain.js`, `src/bow.js` | falling drops; the rainbow, from the waves inside one of them |
 | `src/sky.js` | air, clouds, sun, moon, stars, the Milky Way |
+| `src/aurora.js` | northern lights: curtains that hang from a curve drawn by ψ |
 | `src/trees.js` | crowns are hydrogen orbitals in two states at once, glowing in the lines of hydrogen; stems are vibrating strings |
 | `src/grass.js` | marram on the dunes: each blade a quarter of a wave, bent by the gusts |
 | `src/strewn.js` | what the sea leaves where the highest waves end |

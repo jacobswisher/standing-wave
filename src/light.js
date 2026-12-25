@@ -25,8 +25,9 @@ export const LIGHTS = SHADOWS + 3;
 export const shedGLSL = /* glsl */ `
 uniform vec4 uCrown[${LIGHTS}];   // centre and radius
 uniform vec3 uShine[${LIGHTS}];
+uniform vec3 uAurora;             // northern lights
 vec3 shed(vec3 p, vec3 n) {
-  vec3 sum = vec3(0.);
+  vec3 sum = uAurora * (.6 + .4 * n.y);
   for (int i = 0; i < ${LIGHTS}; i++) {
     vec3 way = uCrown[i].xyz - p;
     float far = dot(way, way), size = uCrown[i].w * uCrown[i].w;

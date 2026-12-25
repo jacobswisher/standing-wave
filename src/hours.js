@@ -1,5 +1,5 @@
 import { emission, film } from './light.js';
-import { TAU } from './psi.js';
+import { scatter, TAU } from './psi.js';
 import { weather } from './weather.js';
 import { shared } from './world.js';
 
@@ -14,6 +14,7 @@ const LATITUDE = TAU / 8, SUMMER = 0.14;          // radians; the sun's height a
 const EVENING = 0.677 * DAY;                      // when a first visit begins
 const MONTH = 4.7 * DAY;                          // the moon runs further ahead of being full, and falls back
 const HURRY = 45;                                 // times as fast
+const DARK = 222;                                 // s before and after midnight
 
 const POLE = [-Math.cos(LATITUDE), Math.sin(LATITUDE), 0];
 const NOON = [Math.sin(LATITUDE), Math.cos(LATITUDE), 0], WEST = [0, 0, -1];
@@ -24,6 +25,14 @@ const heaven = (turned, above) => POLE.map((p, i) =>
 
 /** From 0 to 1 as x goes from a to b, like a swell. */
 const swell = (x, a, b) => Math.sin(TAU / 4 * Math.min(1, Math.max(0, (x - a) / (b - a)))) ** 2;
+
+/** Northern lights, on some nights: how much there is of them, and how wild they are. Both from 0 to 1. */
+export function storm(time) {
+  const night = Math.round(time / DAY), x = (time - night * DAY) / DARK;
+  if (scatter(night * 2.7 + 55) > 0.36) return [0, 0];
+  const breaks = -0.3 + 0.3 * scatter(night * 5.3 + 1);           // when the quiet arc breaks up
+  return [swell(x, -0.9, -0.62) * (1 - swell(x, 0.66, 0.92)), swell(x, breaks, breaks + 0.16) * (1 - 0.85 * swell(x, breaks + 0.35, breaks + 0.85))];
+}
 
 export const hours = {
   time: EVENING,        // s since some midnight
@@ -58,6 +67,7 @@ export const hours = {
     shared.uStars.value = [0, 1, 2].flatMap((i) => [POLE[i],       // columns
       Math.cos(turned) * NOON[i] + Math.sin(turned) * WEST[i], Math.cos(turned) * WEST[i] - Math.sin(turned) * NOON[i]]);
 
+    shared.uStorm.value = storm(time);
     shared.uPupil.value = 1 / (0.25 + 0.75 * Math.min(1, shared.uFill.value));
     hours.night = swell(1 - fill, 0.4, 0.97);
     shared.uSparkle.value = emission(483, 0.55);                    // what stirs in the sea by night

@@ -141,6 +141,7 @@ export function makeGround() {
       ${psiGLSL}${lightGLSL}${airGLSL}${skyGLSL}${water.glsl}${foam.glsl}${drops.glsl}${tracesGLSL}${ripples.glsl}${drift.glsl}${wrack.glsl}${crumbs.glsl}${clods.glsl}${dugGLSL}
       uniform vec3 uEye, uLamp, uSparkle;
       uniform float uBeam, uTide, uTime;
+      uniform vec2 uStorm;
       ${nets.glsl}${shedGLSL}${pastGLSL}${grainsGLSL}
       uniform vec4 uFootfall[${RINGS_ALIVE}];
       uniform int uFeet;
@@ -204,12 +205,12 @@ export function makeGround() {
 
       // (A phone has few registers. What needs many of them, the shadows, comes first.)
       vec3 sand(vec3 at, vec2 dx, vec2 dy, float wet, float dist, vec3 net) {
+        vec3 from = at + vec3(net.x, 0., net.y);
+        float direct = vSunlit, fresh = 0., crease = 0.;
+        if (direct * uBeam > .0005) direct *= past(from) * shade(from);
         vec4 pit = dist < 16. ? dug(at.xz) : vec4(0.);
-        float direct = vSunlit, fresh = 0., crease = 0., deep = smoothstep(.01, .12, -pit.x);
-        if (direct * uBeam > .0005) {
-          vec3 from = at + vec3(net.x, 0., net.y);
-          direct *= past(from) * shade(from) * (dist < 16. ? pastNear(from, pit.x) : 1.);
-        }
+        if (dist < 16. && direct * uBeam > .0005) direct *= pastNear(from, pit.x);
+        float deep = smoothstep(.01, .12, -pit.x);
         if (pit.w > .0004) {
           vec4 c = clods(at.xz, dx, dy);                // |ψ| is a clod, and creased where ψ is 0
           float side = c.x / sqrt(c.x * c.x + 4e-7);
@@ -297,18 +298,23 @@ export function makeGround() {
           net.z = mix(1., focus, clear);
           s.yz += .15 * clear * slope;
         }
-        vec3 light = film(640., .7) * .22 * uFill;
+        vec3 light = vec3(0.), clear = vec3(0.);
         if ((1. - step(0., depth) * fresnel(v.y, 1.33)) * exp(-.34 * path) > .02) {
           float wet = packet(120., cos(clamp(vShore.x + RUN, -1., 0.)));
-          light = mix(light, sand(vPos + .7 * path * vec3(v.x, 0., v.z), dx, dy, wet, dist, net), exp(-path * vec3(.9, .42, .34)));
+          light = sand(vPos + .7 * path * vec3(v.x, 0., v.z), dx, dy, wet, dist, net);
+          clear = exp(-path * vec3(.9, .42, .34));
         }
+        light = mix(film(640., .7) * .22 * uFill, light, clear);
         // And a sheet of water, or the shine it left, throws back what is above it.
         float skin = depth > 0. ? 1. - exp(-depth * 60.) : .9 * swash.w;
         if (skin > .01) {
           vec3 n = normalize(vec3(-s.y, 1., -s.z)), r = reflect(v, n);
           r.y = abs(r.y);
+          skin *= fresnel(dot(v, n), 1.33);
           vec4 image = textureLod(uReflection, gl_FragCoord.xy / uScreen + n.xz * .25, 0.);
-          light = mix(light, mix(sky(r, s.w), decode(image.rgb / max(image.a, .01)), image.a), skin * fresnel(dot(v, n), 1.33));
+          vec3 there = image.a * decode(image.rgb / max(image.a, .01));
+          if (uStorm.x > 0.) there += (1. - image.a) * decode(image.rgb);    // northern lights hide nothing
+          light = mix(light, there + (1. - image.a) * sky(r, s.w), skin);
         }
         if (swash.z > .01) {
           vec2 uphill = vLand.yz / (length(vLand.yz) + .01);  // foam rides up and down with the wave
