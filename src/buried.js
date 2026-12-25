@@ -15,7 +15,8 @@ export const TRASH = 0, KEEPER = 1, TREASURE = 2;
 
 // kind; how common on dry sand and in the wet; ID and its spread; strength (a coin is 1);
 // depth in cm; how it rings when the scoop hits it (Hz, seconds). And, where it applies:
-// `edge`, the ID off centre; `broken`, how much the signal breaks up; `notes`, with a year.
+// `edge`, the ID off centre; `broken`, how much the signal breaks up; `notes`, with a year; `missed`,
+// what is said about it where it was lost.
 const THINGS = {
   'ring pull': { kind: TRASH, common: [15, 9], id: [13, 2], strength: 0.8, depth: [2, 16], ring: [2600, 0.12],
     notes: ['from when they still came off the can'] },
@@ -66,23 +67,23 @@ const THINGS = {
     notes: ['brass, from about 9'], years: [1720, 1790] },
 
   'silver ring': { kind: TREASURE, common: [0.6, 1.2], id: [23, 4], strength: 1.1, depth: [5, 24], ring: [5200, 0.7],
-    notes: ['black outside, bright where a finger was', 'hallmarked 9'], years: [1897, 1966] },
+    notes: ['black outside, bright where a finger was', 'hallmarked 9'], years: [1897, 1966], missed: 'a silver ring slipped off here' },
   'gold ring': { kind: TREASURE, common: [0.45, 1], id: [12, 5], strength: 0.9, depth: [5, 24], ring: [4900, 0.8],
-    notes: ['engraved inside: always, 9', 'eighteen carat, and heavier than it looks'], years: [1919, 1988] },
+    notes: ['engraved inside: always, 9', 'eighteen carat, and heavier than it looks'], years: [1919, 1988], missed: 'a wedding ring was lost here' },
   'gold ring with a stone': { kind: TREASURE, common: [0.15, 0.35], id: [8, 3], strength: 0.7, depth: [5, 20], ring: [5600, 0.7],
-    notes: ['a sapphire. somebody searched for days'] },
+    notes: ['a sapphire. somebody searched for days'], missed: 'a gold ring with a blue stone was lost here' },
   'gold earring': { kind: TREASURE, common: [0.4, 0.5], id: [3, 2], strength: 0.3, depth: [2, 10], ring: [6100, 0.3],
-    notes: ['the other one is still out here somewhere'] },
+    notes: ['the other one is still out here somewhere'], missed: 'somebody went home from here with one gold earring' },
   'silver penny': { kind: TREASURE, common: [0.35, 0.3], id: [16, 3], strength: 0.6, depth: [12, 26], ring: [5900, 0.4],
-    notes: ['struck by hand, with a hammer, about 9'], years: [1247, 1351] },
+    notes: ['struck by hand, with a hammer, about 9'], years: [1247, 1351], missed: 'very old silver has turned up here before' },
   'gold coin': { kind: TREASURE, common: [0.15, 0.15], id: [21, 1], strength: 1.1, depth: [12, 26], ring: [4100, 1],
-    notes: ['9. gold comes up as bright as it went in'], years: [1794, 1869] },
+    notes: ['9. gold comes up as bright as it went in'], years: [1794, 1869], missed: 'they say there is a gold coin in the sand here' },
   'locket': { kind: TREASURE, common: [0.35, 0.35], id: [22, 3], strength: 1, depth: [6, 22], ring: [3700, 0.4],
-    notes: ['two faces inside, too faded to know'] },
+    notes: ['two faces inside, too faded to know'], missed: 'a locket came off its chain here' },
   'pocket watch': { kind: TREASURE, common: [0.3, 0.2], id: [27, 2], strength: 3, depth: [8, 26], ring: [1900, 0.3],
-    notes: ['silver. it stopped at twelve past four'] },
+    notes: ['silver. it stopped at twelve past four'], missed: 'somebody dropped a silver watch here' },
   'iron meteorite': { kind: TREASURE, common: [0.25, 0.15], id: [-7, 1], broken: 0.3, strength: 5, depth: [8, 28], ring: [760, 0.2],
-    notes: ['older than the beach, older than the sea'] },
+    notes: ['older than the beach, older than the sea'], missed: 'one night something fell out of the sky here' },
 };
 
 const NAMES = Object.keys(THINGS);
@@ -128,6 +129,26 @@ export function around(place, you, reach = 0.8) {
   return found;
 }
 
+/**
+ * What somebody still misses at one of the places, if anything: the thing, and what you are told: what
+ * it is, which way from there, and what number to look for.
+ */
+export function missing({ kind, x, z }, you) {
+  const [thing] = around({ x, z }, you, PLACES[kind].reach).filter(({ missed }) => missed).sort((a, b) => a.draw(9) - b.draw(9));
+  if (!thing) return null;
+  let gx = 0, gz = 0;             // which way the land rises, all in all
+  for (let a = 0; a < 2 * Math.PI; a += Math.PI / 8) for (const r of [12, 24, 36]) {
+    const c = Math.cos(a), s = Math.sin(a), height = Math.min(3, Math.max(-1, land.survey(x + r * c, z + r * s)[0]));
+    gx += height * c;
+    gz += height * s;
+  }
+  const dx = thing.x - x, dz = thing.z - z, far = Math.hypot(dx, dz), up = (dx * gx + dz * gz) / far / Math.hypot(gx, gz);
+  const whither = up > 0.7 ? 'towards the dunes' : up < -0.7 ? 'towards the sea'
+    : `along the shore, the sea on your ${dz * gx > dx * gz ? 'right' : 'left'}`;
+  const steps = 5 * Math.max(1, Math.round(far / 1.05 / 5)); // as long as they are when you stroll
+  return { ...thing, words: [thing.missed, `some ${steps} steps ${whither}    it should read about ${THINGS[thing.name].id[0]}`] };
+}
+
 const A2 = 0.14 ** 2; // the coil's radius, squared
 const PHASE = Math.PI / 44; // radians per step of ID
 const FAINTEST = 0.003;
@@ -136,6 +157,9 @@ const FAINTEST = 0.003;
  * The wave the coil at `place` receives: the sum of what every thing around it sends back.
  * `clear` tells how deep the sand has been dug away at a place, `above` how high over the sand
  * the coil is held, `wet` 0..1 whether salt water washes round it.
+ *
+ * `level` is how loud that is, `id` which metal it means, and `deep` how far down it is, in metres, if it is
+ * a coin and right under the coil. Large things seem shallower, small ones and those off to a side deeper.
  */
 export function listen(place, you, t, { clear = () => 0, above = 0, wet = 0 } = {}) {
   let x = 0, y = 0;
@@ -158,6 +182,7 @@ export function listen(place, you, t, { clear = () => 0, above = 0, wet = 0 } = 
   return {
     x, y,
     level: Math.min(1, Math.max(0, Math.log10(size / FAINTEST) / 2.2)),
+    deep: Math.max(0, Math.sqrt(A2 * Math.max(0, size ** (-1 / 3) - 1)) - 0.03 - above),
     id: Math.round(Math.min(40, Math.max(-9, Math.atan2(y, x) / PHASE))),
   };
 }
@@ -172,13 +197,13 @@ export function describe({ notes = [], years, draw }) {
 //
 // dug: cells that are empty now. found: how many of each thing. kept: [name, cell] of everything
 // that is not trash, in the order you found it; the cell tells the rest of its story. places: [key,
-// kind] of those you have been to.
+// kind] of those you have been to. missed: the cells of what you were told somebody still misses.
 const KEY = 'standing-wave';
-export const pouch = { dug: new Set(), found: {}, kept: [], places: [], at: null };
+export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], at: null };
 try {
-  const { dug, found, kept, places, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
+  const { dug, found, kept, places, missed, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
   hours.time = time ?? hours.time;
-  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], at: at ?? null });
+  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], missed: missed ?? [], at: at ?? null });
   pouch.kept = kept ?? remember();
 } catch { /* a new pouch, then */ }
 

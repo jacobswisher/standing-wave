@@ -1,12 +1,14 @@
-// Keys, mouse, touch → what you want to do. Three ways to look around: pointer lock after a
-// click, dragging where the browser refuses the lock, or a thumb on the right half.
+// Keys, mouse, touch, gamepad → what you want to do. Ways to look around: pointer lock after a
+// click, dragging where the browser refuses the lock, a thumb on the right half, or a stick.
 
 const KEYS = {
   KeyW: 'ahead', ArrowUp: 'ahead', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', KeyD: 'right',
   ArrowLeft: 'turnLeft', ArrowRight: 'turnRight', ShiftLeft: 'run', ShiftRight: 'run',
   Digit0: 'vacuum', Numpad0: 'vacuum', KeyT: 'hurry',
-  KeyE: 'dig', Space: 'dig', Enter: 'dig', KeyQ: 'stow', KeyF: 'finds',
+  KeyE: 'dig', Space: 'dig', Enter: 'dig', KeyQ: 'stow', KeyF: 'finds', KeyM: 'mute',
 };
+// Of a gamepad, in the order in which every browser numbers them: A B X Y, the shoulders, the triggers…
+const BUTTONS = ['dig', 'run', 'finds', 'stow', 'hurry', 'hurry', 'run', 'dig', 'vacuum', 'mute', 'run'];
 const STICK = 56; // px of thumb travel for full speed
 
 export function makeInput(hud, begin) {
@@ -14,7 +16,7 @@ export function makeInput(hud, begin) {
   const look = { turn: 0, tilt: 0 };
   let stick = null, drag = null, travelled = 0, going = false, refused = false, hurrying = null;
   const locked = () => document.pointerLockElement !== null;
-  const middle = { x: 0, y: 0 }, once = new Set(['dig', 'stow', 'finds']);
+  const middle = { x: 0, y: 0 }, once = new Set(['dig', 'stow', 'finds', 'mute']);
   /** The first press only starts the walk. Later ones do `what`, at some place on the screen. */
   const press = (what, at = middle) => {
     if (going && what) pressed.set(what, at);
@@ -102,10 +104,29 @@ export function makeInput(hud, begin) {
   });
   addEventListener('contextmenu', (e) => e.preventDefault());
 
+  let down = [];
+  /** What the sticks and buttons of a gamepad say, if there is one: [aside, ahead, turn, tilt], −1..1. */
+  function pad() {
+    let one;
+    try { one = [...navigator.getGamepads()].find((some) => some?.mapping === 'standard'); } catch { /* not allowed here */ }
+    if (!one) {
+      if (down.length) { held.clear(); down = []; } // unplugged
+      return [0, 0, 0, 0];
+    }
+    BUTTONS.forEach((what, n) => {
+      const now = one.buttons[n]?.pressed;
+      if (now === down[n]) return;
+      down[n] = now;
+      if (!once.has(what)) held[now ? 'add' : 'delete'](what);
+      if (now) press(once.has(what) && what);
+    });
+    return one.axes.slice(0, 4).map((v) => Math.sign(v) * Math.max(0, (Math.abs(v) - 0.14) / 0.86)); // sticks never rest quite in the middle
+  }
+
   const take = (what) => { const at = pressed.get(what); pressed.delete(what); return at; };
   return function read(dt) {
-    const axis = (plus, minus) => held.has(plus) - held.has(minus);
-    let ahead = axis('ahead', 'back'), aside = axis('right', 'left');
+    const [x, y, turning, tilting] = pad(), axis = (plus, minus) => held.has(plus) - held.has(minus);
+    let ahead = axis('ahead', 'back') - y, aside = axis('right', 'left') + x;
     let run = held.has('run');
     if (stick) {
       ahead += (stick.y0 - stick.y) / STICK;
@@ -117,8 +138,9 @@ export function makeInput(hud, begin) {
       ahead: ahead / over, aside: aside / over, run,
       vacuum: held.has('vacuum') || fingers.size > 2, // "0", or three fingers
       hurry: held.has('hurry'),
-      turn: look.turn + 1.7 * dt * axis('turnLeft', 'turnRight'), tilt: look.tilt,
-      dig: take('dig'), stow: take('stow'), finds: take('finds'), // once per press, and where on the screen
+      turn: look.turn + dt * (1.7 * axis('turnLeft', 'turnRight') - 2.6 * turning * Math.abs(turning)),
+      tilt: look.tilt - 1.8 * dt * tilting * Math.abs(tilting),
+      dig: take('dig'), stow: take('stow'), finds: take('finds'), mute: take('mute'), // once per press, and where on the screen
     };
     look.turn = look.tilt = 0;
     return wish;

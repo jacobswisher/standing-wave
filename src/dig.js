@@ -1,8 +1,9 @@
 import { Vector3 } from 'three';
-import { around, describe, keep, take, TRASH } from './buried.js';
+import { around, describe, keep, pouch, take, TRASH } from './buried.js';
 import { cast } from './metal.js';
 import { handSize, inHand, mix, over, tilting, turn } from './moves.js';
 import { water } from './water.js';
+import { shake } from './shake.js';
 import { land } from './world.js';
 import { makeTrowel } from './trowel.js';
 import { calm, GAZE } from './walker.js';
@@ -10,15 +11,19 @@ import { calm, GAZE } from './walker.js';
 // Digging: one press, one scoop. If the thing lies deeper, the hole stays and goes on singing.
 // If not, it rises out of the sand while its waves fall into step, and you hold it up.
 
-const WIDE = 0.17, HEAP = 0.24; // m, half-widths of a hole and of the sand beside it
+const WIDE = 0.17;              // m, half-width of a hole
+const REPOSE = 0.6;             // the slope at which sand comes to rest
 const SCOOP = 0.12, DEEPEST = 0.4;
 const KNEEL = 0.72;             // m, down to the sand
 const MOST = 6;                 // holes that are remembered
 
 const ordinal = (n) => n + ((n % 100 > 10 && n % 100 < 14 ? 0 : [0, 'st', 'nd', 'rd'][n % 10]) || 'th');
 
+/** How wide the heap is that holds the sand of a hole so deep. Loose, it takes up a fifth more room. */
+const wideOf = (deep) => Math.cbrt(1.2 * 3 / REPOSE * WIDE ** 2 * Math.sqrt(Math.PI) / 2 * deep);
+
 export function makeDigging(camera, hud, sound) {
-  const holes = [];             // newest first: { x, z, deep, heap: { x, z, high }, filling }
+  const holes = [];             // newest first: { x, z, deep, heap: { x, z, holds }, filling }
   const trowel = makeTrowel(), place = new Vector3();
   const from = new Vector3(), to = new Vector3(...inHand);
   let act = null, pressed = false, moving = false, down = false, patience = 0; // down: on your knees
@@ -46,12 +51,12 @@ export function makeDigging(camera, hud, sound) {
       hole.x = mix(hole.x, spot.x, 0.5);
       hole.z = mix(hole.z, spot.z, 0.5);
     } else {
-      const aside = { x: spot.x - 0.42 * Math.cos(you.yaw), z: spot.z + 0.42 * Math.sin(you.yaw) };
-      holes.unshift(hole = { ...spot, deep: 0, heap: { ...aside, high: 0 }, filling: false });
+      const aside = { x: spot.x - 0.48 * Math.cos(you.yaw), z: spot.z + 0.48 * Math.sin(you.yaw) };
+      holes.unshift(hole = { ...spot, deep: 0, heap: { ...aside, holds: 0 }, filling: false });
       holes.length = Math.min(holes.length, MOST);
     }
 
-    const { deep, heap } = hole, { high: heaped } = heap;
+    const { deep, heap } = hole, { holds } = heap;
     const more = Math.min(DEEPEST - deep, SCOOP * (1 - deep / 0.7));
     const [thing] = around(hole, you, 0.2).filter((one) => one.deep < deep + more + 0.03).sort((a, b) => a.deep - b.deep);
     const mesh = thing && cast(thing.name, true); // now, as it takes a moment
@@ -64,7 +69,7 @@ export function makeDigging(camera, hud, sound) {
     site = hole;
     facing = yaw + turn;
     const sin = Math.sin(facing), cos = Math.cos(facing), dx = heap.x - hole.x, dz = heap.z - hole.z;
-    const above = [dx * cos - dz * sin, heaped + 0.16, dx * sin + dz * cos]; // the heap: right, up, back
+    const above = [dx * cos - dz * sin, REPOSE * wideOf(holds) + 0.14, dx * sin + dz * cos]; // the heap: right, up, back
     trowel.go([[0.03, 0.14, 0.1], [0.12, 1, 0.5], 0], ready);
     yield* over(ready, (s) => {
       if (calm) return;
@@ -73,8 +78,9 @@ export function makeDigging(camera, hud, sound) {
       you.yaw = yaw + s * Math.atan2(Math.sin(turn), Math.cos(turn));
     });
 
-    // a scoop comes out here and lands there; loose sand takes up more room
+    // a scoop comes out here and lands there
     sound()?.scoop(wet);
+    shake(26, 3, 70);
     trowel.go([[0, -deep - more, -0.04], [0.08, 0.9, 0.7], 0], 0.24);
     yield* over(0.24, (s) => { hole.deep = deep + more * s / 2; });
     trowel.go([[-0.04, 0.16, -0.02], [0.15, 0.3, 1], 0], 0.22);
@@ -82,7 +88,7 @@ export function makeDigging(camera, hud, sound) {
     trowel.go([above, [1, 0.4, 0.55], 2.2], 0.24);
     yield* over(0.24);
     sound()?.toss(wet);
-    yield* over(0.3, (s) => { heap.high = heaped + 0.55 * more * s; });
+    yield* over(0.3, (s) => { heap.holds = holds + more * s; });
     trowel.go(null, 0.4);
     if (thing) yield* behold(you, hole, thing, mesh);
   }
@@ -96,6 +102,7 @@ export function makeDigging(camera, hud, sound) {
     const show = (dt) => turn(mesh, turned += dt);
     camera.add(mesh);
     sound()?.find(thing);
+    shake(...[[30], [40, 5, 100], [55, 9, 120]][kind]);
 
     // up it comes, a tangle of waves that slowly agree on what they are
     const bottom = surface(you, hole) - hole.deep, lookUp = tilting(you, -0.16);
@@ -109,7 +116,8 @@ export function makeDigging(camera, hud, sound) {
       show(dt);
     });
     const note = again === 1 || kind !== TRASH ? describe(thing) : `your ${ordinal(again)}`;
-    hud.say([{ text: name, y: 0.76, size: kind === TRASH ? 17 : 24 }, { text: note, y: 0.84, size: 10 }]);
+    hud.say([{ text: name, y: 0.76, size: kind === TRASH ? 17 : 24 }, { text: note, y: 0.84, size: 10 },
+      { text: pouch.missed.includes(thing.key) ? 'the very one that was lost here' : '', y: 0.89, size: 10 }]);
 
     // look at it as long as you like
     yield* over(0.5, (s, dt) => show(dt));
@@ -176,10 +184,13 @@ export function makeDigging(camera, hud, sound) {
         hole.filling ||= !act && away(you, hole) > 7;
         if (!hole.filling) continue;
         const gone = 1 - Math.exp(-1.6 * dt);
-        hole.deep = mix(hole.deep, 0.012, gone);
-        hole.heap.high = mix(hole.heap.high, 0.012, gone);
+        hole.deep = mix(hole.deep, 0.006, gone);
+        hole.heap.holds = mix(hole.heap.holds, 0, gone);
       }
-      return holes.flatMap(({ x, z, deep, heap }) => [[x, z, -deep, WIDE], [heap.x, heap.z, heap.high, HEAP]]);
+      return holes.flatMap(({ x, z, deep, heap }) => {
+        const wide = wideOf(heap.holds);
+        return [[x, z, -deep, WIDE], [heap.x, heap.z, REPOSE * wide, wide + 0.01]];
+      });
     },
 
     /** Fills in what is open about a place, and leaves your body to somebody else. */

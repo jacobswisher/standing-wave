@@ -11,7 +11,7 @@ const NEAR = 0.7, FAR = 2.1;   // m from your feet to the coil
 const SWEEP = 0.42;            // radians to either side
 const COIL = 0.138;            // m, its radius
 const HOVER = 0.035;           // m, how high it is held over the sand
-const SCREEN = [0.047, 0.032]; // m, half the size of its display
+const SCREEN = [0.047, 0.0295]; // m, half the size of its display
 
 // Ways to hold it: how far the coil points to the right (radians), how far out it is, how much
 // it is lifted, and where the hand is (to the right, below the eye, behind).
@@ -20,7 +20,7 @@ const CARRY = { aside: 0.62, reach: 1.35, lift: 0.5, hand: [0.36, 0.74, 0.05] };
 const REST = { aside: 0.55, reach: 1.75, lift: 0, hand: [0.85, 0.9, 0.25] };     // digging
 const AWAY = { aside: 0.9, reach: 0.9, lift: -0.5, hand: [0.5, 1.9, 0.5] };
 
-const SILENCE = { x: 0, y: 0, level: 0, id: 0 };
+const SILENCE = { x: 0, y: 0, level: 0, id: 0, deep: 0 };
 
 export function makeDetector() {
   const [coil, rod, grip, pod] = ['coil', 'rod', 'grip', 'pod'].map((name) => cast(name));

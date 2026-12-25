@@ -221,7 +221,7 @@ export function makeStrewn() {
         let height = vacuum.amplitude === 1 ? h : land.at(dx, dz)[0], gone = false;
         for (const [px, pz, high, width] of packets) {
           const r = ((px - x) ** 2 + (pz - z) ** 2) / width ** 2;
-          if (r < 2 && Math.abs(high) > 0.03) gone = true; // dug out, or buried under what was
+          if (r < (high < 0 ? 2 : 1) && Math.abs(high) > 0.03) gone = true; // dug out, or buried under what was
         }
         if (gone) continue;
         const grown = size * Math.sin(TAU / 4 * Math.min(1, (reach - away) / 3)) ** 2, n = one.count++;

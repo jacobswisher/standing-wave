@@ -6,8 +6,10 @@ Evening comes after a few minutes, and by night the trees and the surf glow. Alo
 places worth walking to, and birds.
 
 <p>
-  <img src="docs/sweeping.jpg" width="49%" alt="The coil hangs over rippled sand by the sea; the display reads 16.">
-  <img src="docs/find.jpg" width="49%" alt="A silver pocket watch held up against the sunset, with its caption.">
+  <img src="docs/sweeping.jpg" width="49%" alt="A wreck in front of the setting sun. The coil hangs over the sand in its long shadow, and the display reads 17.">
+  <img src="docs/find.jpg" width="49%" alt="A gold ring with a sapphire held up in front of the wreck. The words say: the very one that was lost here.">
+  <img src="docs/cloth.jpg" width="49%" alt="Finds laid out on a cloth, with stitched rings where some are still missing.">
+  <img src="docs/night.jpg" width="49%" alt="The same wreck by night. Trees and surf glow.">
 </p>
 
 One hard rule: **everything you can see or hear is the result of a wave function**,
@@ -23,15 +25,19 @@ read as Re ψ (a height, a letter stroke, the surface of a ring, the position of
 
 No build step, nothing to install: three.js 0.185.1 (MIT) is in `vendor/`, unmodified.
 
-| | keyboard and mouse | touch |
-|---|---|---|
-| walk | W A S D or arrows, Shift to run | left thumb, far out to run |
-| look | mouse after a click, or drag | right thumb |
-| dig, put a find away | click, E, Space or Enter | tap |
-| lay out what you kept, roll it up again | F | the pouch in the corner |
-| put the detector away, take it out | Q | |
-| let time run faster | hold T | hold the sun or moon in the corner |
-| set ψ = 0 | hold 0 | hold three fingers |
+| | keyboard and mouse | touch | gamepad |
+|---|---|---|---|
+| walk | W A S D or arrows, Shift to run | left thumb, far out to run | left stick, B to run |
+| look | mouse after a click, or drag | right thumb | right stick |
+| dig, put a find away | click, E, Space or Enter | tap | A |
+| lay out what you kept, roll it up again | F | the pouch in the corner | X |
+| put the detector away, take it out | Q | | Y |
+| let time run faster | hold T | hold the sun or moon in the corner | hold a shoulder button |
+| sound off, on | M | | Start |
+| set ψ = 0 | hold 0 | hold three fingers | hold Back |
+
+A phone shakes in your hand when the detector sings, when the trowel goes in and when a find comes
+out.
 
 ## Detecting
 
@@ -40,7 +46,8 @@ loudest spot and dig. One press is one scoop, some 12 cm deep. If the hole still
 
 The detector works like a real one. Metal answers the coil's wave with a weaker, later copy of it;
 how weak tells size and distance, how late tells the metal. The display shows that answer as a point
-in the complex plane and its angle as a number:
+in the complex plane. The scale on its right makes a depth of how weak it is, in steps of 10 cm, as if
+the thing were a coin: a can lies deeper than it says, foil less deep. The number is the angle:
 
 | number | |
 |---|---|
@@ -63,7 +70,8 @@ Wrecks, old jetties, rowing boats, driftwood fires, bell buoys and lighthouses s
 one every 150 m or so, each where land and water suit it. You can walk out on a jetty, hear a bell from
 200 m away, and see a lighthouse from farther than that. People lost more there than elsewhere, and
 what they lost belongs there: lead shot and old coins around a wreck, hooks and keys under a jetty,
-toys and caps round a fire. It is still mostly trash.
+toys and caps round a fire. It is still mostly trash. But at most of them somebody still misses
+something: you are told what, how many steps from there, which way, and what number to look for.
 
 ## Life
 
@@ -96,9 +104,9 @@ Hold **0** and it goes to zero: the page must turn black and silent, words and p
 
 does the same at noon, dusk and midnight, beside a burning fire, with a find in hand and with the cloth
 unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock shapes,
-literal colours and dice, surveys the beach, walks into everything solid from all sides, chases the birds,
-and compares the land, water and sunlight worked out in JavaScript with those in the shaders. All of it
-takes a minute. It cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a
+literal colours and dice, surveys the beach, follows every hint, walks into everything solid from all
+sides, chases the birds, holds a gamepad, and compares the land, water and sunlight worked out in
+JavaScript with those in the shaders. All of it takes a minute. It cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a
 plain grey light on a tree stem, whose thickness is then zero.
 
 Letters and solid things do start as drawn curves, in `tools/`. `npm run spectra` turns those into
@@ -110,7 +118,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 |---|---|
 | `src/psi.js` | the source: ψ, plane waves, `Field` (one superposition, same in JS and GLSL) |
 | `src/light.js` | colour, as the interference of two beams: `film(nm, strength)` |
-| `src/world.js` | land (18 waves tuned as a chord), sand ripples |
+| `src/world.js` | land (18 waves tuned as a chord), sand ripples, clods, gusts |
 | `src/water.js` | tide, sea, surf that breaks and runs up the sand, foam |
 | `src/ground.js` | the surface of land and sea: light, shadows, reflection, footfall rings, holes |
 | `src/traces.js` | footprints, until wind or water takes them |
@@ -128,7 +136,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/cloth.js`, `src/moves.js` | the cloth with what you kept, and how your body moves |
 | `src/sound.js` | the land's chord, humming trees, wind, surf, insects, birds, steps, echo, fire, bells, the detector |
 | `src/hud.js`, `src/spectra.js` | words, tab title, pointer, thumb-stick, the detector's display |
-| `src/walker.js`, `src/input.js` | walking and controls |
+| `src/walker.js`, `src/input.js`, `src/shake.js` | walking, controls, and what your hand feels |
 | `src/pace.js`, `src/main.js` | resolution to match the device; start-up and the frame loop |
 
 ## Adding something

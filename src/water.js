@@ -100,32 +100,52 @@ vec4 surf(float still, float lag, float gap) {
 };
 
 // Foam gathers along the lines where Re ψ or Im ψ is zero. Those lines close into cells of every
-// size, which is lace. The waves of ψ cross at 120°, three sets of them, bent by longer ones.
+// size, which is lace. The waves of ψ cross at 120°, three sets of them, bent by longer ones. Close up
+// it is bubbles: three more waves that cross like that make |ψ|² a raft of round crests, and three of
+// a few bubbles' length bend those, so that no two are the same size.
 const comb = (wavelength, a, turn, phase) => [0, 1, 2].map((n) =>
   mode(a, wavelength, turn + n * TAU / 3, { phase: phase + 2.3 * n }));
 const lace = new Field('lace', [
   ...comb(0.71, 1, 0.3, 0), ...comb(0.3, 0.7, 1.1, 1), ...comb(0.125, 0.4, 0.5, 3), ...comb(3.7, 1.5, 0.7, 2),
 ]);
 const SPREAD = Math.sqrt(1.5 * (1 + 0.7 ** 2 + 0.4 ** 2)); // of Re ψ and of Im ψ, about 0
+const raft = new Field('raft', [...comb(0.0092, 1 / 3, 0.9, 0), mode(1.7, 0.041, 0.2), mode(1.5, 0.033, 2.5, { phase: 2 }), mode(1.7, 0.037, 4.4, { phase: 4 })]);
+const way = ({ kx, kz }) => `vec2(${kx.toFixed(5)}, ${kz.toFixed(5)})`;
 
 export const foam = {
-  observe: (x, z, t) => lace.observe(x, z, t),
+  observe(x, z, t) { lace.observe(x, z, t); raft.observe(x, z, t); },
   glsl: /* glsl */ `
 uniform float lacePhase[${lace.modes.length}];
-// How white it is where a share 'much' of the water is foam; samples are 'gap' apart.
-float foam(vec2 p, float much, float gap) {
+uniform float raftPhase[${raft.modes.length}];
+// How white it is where a share 'much' of the water is foam, and how its surface slopes; samples are
+// 'gap' apart.
+vec3 foam(vec2 p, float much, float gap) {
   float bend = 0.;
   vec2 z = vec2(0.);
 ${lace.modes.map((m, i) => ({ m, i })).reverse().map(({ m, i }) => {
-    const k = `dot(p, vec2(${m.kx.toFixed(5)}, ${m.kz.toFixed(5)})) + lacePhase[${i}]`;
+    const k = `dot(p, ${way(m)}) + lacePhase[${i}]`;
     return i < 9 ? `  z += psi(${m.a.toFixed(3)}, ${k} + bend);` : `  bend += psi(${m.a.toFixed(3)}, ${k}).x;`;
   }).join('\n')}
-  float off = abs(z.x * z.y) / (length(z) + 1e-4);      // from the nearest such line
+  float size = length(z), off = abs(z.x * z.y) / (size + 1e-4); // from the nearest such line
   float q = 1. - sqrt(1. - .98 * much), edge = ${(1.25 * SPREAD).toFixed(3)} * q / sqrt(1.03 - q * q);
+  float knot = smoothstep(${(1.9 * SPREAD).toFixed(3)}, ${(0.4 * SPREAD).toFixed(3)}, size); // they are thickest where they meet
+  edge *= mix(.6 + .85 * knot, 1., much * much);
   float wide = edge + 4. * gap;                          // no thinner than a pixel, but paler
+  float near = smoothstep(.0055, .0025, gap), dome = 0.;
+  vec2 slope = vec2(0.);
+  if (near > 0.) {
+    vec2 b = vec2(0.);
+${raft.modes.slice(0, 3).map((m, i) => `    vec2 b${i} = psi(${m.a.toFixed(5)}, dot(p, ${way(m)}) + raftPhase[${i}]
+      + psi(${raft.modes[i + 3].a}, dot(p, ${way(raft.modes[i + 3])}) + raftPhase[${i + 3}] + ${i % 2 ? 'z.y' : 'z.x'}).x);
+    b += b${i};`).join('\n')}
+    dome = dot(b, b);
+    slope = near * (${raft.modes.slice(0, 3).map((m, i) => `(b.y * b${i}.x - b.x * b${i}.y) * ${way(m)}`).join(' + ')});
+    off += near * .35 * (1. - .6 * much) * (.38 - dome);
+  }
   float line = smoothstep(1.35 * wide + .05, .55 * wide, off) * edge / wide;
-  return mix(line * (.5 + .5 * much), much, smoothstep(.05, .25, gap));
+  line *= 1. - near * ((.45 - .2 * much) * smoothstep(.3, .05, dome) + .5 * smoothstep(.45, .95, dome)); // thin in the middle
+  return vec3(mix(line * mix(.3 + .6 * knot, 1., much), much, smoothstep(.05, .25, gap)), slope);
 }`,
 };
 
-Object.assign(shared, { uSwell: { value: swells }, ...sea.uniforms, ...late.uniforms, ...lace.uniforms });
+Object.assign(shared, { uSwell: { value: swells }, ...sea.uniforms, ...late.uniforms, ...lace.uniforms, ...raft.uniforms });

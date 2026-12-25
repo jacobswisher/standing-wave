@@ -2,7 +2,7 @@ import {
   Group, LinearSRGBColorSpace, PerspectiveCamera, Scene, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { makeBirds } from './birds.js';
-import { keep, pouch } from './buried.js';
+import { keep, missing, pouch } from './buried.js';
 import { makeCloth } from './cloth.js';
 import { makeDetector } from './detector.js';
 import { makeDigging } from './dig.js';
@@ -18,13 +18,14 @@ import { makePace } from './pace.js';
 import { PLACES } from './places.js';
 import { TAU, vacuum } from './psi.js';
 import { clouds, makeSky, rows } from './sky.js';
+import { shake } from './shake.js';
 import { makeSound } from './sound.js';
 import { makeStrewn } from './strewn.js';
 import { makeTraces } from './traces.js';
 import { makeTrees } from './trees.js';
 import { calm, GAZE, makeWalker } from './walker.js';
 import { foam } from './water.js';
-import { crumbs, drift, gusts, ripples, shared, wrack } from './world.js';
+import { clods, crumbs, drift, gusts, jag, ripples, shared, wrack } from './world.js';
 
 const MOST_PIXELS = 3.2e6;
 
@@ -124,15 +125,25 @@ async function main() {
   let all = 1, dawn = 0, last;
   const swell = (s) => (s < 0.002 ? 0 : Math.sin(s * TAU / 4) ** 2);
 
-  /** Tells you what it is that you have come to, the first time. */
+  /** Tells you what it is that you have come to, the first time, and every time what is missing there. */
+  let told = null; // where you heard that last
   function arrive() {
     const [here] = landmarks.near;
     if (!here || hint.begun === undefined || !hud.quiet || digging.busy || cloth.busy) return;
     const { words: [name, more], near } = PLACES[here.kind];
-    if (here.away > near || pouch.places.some(([key]) => key === here.key)) return;
-    pouch.places.push([here.key, here.kind]);
-    hud.say([{ text: name, y: 0.76, size: 20 }, { text: more, y: 0.84, size: 10 }], 9);
-    sound?.arrive();
+    if (here.away > 4 * near) told = null;
+    if (here.away > near || told === here.key) return;
+    if (!pouch.places.some(([key]) => key === here.key)) {
+      pouch.places.push([here.key, here.kind]);
+      hud.say([{ text: name, y: 0.76, size: 20 }, { text: more, y: 0.84, size: 10 }], 7);
+      sound?.arrive();
+      return;
+    }
+    told = here.key;
+    const thing = missing(here, you);
+    if (!thing) return;
+    if (!pouch.missed.includes(thing.key)) pouch.missed.push(thing.key);
+    hud.say(thing.words.map((text, n) => ({ text, y: 0.79 + 0.065 * n, size: 10 })), 11);
   }
 
   function frame() {
@@ -155,6 +166,7 @@ async function main() {
     if (cloth.busy) { if (wish.dig) cloth.press(wish.dig); }
     else if (wish.dig && (digging.busy || detector.steady)) digging.press(you, detector.at);
     else if (wish.stow || (wish.dig && !detector.out)) detector.out = !detector.out;
+    if (wish.mute && sound) hud.say([{ text: sound.mute() ? 'sound off    m turns it on again' : 'sound on', y: 0.7, size: 10 }], 3);
     const packets = digging.step(you, wish, dt);
     const tilt = nod * (calm ? 1 : 1 - Math.exp(-2.2 * dt));
     you.pitch += tilt;
@@ -167,7 +179,7 @@ async function main() {
     cloth.step(you, { ahead, aside }, dt);
     detector.step(you, wish, { busy: digging.busy || cloth.busy, clear: digging.clear }, dt, t);
     ground.dig(packets, you);
-    for (const field of [ripples, drift, wrack, crumbs, gusts, foam]) field.observe(you.x, you.z, t);
+    for (const field of [ripples, drift, wrack, crumbs, clods, jag, gusts, foam]) field.observe(you.x, you.z, t);
     for (const field of [clouds, rows]) field.observe(0, 0, t);
     trees.gather(you.x, you.z, t);
     landmarks.gather(you, t);
@@ -209,6 +221,7 @@ async function main() {
     arrive();
     if (landed) sound?.step(footfalls[0]);
     sound?.sweep(detector.reading, detector.side);
+    if (detector.reading.level > 0.4) shake(28 * detector.reading.level, 1, 240); // you feel it in the grip, too
     sound?.update(you, trees.near, landmarks.near, grass, t, hours.night);
     for (const bell of landmarks.tolls) sound?.toll(bell, you);
     for (const bird of birds.calls) sound?.call(bird, you);

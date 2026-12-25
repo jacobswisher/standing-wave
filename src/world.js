@@ -41,6 +41,11 @@ export const wrack = new Field('wrack', [
 export const crumbs = new Field('crumbs', [0.071, 0.059, 0.05, 0.043, 0.037, 0.082].map((wavelength, n) =>
   mode(1 / 6, wavelength, 2.4 * n + 0.3, { phase: 1.9 * n * n, skew: 0.3 })));
 
+// Sand that somebody has dug: damp, it falls into clods. And what bends the rim of a hole.
+export const clods = new Field('clods', [0.105, 0.081, 0.062, 0.048, 0.037, 0.028, 0.021, 0.016].map((wavelength, n) =>
+  mode(0.036 * wavelength, wavelength, 2.4 * n + 1, { phase: 1.7 * n * n })));
+export const jag = new Field('jag', [mode(0.017, 0.36, 0.5), mode(0.011, 0.22, 2.7, { phase: 2 }), mode(0.007, 0.13, 4.6, { phase: 4 })]);
+
 // Gusts: waves in the wind, which run over the land with it, about as fast as you do. The grass
 // bends under them, and you hear them go by. The wind blows whither the dunes and ripples lean.
 export const WIND = 1.2; // radians, its heading
@@ -138,4 +143,5 @@ export const shared = {
   uTide: { value: 0 },            // level of the still water
   uPixel: { value: 0.002 },       // radians one pixel covers
   ...landWaves.uniforms, ...ripples.uniforms, ...drift.uniforms, ...wrack.uniforms, ...crumbs.uniforms, ...gusts.uniforms,
+  ...clods.uniforms, ...jag.uniforms,
 };

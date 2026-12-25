@@ -147,18 +147,19 @@ function draw(ms) {
 }
 
 // The display: what the coil receives, ψ, as a point in the complex plane. How far out it is
-// tells how strong, its angle tells the metal; the number is that angle in words.
-const DIAL = [188, 128], DOT = 60, REACH = 50;
-let path = [], answer = { id: 0, level: 0 }, alight = 0, docked = 1;
+// tells how strong, its angle tells the metal; the number is that angle in words. The scale beside
+// it tells how deep, in steps of 10 cm.
+const DIAL = [204, 128], DOT = 60, REACH = 50, SCALE = [192, 16, 24]; // px: where it is, its top, 10 cm
+let path = [], answer = { id: 0, level: 0, deep: 0 }, alight = 0, docked = 1;
 dial.width = DIAL[0] * 2;
 dial.height = DIAL[1] * 2;
 dial.style.cssText = `display: none; width: ${DIAL[0]}px; height: ${DIAL[1]}px; transform-origin: 0 0`;
 
-function drawDial({ x, y, level, id }, dt) {
+function drawDial({ x, y, level, id, deep }, dt) {
   const size = Math.hypot(x, y) || 1;
   path.unshift([DOT + REACH * level * x / size, DIAL[1] / 2 - REACH * level * y / size]);
   path.length = Math.min(path.length, 40);
-  if (level > 0.12 && level > answer.level) answer = { id, level };
+  if (level > 0.12 && level > answer.level) answer = { id, level, deep };
   else answer.level *= Math.exp(-(size === 1 ? 9 : 1.3) * dt); // sooner if it is switched off
 
   etch.setTransform(2, 0, 0, 2, 0, 0);
@@ -183,11 +184,24 @@ function drawDial({ x, y, level, id }, dt) {
     etch.lineTo(...path[i - 1]);
     stroke(2.6, 1 - i / path.length);
   }
+  etch.beginPath();
+  etch.arc(...path[0], 1.5, 0, TAU);
+  stroke(3, 0.35 + 0.65 * Math.min(1, 4 * level));
   if (answer.level > 0.1) {
-    const text = String(answer.id), tall = 30; // the weaker the wave, the less sure the number
+    const text = String(answer.id), tall = 26; // the weaker the wave, the less sure the number
     etch.beginPath();
-    trace(etch, text, 152 - width(text) * tall / 2, DIAL[1] / 2 + 0.7 * tall, tall, 0.02 * (1 - answer.level) ** 2);
+    trace(etch, text, 154 - width(text) * tall / 2, DIAL[1] / 2 + 0.7 * tall, tall, 0.02 * (1 - answer.level) ** 2);
     stroke(3.2, Math.min(1, answer.level * 2.5));
+  }
+  const [at, top, step] = SCALE, bright = Math.min(1, answer.level * 2.5);
+  etch.beginPath();
+  for (let n = 0; n <= 4; n++) { etch.moveTo(at, top + n * step); etch.lineTo(at + (n ? 6 : 10), top + n * step); }
+  stroke(1.6, 0.4 + 0.45 * bright);
+  if (answer.level > 0.1) {
+    etch.beginPath();
+    etch.moveTo(at, top);
+    etch.lineTo(at, top + step * Math.min(4, 10 * answer.deep));
+    stroke(4.2, bright);
   }
 }
 
