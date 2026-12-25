@@ -4,12 +4,13 @@ A walk along an endless shore with a metal detector, in three.js. Sweep the sand
 of what you find is trash. Now and then it is not. There is no clock, no score and no way to lose.
 Evening comes after a few minutes, by night the trees and the surf glow, some nights bring northern lights
 and some mornings mist. Showers pass over and leave rainbows. Along the way there are places worth walking
-to, birds, and fish in the shallows.
+to, birds, fish in the shallows, and the footprints of whoever was here before you.
 
 <p>
   <img src="docs/rainbow.jpg" width="99%" alt="A double rainbow over the water, mirrored in it, with trees on the shore and grey cloud behind.">
   <img src="docs/aurora.jpg" width="99%" alt="Midnight. Green and violet curtains of northern lights over a lagoon, a glowing blue tree in the shallows, and the reflections of both between lines of glowing foam.">
   <img src="docs/mist.jpg" width="99%" alt="Sunrise in pink mist. A lighthouse on a dune, its lamp still lit. A long shadow falls across foam and sand towards it, with small rings of colour, a glory, about its head. On both sides stand the feet of a broad white bow.">
+  <img src="docs/trail.jpg" width="99%" alt="Evening. The bare footprints of a grown-up and a child come over the rippled sand from a lighthouse. Where the child stopped stands a sand castle with five crowned towers, a moat and a red flag. Its long shadow falls to the right, and in front of it is the hole the sand came out of.">
   <img src="docs/shallows.jpg" width="99%" alt="Noon, up to the knees in clear water. Nets of sunlight on the sandy bed, the shadow of a tree with four lobes, lacy foam, and a school of little fish.">
   <img src="docs/sweeping.jpg" width="49%" alt="A wreck in front of the setting sun. The coil hangs over the sand in its long shadow, and the display reads 17.">
   <img src="docs/find.jpg" width="49%" alt="A gold ring with a sapphire held up in front of the wreck. The words say: the very one that was lost here.">
@@ -82,6 +83,19 @@ what they lost belongs there: lead shot and old coins around a wreck, hooks and 
 toys and caps round a fire. It is still mostly trash. But at most of them somebody still misses
 something: you are told what, how many steps from there, which way, and what number to look for.
 
+## Footprints
+
+Every day some people walk from one place to the next: alone, with a dog, with a child, on a horse. Follow their
+prints and you get there, too. By night the wind takes them, and the day after others come.
+
+Some stopped on the way, and you can read in the sand what for. Somebody went round and round, looking for
+something. A dog has been digging. A child built a castle and forgot a toy. Somebody wrote a few words. There
+the detector is worth taking out: what they lost is often still in the sand.
+
+They take the way that light would take. A wave sets out from one place and runs slower where walking is harder,
+through water, up a slope, in deep dry sand. The way on which it first arrives at the other place is the quickest,
+and that is the one they went (`src/trails.js`).
+
 ## Life
 
 The highest waves leave a line along the beach: shells, weed, sticks, now and then a starfish. Marram
@@ -145,12 +159,13 @@ Hold **0** and it goes to zero: the page must turn black and silent, words and p
 
 does the same at noon, dusk and midnight, in a shower, in mist, beside a burning fire, with a find in hand
 and with the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts,
-stock shapes, literal colours and dice, surveys the beach, follows every hint, walks into everything solid
-from all sides, chases the birds, holds a gamepad, turns round with a compass in hand, measures the
-rainbow, the glory and the northern lights in the finished picture, watches your shadow walk, sends a
-quarter of a million rays of light through the ripples to see where they land, takes the graphics card
-away and gives it back, looks for room between the words on windows of six shapes, and compares the land,
-water and sunlight worked out in JavaScript with those in the shaders. All of it takes a minute.
+stock shapes, literal colours and dice, surveys the beach, follows every hint and every trail, looks for a
+quicker way than people took, walks into everything solid from all sides, chases the birds, holds a gamepad,
+turns round with a compass in hand, measures the rainbow, the glory and the northern lights in the finished
+picture, watches your shadow walk, sends a quarter of a million rays of light through the ripples to see where
+they land, takes the graphics card away and gives it back, looks for room between the words on windows of six
+shapes, and compares the land, water and sunlight worked out in JavaScript with those in the shaders. All of it
+takes a minute or two.
 It cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a plain grey light
 on a tree stem, whose thickness is then zero.
 
@@ -166,7 +181,8 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/world.js` | land (18 waves tuned as a chord), sand ripples, clods, gusts |
 | `src/water.js` | tide, sea, surf that breaks and runs up the sand, foam, nets of light on the bed, and where drops of rain fall |
 | `src/ground.js` | the surface of land and sea: light, shadows, reflection, footfall rings, holes |
-| `src/traces.js` | footprints, until wind or water takes them |
+| `src/trails.js` | who walked here before you, which way, and what they did, dropped and wrote there |
+| `src/traces.js`, `src/castle.js` | prints in the sand, yours and theirs, until wind or water takes them; a castle made of it |
 | `src/hours.js` | where sun, moon and stars are, how much light that makes, how wide your eyes open, which nights bring northern lights |
 | `src/weather.js` | when cloud and rain come and go, and how wet they leave the sand |
 | `src/rain.js`, `src/bow.js` | falling drops; the rainbow, the white bow and the glory, from the waves in and around one of them |
@@ -197,6 +213,8 @@ wave amplitudes, and the amplitudes are all the app gets.
 - **Somewhere to walk to:** draw it in `tools/forms.mjs` and add it to `standing` there, run
   `npm run spectra`, then describe it in `PLACES` in `src/places.js` (how common, on what ground, what
   people lost there) and in `STANCE` in `src/landmarks.js` (what of it you can bump into).
+- **Something to read in the sand:** give it a line in `STORIES` in `src/trails.js` (what is said or written there,
+  what lies there) and one in the `stops` of whoever leaves it. What they do there goes into `DEEDS`.
 - **Something the sea leaves:** draw it in `tools/life.mjs`, run `npm run spectra`, then give it a line in
   `KINDS` in `src/strewn.js`.
 - **Shape or motion of the land:** a `new Field(name, [mode(amplitude, wavelength, heading, …)])`. Call

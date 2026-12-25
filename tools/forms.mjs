@@ -563,7 +563,24 @@ const lighthouse = () => {
     window(4.4, 0), window(7.9, 0), window(6.1, 2.1), window(9.2, 2.1), window(3.6, 4.2), window(8.4, 4.2),
   ];
 };
-const standing = { wreck: wreck(), jetty: jetty(), boat: boat(), fire: fire(), buoy: buoy(), lighthouse: lighthouse() };
+
+/** Made of sand, with a bucket. The crown of each tower is five waves round. */
+const castle = () => {
+  const tower = (y, r, high) => {
+    const crown = (s) => 1000 * 0.35 * r * Math.exp(-(((s - 0.785) / 0.045) ** 2));
+    return upright([[y - 0.05, 0], [y - 0.05, 1.5 * r], [y, 1.38 * r], [y + 0.02, 1.2 * r], [y + high, r], [y + high, 0.7 * r], [y + high - 0.35 * r, 0.6 * r], [y + high - 0.35 * r, 0]],
+      { metal: 'stone', coat: 'sand', n: 30, u: 30, v: 30, faint: 0.3 }).shift(1, 5, crown);
+  };
+  const wall = beam([[-0.21, 0.02, 0], [0.21, 0.02, 0]], { wide: (s) => 0.062 + 0.006 * cos(6 * PI * s), thin: 0.026, metal: 'stone', coat: 'sand', u: 12, v: 16, faint: 0.3 });
+  return [
+    tower(0, 0.062, 0.125).again([[-210, 0, -210, 0.3], [210, 0, -210, 1], [210, 0, 210, 2], [-210, 0, 210, 0]]),
+    wall.again([[0, 0, -210, 0], [0, 0, 210, 0], [-210, 0, 0, PI / 2], [210, 0, 0, PI / 2]]),
+    tower(0, 0.105, 0.19), tower(0.155, 0.055, 0.13),
+    pole([[0, 0.24, 0], [0.006, 0.46, 0.003]], 0.0035, { coat: 'driftwood', n: 8, u: 6, v: 6, faint: 0.1 }),
+    beam([[0.008, 0.425, 0.002], [0.05, 0.43, 0.012], [0.12, 0.418, 0]], { wide: 0.03, thin: 0.0012, end: 0.01, coat: 'faded red', n: 12, u: 10, v: 8, faint: 0.05 }),
+  ];
+};
+const standing = { wreck: wreck(), jetty: jetty(), boat: boat(), fire: fire(), buoy: buoy(), lighthouse: lighthouse(), castle: castle() };
 
 const print = (all) => `{
 ${Object.entries(all).map(([name, skins]) => `  ${JSON.stringify(name)}: [\n${skins.map((s) => `    ${JSON.stringify(s)},`).join('\n')}\n  ],`).join('\n')}

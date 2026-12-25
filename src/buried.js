@@ -1,6 +1,7 @@
 import { hours } from './hours.js';
 import { PLACES, placesNear } from './places.js';
-import { re, scatter } from './psi.js';
+import { re, scatter, TAU } from './psi.js';
+import { STORIES, trails } from './trails.js';
 import { land } from './world.js';
 
 // What lies in the sand, and how it answers a detector.
@@ -133,30 +134,21 @@ const THINGS = {
 
 const NAMES = Object.keys(THINGS);
 
-/** One of the things, drawn by weight; `chance` in 0..1. `more`: some of them are commoner here. */
-function pick(chance, zone, more = {}) {
-  const weights = NAMES.map((name) => THINGS[name].common[zone] * (more[name] ?? 1));
+/** One of some names, drawn by weight; `chance` in 0..1. */
+function pick(chance, names, weigh) {
+  const weights = names.map(weigh);
   let left = chance * weights.reduce((sum, weight) => sum + weight);
-  return NAMES[Math.max(0, weights.findIndex((weight) => (left -= weight) < 0))];
+  return names[Math.max(0, weights.findIndex((weight) => (left -= weight) < 0))];
 }
 
 const CELL = 3.5;    // metres. At most one thing per cell
 const SHUFFLE = 255; // another number, another beach
-const drawing = (i, j) => (n) => scatter(i * 5.17 + j * 8.39 + n * 77.7 + SHUFFLE);
+const drawing = (key) => { const [i, j] = key.split(',').map(Number); return (n) => scatter(i * 5.17 + j * 8.39 + n * 77.7 + SHUFFLE); };
 const WIDEST = Math.max(...Object.values(PLACES).map(({ reach }) => reach));
 
-/** What was lost in cell (i, j), seen from an observer at (x, z), if anything. */
-function lost(i, j, x, z) {
-  const key = `${i},${j}`, draw = drawing(i, j);
-  const at = { x: (i + 0.04 + 0.92 * draw(1)) * CELL, z: (j + 0.04 + 0.92 * draw(2)) * CELL };
-  const height = land.at(at.x - x, at.z - z)[0];
-  // people lose things where they sit and swim: just above the water's edge, less and less inland,
-  // and wherever there is something to see
-  const place = placesNear(at.x, at.z, WIDEST).map(({ kind, away }) => ({ ...PLACES[kind], away })).find(({ away, reach }) => away < reach);
-  const often = Math.max(0.9 * Math.exp(-(((height - 0.4) / 1.5) ** 2)), place ? 0.65 : 0);
-  if (draw(3) > often || height < -0.7 || place?.away < place?.core) return null;
-  const name = pick(draw(4), height < 0.12 ? 1 : 0, place?.more), thing = THINGS[name];
-  const [shallow, deep] = thing.depth;
+/** A thing as it lies there; what is not known of it yet is drawn. */
+function lying(name, at, key, draw) {
+  const thing = THINGS[name], [shallow, deep] = thing.depth;
   return {
     ...thing, ...at, key, name, draw,
     id: thing.id[0] + thing.id[1] * (2 * draw(5) - 1),
@@ -164,11 +156,39 @@ function lost(i, j, x, z) {
   };
 }
 
+/** What was lost in cell (i, j), seen from an observer at (x, z), if anything. */
+function lost(i, j, x, z) {
+  const key = `${i},${j}`, draw = drawing(key);
+  const at = { x: (i + 0.04 + 0.92 * draw(1)) * CELL, z: (j + 0.04 + 0.92 * draw(2)) * CELL };
+  const height = land.at(at.x - x, at.z - z)[0];
+  // people lose things where they sit and swim: just above the water's edge, less and less inland,
+  // and wherever there is something to see
+  const place = placesNear(at.x, at.z, WIDEST).map(({ kind, away }) => ({ ...PLACES[kind], away })).find(({ away, reach }) => away < reach);
+  const often = Math.max(0.9 * Math.exp(-(((height - 0.4) / 1.5) ** 2)), place ? 0.65 : 0);
+  if (draw(3) > often || height < -0.7 || place?.away < place?.core) return null;
+  return lying(pick(draw(4), NAMES, (name) => THINGS[name].common[height < 0.12 ? 1 : 0] * (place?.more[name] ?? 1)), at, key, draw);
+}
+
+const ASIDE = Math.max(...Object.values(STORIES).map(({ near }) => near?.[1] ?? 0));
+
+/** What lies where somebody stopped on their way today (see trails.js), if anything. */
+function dropped({ x, z, kind, key }) {
+  const { things, near: [least, most] = [], found } = STORIES[kind], draw = drawing(key);
+  if (!things) return null;
+  const off = least + (most - least) * draw(1), way = TAU * draw(2);
+  const thing = lying(pick(draw(4), Object.keys(things), (name) => things[name]), { x: x + off * Math.cos(way), z: z + off * Math.sin(way) }, key, draw);
+  return { ...thing, deep: Math.min(0.16, thing.deep), found }; // not so deep that nobody could hear it
+}
+
 /** Everything within `reach` metres of a place, for an observer at `you`. */
 export function around(place, you, reach = 0.8) {
   const found = [], from = (v) => Math.floor((v - reach) / CELL), to = (v) => Math.floor((v + reach) / CELL);
   for (let i = from(place.x); i <= to(place.x); i++) for (let j = from(place.z); j <= to(place.z); j++) {
     const thing = pouch.dug.has(`${i},${j}`) ? null : lost(i, j, you.x, you.z);
+    if (thing && Math.hypot(thing.x - place.x, thing.z - place.z) < reach) found.push(thing);
+  }
+  for (const spot of trails.spots(place, reach + ASIDE)) {
+    const thing = pouch.dug.has(spot.key) ? null : dropped(spot);
     if (thing && Math.hypot(thing.x - place.x, thing.z - place.z) < reach) found.push(thing);
   }
   return found;
@@ -273,7 +293,7 @@ export function take({ name, kind, key }) {
 export const collection = () => NAMES.filter((name) => THINGS[name].kind !== TRASH).map((name) => ({
   ...THINGS[name], name,
   stories: pouch.kept.flatMap(([one, cell], n) => (one !== name ? []
-    : [describe({ ...THINGS[name], name, draw: drawing(...cell.split(',').map(Number)) }, pouch.kept.slice(0, n))])),
+    : [describe({ ...THINGS[name], name, draw: drawing(cell) }, pouch.kept.slice(0, n))])),
 }));
 
 export function keep({ x, z, yaw }) {
