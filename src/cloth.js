@@ -136,7 +136,7 @@ export function makeCloth(camera, hud, sound) {
     .reduce((best, one) => (one[0] < best[0] ? one : best), [NEAR, null])[1];
 
   function arrange() {
-    const kinds = collection(), columns = Math.min(8, Math.max(4, Math.round(Math.sqrt(1.6 * kinds.length * camera.aspect))));
+    const kinds = collection(), columns = Math.min(8, Math.max(4, Math.round(Math.sqrt(1.3 * kinds.length * camera.aspect))));
     const rows = Math.ceil(kinds.length / columns), at = (n, of) => (n - (of - 1) / 2) * CELL;
     uniforms.uSize.value = [columns * CELL + 2 * HEM, rows * CELL + 2 * HEM];
     uniforms.uPlaces.value = kinds.length;
@@ -227,7 +227,7 @@ export function makeCloth(camera, hud, sound) {
       you.pitch = mix(held, Math.max(held, -0.35), s);
     });
     group.visible = false;
-    for (const { mesh } of places) if (mesh) { group.remove(mesh); mesh.geometry.dispose(); }
+    for (const { mesh } of places) if (mesh) { group.remove(mesh); mesh.traverse(({ geometry }) => geometry.dispose()); }
     places = [];
   }
 

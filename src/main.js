@@ -169,7 +169,7 @@ async function main() {
       return;
     }
     if (!danced && shared.uStorm.value[1] > 0.8 && weather.gloom < 0.3) {
-      if (Math.sin(you.yaw) < 0.5 || you.pitch < -0.35) say('northern lights    look up');
+      if (Math.sin(you.yaw) > -0.5 || you.pitch < -0.35) say('northern lights    look up');
       danced = true;
     }
     const [x, y, z] = shared.uSun.value, shines = shared.uHour.value[3] * (weather.beyond - weather.gloom);

@@ -8,11 +8,11 @@ fish in the shallows.
 
 <p>
   <img src="docs/rainbow.jpg" width="99%" alt="A double rainbow over the water, mirrored in it, with trees on the shore and grey cloud behind.">
-  <img src="docs/aurora.jpg" width="99%" alt="Midnight. Green and violet curtains of northern lights over a lagoon, and in the water between the reflections of glowing trees. The foam glows where it breaks.">
+  <img src="docs/aurora.jpg" width="99%" alt="Midnight. Green and violet curtains of northern lights over a lagoon, a glowing blue tree in the shallows, and the reflections of both between lines of glowing foam.">
   <img src="docs/shallows.jpg" width="99%" alt="Noon, up to the knees in clear water. Nets of sunlight on the sandy bed, the shadow of a tree with four lobes, lacy foam, and a school of little fish.">
   <img src="docs/sweeping.jpg" width="49%" alt="A wreck in front of the setting sun. The coil hangs over the sand in its long shadow, and the display reads 17.">
   <img src="docs/find.jpg" width="49%" alt="A gold ring with a sapphire held up in front of the wreck. The words say: the very one that was lost here.">
-  <img src="docs/cloth.jpg" width="49%" alt="Finds laid out on a cloth, with stitched rings where some are still missing.">
+  <img src="docs/cloth.jpg" width="49%" alt="Two dozen finds laid out on a cloth beside the detector, among them a horseshoe, a compass, a padlock, rings and a green bottle. Stitched rings show where some are still missing.">
   <img src="docs/night.jpg" width="49%" alt="The same wreck by night. Trees and surf glow.">
   <img src="docs/shadow.jpg" width="99%" alt="Evening. The long shadow of somebody in a hat, in mid-step, a metal detector in their right hand, falls over rippled sand towards a lagoon.">
 </p>
@@ -56,18 +56,21 @@ the thing were a coin: a can lies deeper than it says, foil less deep. The numbe
 
 | number | |
 |---|---|
-| below 0 | iron, a broken grunt: nails, hooks, and one thing that is not trash at all |
+| below 0 | iron, a broken grunt: nails, hooks, and a few things that are not trash at all |
 | 1 to 8 | foil, small gold |
 | 9 to 18 | ring pulls, can tabs, **and most gold rings** |
 | 19 and up | bottle caps, brass, lead, copper, silver, cans |
 
-So the numbers cannot tell a ring from a ring pull, and you dig a lot of trash. About 84 % of what is
-buried is trash, 12 % is worth keeping, 4 % is treasure; a signal comes every 20 seconds or so. Rings
-and fishing weights lie in the wet sand, foil and bottle caps where people sit.
+So the numbers cannot tell a ring from a ring pull, and you dig a lot of trash. About 83 % of what is
+buried is trash, 13 % is worth keeping, 4 % is treasure; a signal comes every 20 seconds or so. Rings
+and fishing weights lie in the wet sand, foil and bottle caps where people sit. The commonest thing is a
+crown cap, one in nine; the rarest a bronze axe, one in a thousand.
 
 Whatever is not trash goes into the pouch with its own story. Unroll the cloth on dry sand to look at
-it all: there is a place for each of the 19 kinds worth keeping, and a stitched ring around those still
-empty. Your pouch, and where you stood, are kept in the browser's `localStorage`.
+it all: there is a place for each of the 32 kinds worth keeping, and a stitched ring around those still
+empty. Pick one up again whenever you like. The compass still points north, the music box still knows its
+tune, a whistle whistles, somebody wrote the letter in the bottle, and some finds have to do with one
+another. Your pouch, and where you stood, are kept in the browser's `localStorage`.
 
 ## Places
 
@@ -136,11 +139,11 @@ Hold **0** and it goes to zero: the page must turn black and silent, words and p
 does the same at noon, dusk and midnight, in a shower, beside a burning fire, with a find in hand and with
 the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock
 shapes, literal colours and dice, surveys the beach, follows every hint, walks into everything solid from
-all sides, chases the birds, holds a gamepad, measures the rainbow and the northern lights in the finished
-picture, watches your shadow walk, sends a quarter of a million rays of light through the ripples to see
-where they land, takes the graphics card away and gives it back, looks for room between the words on
-windows of six shapes, and compares the land, water and sunlight worked out in JavaScript with those in
-the shaders. All of it takes a minute.
+all sides, chases the birds, holds a gamepad, turns round with a compass in hand, measures the rainbow and
+the northern lights in the finished picture, watches your shadow walk, sends a quarter of a million rays
+of light through the ripples to see where they land, takes the graphics card away and gives it back, looks
+for room between the words on windows of six shapes, and compares the land, water and sunlight worked out
+in JavaScript with those in the shaders. All of it takes a minute.
 It cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a plain grey light
 on a tree stem, whose thickness is then zero.
 
@@ -181,7 +184,8 @@ wave amplitudes, and the amplitudes are all the app gets.
 ## Adding something
 
 - **Something to find:** draw it in `tools/forms.mjs`, run `npm run spectra`, then give it a line in
-  `THINGS` in `src/buried.js`: how common, how deep, its number, how it rings.
+  `THINGS` in `src/buried.js`: how common, how deep, its number, how it rings, and what there is to say
+  about it. If it plays something, that goes into `TUNES` in `src/sound.js`.
 - **Somewhere to walk to:** draw it in `tools/forms.mjs` and add it to `standing` there, run
   `npm run spectra`, then describe it in `PLACES` in `src/places.js` (how common, on what ground, what
   people lost there) and in `STANCE` in `src/landmarks.js` (what of it you can bump into).

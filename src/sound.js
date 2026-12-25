@@ -117,6 +117,19 @@ const SONG = [3, 15 / 4, 4, 9 / 2, 5, 6, 15 / 2, 9].map((ratio) => 2 * A * ratio
 // What the detector sings, from foil to silver: the land's chord again.
 const TONES = [4, 9 / 2, 5, 6, 15 / 2, 9, 10, 12, 15, 18, 20, 24].map((ratio) => A * ratio);
 
+// What some of the finds can still do. A voice is its overtones, as [ratio, share], and how fast a note arrives;
+// a tune is notes, as [ratio to A, second it begins, seconds it lasts], and how loud.
+const REED = [[1, 1], [1.007, 0.6], [2, 0.7], [3, 0.45], [4, 0.24], [5, 0.12]];
+const PEA = [[1, 1], [1.017, 0.6], [0.983, 0.6], [2, 0.2], [2.034, 0.12]]; // the pea in it makes three notes of one, which beat
+const COMB = [[1, 1], [6.2, 0.12]];
+const TUNES = {
+  'whistle': { voice: PEA, skew: 0.55, level: 0.035, notes: [[42, 0, 0.16], [42, 0.24, 0.6]] },
+  'mouth organ': { voice: REED, skew: 0.5, level: 0.023, notes: [[4, 0, 1], [5, 0, 1], [6, 0, 1], [9 / 2, 1, 0.9], [27 / 4, 1, 0.9], [4, 1.9, 1.7], [6, 1.9, 1.7], [10, 1.9, 1.7]] },
+  'music box': { voice: COMB, skew: 0.13, level: 0.06, // a waltz that slows down as its spring does
+    notes: [[20, 0], [8, 0], [18, 2], [16, 3], [12, 5], [40 / 3, 6], [20 / 3, 6], [16, 8], [12, 9], [40 / 3, 12], [6, 12], [16, 14], [15, 15], [18, 17], [16, 18], [8, 18], [12, 18.4]]
+      .map(([ratio, beat]) => [2 * ratio, 0.2 * beat + 0.0035 * beat ** 2, 1.5]) },
+};
+
 /** sin² over a stretched half turn: a wave packet that arrives faster than it leaves. */
 const envelope = (level, skew) =>
   Float32Array.from({ length: 256 }, (_, i) => level * Math.sin(Math.PI * (i / 255) ** skew) ** 2);
@@ -220,6 +233,15 @@ export function makeSound(ctx) {
     source.stop(start + every * times + length);
   }
 
+  /** Plays what a thing can still play, if anything, after some seconds. */
+  function perform(name, delay) {
+    const { voice, notes, skew, level } = TUNES[name] ?? { notes: [] };
+    for (const [ratio, at, length] of notes) for (const [over, share] of voice) {
+      const from = A * ratio * over;
+      strike({ from, to: from, delay: delay + at, length: length * (over > 4 ? 0.4 : 1), level: level * share, skew, side: 0.02 * (ratio - 20) / 20 });
+    }
+  }
+
   return {
     ctx,
 
@@ -321,7 +343,7 @@ export function makeSound(ctx) {
     },
 
     /** The scoop touches metal, which rings in modes that are no multiples of each other. */
-    find({ ring = [3100, 0.04], kind }) {
+    find({ name, ring = [3100, 0.04], kind }) {
       const [pitch, lasts] = ring;
       for (const [ratio, share] of [[1, 1], [2.76, 0.45], [5.4, 0.2]]) {
         for (const [delay, again] of [[0, 1], [0.13, 0.4]]) {
@@ -332,6 +354,7 @@ export function makeSound(ctx) {
       // something good: a few notes of the chord, more of them for the best
       [[], [5, 7, 9], [3, 5, 7, 8, 9, 11]][kind].forEach((n, i) =>
         strike({ from: TONES[n], to: TONES[n], delay: 0.55 + 0.17 * i, length: 1.9, level: 0.055, skew: 0.22, side: 0.12 * (i % 3 - 1) }));
+      perform(name, kind === 1 ? 1.9 : 2.9);
     },
 
     /** A bell somewhere, struck once. Far off it comes late, and its high notes hardly at all. */
@@ -362,12 +385,13 @@ export function makeSound(ctx) {
     },
 
     /** You pick something up from the cloth. */
-    touch({ ring = [3100, 0.04] }) {
+    touch({ name, ring = [3100, 0.04] }) {
       const [pitch, lasts] = ring;
       for (const [ratio, share] of [[1, 1], [2.76, 0.4]]) {
         const from = pitch * ratio;
         if (from < 15000) strike({ from, to: from, length: 0.03 + lasts * share, level: 0.06 * share, skew: 0.16 });
       }
+      perform(name, 0.5);
     },
 
     /** A foot lands: `depth` metres of water, `force` 0..1, or `aloft` on boards. */

@@ -1,4 +1,4 @@
-// What your hands do and feel: a gamepad, the shaking of what you hold, the key that turns the sound off.
+// What your hands do and feel: a gamepad, the shaking of what you hold, and a compass you hold up.
 const { chromium } = require('playwright');
 
 let failed = 0;
@@ -56,6 +56,30 @@ const check = (name, ok, detail = '') => {
   check('a shake is a wave packet', `${short}` === '30,50' && packet.length === 1 && packet[0][0] < packet[0][2] && packet[0][2] < packet[0][4] && packet[0][4] === 40,
     `${packet[0].filter((_, n) => n % 2 === 0).join(' ')} ms`);
   check('a weaker wave is a weaker shake, and none is none', weak[0][0] === 15 && none.flat().length === 0);
+
+  const swung = await page.evaluate(async () => {
+    const { Object3D, Vector3 } = await import('three'), { cast } = await import('/src/metal.js'), { turn } = await import('/src/moves.js');
+    const { shared } = await import('/src/world.js'), { hours } = await import('/src/hours.js');
+    hours.step(0, false);
+    const [x, , z] = shared.uStars.value.filter((_, n) => n % 3 === 0), north = new Vector3(x, 0, z).normalize(); // under the pole of the sky
+    const you = new Object3D(), compass = cast('compass', true), [needle] = compass.children;
+    you.add(compass);
+    return [0.3, -1.2, 2.6].map((yaw) => {
+      you.rotation.set(-0.16, yaw, 0, 'YXZ');
+      turn(compass, 3);
+      you.updateMatrixWorld(true);
+      const up = new Vector3(1, 0, 0).transformDirection(compass.matrixWorld), aim = north.clone().addScaledVector(up, -north.dot(up));
+      const off = () => new Vector3(0, 1, 0).transformDirection(needle.matrixWorld).angleTo(aim) * 180 / Math.PI, seen = [];
+      for (let n = 0; n < 300; n++) {
+        shared.uTime.value += 1 / 25;
+        needle.onBeforeRender();
+        seen.push(off());
+      }
+      return { up: up.y, first: Math.max(...seen.slice(0, 60)), last: Math.max(...seen.slice(-20)) };
+    });
+  });
+  check('the needle of a compass swings, and comes to rest towards north', swung.every(({ up, first, last }) => up > 0.5 && first > 20 && last < 2),
+    swung.map(({ first, last }) => `${first.toFixed(0)}°, then ${last.toFixed(1)}°`).join('; '));
 
   await browser.close();
   server.close();

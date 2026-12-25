@@ -1,7 +1,8 @@
 // What lies in the sand: nearly all of it trash, now and then something good, and the detector
 // must tell the truth about it, as far as a real one could.
-import { around, describe, KEEPER, listen, TRASH, TREASURE } from '../src/buried.js';
+import { around, collection, describe, KEEPER, listen, pouch, take, TRASH, TREASURE } from '../src/buried.js';
 import { FORMS } from '../src/forms.js';
+import { GLYPHS } from '../src/spectra.js';
 import { land, landWaves } from '../src/world.js';
 
 let failed = 0;
@@ -26,7 +27,7 @@ check('most of it is trash', trash > 80 && trash < 90, `${trash.toFixed(1)} % of
 check('some of it is worth keeping, a little is treasure', kept > 8 && treasure > 2 && treasure < 6,
   `${kept.toFixed(1)} % and ${treasure.toFixed(1)} %`);
 
-const names = new Set(things.map(([thing]) => thing.name)), tools = ['coil', 'rod', 'grip', 'pod', 'trowel'];
+const names = new Set(things.map(([thing]) => thing.name)), tools = ['coil', 'rod', 'grip', 'pod', 'trowel', 'needle'];
 const shapes = Object.keys(FORMS).filter((name) => !tools.includes(name));
 check('everything has a shape, and every shape can be found',
   names.size === shapes.length && shapes.every((name) => names.has(name)), `${names.size} things`);
@@ -68,13 +69,25 @@ for (let t = 0; t < MINUTES * 60; t += STEP) {
 check('a stroll brings a signal every now and then', signals > MINUTES && signals < MINUTES * 6,
   `one every ${(MINUTES * 60 / signals).toFixed(0)} s`);
 
+// what is said about a thing when it comes out of the sand is what the cloth says ever after
+const you = stand(-16, 340), all = around(you, you, 90).filter(({ kind }) => kind !== TRASH), said = {};
+for (const thing of all) {
+  take(thing);
+  (said[thing.name] ??= []).push(describe(thing, pouch.kept.slice(0, -1)));
+}
+const told = collection().filter(({ stories }) => stories.length);
+check('the cloth tells the story you heard when you dug it up', told.length > 20 && told.every(({ name, stories }) => `${stories}` === `${said[name]}`) && told.length === Object.keys(said).length,
+  `${all.length} finds of ${told.length} kinds`);
+const [key, lock] = ['old key', 'padlock'].map((one) => things.find(([{ name }]) => name === one)[0]);
+check('and some of them know each other', describe(lock, [['old key', '1,1']]) === lock.after[1] && lock.notes.includes(describe(lock)) && lock.notes.includes(describe(lock, [['old key', '1,1'], ['padlock', '2,2']]))
+  && describe(key, [['padlock', '1,1']]) === key.after[1], describe(lock, [['old key', '1,1']]));
+const strange = new Set(things.flatMap(([{ name, notes, after = [], missed = '' }]) => [name, ...notes, ...after, missed]).flatMap((text) => [...text]).filter((letter) => letter !== ' ' && !GLYPHS[letter]));
+check('there is a letter for everything that is said', !strange.size, [...strange].join(' '));
+
 // whoever comes back with a pouch from before each find was kept by itself loses nothing
-const you = stand(-16, 340), all = around(you, you, 60), found = {};
-for (const { name } of all) found[name] = (found[name] ?? 0) + 1;
-globalThis.localStorage = { getItem: () => JSON.stringify({ dug: all.map(({ key }) => key), found }), setItem() {} };
-const { collection } = await import('../src/buried.js?later');
-const told = collection().flatMap(({ name, stories }) => stories.map((story) => `${name}: ${story}`)).sort();
-const truth = all.filter(({ kind }) => kind !== TRASH).map((thing) => `${thing.name}: ${describe(thing)}`).sort();
-check('an old pouch still knows the story of everything in it', told.length > 20 && `${told}` === `${truth}`, `${told.length} finds`);
+const found = Object.fromEntries(Object.entries(said).map(([name, stories]) => [name, stories.length]));
+globalThis.localStorage = { getItem: () => JSON.stringify({ dug: all.map(({ key }) => key), found: { ...found, 'ring pull': 3 } }), setItem() {} };
+const { collection: old } = await import('../src/buried.js?later');
+check('an old pouch still has everything in it', old().every(({ name, stories }) => stories.length === (found[name] ?? 0) && stories.every(Boolean)), `${all.length} finds`);
 
 process.exit(failed ? 1 : 0);

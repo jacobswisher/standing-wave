@@ -45,8 +45,8 @@ export function makeAurora() {
                + wild * (psi(.17, 5.1 * s - .11 * uTime + 2.7 * n) + psi(.075, 11.3 * s + .23 * uTime + 4.1 * n));
         return vec2(s - z.y, mix(3.7, 2.4, wild) + mix(.7, 1., wild) * (n - .8) + z.x); // to the east, to the north
       }
-      vec3 place(vec2 at, float up) { return vec3(${LEAN} * up - at.y, 1. + up, at.x); }  // north is where the sky turns: -x
-      float face(vec2 a, vec2 b, vec3 p) { return dot(normalize(vec3(a.x - b.x, ${LEAN} * (a.x - b.x), a.y - b.y)), normalize(p)); }
+      vec3 place(vec2 at, float up) { return vec3(at.y - ${LEAN} * up, 1. + up, at.x); }  // north is down the x axis
+      float face(vec2 a, vec2 b, vec3 p) { return dot(normalize(vec3(a.x - b.x, ${LEAN} * (a.x - b.x), b.y - a.y)), normalize(p)); }
       void main() {
         float s = grid.x, up = ${TOP.toFixed(1)} * grid.y;
         vec2 at = hem(s), next = hem(s + .01), later = hem(s + .02);

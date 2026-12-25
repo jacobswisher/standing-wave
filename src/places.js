@@ -20,34 +20,37 @@ export const PLACES = {
     common: 1.4, height: 0.55, steep: [0, 0.12], turned: [TAU / 4, 0.5], reach: 17, near: 10,
     words: ['a wreck', 'the sea took the cargo. some of it came back'],
     more: { nail: 6, 'lead ball': 9, 'brass button': 7, 'shoe buckle': 12, 'silver penny': 9, 'gold coin': 12, 'small bell': 4,
-      'pocket watch': 3, teaspoon: 3, 'can tab': 0.4, 'ring pull': 0.5, 'screw cap': 0.5, 'scrap of foil': 0.4 },
+      'pocket watch': 3, teaspoon: 3, "ship's nail": 30, compass: 8, padlock: 3, 'bottle with a letter': 3, 'can tab': 0.4, 'ring pull': 0.5, 'screw cap': 0.5, 'scrap of foil': 0.4 },
   },
   jetty: {
     common: 5, height: 0.6, steep: [0.02, 0.2], turned: [0, 0], reach: 22, near: 7,
     words: ['an old jetty', 'whatever slipped through the gaps is still down there'],
     more: { 'fishing weight': 4, 'fish hook': 5, 'twist of wire': 2, coin: 3, 'old key': 5, 'gold ring': 3, 'silver ring': 2.5,
-      'pocket watch': 3, 'crushed can': 2 },
+      'pocket watch': 3, 'crushed can': 2, spectacles: 7, padlock: 4, 'gold chain': 3, lighter: 3 },
   },
   boat: {
     common: 2, height: 0.75, steep: [0, 0.15], turned: [TAU / 2, 1.1], reach: 9, core: 1.2, near: 5,
     words: ['a rowing boat', 'nobody has pushed it out for years'],
-    more: { 'fishing weight': 5, 'fish hook': 5, nail: 2.5, 'old key': 2, 'brass button': 5, 'small bell': 5 },
+    more: { 'fishing weight': 5, 'fish hook': 5, nail: 2.5, 'old key': 2, 'brass button': 5, 'small bell': 5,
+      compass: 8, whistle: 5, "ship's nail": 6, 'rusty bolt': 4 },
   },
   fire: {
     common: 3, height: 1.0, steep: [0, 0.12], turned: [0, TAU / 2], reach: 10, core: 1, near: 5,
     words: ['a driftwood fire', 'it burns blue from the salt. somebody left it for you'],
     more: { 'crown cap': 2, 'can tab': 1.5, 'scrap of foil': 2.5, coin: 2.5, 'nickel coin': 2.5, hairgrip: 2, 'toy car': 4,
-      'gold earring': 3, 'silver ring': 1.5 },
+      'gold earring': 3, 'silver ring': 1.5, 'tealight cup': 4, lighter: 6, 'sardine lid': 4, 'mouth organ': 14, 'music box': 5, 'dog tag': 4,
+      'bottle with a letter': 2 },
   },
   buoy: {
     common: 2, height: -0.85, steep: [0, 0.3], turned: [0, TAU / 2], reach: 16, near: 8,
     words: ['a bell buoy', 'it broke loose in a storm, and rings for nobody'],
-    more: { 'fishing weight': 3, 'twist of wire': 3, nail: 2, 'small bell': 8 },
+    more: { 'fishing weight': 3, 'twist of wire': 3, nail: 2, 'rusty bolt': 6, 'small bell': 8, 'bottle with a letter': 5 },
   },
   lighthouse: {
     common: 1.4, height: 2.6, steep: [0, 0.3], turned: [0, 0.6], reach: 19, core: 3.4, near: 11,
     words: ['a lighthouse', 'nobody lives here now, but the light still turns'],
-    more: { 'old key': 9, 'pocket watch': 6, 'brass button': 5, thimble: 5, teaspoon: 4, 'toy car': 3, coin: 2, locket: 4 },
+    more: { 'old key': 9, 'pocket watch': 6, 'brass button': 5, thimble: 5, teaspoon: 4, 'toy car': 3, coin: 2, locket: 4,
+      padlock: 7, spectacles: 5, compass: 4, 'dog tag': 4, 'music box': 6 },
   },
 };
 const KINDS = Object.keys(PLACES), total = KINDS.reduce((sum, kind) => sum + PLACES[kind].common, 0);
