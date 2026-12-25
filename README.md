@@ -2,7 +2,8 @@
 
 A walk along an endless shore with a metal detector, in three.js. Sweep the sand, listen, dig. Most
 of what you find is trash. Now and then it is not. There is no clock, no score and no way to lose.
-Evening comes after a few minutes, and by night the trees and the surf glow.
+Evening comes after a few minutes, and by night the trees and the surf glow. Along the way there are
+places worth walking to.
 
 <p>
   <img src="docs/sweeping.jpg" width="49%" alt="The coil hangs over rippled sand by the sea; the display reads 16.">
@@ -56,6 +57,14 @@ Whatever is not trash goes into the pouch with its own story. Unroll the cloth o
 it all: there is a place for each of the 19 kinds worth keeping, and a stitched ring around those still
 empty. Your pouch, and where you stood, are kept in the browser's `localStorage`.
 
+## Places
+
+Wrecks, old jetties, rowing boats, driftwood fires, bell buoys and lighthouses stand along the shore,
+one every 150 m or so, each where land and water suit it. You can walk out on a jetty, hear a bell from
+200 m away, and see a lighthouse from farther than that. People lost more there than elsewhere, and
+what they lost belongs there: lead shot and old coins around a wreck, hooks and keys under a jetty,
+toys and caps round a fire. It is still mostly trash.
+
 ## Day and night
 
 A day lasts 27 minutes. Sun, moon and stars turn about one pole; the sun lingers near the horizon, so
@@ -75,10 +84,11 @@ Hold **0** and it goes to zero: the page must turn black and silent, words and p
     npm install && npx playwright install chromium
     npm test
 
-does the same at noon, dusk and midnight, also with a find in hand and with the cloth unrolled, and
-checks every pixel and sample. It also scans `src/` for assets, fonts, stock shapes, literal colours and dice, surveys the beach, and
-compares the land and water you walk on (JavaScript) with those you see (shaders). All of it takes half
-a minute. It cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a plain
+does the same at noon, dusk and midnight, beside a burning fire, with a find in hand and with the cloth
+unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock shapes,
+literal colours and dice, surveys the beach, walks into everything solid from all sides, and compares
+the land and water you walk on (JavaScript) with those you see (shaders). All of it takes a minute. It
+cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a plain
 grey light on a tree stem, whose thickness is then zero.
 
 Letters and solid things do start as drawn curves, in `tools/`. `npm run spectra` turns those into
@@ -97,11 +107,13 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/hours.js` | where sun, moon and stars are, how much light that makes, how wide your eyes open |
 | `src/sky.js` | air, clouds, sun, moon, stars, the Milky Way |
 | `src/trees.js` | crowns are hydrogen orbitals in two states at once, glowing in the lines of hydrogen; stems are vibrating strings |
-| `src/forms.js`, `src/metal.js` | finds and tools: standing waves on a sheet, coloured by how much of a light wave each metal reflects |
+| `src/places.js`, `src/landmarks.js` | what stands where along the shore, and how it looks, burns, shines, floats and rings |
+| `src/forms.js`, `src/metal.js` | finds, tools and landmarks: standing waves on a sheet, coloured by how much of a light wave each metal reflects |
+| `src/shade.js` | the shadow of the landmark next to you |
 | `src/buried.js` | what lies where, the wave the coil gets back, what you have found |
 | `src/detector.js`, `src/dig.js`, `src/trowel.js` | sweeping, digging, holding a find up |
 | `src/cloth.js`, `src/moves.js` | the cloth with what you kept, and how your body moves |
-| `src/sound.js` | the land's chord, humming trees, wind, surf, insects, steps, echo, the detector |
+| `src/sound.js` | the land's chord, humming trees, wind, surf, insects, steps, echo, fire, bells, the detector |
 | `src/hud.js`, `src/spectra.js` | words, tab title, pointer, thumb-stick, the detector's display |
 | `src/walker.js`, `src/input.js` | walking and controls |
 | `src/pace.js`, `src/main.js` | resolution to match the device; start-up and the frame loop |
@@ -110,6 +122,9 @@ wave amplitudes, and the amplitudes are all the app gets.
 
 - **Something to find:** draw it in `tools/forms.mjs`, run `npm run spectra`, then give it a line in
   `THINGS` in `src/buried.js`: how common, how deep, its number, how it rings.
+- **Somewhere to walk to:** draw it in `tools/forms.mjs` and add it to `standing` there, run
+  `npm run spectra`, then describe it in `PLACES` in `src/places.js` (how common, on what ground, what
+  people lost there) and in `STANCE` in `src/landmarks.js` (what of it you can bump into).
 - **Shape or motion of the land:** a `new Field(name, [mode(amplitude, wavelength, heading, …)])`. Call
   `observe(x, z, t)` each frame, then use `field.at(x, z)` in JS or `name(p, dx, dy)` in GLSL.
 - **Colour:** `film()`, never a literal.

@@ -1,0 +1,79 @@
+// The places worth walking to: they stand where they should, more is lost around them, you can walk
+// out on a jetty, and not through anything.
+const { chromium } = require('playwright');
+
+let failed = 0;
+const check = (name, ok, detail = '') => {
+  failed += !ok;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail && ` (${detail})`}`);
+};
+
+(async () => {
+  const { PLACES, placesNear } = await import('../src/places.js');
+  const { land, landWaves } = await import('../src/world.js');
+  const { around, TRASH, TREASURE } = await import('../src/buried.js');
+  const kinds = Object.keys(PLACES), all = placesNear(0, 300, 2500), many = kinds.map((kind) => all.filter((place) => place.kind === kind).length);
+  check('there are places of every kind', many.every((n) => n > 5), kinds.map((kind, n) => `${many[n]} × ${kind}`).join(', '));
+  check('each stands at its height', all.every(({ kind, x, z }) => Math.abs(land.survey(x, z)[0] - PLACES[kind].height) < 0.02));
+  const apart = Math.min(...all.map(({ key, x, z }) => placesNear(x, z, 400).filter((other) => other.key !== key)[0]?.away ?? 400));
+  check('no two are close together', apart > 50, `${apart.toFixed(0)} m at least`);
+  check('a first visit begins in sight of some', placesNear(-16.8, 348, 120).length > 1);
+
+  const lost = [];
+  for (const { kind, x, z } of all) {
+    landWaves.observe(x, z, 0);
+    for (const thing of around({ x, z }, { x, z }, PLACES[kind].reach)) lost.push([kind, thing]);
+  }
+  const share = (test) => 100 * lost.filter(test).length / lost.length;
+  const trash = share(([, thing]) => thing.kind === TRASH), treasure = share(([, thing]) => thing.kind === TREASURE);
+  check('around them, too, most of it is trash', trash > 65 && trash < 85 && treasure < 9, `${trash.toFixed(0)} % trash, ${treasure.toFixed(1)} % treasure, of ${lost.length}`);
+  const often = (name, where) => { const there = lost.filter(([kind]) => kind === where); return there.filter(([, thing]) => thing.name === name).length / there.length; };
+  check('what is lost there tells what they were', often('lead ball', 'wreck') > 4 * often('lead ball', 'fire') && often('old key', 'lighthouse') > 2 * often('old key', 'boat'));
+
+  // walk, without drawing anything
+  const { serve } = await import('../tools/serve.mjs');
+  const { server, url } = await serve(), browser = await chromium.launch(), page = await browser.newPage();
+  page.on('pageerror', (e) => check('no errors', false, e.message));
+  await page.route('**/src/{main,hud}.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export const hud = { start() {} };' }));
+  await page.goto(url);
+  const walks = await page.evaluate(async () => {
+    const { PLACES, placesNear } = await import('/src/places.js');
+    const { EYE, makeWalker } = await import('/src/walker.js');
+    const { makeLandmarks } = await import('/src/landmarks.js');
+    const landmarks = makeLandmarks({ extensions: { has: () => false } }), DT = 1 / 40;
+    /** Walks ahead from a place for some seconds, and tells how close it came to something solid. */
+    function walk(from, yaw, seconds, wish = {}) {
+      const { you, step } = makeWalker({ ...from, yaw });
+      let close = Infinity, highest = 0;
+      for (let t = 0; t < seconds; t += DT) {
+        step({ ahead: 1, aside: 0, turn: 0, tilt: 0, ...wish }, DT, t, 0, landmarks.solid, landmarks.floor);
+        landmarks.gather(you, t);
+        for (const { dx, dz, girth } of landmarks.solid) close = Math.min(close, Math.hypot(dx, dz) - girth);
+        if (you.aloft) highest = Math.max(highest, you.eye - EYE);
+      }
+      return { you, close, highest };
+    }
+    const found = placesNear(0, 300, 2500), close = {};
+    for (const kind of Object.keys(PLACES)) {
+      const place = found.find((one) => one.kind === kind);
+      close[kind] = Math.min(...[0, 1, 2, 3, 4, 5].map((n) => {
+        const a = n * Math.PI / 3 + 0.2, from = { x: place.x + 9 * Math.cos(a), z: place.z + 9 * Math.sin(a) };
+        return walk(from, Math.atan2(Math.cos(a), Math.sin(a)), 7, { run: n % 2 === 1 }).close;
+      }));
+    }
+    const jetty = found.find(({ kind }) => kind === 'jetty'), c = Math.cos(jetty.way), s = Math.sin(jetty.way);
+    const beside = (a, b) => ({ x: jetty.x + a * c - b * s, z: jetty.z + a * s + b * c });
+    const where = ({ x, z }) => [(x - jetty.x) * c + (z - jetty.z) * s, (z - jetty.z) * c - (x - jetty.x) * s];
+    const out = walk(beside(-4, 0), Math.atan2(-c, -s), 6), under = walk(beside(14, 6), Math.atan2(-s, c), 6);
+    return { close, height: jetty.height, out: [...where(out.you), out.highest, out.you.depth], under: [...where(under.you), under.highest] };
+  });
+  const closest = Math.min(...Object.values(walks.close));
+  check('nothing solid can be walked through', closest > -0.05 && closest < 0.1, `${(100 * closest).toFixed(1)} cm at the closest`);
+  const [far, , high, wet] = walks.out;
+  check('you can walk out on a jetty with dry feet', far > 11 && wet === 0 && Math.abs(high - walks.height - 0.17) < 0.02, `${far.toFixed(0)} m out`);
+  check('but not climb onto it from the sea', walks.under[1] > 1 && walks.under[2] === 0, `stopped ${(walks.under[1] - 1.05).toFixed(2)} m from it`);
+
+  await browser.close();
+  server.close();
+  process.exit(failed ? 1 : 0);
+})();

@@ -268,6 +268,10 @@ export function makeCloth(camera, hud, sound) {
     toggle(you, digging) {
       if (act) { leaving = true; return; }
       const x = -AHEAD * Math.sin(you.yaw), z = -AHEAD * Math.cos(you.yaw), ground = land.at(x, z)[0];
+      if (you.aloft) {
+        hud.say([{ text: 'not here    things would fall through the gaps', y: 0.7, size: 10 }], 4);
+        return;
+      }
       if (shared.uTide.value - ground > -0.13 || water.at(x, z, ground)[0] > ground) {
         hud.say([{ text: 'not here    the sea would take it', y: 0.7, size: 10 }], 4);
         return;

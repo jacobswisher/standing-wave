@@ -1,4 +1,5 @@
 import { hours } from './hours.js';
+import { PLACES, placesNear } from './places.js';
 import { re, scatter } from './psi.js';
 import { land, landWaves } from './world.js';
 
@@ -85,26 +86,30 @@ const THINGS = {
 };
 
 const NAMES = Object.keys(THINGS);
-const total = [0, 1].map((zone) => NAMES.reduce((sum, name) => sum + THINGS[name].common[zone], 0));
 
-/** One of the things, drawn by weight; `chance` in 0..1. */
-function pick(chance, zone) {
-  let left = chance * total[zone];
-  return NAMES.find((name) => (left -= THINGS[name].common[zone]) < 0) ?? NAMES[0];
+/** One of the things, drawn by weight; `chance` in 0..1. `more`: some of them are commoner here. */
+function pick(chance, zone, more = {}) {
+  const weights = NAMES.map((name) => THINGS[name].common[zone] * (more[name] ?? 1));
+  let left = chance * weights.reduce((sum, weight) => sum + weight);
+  return NAMES[Math.max(0, weights.findIndex((weight) => (left -= weight) < 0))];
 }
 
 const CELL = 3.5;    // metres. At most one thing per cell
 const SHUFFLE = 255; // another number, another beach
 const drawing = (i, j) => (n) => scatter(i * 5.17 + j * 8.39 + n * 77.7 + SHUFFLE);
+const WIDEST = Math.max(...Object.values(PLACES).map(({ reach }) => reach));
 
 /** What was lost in cell (i, j), seen from an observer at (x, z), if anything. */
-function lost(i, j, x, z) {
+function lost(i, j, x, z, places = placesNear) {
   const key = `${i},${j}`, draw = drawing(i, j);
   const at = { x: (i + 0.04 + 0.92 * draw(1)) * CELL, z: (j + 0.04 + 0.92 * draw(2)) * CELL };
   const height = land.at(at.x - x, at.z - z)[0];
-  // people lose things where they sit and swim: just above the water's edge, less and less inland
-  if (draw(3) > 0.9 * Math.exp(-(((height - 0.4) / 1.5) ** 2)) || height < -0.7) return null;
-  const name = pick(draw(4), height < 0.12 ? 1 : 0), thing = THINGS[name];
+  // people lose things where they sit and swim: just above the water's edge, less and less inland,
+  // and wherever there is something to see
+  const place = places(at.x, at.z, WIDEST).map(({ kind, away }) => ({ ...PLACES[kind], away })).find(({ away, reach }) => away < reach);
+  const often = Math.max(0.9 * Math.exp(-(((height - 0.4) / 1.5) ** 2)), place ? 0.65 : 0);
+  if (draw(3) > often || height < -0.7 || place?.away < place?.core) return null;
+  const name = pick(draw(4), height < 0.12 ? 1 : 0, place?.more), thing = THINGS[name];
   const [shallow, deep] = thing.depth;
   return {
     ...thing, ...at, key, name, draw,
@@ -166,13 +171,14 @@ export function describe({ notes = [], years, draw }) {
 // What you carry, and where and when you left. Kept in this browser if it allows that.
 //
 // dug: cells that are empty now. found: how many of each thing. kept: [name, cell] of everything
-// that is not trash, in the order you found it; the cell tells the rest of its story.
+// that is not trash, in the order you found it; the cell tells the rest of its story. places: [key,
+// kind] of those you have been to.
 const KEY = 'standing-wave';
-export const pouch = { dug: new Set(), found: {}, kept: [], at: null };
+export const pouch = { dug: new Set(), found: {}, kept: [], places: [], at: null };
 try {
-  const { dug, found, kept, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
+  const { dug, found, kept, places, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
   hours.time = time ?? hours.time;
-  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, at: at ?? null });
+  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], at: at ?? null });
   pouch.kept = kept ?? remember();
 } catch { /* a new pouch, then */ }
 
@@ -183,7 +189,7 @@ function remember() {
   for (const cell of pouch.dug) {
     const [i, j] = cell.split(',').map(Number), x = i * CELL, z = j * CELL;
     landWaves.observe(x, z, 0);
-    const name = lost(i, j, x, z)?.name;
+    const name = lost(i, j, x, z, () => [])?.name; // nor were there places then
     if (left[name] > 0) { left[name]--; kept.push([name, cell]); } else others.push(cell);
   }
   for (const [name, n] of Object.entries(left)) for (let k = 0; k < n; k++) kept.push([name, others.pop() ?? '0,0']);
@@ -211,7 +217,18 @@ export function keep({ x, z, yaw }) {
   } catch { /* it lasts until you leave */ }
 }
 
-const several = (name) => name.replace(/(ny|ch|)(?= with|$)/, (end) => ({ ny: 'nies', ch: 'ches' })[end] ?? 's');
+const several = (name) => name.replace(/(ny|ty|ch|)(?= with|$)/, (end) => ({ ny: 'nies', ty: 'ties', ch: 'ches' })[end] ?? 's');
+
+/** Where you have been, in at most `most` letters. */
+function travels(most) {
+  const kinds = [...new Set(pouch.places.map(([, kind]) => kind))].filter((kind) => PLACES[kind]);
+  const words = kinds.map((kind) => {
+    const [name] = PLACES[kind].words, n = pouch.places.filter(([, one]) => one === kind).length;
+    return n > 1 ? `${n} ${several(name.replace(/^an? /, ''))}` : name;
+  });
+  const all = `been to ${words.join(', ').replace(/, ([^,]*)$/, ' and $1')}`;
+  return !words.length ? '' : all.length > most ? `been to ${pouch.places.length} places` : all;
+}
 
 /** What you have, as lines of at most `most` letters. */
 export function tally(most) {
@@ -224,5 +241,6 @@ export function tally(most) {
     if (lines.length > 1 && `${lines.at(-1)}, ${words}`.length <= most) lines.push(`${lines.pop()}, ${words}`);
     else lines.push(words);
   }
-  return lines;
+  const been = travels(most);
+  return been ? [...lines.slice(0, 4), been] : lines.slice(0, 5);
 }

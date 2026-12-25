@@ -9,9 +9,11 @@ import { hud } from './hud.js';
 import { makeGround } from './ground.js';
 import { hours } from './hours.js';
 import { makeInput } from './input.js';
+import { makeLandmarks } from './landmarks.js';
 import { css, film } from './light.js';
 import { heldTo } from './metal.js';
 import { makePace } from './pace.js';
+import { PLACES } from './places.js';
 import { TAU, vacuum } from './psi.js';
 import { clouds, makeSky, rows } from './sky.js';
 import { makeSound } from './sound.js';
@@ -71,13 +73,14 @@ async function main() {
   const camera = new PerspectiveCamera(60, 1, 0.05, 3000);
   const mirror = new WebGLRenderTarget(4, 4);
   const sky = makeSky(), trees = makeTrees(), ground = makeGround(), traces = makeTraces(renderer);
+  const landmarks = makeLandmarks(renderer);
   let sound = null, nod = 0, unroll = false;
   const detector = makeDetector(), digging = makeDigging(camera, hud, () => sound), cloth = makeCloth(camera, hud, () => sound);
   const yours = new Group().add(detector.mesh, digging.mesh, cloth.mesh, camera); // what you hold up hangs on the camera
-  const scene = new Scene().add(ground.direct, ground.mirrored, ...trees.meshes, yours, sky);
+  const scene = new Scene().add(ground.direct, ground.mirrored, ...trees.meshes, landmarks.mesh, yours, sky);
   sky.renderOrder = 1; // last: it only fills what is still empty
 
-  const { you, footfalls, step } = makeWalker(pouch.at ?? { x: -16.8, z: 348, yaw: 0 });
+  const { you, footfalls, step } = makeWalker(pouch.at ?? { x: -16.8, z: 348, yaw: 0.4 });
   const hint = makeHint();
   const input = makeInput(hud, function begin(first) {
     if (first) {
@@ -118,6 +121,17 @@ async function main() {
   let all = 1, dawn = 0, last;
   const swell = (s) => (s < 0.002 ? 0 : Math.sin(s * TAU / 4) ** 2);
 
+  /** Tells you what it is that you have come to, the first time. */
+  function arrive() {
+    const [here] = landmarks.near;
+    if (!here || hint.begun === undefined || !hud.quiet || digging.busy || cloth.busy) return;
+    const { words: [name, more], near } = PLACES[here.kind];
+    if (here.away > near || pouch.places.some(([key]) => key === here.key)) return;
+    pouch.places.push([here.key, here.kind]);
+    hud.say([{ text: name, y: 0.76, size: 20 }, { text: more, y: 0.84, size: 10 }], 9);
+    sound?.arrive();
+  }
+
   function frame() {
     const t = performance.now() / 1000, passed = Math.max(0.001, t - last), dt = Math.min(0.1, passed);
     last = t;
@@ -146,15 +160,16 @@ async function main() {
     wish.stroll = detector.out;
     const { ahead, aside } = wish;
     if (digging.still || cloth.busy) wish.ahead = wish.aside = 0;
-    const landed = step(wish, dt, t, hours.tide, trees.near);
+    const landed = step(wish, dt, t, hours.tide, trees.near.concat(landmarks.solid), landmarks.floor);
     cloth.step(you, { ahead, aside }, dt);
     detector.step(you, wish, { busy: digging.busy || cloth.busy, clear: digging.clear }, dt, t);
     ground.dig(packets, you);
     for (const field of [ripples, drift, foam]) field.observe(you.x, you.z, t);
     for (const field of [clouds, rows]) field.observe(0, 0, t);
     trees.gather(you.x, you.z, t);
+    landmarks.gather(you, t);
     ground.ring(footfalls, you, t);
-    if (landed) traces.print(footfalls[0], you);
+    if (landed && !you.aloft) traces.print(footfalls[0], you);
     traces.step(you, dt);
 
     // whichever way you face, light falls on what you hold, or look down on
@@ -167,6 +182,7 @@ async function main() {
     camera.rotation.set(you.pitch, you.yaw, 0, 'YXZ');
     shared.uEye.value = camera.position.toArray();
     ground.fan(camera, you);
+    landmarks.look(shared.uFan.value);
     camera.updateMatrixWorld();
     const busy = digging.busy || cloth.busy;
     detector.shine(camera, detector.out || busy ? hours.night : 0, busy, dt);
@@ -184,9 +200,11 @@ async function main() {
 
     hud.meter(detector.reading, detector.screen(camera, innerWidth, innerHeight), dt);
     hint(detector.reading.level, you.pace, digging, t);
+    arrive();
     if (landed) sound?.step(footfalls[0]);
     sound?.sweep(detector.reading, detector.side);
-    sound?.update(you, trees.near, t, hours.night);
+    sound?.update(you, trees.near, landmarks.near, t, hours.night);
+    for (const bell of landmarks.tolls) sound?.toll(bell, you);
     vacuum.amplitude = swell(all);
   }
 

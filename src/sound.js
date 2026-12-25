@@ -49,6 +49,20 @@ function chirp(bits, pitch, beat, song) {
     0.5 * packet(3, b * i) * packet(7, s * i) * (Math.sin(k * i + lag) + 0.25 * Math.sin(2 * k * i + lag))));
 }
 
+/** Two channels of a fire: many short notes that die at once, now and then a loud one. */
+function crackle(bits) {
+  const N = 1 << bits;
+  return superpose(bits, band(210, 1.2), 8).map((roar, ear) => {
+    const out = roar.map((v) => 0.45 * v);
+    for (let n = 0; n < 190; n++) {
+      const from = Math.floor(N * scatter(n * 3.3)), loud = 0.6 * scatter(n * 7.7) ** 4 * (0.6 + 0.4 * Math.cos(9 * n + 2 * ear));
+      const turn = TAU * (600 + 4800 * scatter(n * 1.9)) / RATE, fade = RATE * (0.001 + 0.005 * scatter(n * 5.1) ** 2);
+      for (let i = 0; i < 7 * fade; i++) out[(from + i) % N] += loud * Math.sin(turn * i) * Math.exp(-i / fade);
+    }
+    return out;
+  });
+}
+
 /** A hump of loudness around `centre` Hz, `octaves` wide. */
 const band = (centre, octaves) => (f) => Math.exp(-((Math.log2(f / centre) / octaves) ** 2)) / Math.sqrt(f);
 
@@ -61,6 +75,7 @@ const LOOPS = {
   fizz: superpose(16, band(4600, 0.9), 7),
   cricket: chirp(17, 4150, 29, 1.35),
   katydid: chirp(17, 5200, 46, 0.67),
+  fire: crackle(18),
 };
 
 // The note each species of tree hums.
@@ -120,7 +135,7 @@ export function makeSound(ctx) {
   const chord = CHORD.map((ratio) => hum(A * ratio, 0.8));
   const song = SONG.map((frequency) => hum(frequency, 1));
   const wind = loop('wind'), wash = loop('wash'), surf = loop('surf'), fizz = loop('fizz');
-  const insects = [loop('cricket'), loop('katydid')];
+  const insects = [loop('cricket'), loop('katydid')], fire = loop('fire');
   /** A reedy voice, its overtones fading by `fall` from one to the next. */
   const reed = (frequency, overtones, fall) => {
     const made = voice(0.07), source = node('Oscillator', made.gain, { frequency });
@@ -156,7 +171,7 @@ export function makeSound(ctx) {
     ctx,
 
     /** Retunes every steady voice to where you are and which way you face. */
-    update(you, trees, t, night) {
+    update(you, trees, places, t, night) {
       if (t < next) return;
       next = t + 1 / 20;
       glide(master.gain, vacuum.amplitude);
@@ -193,6 +208,9 @@ export function makeSound(ctx) {
         const [level, side] = chirps[n];
         insect.set(0.14 * night * Math.min(1, level), level > 1e-4 ? 0.9 * side / level : 0);
       });
+
+      const burning = places.find(({ kind }) => kind === 'fire');
+      fire.set(burning ? 1 / (1 + (burning.away / 4.2) ** 1.7) : 0, burning ? 0.9 * (burning.dx * rx + burning.dz * rz) / Math.max(2, burning.away) : 0);
 
       song.forEach((note, n) => {
         const [level, side] = heard[n];
@@ -256,6 +274,20 @@ export function makeSound(ctx) {
         strike({ from: TONES[n], to: TONES[n], delay: 0.55 + 0.17 * i, length: 1.9, level: 0.055, skew: 0.22, side: 0.12 * (i % 3 - 1) }));
     },
 
+    /** A bell somewhere, struck once. Far off it comes late, and its high notes hardly at all. */
+    toll({ dx, dz, away, force }, { yaw }) {
+      const side = 0.9 * (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(3, away), level = 0.42 * force / (1 + away / 25) ** 1.2;
+      for (const [ratio, lasts, share] of [[0.5, 4.6, 0.3], [1, 3.2, 0.6], [1.2, 2.6, 0.5], [1.5, 1.6, 0.25], [2, 2, 0.7], [3, 0.9, 0.35], [4.1, 0.5, 0.2]]) {
+        const from = 9 * A * ratio;
+        strike({ from, to: from, delay: away / 340, length: lasts, level: level * share * Math.exp(-away * ratio / 600), skew: 0.11, side });
+      }
+    },
+
+    /** You come to a place for the first time. */
+    arrive() {
+      [3, 5, 7].forEach((n, i) => strike({ from: TONES[n] / 2, to: TONES[n] / 2, delay: 0.24 * i, length: 3, level: 0.05, skew: 0.3, side: 0.2 * (i - 1) }));
+    },
+
     /** You pick something up from the cloth. */
     touch({ ring = [3100, 0.04] }) {
       const [pitch, lasts] = ring;
@@ -265,10 +297,16 @@ export function makeSound(ctx) {
       }
     },
 
-    /** A foot lands: `depth` metres of water, `force` 0..1. */
-    step({ depth, force }) {
+    /** A foot lands: `depth` metres of water, `force` 0..1, or `aloft` on boards. */
+    step({ depth, force, aloft }) {
       const side = steps++ % 2 ? 0.15 : -0.15, chance = scatter(steps);
-      if (depth < 0.03) {
+      if (aloft) {              // they are bars that ring for a moment, no two alike
+        for (const [ratio, share] of [[1, 1], [2.76, 0.4], [5.4, 0.16]]) {
+          const from = (104 + 34 * chance) * ratio;
+          strike({ from: from * 1.06, to: from, length: 0.05 + 0.13 * share, level: 0.42 * share * force, skew: 0.24, side });
+        }
+        strike({ name: 'sand', length: 0.05, level: 0.12 * force, side });
+      } else if (depth < 0.03) {
         strike({ name: 'sand', length: 0.11 + 0.03 * chance, level: 0.55 * force, side });
         strike({ name: 'sand', delay: 0.075, length: 0.16, level: 0.32 * force, skew: 0.6, side });
         strike({ from: 74, to: 46, length: 0.12, level: 0.26 * force, side });

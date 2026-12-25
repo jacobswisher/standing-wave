@@ -1,12 +1,13 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Mesh, ShaderMaterial, Vector3 } from 'three';
-import { FORMS } from './forms.js';
-import { lightGLSL } from './light.js';
+import { FORMS, STANDING } from './forms.js';
+import { lightGLSL, shedGLSL } from './light.js';
 import { psiGLSL, TAU } from './psi.js';
+import { shadeGLSL } from './shade.js';
 import { skyGLSL } from './sky.js';
-import { shared } from './world.js';
+import { land, mirrorGLSL, shared, sunlitGLSL } from './world.js';
 
-// Solid things: the finds and the detector itself. Their shapes are standing waves on a sheet
-// (see tools/forms.mjs). Their colour is the share of a wave that a conductor throws back,
+// Solid things: the finds, the detector itself, and what stands about on the shore. Their shapes are
+// standing waves on a sheet (see tools/forms.mjs). Their colour is the share of a wave that a conductor throws back,
 // |ψ_out / ψ_in|², which is all that makes gold yellow.
 
 // Index n and loss k of the wave inside the metal, at 650, 532 and 450 nm.
@@ -22,10 +23,13 @@ const METALS = {
   plastic: [[1.5, 1.5, 1.5], [0, 0, 0]],
   glass: [[1.52, 1.53, 1.54], [0, 0, 0]],
   gem: [[1.76, 1.77, 1.78], [0, 0, 0]],
+  wood: [[1.45, 1.45, 1.45], [0, 0, 0]],
+  stone: [[1.5, 1.5, 1.5], [0, 0, 0]],
 };
 
 // What lies on top: path difference and strength of its colour (see light.js), how bright it
-// is, how much it covers, and how rough the metal under it is.
+// is, how much it covers, and how rough the metal under it is. Then, unless it is 26 nm, how much
+// the path varies from place to place.
 const COATS = {
   bare: [300, 0.5, 0.5, 0.06, 0.05],
   worn: [430, 0.6, 0.35, 0.3, 0.12],
@@ -47,7 +51,22 @@ const COATS = {
   'faded red': [480, 0.85, 0.6, 0.7, 0.3],
   'chipped red': [492, 0.97, 0.75, 0.8, 0.2],
   'faded gold': [400, 0.8, 0.7, 0.66, 0.25],
+  oak: [452, 0.6, 0.2, 1, 0.5],
+  driftwood: [372, 0.42, 0.42, 1, 0.5],
+  charred: [580, 0.3, 0.035, 1, 0.4],
+  embers: [580, 0.3, 0.05, 1, 0.5],
+  stone: [350, 0.3, 0.34, 1, 0.5],
+  'faded blue': [672, 0.5, 0.56, 0.84, 0.35],
+  'buoy red': [481, 0.95, 0.62, 0.84, 0.3, 9],
+  whitewash: [296, 0.34, 0.86, 1, 0.5],
+  'red paint': [481, 0.94, 0.62, 1, 0.35, 7],
+  'dark paint': [620, 0.4, 0.09, 1, 0.3],
+  lamp: [300, 0.3, 0.16, 0.3, 0.04],
 };
+// Of some of them: how much the grain of the wood shows, or the streaks left by rain.
+const GRAIN = { oak: 1, driftwood: 1, charred: 0.8, 'faded blue': 0.45, whitewash: 0.22, 'red paint': 0.22, 'buoy red': 0.3 };
+// What shines by itself: 1 evenly, 2 in glowing spots.
+const ALIGHT = { lamp: 1, embers: 2 };
 
 const conductorGLSL = /* glsl */ `
 // Share of a wave thrown back by a medium of index n + ik, met at an angle with this cosine.
@@ -65,18 +84,46 @@ vec3 conductor(float c, vec3 n, vec3 k) {
  */
 export const heldTo = { value: [1, 0, 1, 1] };
 
-const material = (uTurn) => new ShaderMaterial({
-  side: DoubleSide, uniforms: { ...shared, uTurn },
+const grainGLSL = /* glsl */ `
+// Wood grows a ring a year. Sawn lengthwise they are waves that run round a beam and hardly change
+// along it. at: how far along, cosine and sine of the angle. Returns light and dark, and cracks.
+vec2 grain(vec3 at) {
+  float a = atan(at.z, at.y), gap = length(dFdx(at.yz)) + length(dFdy(at.yz));
+  float bend = psi(1.2, .9 * at.x + 2. * a).x + psi(.8, 2.6 * at.x - a + 1.).x + psi(.2, 11. * at.x + 3. * a).x;
+  vec3 seen = exp(-.25 * gap * gap * vec3(49., 361., 1369.));
+  float rings = psi(.5, 7. * a + bend).x * seen.x + psi(.6, 19. * a + 1.6 * bend).x * seen.y + psi(.5, 37. * a - 2.7 * bend).x * seen.z;
+  float crack = packet(50., psi(1., 4. * a + 1.1 * bend).x) * smoothstep(-.2, .7, psi(1., 1.3 * at.x + 2.1 * a).x);
+  return vec2(rings, crack * exp(-9. * gap));
+}
+`;
+
+// `uAlight` is given for what stands about on the shore: the light it gives off, if any. Such things
+// also cast shadows on themselves, fade into the distance, and are mirrored in the water.
+const material = ({ uTurn = { value: [1, 0, 0, 1] }, uAlight }) => ((shore) => new ShaderMaterial({
+  side: DoubleSide, uniforms: { ...shared, uTurn, ...(uAlight && { uAlight }) },
   vertexShader: /* glsl */ `
-    attribute vec3 index, loss, film, cover; // cover: share, roughness, blotches per metre
-    uniform float uPsi;
+    ${shore`${psiGLSL}${mirrorGLSL}${land.glsl}`}
+    attribute vec3 index, loss, film;
+    attribute vec4 cover; // share, roughness, blotches per metre, how much the colour varies
+    ${shore`
+    attribute vec4 grain;                    // how far along, cosine, sine, how much of it shows
+    attribute float alight;
+    uniform vec3 uLamp;
+    varying vec4 vGrain;
+    varying float vAlight, vSunlit;
+    ${sunlitGLSL}`}
+    ${uAlight ? '' : 'uniform float uPsi;'}
     varying vec3 vPos, vNormal, vAt, vIndex, vLoss, vFilm;
-    varying vec2 vCover;
+    varying vec3 vCover;
     void main() {
-      vCover = cover.xy;
+      vCover = cover.xyw;
       vec4 at = modelMatrix * vec4(position * uPsi, 1.);
       vPos = at.xyz; vNormal = mat3(modelMatrix) * normal; vAt = position * cover.z;
       vIndex = index; vLoss = loss; vFilm = film;
+      ${shore`
+      vGrain = grain; vAlight = alight;
+      vSunlit = sunlit(at.xyz);
+      at.y = mirrored(at.y);`}
       gl_Position = projectionMatrix * viewMatrix * at;
     }`,
   fragmentShader: /* glsl */ `
@@ -85,7 +132,11 @@ const material = (uTurn) => new ShaderMaterial({
     uniform float uBeam;
     uniform vec4 uTurn;
     varying vec3 vPos, vNormal, vAt, vIndex, vLoss, vFilm;
-    varying vec2 vCover;
+    varying vec3 vCover;
+    ${shore`${mirrorGLSL}${shadeGLSL}${shedGLSL}${grainGLSL}
+    uniform vec3 uAlight;
+    varying vec4 vGrain;
+    varying float vAlight, vSunlit;`}
     vec3 turn(vec3 d) { return vec3(uTurn.x * d.x - uTurn.y * d.z, d.y, uTurn.y * d.x + uTurn.x * d.z); }
     vec3 bothWays(vec3 d) {
       vec2 sun = normalize(uLamp.xz);
@@ -93,18 +144,25 @@ const material = (uTurn) => new ShaderMaterial({
       return d;
     }
     void main() {
+      ${shore`if (uMirror < 0. && vPos.y < uTide) discard;`}
       vec3 v = turn(normalize(vPos - uEye)), n = turn(normalize(vNormal));
       if (dot(n, v) > 0.) n = -n;
       vec3 r = bothWays(reflect(v, n));
       r = normalize(vec3(r.x + .01, r.y * uTurn.w, r.z));
       float cosine = max(.02, -dot(v, n)), rough = vCover.y;
       n = bothWays(n);
+      float around = 1., open = 1.;            // is it in the shade of a dune, or of something nearer?
+      vec2 fibre = vec2(0.);
+      ${shore`
+      around = vSunlit;
+      if (around * uBeam > .0005 && dot(n, uLamp) > 0.) open = around * shade(vPos + .03 * n);
+      if (vGrain.w > 0.) fibre = vGrain.w * grain(vGrain.xyz);`}
 
       // what it mirrors: sky above, sand below, their edge as blurred as the metal is rough
       vec3 up = air(normalize(vec3(r.x, abs(r.y) + .05, r.z)));
       float side = .5 + .5 * dot(normalize(r.xz + 1e-4), normalize(uLamp.xz));
-      vec3 sand = film(430. - 80. * side, .58) * (.25 * uFill + .6 * uBeam * side);
-      vec3 mirrored = mix(sand, up * 1.25, smoothstep(-rough, rough, r.y)) + sunlight(r, .002 + .12 * rough * rough) * (1. - .7 * rough);
+      vec3 sand = film(430. - 80. * side, .58) * (.25 * uFill + .6 * uBeam * around * side);
+      vec3 mirrored = mix(sand, up * 1.25, smoothstep(-rough, rough, r.y)) + open * sunlight(r, .002 + .12 * rough * rough) * (1. - .7 * rough);
       vec3 light = mirrored * conductor(cosine, vIndex, vLoss);
 
       // what lies on it, in blotches: a few waves through the thing, and hollows keep more
@@ -114,23 +172,37 @@ const material = (uTurn) => new ShaderMaterial({
       float covered = clamp(vCover.x * 1.5 - .25 + (1. - vCover.x) * vCover.x * 3. * blotch, 0., 1.);
       if (vCover.x < .1 || vCover.x > .99) covered = vCover.x;
       float facing = dot(n, uLamp);
-      vec3 coat = film(vFilm.x + 26. * blotch, vFilm.y) * vFilm.z
-        * (uFill * (.4 + .5 * (.5 + .5 * n.y)) + uBeam * (.3 * (.5 + .5 * facing) + .9 * max(0., facing)));
-      light = mix(light, coat + light * .1, covered);
+      vec3 coat = film(vFilm.x + vCover.z * (blotch + 1.3 * fibre.x), vFilm.y) * vFilm.z * (1. + .3 * fibre.x) * (1. - .75 * fibre.y);
+      light = mix(light, light * .1 + coat * (uFill * (.4 + .5 * (.5 + .5 * n.y))
+        + uBeam * (.3 * around * (.5 + .5 * facing) + .9 * open * max(0., facing))), covered);
       if (uTorch.w > 0.) {
         vec3 way = normalize(uTorch.xyz - vPos), m = normalize(vNormal), eye = normalize(uEye - vPos);
         if (dot(m, eye) < 0.) m = -m;
         float lamp = torch(vPos, m), shine = packet(1. / (rough * rough + .004), dot(reflect(-eye, m), way));
-        light += film(vFilm.x + 26. * blotch, vFilm.y) * vFilm.z * covered * lamp;
+        light += coat * covered * lamp;
         light += film(330., .3) * conductor(cosine, vIndex, vLoss) * (1. - .9 * covered) * uTorch.w
                * (.26 + .8 * packet(1.5, dot(reflect(-eye, m), way)) + 2. * shine) * packet(9., -dot(way, uTorchWay));
       }
+      ${shore`
+      float dusk = smoothstep(.75, .25, uFill);
+      if (dusk > 0.) light += coat * 8. * dusk * shed(vPos, n);
+      if (vAlight > 1.5) { // embers: they glow, yellower the hotter, wherever slow waves meet that bend each other
+        vec2 q = 1.5 * vAt.xz + vec2(psi(.55, 1.9 * vAt.z + .7 * vAt.x).x, psi(.55, 1.6 * vAt.x - 1.2 * vAt.z + 2.).x);
+        float heat = psi(.34, dot(q, vec2(2.3, -1.1)) + .6 * uTime).x + psi(.34, dot(q, vec2(-.9, 2.7)) - .5 * uTime).x
+                   + psi(.28, dot(q, vec2(4.1, 3.4)) + .9 * uTime).x + psi(.24, dot(q, vec2(-5.7, 4.9)) - 1.3 * uTime).x
+                   + psi(.2, dot(q, vec2(7.9, -6.8)) + 1.7 * uTime).x;
+        float glow = smoothstep(-.5, 1.3, heat);
+        light += film(482. - 62. * glow, .97) * glow * (.15 + glow) * uAlight.r;
+      } else if (vAlight > .5) light += uAlight;
+      vec3 far = normalize(vPos - uEye);
+      light = mix(air(normalize(vec3(far.x, max(far.y, .015), far.z))), light, exp(-distance(vPos, uEye) / 330.));`}
       gl_FragColor = vec4(encode(light) + dither(gl_FragCoord.xy), 1.);
     }`,
-});
+}))((strings, ...values) => (uAlight ? String.raw({ raw: strings }, ...values) : ''));
 
 /** One skin of a thing: its mesh, and the values of every wave on it, ready to be summed. */
-function weave([loop, u, v, metal, coat, waves]) {
+function weave([loop, u, v, metal, coat, waves, copies = [null]], coarse = false) {
+  if (coarse) [u, v] = [Math.max(Math.min(u, loop ? 8 : 4), u >> 1), Math.max(4, v >> 1)];
   const rows = u + (loop ? 0 : 1), size = rows * v;
   const most = Math.max(...waves.map((wave) => wave.length - 2));
   const along = new Float32Array(rows * most); // the waves of 1, cos u, sin u… or cos nu
@@ -143,7 +215,7 @@ function weave([loop, u, v, metal, coat, waves]) {
     across: Float32Array.from({ length: v }, (_, j) => (m < 0 ? Math.sin(-m * TAU * j / v) : Math.cos(m * TAU * j / v))),
   }));
   return {
-    rows, u, v, size, metal, coat,
+    rows, u, v, size, metal, coat, copies,
     /** Adds the sheet up, in metres, into `out` from vertex `start`. */
     sum(clock, out, start) {
       out.fill(0, start * 3, (start + size) * 3);
@@ -164,28 +236,32 @@ function weave([loop, u, v, metal, coat, waves]) {
   };
 }
 
-const lying = material({ value: [1, 0, 0, 1] }), held = material(heldTo);
+const lying = material({}), held = material({ uTurn: heldTo });
 const frame = new Matrix4(), X = new Vector3(), Y = new Vector3(), Z = new Vector3();
 
-/**
- * A mesh of the named thing, in metres. `span` is its size along x, y and z, `reach` the distance
- * from its middle to its farthest point, `flat` tells a disc. focus(clock) sums its waves out of step; at clock 0 they agree.
- * face(along, up) turns its x axis one way and its y axis as nearly as possible another.
- */
-export function cast(name, inHand = false) {
-  const skins = FORMS[name].map(weave), index = [], skin = { index: [], loss: [], film: [], cover: [] };
+/** Turns something's x axis one way and its y axis as nearly as possible another. */
+export function face(mesh, along, up) {
+  X.copy(along).normalize();
+  Z.crossVectors(X, up).normalize();
+  Y.crossVectors(Z, X);
+  mesh.quaternion.setFromRotationMatrix(frame.makeBasis(X, Y, Z));
+}
+
+/** The skins of a thing as one mesh of points, not yet put in place, and what covers them. */
+function knit(skins) {
+  const index = [], skin = { index: [], loss: [], film: [], cover: [] };
   let count = 0;
-  for (const { rows, u, v, size, metal, coat } of skins) {
+  for (const { rows, u, v, size, metal, coat, copies } of skins) for (const _ of copies) {
     const at = (i, j) => count + (i % rows) * v + (j % v);
     for (let i = 0; i < u; i++) for (let j = 0; j < v; j++) {
       index.push(at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1));
     }
-    const [n, k] = METALS[metal], [nm, strength, bright, cover, rough] = COATS[coat];
+    const [n, k] = METALS[metal], [nm, strength, bright, cover, rough, uneven = 26] = COATS[coat];
     for (let i = 0; i < size; i++) {
       skin.index.push(...n);
       skin.loss.push(...k);
       skin.film.push(nm, strength, bright);
-      skin.cover.push(cover, rough, 1);
+      skin.cover.push(cover, rough, 14, uneven);
     }
     count += size;
   }
@@ -193,17 +269,58 @@ export function cast(name, inHand = false) {
   const position = new BufferAttribute(new Float32Array(count * 3), 3);
   geometry.setAttribute('position', position);
   for (const [key, values] of Object.entries(skin)) {
-    geometry.setAttribute(key, new BufferAttribute(new Float32Array(values), 3));
+    geometry.setAttribute(key, new BufferAttribute(new Float32Array(values), key === 'cover' ? 4 : 3));
   }
   geometry.setIndex(index);
+  return geometry;
+}
+
+/** The shape of something that stands about on the shore, or of what can be seen of it from afar. */
+export function stand(kind, coarse) {
+  const skins = STANDING[kind].map((skin) => weave(skin, coarse)), geometry = knit(skins), { position } = geometry.attributes;
+  const grain = [], alight = [], middle = new Vector3(), before = new Vector3();
+  let start = 0, along = 0;
+  for (const skin of skins) for (const copy of skin.copies) {
+    skin.sum(0, position.array, start);
+    if (copy) for (let i = start; i < start + skin.size; i++) {
+      const [x, y, z, turn] = copy, c = Math.cos(turn), s = Math.sin(turn);
+      X.fromBufferAttribute(position, i);
+      position.setXYZ(i, X.x * c + X.z * s + x / 1000, X.y + y / 1000, X.z * c - X.x * s + z / 1000);
+    }
+    along += 3.7; // no two have the same grain
+    for (let i = 0; i < skin.rows; i++) {
+      middle.set(0, 0, 0);
+      for (let j = 0; j < skin.v; j++) middle.add(X.fromBufferAttribute(position, start + i * skin.v + j));
+      middle.divideScalar(skin.v);
+      along += i ? middle.distanceTo(before) : 0;
+      before.copy(middle);
+      for (let j = 0; j < skin.v; j++) {
+        const angle = TAU * j / skin.v;
+        grain.push(along, Math.cos(angle), Math.sin(angle), GRAIN[skin.coat] ?? 0);
+        alight.push(ALIGHT[skin.coat] ?? 0);
+      }
+    }
+    start += skin.size;
+  }
+  geometry.setAttribute('grain', new BufferAttribute(new Float32Array(grain), 4));
+  geometry.setAttribute('alight', new BufferAttribute(new Float32Array(alight), 1));
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  return geometry;
+}
+/** What it is drawn with; `uAlight.value` is the light its lamps or embers give off. */
+export const standing = (uAlight) => material({ uAlight });
+
+/**
+ * A mesh of the named thing, in metres. `span` is its size along x, y and z, `reach` the distance
+ * from its middle to its farthest point, `flat` tells a disc. focus(clock) sums its waves out of step; at clock 0 they agree.
+ * face(along, up) turns its x axis one way and its y axis as nearly as possible another.
+ */
+export function cast(name, inHand = false) {
+  const skins = FORMS[name].map((skin) => weave(skin)), geometry = knit(skins), { position } = geometry.attributes;
   const mesh = new Mesh(geometry, inHand ? held : lying), middle = new Vector3();
   mesh.frustumCulled = false;
-  mesh.face = (along, up) => {
-    X.copy(along).normalize();
-    Z.crossVectors(X, up).normalize();
-    Y.crossVectors(Z, X);
-    mesh.quaternion.setFromRotationMatrix(frame.makeBasis(X, Y, Z));
-  };
+  mesh.face = (along, up) => face(mesh, along, up);
   mesh.focus = (clock = 0) => {
     let start = 0;
     for (const one of skins) { one.sum(clock, position.array, start); start += one.size; }
@@ -219,6 +336,6 @@ export function cast(name, inHand = false) {
   mesh.span = span;
   mesh.reach = span.length() / 2;
   mesh.flat = span.x < 0.7 * Math.min(span.y, span.z);
-  geometry.attributes.cover.array.forEach((_, i, cover) => { if (i % 3 === 2) cover[i] = 14 / mesh.reach; });
+  geometry.attributes.cover.array.forEach((_, i, cover) => { if (i % 4 === 2) cover[i] = 14 / mesh.reach; });
   return mesh.focus();
 }

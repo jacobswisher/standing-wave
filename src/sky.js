@@ -1,7 +1,6 @@
 import { BufferAttribute, BufferGeometry, Mesh, ShaderMaterial } from 'three';
 import { Field, mode, psiGLSL } from './psi.js';
-import { lightGLSL } from './light.js';
-import { SHADOWS } from './trees.js';
+import { lightGLSL, LIGHTS } from './light.js';
 import { shared } from './world.js';
 
 // Undulatus: gravity waves in the air, made visible as rows of thin cloud. `clouds` says where
@@ -79,8 +78,8 @@ vec3 sky(vec3 d, float spread) {
 
 const nightGLSL = /* glsl */ `
 uniform mat3 uStars;
-uniform vec3 uEye, uShine[${SHADOWS}];
-uniform vec4 uCrown[${SHADOWS}];
+uniform vec3 uEye, uShine[${LIGHTS}];
+uniform vec4 uCrown[${LIGHTS}];
 
 vec3 stars(vec3 d) {
   vec2 z = vec2(0.);
@@ -114,15 +113,29 @@ vec3 milkyWay(vec3 d) {
   return max(0., light) * film(mix(640., 400., .35 + .4 * bulge), .3);
 }
 
-// Salt in the air scatters the light of the crowns.
+// Salt in the air scatters the light of crowns and lamps.
 vec3 halo(vec3 d) {
   vec3 sum = vec3(0.);
-  for (int i = 0; i < ${SHADOWS}; i++) {
+  for (int i = 0; i < ${LIGHTS}; i++) {
     vec3 way = uCrown[i].xyz - uEye;
     float far = length(way), wide = uCrown[i].w / far + 1e-4;
     sum += uShine[i] * packet(1. / (wide * wide), dot(d, way) / far);
   }
   return sum;
+}
+
+// The two beams of a lighthouse: what the air scatters of them towards you, the more of it the
+// nearer your line of sight passes by them.
+uniform vec4 uRay;
+uniform vec3 uRayWay;
+vec3 rays(vec3 d) {
+  vec3 to = uRay.xyz - uEye;
+  float b = dot(d, uRayWay), s = dot(to, d), u = dot(to, uRayWay), sine = max(.001, 1. - b * b);
+  float along = (b * s - u) / sine, seen = (s - b * u) / sine;     // where the two lines come closest
+  if (seen < 0.) return vec3(0.);
+  vec3 gap = seen * d - to - along * uRayWay;
+  float wide = .3 + .02 * abs(along);
+  return film(330., .35) * uRay.w * .085 * exp(-dot(gap, gap) / (wide * wide) - abs(along) / 150. - seen / 330.) / (wide * sqrt(sine));
 }
 
 // The moon, with its seas, lit by the sun from wherever that is now.
@@ -168,7 +181,8 @@ export function makeSky() {
           vec3 way = milkyWay(at);
           light += clear * ((2.2 + 60. * way.g) * stars(at) + .085 * min(uHour.y, 3.) * way);
         }
-        if (uFill < .5) light += .3 * halo(d);
+        if (uFill < .75) light += .3 * smoothstep(.75, .25, uFill) * halo(d);
+        if (uRay.w > 0.) light += rays(d);
         vec4 disc = moon(d);
         light += disc.a * disc.rgb * (.25 + .75 * dark);
         gl_FragColor = vec4(encode(light) + dither(gl_FragCoord.xy), 1.);

@@ -5,6 +5,7 @@ import { land, landWaves } from './world.js';
 const STROLL = 1.5, WALK = 3.0, RUN = 7.0; // m/s; you stroll with the detector out
 export const EYE = 1.68;                   // m
 const WADE = 0.95;                         // m; deeper than this you float
+const STEP = 0.45;                         // m, up
 export const GAZE = -0.35;                 // radians: eyes on the sand a few steps ahead
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -14,13 +15,17 @@ export function makeWalker(start) {
     vx: 0, vz: 0, pace: 0,       // velocity, speed
     stride: 0,                   // phase of the gait: a foot lands at every multiple of π
     depth: 0,                    // of water where you stand
+    aloft: false,                // on boards, over sand or sea
     eye: null, bob: [0, 0],
     kneel: 0, lean: 0,           // m, how far down to the sand, and forward
   };
   const footfalls = [];          // [{ x, z, at, depth, force }], newest first
 
-  /** Advances by dt, observing the land at the new place. Returns true when a foot lands. */
-  function step(wish, dt, t, tide, trees) {
+  /**
+   * Advances by dt, observing the land at the new place. `solid` is what stands in the way,
+   * floor(x, z) tells how high boards lie over an offset. Returns true when a foot lands.
+   */
+  function step(wish, dt, t, tide, solid, floor) {
     you.yaw += wish.turn;
     you.pitch = Math.max(-1.45, Math.min(1.45, you.pitch + wish.tilt));
 
@@ -36,10 +41,14 @@ export function makeWalker(start) {
     dx = you.vx * dt;
     dz = you.vz * dt;
 
-    // stems are solid
-    for (const tree of trees) {
-      const ox = dx - tree.dx, oz = dz - tree.dz, d = Math.hypot(ox, oz);
-      if (d < 0.45 && d > 1e-6) { dx += ox / d * (0.45 - d); dz += oz / d * (0.45 - d); }
+    for (let round = 0; round < 3; round++) for (const { dx: sx, dz: sz, girth = 0.45 } of solid) { // a corner takes a few
+      const ox = dx - sx, oz = dz - sz, d = Math.hypot(ox, oz);
+      if (d < girth && d > 1e-6) { dx += ox / d * (girth - d); dz += oz / d * (girth - d); }
+    }
+    let boards = floor(dx, dz);
+    if (boards > you.eye - EYE + STEP) { // too high to step up to
+      if (floor(0, 0) === -Infinity) dx = dz = you.vx = you.vz = 0;
+      boards = -Infinity;
     }
     you.x += dx;
     you.z += dz;
@@ -47,8 +56,9 @@ export function makeWalker(start) {
     water.observe(you.x, you.z, t, tide);
 
     const ground = land.at(0, 0)[0], [level] = water.at(0, 0, ground);
-    you.depth = Math.max(0, level - ground);
-    const stand = Math.max(ground, level - WADE) + EYE;
+    const stand = Math.max(ground, level - WADE, boards) + EYE;
+    you.aloft = boards > ground;
+    you.depth = you.aloft ? 0 : Math.max(0, level - ground);
     you.eye = you.eye === null ? stand : you.eye + (stand - you.eye) * (1 - Math.exp(-14 * dt));
 
     // Gait: the stride is a wave along your path, the head rides on it and its double.
@@ -61,7 +71,7 @@ export function makeWalker(start) {
     const landed = Math.floor(you.stride / Math.PI) !== before;
     if (landed) {
       const side = before % 2 ? 0.12 : -0.12;
-      footfalls.unshift({ x: you.x + side * c, z: you.z - side * s, at: t, depth: you.depth, force: 0.6 + 0.4 * you.pace / RUN });
+      footfalls.unshift({ x: you.x + side * c, z: you.z - side * s, at: t, depth: you.depth, aloft: you.aloft, force: 0.6 + 0.4 * you.pace / RUN });
       footfalls.length = Math.min(footfalls.length, 8);
     }
     return landed;

@@ -29,6 +29,14 @@ let carried = pouch.kept.length, glow = 0; // things in the pouch, and how brigh
 const GAP = 0.42, SPACE = 0.75; // between letters and words, in x-heights
 const width = (text) => [...text].reduce((w, c) => w + (GLYPHS[c] ? GLYPHS[c][0] + GAP : SPACE), -GAP);
 
+/** Breaks a line in two, as evenly as it goes: at a wide gap if it has one, or else between words. */
+function halves(text) {
+  const gap = text.includes('    ') ? '    ' : ' ', parts = text.split(gap);
+  const ways = parts.slice(1).map((_, n) => [parts.slice(0, n + 1).join(gap), parts.slice(n + 1).join(gap)]);
+  const wide = (lines) => Math.max(...lines.map(width));
+  return ways.reduce((a, b) => (wide(b) < wide(a) ? b : a), [text]);
+}
+
 function trace(pen, text, x, y, size, clock) {
   const turn = boxWaves.map((_, n) => Math.cos(n * n * clock));
   for (const letter of text) {
@@ -119,8 +127,11 @@ function draw(ms) {
   ink.lineCap = ink.lineJoin = 'round';
 
   for (const { text, y, size } of words) {
-    const fit = Math.min(1, (w - 40) / (width(text) * size));
-    write(text, (w - width(text) * size * fit) / 2, y * h, size * fit, clock, shown, dpr);
+    const lines = width(text) * size > 1.15 * (w - 40) ? halves(text) : [text];
+    lines.forEach((line, n) => {
+      const fit = Math.min(1, (w - 40) / (width(line) * size)), below = 3 * size * (n - (lines.length - 1) / 2);
+      write(line, (w - width(line) * size * fit) / 2, y * h + below, size * fit, clock, shown, dpr);
+    });
   }
   if (sign) {
     const text = `@ ${carried}`;
@@ -191,7 +202,7 @@ export const hud = {
     requestAnimationFrame(draw);
   },
   greet() {
-    const small = innerWidth < 700, have = tally(small ? 36 : 70).slice(0, 5), kept = pouch.kept.length;
+    const small = innerWidth < 700, have = tally(small ? 36 : 70), kept = pouch.kept.length;
     if (!have.length) have.push('people have lost things here for centuries');
     const lines = touch
       ? ['left thumb to walk', 'right thumb to look', 'tap to dig', 'tap to begin']

@@ -1,11 +1,12 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, ShaderMaterial } from 'three';
 import { psiGLSL, TAU } from './psi.js';
-import { lightGLSL } from './light.js';
+import { lightGLSL, SHADOWS, shedGLSL } from './light.js';
 import { skyGLSL } from './sky.js';
-import { orbitalGLSL, SHADOWS } from './trees.js';
+import { shadeGLSL } from './shade.js';
+import { orbitalGLSL } from './trees.js';
 import { foam, late, water } from './water.js';
 import { tracesGLSL } from './traces.js';
-import { drift, land, mirrorGLSL, ripples, shared } from './world.js';
+import { drift, land, mirrorGLSL, ripples, shared, sunlitGLSL } from './world.js';
 
 // Land and sea are one surface: whichever wave stands higher. The mesh carries no shape of
 // its own, only (ring, spoke) parameters: a fan, spread from the observer over the view.
@@ -65,6 +66,7 @@ export function makeGround() {
       ${psiGLSL}${mirrorGLSL}${land.glsl}${water.glsl}${late.glsl}${dugGLSL}
       attribute vec2 grid;
       uniform vec3 uLamp;
+      ${sunlitGLSL}
       uniform vec2 uFan;
       varying vec3 vPos;      // x, z from the observer; y absolute
       varying vec4 vLand;     // height, slope, unresolved variance
@@ -86,28 +88,20 @@ export function makeGround() {
         if (radius < 16.) vLand.x += dug(p).x;
         vDepth = level - vLand.x;
         vPos = vec3(p.x, max(vLand.x, level), p.y);
-
-        // Is a dune between here and the lamp? Look towards it in lengthening steps.
-        float cover = -1.;
-        if (radius < 420. && vDepth < 1.5) {
-          float rise = uLamp.y / length(uLamp.xz);
-          vec2 way = normalize(uLamp.xz);
-          for (float d = 5.; d < 175.; d *= 1.8) {
-            cover = max(cover, (landFar(p + way * d) - vPos.y - rise * d) / (.05 * d + .15));
-          }
-        }
-        vSunlit = .5 - .5 * sin(clamp(1.57 * cover, -1.57, 1.57));
+        vSunlit = radius < 420. && vDepth < 1.5 ? sunlit(vPos) : 1.;
 
         gl_Position = projectionMatrix * viewMatrix * vec4(vPos.x, mirrored(vPos.y), vPos.z, 1.);
       }`,
     fragmentShader: /* glsl */ `
       ${psiGLSL}${mirrorGLSL}${lightGLSL}${skyGLSL}${water.glsl}${foam.glsl}${tracesGLSL}${ripples.glsl}${drift.glsl}${orbitalGLSL}${dugGLSL}
-      uniform vec4 uCrown[${SHADOWS}], uState[${SHADOWS}];  // centre and radius; quantum numbers
-      uniform vec3 uBlend[${SHADOWS}], uShine[${SHADOWS}];
+      ${shedGLSL}
+      uniform vec4 uState[${SHADOWS}];   // quantum numbers of a crown
+      uniform vec3 uBlend[${SHADOWS}];
       uniform vec4 uFootfall[${RINGS_ALIVE}];
       uniform vec3 uRod[2];
       uniform vec4 uCoil;
       uniform vec3 uEye, uLamp, uSparkle;
+      ${shadeGLSL}
       uniform float uBeam;
       uniform sampler2D uReflection;
       uniform vec2 uScreen;
@@ -169,24 +163,13 @@ export function makeGround() {
         return open;
       }
 
-      // Light that the crowns near you shed on a place facing n.
-      vec3 shed(vec3 p, vec3 n) {
-        vec3 sum = vec3(0.);
-        for (int i = 0; i < ${SHADOWS}; i++) {
-          vec3 way = uCrown[i].xyz - p;
-          float far = dot(way, way), size = uCrown[i].w * uCrown[i].w;
-          sum += uShine[i] * size * max(0., .3 + .7 * dot(n, way) / sqrt(far)) / (far + size);
-        }
-        return sum;
-      }
-
       // Small things in wet sand and water light up where you step.
       float sparks(vec2 p) {
         float sum = 0.;
         for (int i = 0; i < ${RINGS_ALIVE}; i++) {
           vec2 away = p - uFootfall[i].xy;
           float r = dot(away, away), age = uFootfall[i].z;
-          sum += exp(-r / (.018 + .05 * age) - 1.1 * age);
+          sum += step(.01, uFootfall[i].w) * exp(-r / (.018 + .05 * age) - 1.1 * age);
         }
         return sum;
       }
@@ -209,20 +192,21 @@ export function makeGround() {
         float facing = dot(n, uLamp);
         // while the sun is low it only reaches the rim of a hole
         float direct = max(0., facing) * vSunlit * (1. - .95 * (1. - uLamp.y) * smoothstep(.005, .045, -pit.x));
-        if (direct * uBeam > .0005) direct *= past(at) * (dist < 16. ? pastNear(at) : 1.);
+        if (direct * uBeam > .0005) direct *= past(at) * shade(at) * (dist < 16. ? pastNear(at) : 1.);
         float lit = direct * mix(1., 1.75, uHour.x) / (direct + mix(.13, .75, uHour.x));
         float fill = .5 + .5 * facing;                  // |1 + e^{iα}|² / 4: light from all around
         float nm = 625. - 100. * mix(.38, fill, .3 + .7 * uHour.w) - 215. * lit + 45. * wet - 70. * fresh * (1. - lit);
         // sand from below is damp and dark, and little light finds its way into a hole
         vec3 light = film(nm - 14. * uHour.x * lit, mix(.3, .58 - .11 * uHour.x, uHour.w)) * (uFill * (.12 + .42 * fill) + uBeam * lit);
-        if (uFill < .6) {
+        float dusk = smoothstep(.75, .25, uFill);       // what shines by itself shows as the sky darkens
+        if (dusk > 0.) {
           vec3 dry = film(372., .55);
-          light += dry * 8. * shed(at, n);
+          light += dry * 8. * dusk * shed(at, n);
           if (dist < 14.) {
             vec3 way = uTorch.xyz - at;                 // the coil stands in the light of its lamp
             float off = abs(length(at.xz + way.xz * (uCoil.y - at.y) / way.y - uCoil.xz) - uCoil.w);
             light += dry * 2.2 * torch(at, n) * (1. - .8 * smoothstep(.018, .008, off) * step(0., uCoil.y - at.y));
-            light += uSparkle * 1.6 * wet * sparks(at.xz);
+            light += uSparkle * 1.6 * dusk * wet * sparks(at.xz);
           }
         }
         return light * (1. - .45 * max(wet, .5 * fresh)) * (1. - .35 * deep);
@@ -279,7 +263,7 @@ export function makeGround() {
           light = mix(light, film(300., .46) * (.5 * uFill + .85 * uBeam * vSunlit), white);
           light += uSparkle * white * (.35 + .65 * swash.z);
         }
-        if (depth > 0. && uFill < .6 && dist < 14.) light += uSparkle * (2.5 * length(stirred) + .7 * sparks(p));
+        if (depth > 0. && uFill < .75 && dist < 14.) light += uSparkle * smoothstep(.75, .25, uFill) * (2.5 * length(stirred) + .7 * sparks(p));
 
         // Distance: the wave decays and the air's own light takes over.
         vec3 far = air(normalize(vec3(v.x, max(v.y, .015), v.z)));
@@ -307,7 +291,7 @@ export function makeGround() {
     /** Hands over the footfalls, newest first, whose rings are still running. */
     ring(footfalls, { x, z }, t) {
       footfalls.forEach((foot, i) =>
-        shared.uFootfall.value.set([foot.x - x, foot.z - z, t - foot.at, foot.force], i * 4));
+        shared.uFootfall.value.set([foot.x - x, foot.z - z, t - foot.at, foot.aloft ? 0 : foot.force], i * 4));
     },
 
     /** Hands over the holes and heaps, as [x, z, height, width]. */

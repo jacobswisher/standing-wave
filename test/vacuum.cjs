@@ -156,7 +156,24 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     check('and rolled up again', await words(false) === true);
   }
 
-  await Promise.all([greeting(), walking(), digging(), looking()]);
+  // At night, beside a fire, with a lighthouse or a buoy not far away.
+  async function visiting() {
+    const { placesNear } = await import('../src/places.js');
+    const fire = placesNear(-16.8, 348, 3000).find(({ kind, x, z }) => kind === 'fire' && placesNear(x, z, 320).some((other) => other.kind === 'lighthouse'));
+    const { page, loudest, brightest, until } = await open({ at: { x: fire.x + 3, z: fire.z + 3, yaw: Math.PI / 4 }, time: MIDNIGHT });
+    await until(brightest, (v) => v > 200);
+    await page.keyboard.press('KeyW');
+    const been = await until(() => page.evaluate(async () => (await import('/src/buried.js')).pouch.places.map(([, kind]) => kind).join()), Boolean);
+    check('whoever comes to a place is told what it is', been === 'fire', been);
+    const sound = await until(loudest, (v) => v > 0.02);
+    check('beside a fire: with ψ there is sound', sound > 0.02, `peak ${sound.toFixed(3)}`);
+    await page.keyboard.down('Digit0');
+    const light = await until(brightest, (v) => v === 0), hush = await until(loudest, (v) => v < 1e-5);
+    check('beside a fire: without ψ every pixel is black', light === 0, `brightest pixel ${light}/255`);
+    check('beside a fire: without ψ every sample is silent', hush < 1e-5, `peak ${hush.toExponential(1)}`);
+  }
+
+  await Promise.all([greeting(), walking(), digging(), looking(), visiting()]);
   const foreign = requests.filter((r) => !/^data:/.test(r) && !(r === url || /\/(src|vendor)\/[\w.]+\.js$/.test(r)));
   check('only code was loaded', !foreign.length, foreign.join(', ') || `${requests.length} requests`);
   check('no errors', !errors.length, errors.join(' | '));
