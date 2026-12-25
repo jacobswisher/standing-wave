@@ -179,11 +179,11 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     await page.close();
   }
 
-  // In a shower, down by the water, while there is a rainbow already.
+  // In a shower, up to the knees in the sea, among fish, while the sun still shines and there is a rainbow already.
   async function shower() {
     const { forecast } = await import('../src/weather.js'), EVENING = 1083;
     const time = Array.from({ length: 400 }, (_, s) => EVENING + s).find((s) => { const { rain, gloom, beyond } = forecast(s); return beyond === 1 && gloom < 0.7 && rain > 0.4; });
-    const { page, loudest, brightest, until } = await open({ dug: [], found: {}, kept: [], at: { x: -16.8, z: 334, yaw: 3.4 }, time });
+    const { page, loudest, brightest, until } = await open({ dug: [], found: {}, kept: [], at: { x: 28, z: 293, yaw: 3.4 }, time });
     const still = () => page.evaluate(async (time) => { const { hours } = await import('/src/hours.js'); hours.time = time; }, time); // so that it lasts
     const holding = setInterval(() => still().catch(() => {}), 500);
     await until(brightest, (v) => v > 200);

@@ -25,17 +25,16 @@ const legendre = (m, q, c) => {
   const s = Math.sqrt(1 - c * c) ** m;
   return s * [1, c, (2 * m + 3) * c * c - 1, c * ((2 * m + 5) * c * c - 3)][q];
 };
-const peak = (m, q) => {
-  let most = 0;
-  for (let c = 0; c <= 1; c += 0.005) most = Math.max(most, Math.abs(legendre(m, q, c)));
-  return most;
-};
+const peak = (f) => Math.max(...Array.from({ length: 201 }, (_, n) => Math.abs(f(n / 200))));
 
-// [m₁, q₁, m₂, q₂, β]
-const SPECIES = [
+const SPECIES = [ // m₁, q₁, m₂, q₂, β
   [3, 1, 0, 2, 0.6], [5, 1, 0, 1, 0.5], [2, 2, 2, 0, 0.7], [0, 3, 1, 2, 0.6],
   [4, 0, 0, 2, 0.6], [6, 2, 0, 0, 0.35], [1, 3, 3, 1, 0.8], [3, 2, 0, 3, 0.5],
-];
+].map(([m1, q1, m2, q2, beta]) => {
+  const one = (c) => legendre(m1, q1, c), two = (c) => legendre(m2, q2, c), a = Math.cos(beta) / peak(one), b = Math.sin(beta) / peak(two);
+  // `most`: how large |ψ| gets when both agree
+  return { state: [m1, q1, m2, q2], mix: [a, b], most: peak((c) => a * Math.abs(one(c)) + b * Math.abs(two(c))) };
+});
 
 // An electron that falls to the second level gives off light of these wavelengths, from the third,
 // the fourth and the fifth. How often it falls from each of them gives a tree its colour.
@@ -63,7 +62,7 @@ ${orbitalGLSL}
 uniform int uCasters;              // trees whose shadows fall on what you see
 uniform vec4 uCaster[${SHADOWS}];  // centre and radius of a crown
 uniform vec4 uState[${SHADOWS}];   // its quantum numbers
-uniform vec3 uBlend[${SHADOWS}];
+uniform vec4 uBlend[${SHADOWS}];   // the amplitudes of both; how far it reaches
 uniform vec2 uAcross;
 ${bodyGLSL}
 // Share of the light arriving at p that neither you nor a tree stand in the way of.
@@ -71,14 +70,14 @@ float past(vec3 p) {
   float open = pastYou(p);
   for (int i = 0; i < uCasters; i++) {
     vec3 centre = uCaster[i].xyz - p;
-    float size = uCaster[i].w, aside = abs(dot(centre.xz, uAcross));
-    if (aside > size) continue;
+    float reach = uBlend[i].w, aside = abs(dot(centre.xz, uAcross));
+    if (aside > reach) continue;
     float along = dot(centre, uLamp), t = dot(centre.xz, uLamp.xz) / dot(uLamp.xz, uLamp.xz);
     vec3 miss = uLamp * along - centre;           // where the beam passes the crown
     float d = max(length(miss), 1e-4);
-    if (along > 0. && d < size) {
+    if (along > 0. && d < reach) {
       vec3 n = miss / d;
-      float edge = size * orbital(n, uState[i], uBlend[i]) - d;
+      float edge = uCaster[i].w * orbital(n, uState[i], uBlend[i].xyz) - d;
       open *= 1. - .8 * clamp(edge / (.04 + .012 * along) + .5, 0., 1.);
     }
     float off = aside / (.09 + .004 * t);
@@ -138,13 +137,12 @@ function grow(i, j) {
   const [ground] = land.survey(x, z);
   if (ground < -0.9 || ground > 6 || placesNear(x, z, CLEARING).length) return null;
   const pick = scatter(i * 1.7 + j * 9.2 + 5);
-  const [m1, q1, m2, q2, beta] = SPECIES[Math.floor(pick * SPECIES.length)];
+  const { state, mix, most } = SPECIES[Math.floor(pick * SPECIES.length)];
   const size = scatter(i * 4.4 - j * 2.9);
   const radius = 2.3 + 1.9 * size;
   return {
-    x, z, ground, hue: [0, 0, 0], radius, rise: radius + 2.6 + 3.2 * scatter(i + j * 6.1), own: TAU * chance,
-    state: [m1, q1, m2, q2],
-    mix: [Math.cos(beta) / peak(m1, q1), Math.sin(beta) / peak(m2, q2)],
+    x, z, ground, hue: [0, 0, 0], radius, reach: radius * most, rise: radius + 2.6 + 3.2 * scatter(i + j * 6.1), own: TAU * chance,
+    state, mix,
     beat: 0.5 + 0.5 * size, // ΔE
     pick,
     falls: FALLS[Math.floor(scatter(i * 2.3 + j * 5.7 + 1) * FALLS.length)],
@@ -156,7 +154,7 @@ export function makeTrees() {
     uCasters: { value: 0 },
     uCaster: { value: new Float32Array(SHADOWS * 4) },
     uState: { value: new Float32Array(SHADOWS * 4) },
-    uBlend: { value: new Float32Array(SHADOWS * 3) },
+    uBlend: { value: new Float32Array(SHADOWS * 4) },
   });
   const common = /* glsl */ `
     ${psiGLSL}${hazeGLSL}${mirrorGLSL}${orbitalGLSL}${stemGLSL}
@@ -298,7 +296,7 @@ export function makeTrees() {
 
   /** Plants those that you see, and lets those cast shadows whose shadows you see. */
   function look(t) {
-    const seen = view(), inside = trees.near.map(({ dx, dz, radius }) => seen(dx, dz, radius + 1));
+    const seen = view(), inside = trees.near.map(({ dx, dz, reach }) => seen(dx, dz, reach + 1));
     close.plant(trees.near.filter((_, n) => n < CLOSE && inside[n]), t);
     distant.plant(trees.near.filter((_, n) => n >= CLOSE && inside[n]).slice(0, MOST), t);
 
@@ -307,13 +305,14 @@ export function makeTrees() {
     for (const tree of trees.near) {
       if (tree.away > SHADY || count === SHADOWS) break;
       // look along its shadow, in lengthening steps
-      const { dx, dz, radius, rise, state } = tree, long = (rise + 2 * radius) / Math.max(0.02, ly);
+      const { dx, dz, radius, reach, rise, state } = tree, long = (rise + 2 * reach) / Math.max(0.02, ly);
       for (let s = 0, next; s < long; s = next) {
         next = 1.4 * s + 6;
-        if (!seen(dx - lx * (s + next) / 2, dz - lz * (s + next) / 2, radius + (next - s) / 2)) continue;
-        shared.uCaster.value.set(crownOf(tree, t), count * 4);
+        if (!seen(dx - lx * (s + next) / 2, dz - lz * (s + next) / 2, reach + (next - s) / 2)) continue;
+        const crown = crownOf(tree, t);
+        shared.uCaster.value.set(crown, count * 4);
         shared.uState.value.set(state, count * 4);
-        shared.uBlend.value.set(blend(tree, t), count++ * 3);
+        shared.uBlend.value.set([...blend(tree, t), reach * crown[3] / radius], count++ * 4);
         break;
       }
     }

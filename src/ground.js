@@ -4,7 +4,7 @@ import { lightGLSL, shedGLSL } from './light.js';
 import { airGLSL, hazeGLSL, skyGLSL } from './sky.js';
 import { shadeGLSL } from './shade.js';
 import { pastGLSL } from './trees.js';
-import { drops, foam, late, RUN, water } from './water.js';
+import { drops, foam, late, nets, RUN, water } from './water.js';
 import { tracesGLSL } from './traces.js';
 import { SOAK } from './weather.js';
 import { clods, crumbs, drift, jag, land, LINE, ripples, shared, sunlitGLSL, wrack } from './world.js';
@@ -141,7 +141,7 @@ export function makeGround() {
       ${psiGLSL}${lightGLSL}${airGLSL}${skyGLSL}${water.glsl}${foam.glsl}${drops.glsl}${tracesGLSL}${ripples.glsl}${drift.glsl}${wrack.glsl}${crumbs.glsl}${clods.glsl}${dugGLSL}
       uniform vec3 uEye, uLamp, uSparkle;
       uniform float uBeam, uTide, uTime;
-      ${shedGLSL}${pastGLSL}${grainsGLSL}
+      ${nets.glsl}${shedGLSL}${pastGLSL}${grainsGLSL}
       uniform vec4 uFootfall[${RINGS_ALIVE}];
       uniform int uFeet;
       uniform vec3 uRod[2];
@@ -203,10 +203,13 @@ export function makeGround() {
       }
 
       // (A phone has few registers. What needs many of them, the shadows, comes first.)
-      vec3 sand(vec3 at, vec2 dx, vec2 dy, float wet, float dist) {
+      vec3 sand(vec3 at, vec2 dx, vec2 dy, float wet, float dist, vec3 net) {
         vec4 pit = dist < 16. ? dug(at.xz) : vec4(0.);
         float direct = vSunlit, fresh = 0., crease = 0., deep = smoothstep(.01, .12, -pit.x);
-        if (direct * uBeam > .0005) direct *= past(at) * shade(at) * (dist < 16. ? pastNear(at, pit.x) : 1.);
+        if (direct * uBeam > .0005) {
+          vec3 from = at + vec3(net.x, 0., net.y);
+          direct *= past(from) * shade(from) * (dist < 16. ? pastNear(from, pit.x) : 1.);
+        }
         if (pit.w > .0004) {
           vec4 c = clods(at.xz, dx, dy);                // |ψ| is a clod, and creased where ψ is 0
           float side = c.x / sqrt(c.x * c.x + 4e-7);
@@ -243,6 +246,7 @@ export function makeGround() {
         }
         // sand from below is damp and dark, and little light finds its way into a hole
         vec3 light = grains(at, n, direct, open, wet, fresh);
+        if (net.z != 1.) light *= 1. + (net.z - 1.) * uBeam * direct / (uBeam * direct + .6 * uFill + .001);
         if (abs(vLand.x - ${LINE}) < .08 && fresh < .9) { // crumbs of weed and shell, where the highest waves end
           float off = abs(vLand.x - wrack(at.xz, dx, dy).x) * 95.;
           if (off < 3.14) {
@@ -286,10 +290,17 @@ export function makeGround() {
 
         // The bed is seen through the water, fading as the wave decays with depth.
         float path = max(0., depth) / max(.12, -v.y);
+        vec3 net = vec3(0., 0., 1.);                    // how far aside sunlight came in, and how much of it
+        if (depth > .01 && path < 3. && dist < 32. && uBeam * vSunlit > .0005) { // (farther down there is little to see)
+          vec2 slope;
+          float clear = smoothstep(3., 1.8, path) * smoothstep(32., 18., dist) * (1. - swash.z) * exp(-.4 * depth), focus = nets(p + uPlot + .7 * path * v.xz, depth, length(dx) + length(dy), slope, net.xy);
+          net.z = mix(1., focus, clear);
+          s.yz += .15 * clear * slope;
+        }
         vec3 light = film(640., .7) * .22 * uFill;
         if ((1. - step(0., depth) * fresnel(v.y, 1.33)) * exp(-.34 * path) > .02) {
           float wet = packet(120., cos(clamp(vShore.x + RUN, -1., 0.)));
-          light = mix(light, sand(vPos + .7 * path * vec3(v.x, 0., v.z), dx, dy, wet, dist), exp(-path * vec3(.9, .42, .34)));
+          light = mix(light, sand(vPos + .7 * path * vec3(v.x, 0., v.z), dx, dy, wet, dist, net), exp(-path * vec3(.9, .42, .34)));
         }
         // And a sheet of water, or the shine it left, throws back what is above it.
         float skin = depth > 0. ? 1. - exp(-depth * 60.) : .9 * swash.w;

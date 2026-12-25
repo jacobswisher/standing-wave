@@ -104,7 +104,7 @@ export function makeBirds() {
       const [x, z] = circling(gull, now + ahead), dx = x - you.x, dz = z - you.z;
       for (const tree of trees) {
         if (tree.away > 75) break;
-        if (Math.hypot(tree.dx - dx, tree.dz - dz) < tree.radius + 2.5) least = Math.max(least, tree.height + tree.rise + tree.radius + 1.5);
+        if (Math.hypot(tree.dx - dx, tree.dz - dz) < tree.reach + 2.5) least = Math.max(least, tree.height + tree.rise + tree.reach + 1.5);
       }
       for (const place of near) if (place.kind === 'lighthouse' && Math.hypot(place.dx - dx, place.dz - dz) < 6) least = Math.max(least, place.height + 18);
     }
@@ -141,7 +141,7 @@ export function makeBirds() {
     for (let later = dt; later < 2 * trip.lasts && trip.s !== (trip.mode === 'down' ? 1 : 0); later += dt) {
       onward(trip, dt);
       const [x, y, z] = between(trip, spot, later), dx = x - you.x, dz = z - you.z;
-      for (const tree of trees) least = Math.min(least, Math.hypot(tree.dx - dx, tree.height + tree.rise - y, tree.dz - dz) - tree.radius);
+      for (const tree of trees) least = Math.min(least, Math.hypot(tree.dx - dx, tree.height + tree.rise - y, tree.dz - dz) - tree.reach);
       for (const tower of towers) if (y < tower.height + 16 && Math.hypot(x - spot[0], z - spot[2]) > 1.6) least = Math.min(least, Math.hypot(tower.dx - dx, tower.dz - dz) - 1.5);
     }
     return least;
