@@ -28,6 +28,7 @@ const STANCE = {
 const DECK = { height: 0.17, from: -0.1, to: 16.9, half: 1.05 }; // of a jetty, over the sand where it begins
 
 const TURN = TAU / 12;             // rad/s, of the lighthouse's lamp, which shines two ways
+const BLAST = 24, EARSHOT = 900;   // s between two of its horn, in mist; m from which you hear it
 
 const billboard = (nu, nv) => {
   const grid = [], index = [];
@@ -118,6 +119,7 @@ export function makeLandmarks(renderer) {
   const along = new Vector3(), up = new Vector3(), middle = new Vector3();
   const flames = makeFlames(), smoke = makeSmoke();
   let lamps = 0;                // lit this frame
+  let blasts = 0;
   smoke.renderOrder = 2;
   flames.renderOrder = 3;
   // only there so that what draws the places is ready before the first of them is
@@ -149,6 +151,7 @@ export function makeLandmarks(renderer) {
     near: [],                   // what stands near you, nearest first
     solid: [],                  // where you cannot walk: [{ dx, dz, girth }]
     tolls: [],                  // bells struck since the last frame
+    horn: null,                 // which sounds now: { dx, dz, away }
 
     /** Puts everything where it is, seen from where you are. */
     gather(you, t) {
@@ -194,6 +197,14 @@ export function makeLandmarks(renderer) {
         shared.uCrown.value.set([0, -1e4, 0, 0], (SHADOWS + lamps) * 4);
         shared.uShine.value.fill(0, (SHADOWS + lamps) * 3, (SHADOWS + lamps) * 3 + 3);
       }
+
+      landmarks.horn = null;
+      const blast = Math.floor(t / BLAST);
+      if (hours.mist > 0.3 && blast !== blasts) {
+        const from = placesNear(you.x, you.z, EARSHOT).find(({ kind }) => kind === 'lighthouse');
+        if (from) landmarks.horn = { dx: from.x - you.x, dz: from.z - you.z, away: from.away };
+      }
+      blasts = blast;
 
       const [first] = landmarks.near;
       cast(first?.away < SHADED ? first.mesh : null, first?.kind !== 'buoy');
@@ -253,7 +264,7 @@ export function makeLandmarks(renderer) {
     lighthouse(it, t) {
       const { x, z } = it.mesh.position, turned = TURN * t + it.z, way = [Math.cos(turned), Math.sin(turned)];
       const you = Math.abs(way[0] * x + way[1] * z) / (Math.hypot(x, z) || 1); // does it point at you?
-      const on = Math.min(1, 1.6 * hours.night);
+      const on = Math.min(1, 1.6 * hours.night + 0.8 * hours.mist);
       lit(it, [0, 12.8, 0], 1.1, film(330, 0.35), on * (0.5 + 5 * Math.exp(90 * (you - 1))), on * (0.6 + 5 * Math.exp(40 * (you - 1))));
       if (shared.uRay.value[3]) return;
       middle.set(0, 12.8, 0).applyMatrix4(it.mesh.matrixWorld);

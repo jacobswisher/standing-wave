@@ -249,7 +249,7 @@ export function makeSound(ctx) {
     mute: () => (muted = !muted),
 
     /** Retunes every steady voice to where you are and which way you face. */
-    update(you, trees, places, grass, t, night, { rain, gloom }) {
+    update(you, trees, places, grass, t, night, { rain, gloom, mist = 0 }) {
       if (t < next) return;
       next = t + 1 / 20;
       glide(master.gain, muted ? 0 : vacuum.amplitude);
@@ -311,7 +311,7 @@ export function makeSound(ctx) {
       const [stirred, whither] = grass.heard;
       blades.set(0.09 * Math.min(1.5, stirred) + 0.14 * Math.min(1, grass.brushed * you.pace / 2), stirred ? 0.8 * (whither[0] * rx + whither[1] * rz) / stirred : 0);
       showers.forEach((shower, n) => shower.set(0.3 * rain ** 0.8, 0.5 - n));
-      wind.set(0.09 * (1 - 0.4 * night) * (1 + 0.5 * gloom) * (1 + 0.9 * gusts.at(0, 0)[0]), -0.5 * (Math.cos(WIND) * rx + Math.sin(WIND) * rz));
+      wind.set(0.09 * (1 - 0.4 * night) * (1 + 0.5 * gloom) * (1 - 0.6 * mist) * (1 + 0.9 * gusts.at(0, 0)[0]), -0.5 * (Math.cos(WIND) * rx + Math.sin(WIND) * rz));
     },
 
     /** What the detector hears, as it hears it. Pitch tells the metal; iron only grunts. */
@@ -363,6 +363,16 @@ export function makeSound(ctx) {
       for (const [ratio, lasts, share] of [[0.5, 4.6, 0.3], [1, 3.2, 0.6], [1.2, 2.6, 0.5], [1.5, 1.6, 0.25], [2, 2, 0.7], [3, 0.9, 0.35], [4.1, 0.5, 0.2]]) {
         const from = 9 * A * ratio;
         strike({ from, to: from, delay: away / 340, length: lasts, level: level * share * Math.exp(-away * ratio / 600), skew: 0.11, side });
+      }
+    },
+
+    /** The horn of a lighthouse in the mist: a long low note, which falls at the end. */
+    horn({ dx, dz, away }, { yaw }) {
+      const side = 0.8 * (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(5, away), level = 0.13 / (1 + away / 160), delay = away / 340;
+      for (let n = 1; n < 9; n++) for (const [apart, much] of [[1, 1], [1.006, 0.6]]) {
+        const from = 3 * A * n * apart, loud = level * much * Math.exp(-0.32 * (n - 1) - away * n / 2400);
+        strike({ from, to: from, delay, length: 2.7, level: loud, skew: 0.42, side });
+        strike({ from, to: from * 0.56, delay: delay + 2.1, length: 0.8, level: 0.8 * loud, skew: 0.5, side });
       }
     },
 

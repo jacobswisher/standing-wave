@@ -17,6 +17,7 @@ import { makeInput } from './input.js';
 import { makeLandmarks } from './landmarks.js';
 import { css, film } from './light.js';
 import { heldTo } from './metal.js';
+import { banks } from './mist.js';
 import { makePace } from './pace.js';
 import { PLACES } from './places.js';
 import { TAU, vacuum } from './psi.js';
@@ -158,8 +159,11 @@ async function main() {
     hud.say(thing.words.map((text, n) => ({ text, y: 0.79 + 0.065 * n, size: 10 })), 11);
   }
 
-  /** Tells you what the rain is good for, once, and once of a rainbow and of northern lights, if you look the other way. */
-  let rained = false, bowed = false, danced = false;
+  /**
+   * Tells you what the rain is good for, once, what sounds in the mist, and once of a rainbow and of northern lights, if
+   * you look the other way.
+   */
+  let rained = false, bowed = false, danced = false, horned = false, ringed = false;
   function skies() {
     if (!hud.quiet || digging.busy || cloth.busy) return;
     const say = (text) => hud.say([{ text, y: 0.7, size: 10 }], 6);
@@ -172,7 +176,17 @@ async function main() {
       if (Math.sin(you.yaw) > -0.5 || you.pitch < -0.35) say('northern lights    look up');
       danced = true;
     }
+    if (!horned && landmarks.horn) {
+      say('a horn    somewhere in the mist is a lighthouse');
+      horned = true;
+      return;
+    }
     const [x, y, z] = shared.uSun.value, shines = shared.uHour.value[3] * (weather.beyond - weather.gloom);
+    if (!ringed && hours.mist > 0.6 && shared.uHour.value[3] > 0.8 && y > 0.035) {
+      say('a glory    look at the head of your shadow');
+      ringed = true;
+      return;
+    }
     if (bowed || shines < 0.6 || y > 0.5) return;
     if (-Math.sin(you.yaw) * x - Math.cos(you.yaw) * z > -0.4 * Math.hypot(x, z)) say('a rainbow    with the sun at your back');
     bowed = true;
@@ -213,7 +227,7 @@ async function main() {
     detector.step(you, wish, { busy: digging.busy || cloth.busy, clear: digging.clear }, dt, t);
     body(you, detector.hand, dt);
     ground.dig(packets, you);
-    for (const field of [ripples, drift, wrack, crumbs, clods, jag, gusts, foam]) field.observe(you.x, you.z, t);
+    for (const field of [ripples, drift, wrack, crumbs, clods, jag, gusts, foam, banks]) field.observe(you.x, you.z, t);
     for (const field of [clouds, rows]) field.observe(0, 0, t);
     drops.observe(you.x, you.z);
     trees.gather(you.x, you.z, t);
@@ -248,6 +262,7 @@ async function main() {
       shared.uMirror.value = mirrored ? -1 : 1;
       shared.uRods.value = mirrored ? [0, 0, 0, 0] : rods; // eyes come after the water
       shared.uReflection.value = mirrored ? null : mirror.texture;
+      shared.uMist.value = [hours.mist, camera.position.y - shared.uTide.value, +mirrored];
       ground.mirrored.visible = mirrored;
       for (const one of [ground.direct, sky, strewn.mesh, grass.mesh, ...birds.shadows, fish.mesh, yours, rain.mesh]) one.visible = !mirrored; // small things have no reflection
       renderer.setRenderTarget(mirrored ? mirror : null);
@@ -261,8 +276,9 @@ async function main() {
     if (landed) sound?.step(footfalls[0]);
     sound?.sweep(detector.reading, detector.side);
     if (detector.reading.level > 0.4) shake(28 * detector.reading.level, 1, 240); // you feel it in the grip, too
-    sound?.update(you, trees.near, landmarks.near, grass, t, hours.night, weather);
+    sound?.update(you, trees.near, landmarks.near, grass, t, hours.night, { ...weather, mist: hours.mist });
     for (const bell of landmarks.tolls) sound?.toll(bell, you);
+    if (landmarks.horn) sound?.horn(landmarks.horn, you);
     for (const bird of birds.calls) sound?.call(bird, you);
     vacuum.amplitude = swell(all);
   }

@@ -179,26 +179,33 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     await page.close();
   }
 
-  // In a shower, up to the knees in the sea, among fish, while the sun still shines and there is a rainbow already.
-  async function shower() {
-    const { forecast } = await import('../src/weather.js'), EVENING = 1083;
-    const time = Array.from({ length: 400 }, (_, s) => EVENING + s).find((s) => { const { rain, gloom, beyond } = forecast(s); return beyond === 1 && gloom < 0.7 && rain > 0.4; });
-    const { page, loudest, brightest, until } = await open({ dug: [], found: {}, kept: [], at: { x: 28, z: 293, yaw: 3.4 }, time });
+  // In weather that is made to last.
+  async function weathering(where, at, time, there) {
+    const { page, loudest, brightest, until } = await open({ dug: [], found: {}, kept: [], at, time });
     const still = () => page.evaluate(async (time) => { const { hours } = await import('/src/hours.js'); hours.time = time; }, time); // so that it lasts
     const holding = setInterval(() => still().catch(() => {}), 500);
     await until(brightest, (v) => v > 200);
     await page.keyboard.press('KeyW');
-    const rain = await until(() => page.evaluate(async () => (await import('/src/weather.js')).weather.rain), (v) => v > 0.3), sound = await until(loudest, (v) => v > 0.02);
-    check('in a shower: with ψ there is sound', rain > 0.3 && sound > 0.02, `peak ${sound.toFixed(3)}`);
+    const here = await until(() => page.evaluate(there), Boolean), sound = await until(loudest, (v) => v > 0.02);
+    check(`${where}: with ψ there is sound`, here && sound > 0.02, `peak ${sound.toFixed(3)}`);
     await page.keyboard.down('Digit0');
     const light = await until(brightest, (v) => v === 0), hush = await until(loudest, (v) => v < 1e-5);
-    check('in a shower: without ψ every pixel is black', light === 0, `brightest pixel ${light}/255`);
-    check('in a shower: without ψ every sample is silent', hush < 1e-5, `peak ${hush.toExponential(1)}`);
+    check(`${where}: without ψ every pixel is black`, light === 0, `brightest pixel ${light}/255`);
+    check(`${where}: without ψ every sample is silent`, hush < 1e-5, `peak ${hush.toExponential(1)}`);
     clearInterval(holding);
     await page.close();
   }
 
-  await Promise.all([greeting(), digging(), visiting(), shower()]);
+  // Up to the knees in the sea, among fish, while the sun still shines and there is a rainbow already.
+  async function shower() {
+    const { forecast } = await import('../src/weather.js'), EVENING = 1083;
+    const time = Array.from({ length: 400 }, (_, s) => EVENING + s).find((s) => { const { rain, gloom, beyond } = forecast(s); return beyond === 1 && gloom < 0.7 && rain > 0.4; });
+    await weathering('in a shower', { x: 28, z: 293, yaw: 3.4 }, time, async () => (await import('/src/weather.js')).weather.rain > 0.3);
+  }
+  // On a dune over the first morning's mist, with the sun at your back.
+  const morning = () => weathering('in the mist', { x: 4, z: 384, yaw: 0 }, 1900, async () => (await import('/src/hours.js')).hours.mist > 0.9);
+
+  await Promise.all([greeting(), digging(), visiting(), shower(), morning()]);
   const foreign = requests.filter((r) => !/^data:/.test(r) && !(r === url || /\/(src|vendor)\/[\w.]+\.js$/.test(r)));
   check('only code was loaded', !foreign.length, foreign.join(', ') || `${requests.length} requests`);
   check('no errors', !errors.length, errors.join(' | '));

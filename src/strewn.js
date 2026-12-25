@@ -88,7 +88,7 @@ const material = new ShaderMaterial({
       n = vec3(pose.x * n.x + pose.y * n.z, n.y, pose.x * n.z - pose.y * n.x);
       vNormal = vec3(n.x - pose.z * n.y, n.y, n.z - pose.w * n.y);
       vPos = lie(position).xyz; vTone = tone; vGrown = vec4(grown, over.zw);
-      vSunlit = sun; vHaze = haze(vPos - uEye);
+      vSunlit = sun; vHaze = haze(vPos - uEye, sun);
       gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.);
     }`,
   fragmentShader: /* glsl */ `
@@ -131,7 +131,7 @@ const shadow = new ShaderMaterial({
       vSunlit = sun;
       vNormal = normalize(vec3(-pose.z, 1., -pose.w));
       vPos = p.xyz - uLamp * max(0., p.w) * vNormal.y / max(.13, dot(uLamp, vNormal)) + vec3(0., .0015, 0.);
-      vHaze = haze(vPos - uEye);
+      vHaze = haze(vPos - uEye, sun);
       gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.);
     }`,
   fragmentShader: /* glsl */ `

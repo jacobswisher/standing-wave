@@ -29,23 +29,42 @@ export function edge(nm, bounces, drop = DROP) {
   return { angle, wide: Math.cbrt(h) * (TAU * drop / (nm * 1e-9)) ** (-2 / 3) };
 }
 
+// Drops of mist are fifty times as small, only some waves wide, and so their bow is broad, and white. But some of the
+// light that grazes a drop runs round it, and leaves it the way it came. Those waves come from all round the rim, and
+// where they meet again, about the shadow of your head, there are rings of colour, a glory: J₀(u)² + 2¼·J₂(u)², where
+//
+//     Jₙ(u) = 1/2π ∮ cos(nφ − u·sin φ) dφ.
+
+const MIST = 5.6e-6;                               // m, the radius of most
+const ROUND = 128;                                 // waves from so many places on the rim
+
+/** Jₙ(u), as a sum of waves. */
+export function bessel(n, u) {
+  let sum = 0;
+  for (let i = 0; i < ROUND; i++) sum += Math.cos(n * TAU * i / ROUND - u * Math.sin(TAU * i / ROUND));
+  return sum / ROUND;
+}
+
 export const WIDEST = 62 * TAU / 360, SAMPLES = 1024;
 
-/** The colour of the bow at SAMPLES angles from 0 to WIDEST, three numbers each: both bows, all drops, the whole spectrum. */
-export function rainbow() {
-  const waves = Float32Array.from({ length: (FAR + NEAR) / STEP + 2 }, (_, i) => airy(i * STEP - FAR) ** 2);
-  const share = (z) => {
-    if (z > NEAR) return 0;
-    const at = (Math.max(z, -FAR) + FAR) / STEP, i = Math.floor(at);
-    return waves[i] + (waves[i + 1] - waves[i]) * (at - i);
+/** Reads a table of what `wave` is from `from` to `to`. */
+function table(wave, from, to) {
+  const values = Float32Array.from({ length: (to - from) / STEP + 2 }, (_, i) => wave(from + i * STEP));
+  return (x) => {
+    const at = (Math.min(to, Math.max(from, x)) - from) / STEP, i = Math.floor(at);
+    return values[i] + (values[i + 1] - values[i]) * (at - i);
   };
+}
+
+/** The colours at SAMPLES angles from 0 to WIDEST, three numbers each: all drops, the whole spectrum. */
+function colours(size, spread, send) {
   const sharp = new Float32Array(3 * SAMPLES);
   for (let nm = 400; nm <= 700; nm += 10) {
     const hue = emission(nm);
-    for (const [drop, often] of [[0.9, 0.3], [1, 0.4], [1.1, 0.3]]) for (const [bounces, power] of [[1, 1], [2, 0.42]]) {
-      const { angle, wide } = edge(nm, bounces, drop * DROP), way = bounces === 1 ? 1 : -1;
+    for (const [off, often] of [[-1.5, 0.12], [-1, 0.25], [-0.5, 0.38], [0, 0.43], [0.5, 0.38], [1, 0.25], [1.5, 0.12]]) {
+      const sent = send(nm, size * Math.exp(off * spread));
       for (let i = 0; i < SAMPLES; i++) {
-        const much = often * power * share(way * (i * WIDEST / (SAMPLES - 1) - angle) / wide);
+        const much = often * sent(i * WIDEST / (SAMPLES - 1));
         for (let c = 0; c < 3; c++) sharp[3 * i + c] += much * hue[c];
       }
     }
@@ -53,9 +72,31 @@ export function rainbow() {
   // the sun is a disc, half a degree across, not a point
   const disc = Math.round(SUN / WIDEST * SAMPLES), light = sharp.map((_, i) => {
     let sum = 0;
-    for (let n = -disc; n <= disc; n++) sum += (sharp[i + 3 * n] ?? 0) * Math.sqrt(1 - (n / (disc + 1)) ** 2);
+    for (let n = -disc; n <= disc; n++) sum += (sharp[3 * Math.abs(Math.floor(i / 3) + n) + i % 3] ?? 0) * Math.sqrt(1 - (n / (disc + 1)) ** 2);
     return sum;
   });
   const most = light.reduce((a, b) => Math.max(a, b), 0);
   return light.map((v) => v / most);
+}
+
+const share = table((z) => airy(z) ** 2, -FAR, NEAR);
+/** One bow: how much light there is at some angle. */
+function bow(nm, bounces, drop) {
+  const { angle, wide } = edge(nm, bounces, drop), way = bounces === 1 ? 1 : -1;
+  return (from) => { const z = way * (from - angle) / wide; return z > NEAR ? 0 : share(z); };
+}
+
+/** What rain sends back: both bows. */
+export const rainbow = () => colours(DROP, 0.1, (nm, drop) => {
+  const first = bow(nm, 1, drop), second = bow(nm, 2, drop);
+  return (from) => first(from) + 0.42 * second(from);
+});
+
+/** What mist sends back: the glory, and the white bow. */
+export function mistbow() {
+  const glory = table((u) => bessel(0, u) ** 2 + 2.25 * bessel(2, u) ** 2, 0, 110);
+  return colours(MIST, 0.16, (nm, drop) => {
+    const white = bow(nm, 1, drop), k = TAU * drop / (nm * 1e-9);
+    return (from) => glory(k * from) + 0.9 * white(from) * Math.min(1, (from / 0.5) ** 3);
+  });
 }

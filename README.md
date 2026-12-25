@@ -2,13 +2,14 @@
 
 A walk along an endless shore with a metal detector, in three.js. Sweep the sand, listen, dig. Most
 of what you find is trash. Now and then it is not. There is no clock, no score and no way to lose.
-Evening comes after a few minutes, by night the trees and the surf glow, and some nights bring northern
-lights. Showers pass over and leave rainbows. Along the way there are places worth walking to, birds, and
-fish in the shallows.
+Evening comes after a few minutes, by night the trees and the surf glow, some nights bring northern lights
+and some mornings mist. Showers pass over and leave rainbows. Along the way there are places worth walking
+to, birds, and fish in the shallows.
 
 <p>
   <img src="docs/rainbow.jpg" width="99%" alt="A double rainbow over the water, mirrored in it, with trees on the shore and grey cloud behind.">
   <img src="docs/aurora.jpg" width="99%" alt="Midnight. Green and violet curtains of northern lights over a lagoon, a glowing blue tree in the shallows, and the reflections of both between lines of glowing foam.">
+  <img src="docs/mist.jpg" width="99%" alt="Sunrise in pink mist. A lighthouse on a dune, its lamp still lit. A long shadow falls across foam and sand towards it, with small rings of colour, a glory, about its head. On both sides stand the feet of a broad white bow.">
   <img src="docs/shallows.jpg" width="99%" alt="Noon, up to the knees in clear water. Nets of sunlight on the sandy bed, the shadow of a tree with four lobes, lacy foam, and a school of little fish.">
   <img src="docs/sweeping.jpg" width="49%" alt="A wreck in front of the setting sun. The coil hangs over the sand in its long shadow, and the display reads 17.">
   <img src="docs/find.jpg" width="49%" alt="A gold ring with a sapphire held up in front of the wreck. The words say: the very one that was lost here.">
@@ -128,6 +129,12 @@ painted. `src/bow.js` adds up the waves that a raindrop sends back, as Airy did 
 the whole spectrum. Red at 42°, the dark band above it, the second bow the other way round and the faint
 arcs inside the first all come out of that sum.
 
+Some mornings, the first among them, mist lies on the water and in the hollows from before sunrise until the
+sun has climbed a little. The dunes stand out of it like islands. Lighthouses sound their horns, and you can
+walk to one by ear. Its drops are fifty times smaller than those of rain, only a few waves wide, so their bow
+is broad and white. And the light that runs round the rim of a drop comes back the way it came: with the sun
+behind you there are rings of colour about the head of your shadow, a glory. They are the same sum again.
+
 ## How the rule is held
 
 One number, `vacuum.amplitude` in `src/psi.js`, scales every ψ in JavaScript and in the shaders.
@@ -136,14 +143,14 @@ Hold **0** and it goes to zero: the page must turn black and silent, words and p
     npm install && npx playwright install chromium
     npm test
 
-does the same at noon, dusk and midnight, in a shower, beside a burning fire, with a find in hand and with
-the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock
-shapes, literal colours and dice, surveys the beach, follows every hint, walks into everything solid from
-all sides, chases the birds, holds a gamepad, turns round with a compass in hand, measures the rainbow and
-the northern lights in the finished picture, watches your shadow walk, sends a quarter of a million rays
-of light through the ripples to see where they land, takes the graphics card away and gives it back, looks
-for room between the words on windows of six shapes, and compares the land, water and sunlight worked out
-in JavaScript with those in the shaders. All of it takes a minute.
+does the same at noon, dusk and midnight, in a shower, in mist, beside a burning fire, with a find in hand
+and with the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts,
+stock shapes, literal colours and dice, surveys the beach, follows every hint, walks into everything solid
+from all sides, chases the birds, holds a gamepad, turns round with a compass in hand, measures the
+rainbow, the glory and the northern lights in the finished picture, watches your shadow walk, sends a
+quarter of a million rays of light through the ripples to see where they land, takes the graphics card
+away and gives it back, looks for room between the words on windows of six shapes, and compares the land,
+water and sunlight worked out in JavaScript with those in the shaders. All of it takes a minute.
 It cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a plain grey light
 on a tree stem, whose thickness is then zero.
 
@@ -162,7 +169,8 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/traces.js` | footprints, until wind or water takes them |
 | `src/hours.js` | where sun, moon and stars are, how much light that makes, how wide your eyes open, which nights bring northern lights |
 | `src/weather.js` | when cloud and rain come and go, and how wet they leave the sand |
-| `src/rain.js`, `src/bow.js` | falling drops; the rainbow, from the waves inside one of them |
+| `src/rain.js`, `src/bow.js` | falling drops; the rainbow, the white bow and the glory, from the waves in and around one of them |
+| `src/mist.js` | mist: how dense it is where, and the light in it |
 | `src/sky.js` | air, clouds, sun, moon, stars, the Milky Way |
 | `src/aurora.js` | northern lights: curtains that hang from a curve drawn by ψ |
 | `src/trees.js` | crowns are hydrogen orbitals in two states at once, glowing in the lines of hydrogen; stems are vibrating strings |

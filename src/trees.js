@@ -167,7 +167,7 @@ export function makeTrees() {
     varying vec2 vGrid;
     varying float vOwn;
     void place(vec3 at, vec3 normal) {
-      vPos = at; vNormal = normal; vGrid = grid; vOwn = form.z; vHue = hue; vHaze = haze(at - uEye);
+      vPos = at; vNormal = normal; vGrid = grid; vOwn = form.z; vHue = hue; vHaze = haze(at - uEye, 1.);
       gl_Position = projectionMatrix * viewMatrix * vec4(at.x, mirrored(at.y), at.z, 1.);
     }
     vec3 tip() { return root + vec3(0., form.y * uPsi, 0.) + vec3(sway(1., form.z), 0.).xzy; }`;

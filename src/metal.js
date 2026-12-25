@@ -128,7 +128,7 @@ const material = ({ uTurn = { value: [1, 0, 0, 1] }, uAlight }) => ((shore) => n
       vIndex = index; vLoss = loss; vFilm = coat;
       ${shore`
       vGrain = grain; vAlight = alight;
-      vSunlit = sunlit(at.xyz); vHaze = haze(at.xyz - uEye);
+      vSunlit = sunlit(at.xyz); vHaze = haze(at.xyz - uEye, vSunlit);
       at.y = mirrored(at.y);`}
       gl_Position = projectionMatrix * viewMatrix * at;
     }`,

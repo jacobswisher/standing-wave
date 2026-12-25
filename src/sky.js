@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, ShaderMaterial } from 'three';
-import { rainbow, SAMPLES, WIDEST } from './bow.js';
+import { mistbow, rainbow, SAMPLES, WIDEST } from './bow.js';
+import { banks, mistGLSL } from './mist.js';
 import { Field, mode, psiGLSL } from './psi.js';
 import { lightGLSL, LIGHTS } from './light.js';
 import { shared } from './world.js';
@@ -62,28 +63,48 @@ vec3 sunlight(vec3 d, float spread) {
 `;
 
 /**
- * Distance: the wave decays, and the light of the air itself takes over. rgb: that light, a: the share of
- * the wave that arrives. It changes so slowly that it is worked out for corners, not for pixels. Needs
- * psiGLSL.
+ * Distance: the wave decays, and the light of the air itself takes over, or of the mist in it. rgb: that light, a:
+ * the share of the wave that arrives. It changes so slowly that it is worked out for corners, not for pixels. Needs
+ * psiGLSL. lit: whether the sun shines there.
  */
-export const hazeGLSL = /* glsl */ `${lightGLSL}${airGLSL}
-vec4 haze(vec3 ray) {
-  float dist = length(ray);
-  return vec4(air(normalize(vec3(ray.x, max(ray.y, .015 * dist), ray.z))), exp(-dist * (1. + 1.7 * uWeather.z) / 330.));
+export const hazeGLSL = /* glsl */ `${lightGLSL}${airGLSL}${mistGLSL}${banks.glsl}
+vec4 haze(vec3 ray, float lit) {
+  float dist = length(ray), kept = exp(-dist * (1. + 1.7 * uWeather.z) / 330.);
+  vec3 light = air(normalize(vec3(ray.x, max(ray.y, .015 * dist), ray.z)));
+  if (uMist.x <= 0.) return vec4(light, kept);
+  // on the way there you look through the mist between two heights. What water shows of it begins at the water
+  float eye = max(0., uMist.y), end = max(0., eye + ray.y), gap = uMist.z > 0. ? eye + end : end - eye;
+  gap = abs(gap) < .05 ? .05 : gap;
+  vec2 from = exp(-(uMist.z > 0. ? 0. : gap == .05 ? end - .05 : eye) / THINS), much = DENSE * THINS * (from - exp(-end / THINS)) / gap * dist * dist / (dist + 9.);  // (you want to see your feet)
+  vec2 dx = vec2(.03 * dist, 0.), dy = dx.yx;
+  float bank = exp(.8 * banks(ray.xz, dx, dy).x + .5 * banks(.5 * ray.xz, dx, dy).x);
+  float through = exp(-uMist.x * (much.x * bank + much.y)), left = through * kept;
+  return vec4(((1. - through) * mistlight(ray / dist, .1 + .9 * lit) + through * (1. - kept) * light) / max(1e-4, 1. - left), left);
 }
 `;
 
 /** Needs airGLSL. */
-export const skyGLSL = /* glsl */ `
+export const skyGLSL = /* glsl */ `${mistGLSL}
 uniform float uPixel;
-uniform sampler2D uBow;
+uniform sampler2D uBow;                                    // what drops send back: rain, and mist
 ${clouds.glsl}${rows.glsl}
 
 // The rainbow, about the point opposite the sun: where there is rain and the sun shines on it.
 vec3 bow(vec3 d) {
   float angle = acos(clamp(-dot(d, uSun), -1., 1.)) / ${WIDEST.toFixed(5)};
   if (angle > 1.) return vec3(0.);
-  return uPsi * uPsi * texture2D(uBow, vec2(angle, .5)).rgb * smoothstep(1., .93, angle) * smoothstep(-.02, .05, d.y);
+  return uPsi * uPsi * texture2D(uBow, vec2(angle, .25)).rgb * smoothstep(1., .93, angle) * smoothstep(-.02, .05, d.y);
+}
+// The white bow of mist, and within it the glory.
+vec3 back(vec3 d) {
+  float angle = acos(clamp(-dot(d, uSun), -1., 1.)) / ${WIDEST.toFixed(5)};
+  if (angle > 1.) return vec3(0.);
+  return uPsi * uPsi * uHour.w * .75 * texture2D(uBow, vec2(angle, .75)).rgb * smoothstep(1., .8, angle);
+}
+// All the mist between some height and the sky: its light, and the share of a wave that gets through.
+vec4 veil(vec3 d, float height, float bank) {
+  vec2 much = DENSE * THINS * exp(-max(0., height) / THINS) / max(d.y, .004);
+  return vec4(mistlight(d, 1.) + back(d), exp(-uMist.x * (much.x * bank + much.y)));
 }
 
 vec3 sky(vec3 d, float spread) {
@@ -113,7 +134,7 @@ vec3 sky(vec3 d, float spread) {
 }
 `;
 
-const nightGLSL = /* glsl */ `
+const nightGLSL = /* glsl */ `${banks.glsl}
 uniform float uTime;
 uniform mat3 uStars;
 uniform vec3 uEye, uShine[${LIGHTS}];
@@ -193,8 +214,8 @@ vec4 moon(vec3 d) {
 `;
 
 export function makeSky() {
-  const colours = rainbow(), texels = Uint16Array.from({ length: 4 * SAMPLES }, (_, i) => DataUtils.toHalfFloat(i % 4 === 3 ? 1 : colours[3 * (i >> 2) + i % 4]));
-  const table = new DataTexture(texels, SAMPLES, 1);
+  const colours = [...rainbow(), ...mistbow()], texels = Uint16Array.from({ length: 8 * SAMPLES }, (_, i) => DataUtils.toHalfFloat(i % 4 === 3 ? 1 : colours[3 * (i >> 2) + i % 4]));
+  const table = new DataTexture(texels, SAMPLES, 2);
   Object.assign(table, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter, needsUpdate: true });
   shared.uBow = { value: table };
   const geometry = new BufferGeometry();
@@ -215,7 +236,13 @@ export function makeSky() {
       ${psiGLSL}${lightGLSL}${airGLSL}${skyGLSL}${nightGLSL}
       varying vec3 vDir;
       void main() {
-        vec3 d = normalize(vDir), light = sky(d, 0.);
+        vec3 d = normalize(vDir);
+        vec4 mist = vec4(0., 0., 0., 1.);                  // (first, while few registers are taken)
+        if (uMist.x > 0.) {
+          vec2 way = d.xz / max(1e-4, length(d.xz)), dx = vec2(2., 0.), dy = dx.yx;
+          mist = veil(d, uMist.y, d.y < .2 ? exp((1. - 5. * d.y) * (.8 * banks(way * 50., dx, dy).x + .6 * banks(way * 160., 2. * dx, 2. * dy).x)) : 1.);
+        }
+        vec3 light = sky(d, 0.);
         float dark = 1. / (1. + 60. * dot(light, light));  // the brighter the sky, the less gets through
         if (d.y > 0. && uHour.x < 1.) {
           vec3 at = uStars * d;
@@ -227,7 +254,7 @@ export function makeSky() {
         if (uRay.w > 0.) light += rays(d);
         vec4 disc = moon(d);
         light += disc.a * disc.rgb * (.25 + .75 * dark) * (1. - .96 * uWeather.x);
-        gl_FragColor = vec4(encode(light) + dither(gl_FragCoord.xy), 1.);
+        gl_FragColor = vec4(encode(mix(mist.rgb, light, mist.a)) + dither(gl_FragCoord.xy), 1.);
       }`,
   });
   const mesh = new Mesh(geometry, material);
