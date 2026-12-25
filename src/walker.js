@@ -41,9 +41,15 @@ export function makeWalker(start) {
     dx = you.vx * dt;
     dz = you.vz * dt;
 
-    for (let round = 0; round < 3; round++) for (const { dx: sx, dz: sz, girth = 0.45 } of solid) { // a corner takes a few
-      const ox = dx - sx, oz = dz - sz, d = Math.hypot(ox, oz);
-      if (d < girth && d > 1e-6) { dx += ox / d * (girth - d); dz += oz / d * (girth - d); }
+    for (let round = 0, inside = true; inside && round < 12; round++) { // a corner takes a few
+      inside = false;
+      for (const { dx: sx, dz: sz, girth = 0.45 } of solid) {
+        const ox = dx - sx, oz = dz - sz, d = Math.hypot(ox, oz);
+        if (d > girth - 1e-3 || d < 1e-6) continue;
+        dx += ox / d * (girth - d);
+        dz += oz / d * (girth - d);
+        inside = true;
+      }
     }
     let boards = floor(dx, dz);
     if (boards > you.eye - EYE + STEP) { // too high to step up to

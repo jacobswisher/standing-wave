@@ -10,11 +10,12 @@ import { land } from './world.js';
 const SPACING = 210;        // m, between sites
 const SHUFFLE = 18121;      // another number, another coast
 
-// How common each is. `height`: of the land it comes to rest on, m above the still sea. `steep`: the
-// flattest and steepest slope it stands on. `turned`: which way it faces, radians from straight
-// downhill, and how much that varies. `reach`: how far around it people lost things, m, and `more`:
-// how many times as common those are there; nothing lies nearer than `core`. `room`: how far from its middle
-// people set out, m. `words`: what you are told when you first come within `near` metres.
+// How common each is; those that are not `common` stand where none of the others fits. `height`: of the land it comes
+// to rest on, m above the still sea. `steep`: the flattest and steepest slope it stands on. `turned`: which way it
+// faces, radians from straight downhill, and how much that varies. `reach`: how far around it people lost things, m;
+// `more`: how many times as common those are there; `own`: what lies nowhere else, and its share; nothing lies nearer
+// than `core`. `room`: how far from its middle people set out, m. `words`: what you are told when you first come
+// within `near` metres, `heart`: what else right in the middle of it.
 export const PLACES = {
   wreck: {
     common: 1.4, height: 0.55, steep: [0, 0.12], turned: [TAU / 4, 0.5], reach: 17, room: 8, near: 10,
@@ -52,8 +53,21 @@ export const PLACES = {
     more: { 'old key': 9, 'pocket watch': 6, 'brass button': 5, thimble: 5, teaspoon: 4, 'toy car': 3, coin: 2, locket: 4,
       padlock: 7, spectacles: 5, compass: 4, 'dog tag': 4, 'music box': 6 },
   },
+  organ: {
+    height: -0.15, steep: [0.03, 0.12], turned: [0, 0], reach: 16, room: 6, near: 10,
+    words: ['a sea organ', 'the waves play it. some people have left them a coin'],
+    own: ['tuning fork', 0.05],
+    more: { coin: 6, 'nickel coin': 6, 'mouth organ': 9, 'small bell': 6, whistle: 5, 'music box': 5, 'silver ring': 1.5 },
+  },
+  bones: {
+    height: 0.5, steep: [0, 0.12], turned: [TAU / 4, 0.7], reach: 13, core: 0.5, room: 9, near: 10,
+    words: ['a whale', 'it lost its way here. these are its bones'],
+    own: ['harpoon head', 0.06], heart: 'here beat its heart    it was heavier than you are',
+    more: { nail: 2, 'fish hook': 3, 'fishing weight': 2, 'lead ball': 4, "ship's nail": 3 },
+  },
 };
-const KINDS = Object.keys(PLACES), total = KINDS.reduce((sum, kind) => sum + PLACES[kind].common, 0);
+const COMMON = Object.keys(PLACES).filter((kind) => PLACES[kind].common), RARE = Object.keys(PLACES).filter((kind) => !PLACES[kind].common);
+const total = COMMON.reduce((sum, kind) => sum + PLACES[kind].common, 0);
 
 /**
  * Slides from (x, z) up or down to where the land has some height, `within` metres, if it is neither
@@ -75,9 +89,9 @@ export function slide([x0, z0], height, steep, within) {
 function settle(i, j) {
   const draw = (n) => scatter(i * 3.91 + j * 7.13 + n * 55.3 + SHUFFLE);
   const from = [i, j].map((n, k) => (n + 0.5 + 0.3 * (draw(k) - 0.5)) * SPACING);
-  for (let n = 3; n < 7; n++) {   // what does not fit there is tried with something else
-    let left = draw(n) * total;
-    const kind = KINDS.find((name) => (left -= PLACES[name].common) < 0), { height, steep } = PLACES[kind], at = slide(from, height, steep, 0.27 * SPACING);
+  const some = (n) => { let left = draw(n) * total; return COMMON.find((name) => (left -= PLACES[name].common) < 0); };
+  for (const kind of [some(3), some(4), some(5), some(6), ...RARE]) { // what does not fit there is tried with something else
+    const { height, steep } = PLACES[kind], at = slide(from, height, steep, 0.27 * SPACING);
     if (!at) continue;
     const [gx, gz] = at.slope, [turned, about] = PLACES[kind].turned;
     let way = Math.atan2(-gz, -gx) + (draw(8) < 0.5 ? -1 : 1) * turned + about * (2 * draw(9) - 1);
