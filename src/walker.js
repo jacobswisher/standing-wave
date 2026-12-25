@@ -3,7 +3,8 @@ import { water } from './water.js';
 import { land, landWaves } from './world.js';
 
 const STROLL = 1.5, WALK = 3.0, RUN = 7.0; // m/s; you stroll with the detector out
-const EYE = 1.68, WADE = 0.95;             // m; deeper than WADE you float
+export const EYE = 1.68;                   // m
+const WADE = 0.95;                         // m; deeper than this you float
 export const GAZE = -0.35;                 // radians: eyes on the sand a few steps ahead
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 

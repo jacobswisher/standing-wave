@@ -1,6 +1,6 @@
 // What lies in the sand: nearly all of it trash, now and then something good, and the detector
 // must tell the truth about it, as far as a real one could.
-import { around, KEEPER, listen, TRASH, TREASURE } from '../src/buried.js';
+import { around, describe, KEEPER, listen, TRASH, TREASURE } from '../src/buried.js';
 import { FORMS } from '../src/forms.js';
 import { land, landWaves } from '../src/world.js';
 
@@ -56,5 +56,14 @@ for (let t = 0; t < MINUTES * 60; t += STEP) {
 }
 check('a stroll brings a signal every now and then', signals > MINUTES && signals < MINUTES * 6,
   `one every ${(MINUTES * 60 / signals).toFixed(0)} s`);
+
+// whoever comes back with a pouch from before each find was kept by itself loses nothing
+const you = stand(-16, 340), all = around(you, you, 60), found = {};
+for (const { name } of all) found[name] = (found[name] ?? 0) + 1;
+globalThis.localStorage = { getItem: () => JSON.stringify({ dug: all.map(({ key }) => key), found }), setItem() {} };
+const { collection } = await import('../src/buried.js?later');
+const told = collection().flatMap(({ name, stories }) => stories.map((story) => `${name}: ${story}`)).sort();
+const truth = all.filter(({ kind }) => kind !== TRASH).map((thing) => `${thing.name}: ${describe(thing)}`).sort();
+check('an old pouch still knows the story of everything in it', told.length > 20 && `${told}` === `${truth}`, `${told.length} finds`);
 
 process.exit(failed ? 1 : 0);

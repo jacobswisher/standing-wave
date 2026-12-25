@@ -1,4 +1,4 @@
-import { tally } from './buried.js';
+import { pouch, tally } from './buried.js';
 import { css, film } from './light.js';
 import { re, TAU } from './psi.js';
 import { GLYPHS, TITLE } from './spectra.js';
@@ -23,6 +23,7 @@ let clock = 0.35;         // how far out of step the letters are
 let shown = 0, wanted = 0;
 let pointer = null, stick = null;
 let last = 0, fading = 0;
+let carried = pouch.kept.length, glow = 0; // things in the pouch, and how brightly its sign is lit
 
 const GAP = 0.42, SPACE = 0.75; // between letters and words, in x-heights
 const width = (text) => [...text].reduce((w, c) => w + (GLYPHS[c] ? GLYPHS[c][0] + GAP : SPACE), -GAP);
@@ -47,6 +48,21 @@ function trace(pen, text, x, y, size, clock) {
   }
 }
 
+/** A bright line on any sky: a soft dark halo keeps it readable. */
+function write(text, x, y, size, clock, light, dpr) {
+  ink.beginPath();
+  trace(ink, text, x, y, size, clock);
+  ink.shadowColor = css(film(545, 0.8).map((c) => c * 0.2), 0.75 * light);
+  ink.shadowBlur = (8 + size * 0.35) * dpr;
+  ink.lineWidth = 1.3 + size * 0.03;
+  ink.strokeStyle = css(film(262), light);
+  ink.stroke();
+  ink.stroke();
+}
+
+/** How bright the pouch in the corner is: there to be tapped, or lit up when something goes in. */
+const pouchLight = () => (carried ? Math.min(1, Math.max(touch ? 0.6 : 0, 4 * glow)) : 0);
+
 function rings(x, y, reach, t) {
   for (let n = 0; n < 4; n++) {
     const r = ((n + t * 0.9) % 4) / 4;
@@ -64,7 +80,10 @@ function draw(ms) {
   last = t;
   shown += (wanted - shown) * (1 - Math.exp(-dt * (wanted ? 2.2 : 3.5)));
   clock += ((wanted ? 0 : 0.5) - clock) * (1 - Math.exp(-dt * (wanted ? 2.6 : 0.9)));
-  const busy = shown > 0.01 || pointer || stick;
+  if (pouch.kept.length > carried) glow = 1;
+  carried = pouch.kept.length;
+  glow = Math.max(0, glow - dt / 8);
+  const sign = pouchLight(), busy = shown > 0.01 || pointer || stick || sign;
   canvas.style.display = busy ? '' : 'none';
   if (!busy) return;
 
@@ -79,15 +98,11 @@ function draw(ms) {
 
   for (const { text, y, size } of words) {
     const fit = Math.min(1, (w - 40) / (width(text) * size));
-    ink.beginPath();
-    trace(ink, text, (w - width(text) * size * fit) / 2, y * h, size * fit, clock);
-    // a soft dark halo keeps the bright line readable on a bright sky
-    ink.shadowColor = css(film(545, 0.8).map((c) => c * 0.2), 0.75 * shown);
-    ink.shadowBlur = (8 + size * 0.35) * dpr;
-    ink.lineWidth = 1.3 + size * 0.03;
-    ink.strokeStyle = css(film(262), shown);
-    ink.stroke();
-    ink.stroke();
+    write(text, (w - width(text) * size * fit) / 2, y * h, size * fit, clock, shown, dpr);
+  }
+  if (sign) {
+    const text = `@ ${carried}`;
+    write(text, w - 18 - width(text) * 13, 42, 13, 0.3 * Math.max(0, glow - 0.8), sign, dpr);
   }
   ink.shadowBlur = 0;
   if (pointer) rings(pointer.x, pointer.y, 20, t);
@@ -153,12 +168,13 @@ export const hud = {
     requestAnimationFrame(draw);
   },
   greet() {
-    const small = innerWidth < 700, have = tally(small ? 36 : 70).slice(0, 5);
+    const small = innerWidth < 700, have = tally(small ? 36 : 70).slice(0, 5), kept = pouch.kept.length;
     if (!have.length) have.push('people have lost things here for centuries');
     const lines = touch
       ? ['left thumb to walk', 'right thumb to look', 'tap to dig', 'tap to begin']
-      : small ? ['w a s d to walk    shift to run', 'mouse to look', 'click to dig', 'click to begin']
-        : ['w a s d to walk    mouse to look    shift to run', 'click to dig    q to put the detector away', 'click to begin'];
+      : small ? ['w a s d to walk    shift to run', 'mouse to look', `click to dig${kept ? '    f for your finds' : ''}`, 'click to begin']
+        : ['w a s d to walk    mouse to look    shift to run',
+          `click to dig    q to put the detector away${kept ? '    f to look at your finds' : ''}`, 'click to begin'];
     this.say([
       { text: 'standing wave', y: 0.25, size: Math.min(44, innerWidth * 0.048) },
       ...have.map((text, n) => ({ text, y: 0.36 + n * 0.05, size: 10 })),
@@ -195,6 +211,8 @@ export const hud = {
     const matrix = [r[0] * 2 / w, r[1] * 2 / w, -u[0] * 2 / h, -u[1] * 2 / h, m[0] - r[0] + u[0], m[1] - r[1] + u[1]];
     dial.style.transform = `matrix(${matrix.map((v) => v.toFixed(4)).join(',')})`;
   },
+  /** Whether a place on the screen is the pouch's sign. */
+  onPouch: (x, y) => pouchLight() > 0.1 && x > innerWidth - 96 && y < 64,
   point(at) { pointer = at; },
   hold(at) { stick = at; },
 };

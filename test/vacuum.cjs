@@ -134,7 +134,28 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     check('find in hand: without ψ every sample is silent', sound < 1e-5, `peak ${sound.toExponential(1)}`);
   }
 
-  await Promise.all([greeting(), walking(), digging()]);
+  // Unroll the cloth with everything you kept, and pick something up from it.
+  async function looking() {
+    const kept = ['coin', 'gold ring', 'pocket watch', 'toy car', 'iron meteorite'].map((name, n) => [name, `${n},9`]);
+    const found = Object.fromEntries(kept.map(([name]) => [name, 1]));
+    const { page, loudest, brightest, until } = await open({ dug: kept.map(([, cell]) => cell), found, kept, at: { x: -16.8, z: 346, yaw: 0.4 } });
+    const words = (some) => until(() => page.evaluate(async () => (await import('/src/hud.js')).hud.quiet), (quiet) => quiet !== some);
+    await until(brightest, (v) => v > 200);
+    await page.keyboard.press('KeyW');
+    await words(false);
+    await page.keyboard.press('KeyF');
+    check('the cloth is unrolled, and says what is on it', await words(true) === false);
+    await page.keyboard.press('KeyE');
+    await page.keyboard.down('Digit0');
+    const light = await until(brightest, (v) => v === 0), sound = await until(loudest, (v) => v < 1e-5);
+    check('finds on the cloth: without ψ every pixel is black', light === 0, `brightest pixel ${light}/255`);
+    check('finds on the cloth: without ψ every sample is silent', sound < 1e-5, `peak ${sound.toExponential(1)}`);
+    await page.keyboard.up('Digit0');
+    await page.keyboard.press('KeyF');
+    check('and rolled up again', await words(false) === true);
+  }
+
+  await Promise.all([greeting(), walking(), digging(), looking()]);
   const foreign = requests.filter((r) => !/^data:/.test(r) && !(r === url || /\/(src|vendor)\/[\w.]+\.js$/.test(r)));
   check('only code was loaded', !foreign.length, foreign.join(', ') || `${requests.length} requests`);
   check('no errors', !errors.length, errors.join(' | '));
