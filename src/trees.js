@@ -2,6 +2,7 @@ import {
   BufferAttribute, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry,
   Mesh, ShaderMaterial,
 } from 'three';
+import { bodyGLSL } from './body.js';
 import { im, psiGLSL, re, scatter, TAU, vacuum } from './psi.js';
 import { emission, lightGLSL, SHADOWS } from './light.js';
 import { placesNear } from './places.js';
@@ -64,9 +65,10 @@ uniform vec4 uCaster[${SHADOWS}];  // centre and radius of a crown
 uniform vec4 uState[${SHADOWS}];   // its quantum numbers
 uniform vec3 uBlend[${SHADOWS}];
 uniform vec2 uAcross;
-// Share of the light arriving at p that no tree stands in the way of.
+${bodyGLSL}
+// Share of the light arriving at p that neither you nor a tree stand in the way of.
 float past(vec3 p) {
-  float open = 1.;
+  float open = pastYou(p);
   for (int i = 0; i < uCasters; i++) {
     vec3 centre = uCaster[i].xyz - p;
     float size = uCaster[i].w, aside = abs(dot(centre.xz, uAcross));

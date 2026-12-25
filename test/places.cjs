@@ -51,7 +51,7 @@ const check = (name, ok, detail = '') => {
     const { PLACES, placesNear } = await import('/src/places.js');
     const { EYE, makeWalker } = await import('/src/walker.js');
     const { makeLandmarks } = await import('/src/landmarks.js');
-    const landmarks = makeLandmarks({ extensions: { has: () => false } }), DT = 1 / 40;
+    const landmarks = makeLandmarks({ extensions: { has: () => false }, domElement: new EventTarget() }), DT = 1 / 40;
     /** Walks ahead from a place for some seconds, and tells how close it came to something solid. */
     function walk(from, yaw, seconds, wish = {}) {
       const { you, step } = makeWalker({ ...from, yaw });

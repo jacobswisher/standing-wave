@@ -2,6 +2,7 @@ import {
   Group, LinearSRGBColorSpace, PerspectiveCamera, Scene, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { makeBirds } from './birds.js';
+import { makeBody } from './body.js';
 import { keep, missing, pouch } from './buried.js';
 import { makeCloth } from './cloth.js';
 import { makeDetector } from './detector.js';
@@ -82,6 +83,7 @@ async function main() {
   const landmarks = makeLandmarks(renderer), strewn = makeStrewn(), grass = makeGrass(), birds = makeBirds(), rain = makeRain();
   let sound = null, nod = 0, unroll = false;
   const detector = makeDetector(), digging = makeDigging(camera, hud, () => sound), cloth = makeCloth(camera, hud, () => sound);
+  const body = makeBody();
   const yours = new Group().add(detector.mesh, digging.mesh, cloth.mesh, camera); // what you hold up hangs on the camera
   const scene = new Scene().add(ground.direct, ground.mirrored, ...trees.meshes, landmarks.mesh, strewn.mesh, grass.mesh, ...birds.meshes, ...birds.shadows, yours, rain.mesh, sky);
   sky.renderOrder = 1; // last: it only fills what is still empty
@@ -126,6 +128,12 @@ async function main() {
   // out of nothing once it has loaded; the words were up before that, and stay.
   let all = 1, dawn = 0, last;
   const swell = (s) => (s < 0.002 ? 0 : Math.sin(s * TAU / 4) ** 2);
+
+  // A phone may take the graphics card away while you are elsewhere. Until it is back there is nothing, which
+  // is black (an empty canvas may be white), and then the world rises again.
+  const { domElement: screen } = renderer;
+  screen.addEventListener('webglcontextlost', () => { screen.style.visibility = 'hidden'; });
+  screen.addEventListener('webglcontextrestored', () => { screen.style.visibility = ''; dawn = 0; });
 
   /** Tells you what it is that you have come to, the first time, and every time what is missing there. */
   let told = null; // where you heard that last
@@ -196,6 +204,7 @@ async function main() {
     const landed = step(wish, dt, t, hours.tide, trees.near.concat(landmarks.solid), landmarks.floor);
     cloth.step(you, { ahead, aside }, dt);
     detector.step(you, wish, { busy: digging.busy || cloth.busy, clear: digging.clear }, dt, t);
+    body(you, detector.hand, dt);
     ground.dig(packets, you);
     for (const field of [ripples, drift, wrack, crumbs, clods, jag, gusts, foam]) field.observe(you.x, you.z, t);
     for (const field of [clouds, rows]) field.observe(0, 0, t);

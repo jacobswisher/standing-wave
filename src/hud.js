@@ -29,12 +29,27 @@ let carried = pouch.kept.length, glow = 0; // things in the pouch, and how brigh
 const GAP = 0.42, SPACE = 0.75; // between letters and words, in x-heights
 const width = (text) => [...text].reduce((w, c) => w + (GLYPHS[c] ? GLYPHS[c][0] + GAP : SPACE), -GAP);
 
-/** Breaks a line in two, as evenly as it goes: at a wide gap if it has one, or else between words. */
-function halves(text) {
+/** Breaks what is wider than `most` in two, as evenly as it goes, and again: at wide gaps first, then between words. */
+function wrap(text, most) {
   const gap = text.includes('    ') ? '    ' : ' ', parts = text.split(gap);
-  const ways = parts.slice(1).map((_, n) => [parts.slice(0, n + 1).join(gap), parts.slice(n + 1).join(gap)]);
+  if (width(text) <= most || parts.length < 2) return [text];
   const wide = (lines) => Math.max(...lines.map(width));
-  return ways.reduce((a, b) => (wide(b) < wide(a) ? b : a), [text]);
+  return parts.slice(1).map((_, n) => [parts.slice(0, n + 1).join(gap), parts.slice(n + 1).join(gap)])
+    .reduce((a, b) => (wide(b) < wide(a) ? b : a)).flatMap((line) => wrap(line, most));
+}
+
+/** Where every line goes, in px: as far down as it should, but never into the next, nor off the screen. */
+function layout(w, h) {
+  const rows = words.flatMap(({ text, y, size }) => {
+    const lines = wrap(text, 1.15 * (w - 40) / size);
+    return lines.map((line, n) => ({
+      line, y: y * h + 3 * size * (n - (lines.length - 1) / 2), size: size * Math.min(1, (w - 40) / (width(line) * size)),
+    }));
+  });
+  const apart = (n) => (n > 0 ? 0.9 * rows[n - 1].size + 2 * rows[n].size : 0);
+  for (let n = 1; n < rows.length; n++) rows[n].y = Math.max(rows[n].y, rows[n - 1].y + apart(n));
+  for (let n = rows.length - 1, low = h - 12; n >= 0; low = rows[n].y - apart(n), n--) rows[n].y = Math.min(rows[n].y, low);
+  return rows;
 }
 
 function trace(pen, text, x, y, size, clock) {
@@ -126,13 +141,7 @@ function draw(ms) {
   ink.clearRect(0, 0, w, h);
   ink.lineCap = ink.lineJoin = 'round';
 
-  for (const { text, y, size } of words) {
-    const lines = width(text) * size > 1.15 * (w - 40) ? halves(text) : [text];
-    lines.forEach((line, n) => {
-      const fit = Math.min(1, (w - 40) / (width(line) * size)), below = 3 * size * (n - (lines.length - 1) / 2);
-      write(line, (w - width(line) * size * fit) / 2, y * h + below, size * fit, clock, shown, dpr);
-    });
-  }
+  for (const { line, y, size } of layout(w, h)) write(line, (w - width(line) * size) / 2, y, size, clock, shown, dpr);
   if (sign) {
     const text = `@ ${carried}`;
     write(text, w - 18 - width(text) * 13, 42, 13, 0.3 * Math.max(0, glow - 0.8), sign, dpr);
