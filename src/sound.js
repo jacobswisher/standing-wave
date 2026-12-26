@@ -118,6 +118,7 @@ const LOOPS = { // what you hear first comes first
   katydid: () => chirp(17, 5200, 46, 0.67),
   fire: () => crackle(18),
   rain: () => patter(17),
+  shell: () => superpose(17, (f) => [[640, 1], [1480, 0.5], [2650, 0.3]].reduce((sum, [at, share]) => sum + share / Math.hypot(1, 9 * (f / at - at / f)), 0.03) / Math.sqrt(f), 11),
 };
 const played = {}, awaited = {};  // those that are there; what is to be done once another one is
 const when = (name, use) => { if (played[name]) use(played[name]); else (awaited[name] ??= []).push(use); };
@@ -177,9 +178,10 @@ export function makeSound(ctx) {
     hall.buffer = buffer(echo.map((channel) => channel.map((v, i) => v * Math.exp(-i / rate / 0.55))), rate);
   });
 
+  const outside = node('Gain', master, { gain: 1 }); // all that sounds steadily about you
   /** A steady voice: panned, fed dry and to the hall. */
-  const voice = (wet) => {
-    const pan = node('StereoPanner', master);
+  const voice = (wet, to = outside) => {
+    const pan = node('StereoPanner', to);
     pan.connect(node('Gain', hall, { gain: wet }));
     const gain = node('Gain', pan, { gain: 0 });
     return { gain, pan: pan.pan, set(level, side) { glide(gain.gain, level); glide(pan.pan, side); } };
@@ -193,8 +195,8 @@ export function makeSound(ctx) {
     node('Oscillator', twin, { frequency: frequency + 0.1 + 0.35 * scatter(frequency) }).start();
     return made;
   };
-  const loop = (name, playbackRate = 1) => {
-    const made = voice(0.1);
+  const loop = (name, playbackRate = 1, ...to) => {
+    const made = voice(0.1, ...to);
     when(name, () => {
       const source = node('BufferSource', made.gain, { playbackRate });
       source.buffer = loops[name];
@@ -209,6 +211,7 @@ export function makeSound(ctx) {
   const wind = loop('wind'), wash = loop('wash'), surf = loop('surf'), fizz = loop('fizz'), blades = loop('blades');
   const insects = [loop('cricket'), loop('katydid')], fire = loop('fire');
   const showers = [loop('rain'), loop('rain', 0.79)]; // which are never in step again
+  const shell = loop('shell', 1, master);
   /** A reedy voice, its overtones fading by `fall` from one to the next. */
   const reed = (frequency, overtones, fall, wet = 0.07) => {
     const made = voice(wet), source = node('Oscillator', made.gain, { frequency });
@@ -220,7 +223,7 @@ export function makeSound(ctx) {
   const singing = reed(TONES[0], 6, 0.42), iron = reed(97, 14, 0.78);
   // The pipes of a sea organ, the long ones richer in overtones, and the air that hisses at their mouths.
   const pipes = PIPES.map(({ ratio, long }) => reed(A * ratio, 9, 0.22 + 0.11 * long, 0.55)), hiss = loop('fizz', 0.45);
-  let steps = 0, next = 0, sang = false, muted = false;
+  let steps = 0, next = 0, sang = false, muted = false, ear = 0;
 
   /** One wave packet, from a loop or from a gliding sine. */
   function strike({ name, from, to, delay = 0, length: wished, level, skew = 0.45, side = 0 }) {
@@ -278,6 +281,10 @@ export function makeSound(ctx) {
     source.start(start);
     source.stop(start + 4.5);
   }
+
+  /** Something good: a few notes of the chord, more of them for the best. */
+  const cheer = (kind, delay) => [[], [5, 7, 9], [3, 5, 7, 8, 9, 11]][kind].forEach((n, i) =>
+    strike({ from: TONES[n], to: TONES[n], delay: delay + 0.17 * i, length: 1.9, level: 0.055, skew: 0.22, side: 0.12 * (i % 3 - 1) }));
 
   /** Plays what a thing can still play, if anything, after some seconds. */
   function perform(name, delay) {
@@ -373,6 +380,9 @@ export function makeSound(ctx) {
       blades.set(0.09 * keen * Math.min(1.5, stirred) + 0.14 * Math.min(1, grass.brushed * you.pace / 2), stirred ? 0.8 * (whither[0] * rx + whither[1] * rz) / stirred : 0);
       showers.forEach((shower, n) => shower.set(0.3 * rain ** 0.8, 0.5 - n));
       wind.set(0.09 * (1 - 0.4 * night) * (1 + 0.5 * gloom) * (1 - 0.6 * mist) * (1 + 0.9 * gusts.at(0, 0)[0]), -0.5 * (Math.cos(WIND) * rx + Math.sin(WIND) * rz));
+      // A shell at your ear sounds with whatever sounds outside, and keeps the rest from that ear.
+      shell.set(ear * (0.16 + 0.05 * gusts.at(0, 0)[0] + 1.6 * rush ** 0.8 + 0.12 * Math.sqrt(lying)), 0.8);
+      glide(outside.gain, 1 - 0.55 * ear);
     },
 
     /** What the detector hears, as it hears it. Pitch tells the metal; iron only grunts. */
@@ -392,6 +402,29 @@ export function makeSound(ctx) {
       strike({ name: 'sand', delay: 0.05, length: 0.2, level: 0.25 });
       strike({ from: 88, to: 52, length: 0.22, level: 0.2 });
       if (wet) strike({ name: 'splash', delay: 0.1, length: 0.6, level: 0.4 });
+      steps++;
+    },
+
+    /** You pick something up out of the sand. For what is worth it, a few notes: see `find`. */
+    pick({ ring = [1300, 0.012] }, kind) {
+      strike({ name: 'sand', length: 0.16, level: 0.2, skew: 0.4 });
+      const [pitch, lasts] = ring;
+      for (const [ratio, share] of [[1, 1], [2.76, 0.4]]) strike({ from: pitch * ratio, to: pitch * ratio, delay: 0.09, length: 0.03 + lasts * share, level: 0.08 * share, skew: 0.16 });
+      cheer(kind, 0.4);
+      steps++;
+    },
+
+    /** You hold a shell to your ear, so much of the way. */
+    hark(share) { ear = share; },
+
+    /** You throw something. */
+    whoosh() { strike({ name: 'wash', length: 0.32, level: 0.16, skew: 0.8 }); },
+
+    /** Something small falls into the water. */
+    plop({ dx, dz, away }, { yaw }) {
+      const side = 0.9 * (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(4, away), near = 1 / (1 + away / 12), delay = away / 340;
+      strike({ name: 'splash', delay, length: 0.34, level: 0.6 * near, skew: 0.3, side });
+      strike({ from: 340, to: 760, delay: delay + 0.05, length: 0.09, level: 0.2 * near, skew: 0.6, side }); // the bubble it draws down with it closes
       steps++;
     },
 
@@ -427,9 +460,7 @@ export function makeSound(ctx) {
           if (from < 15000) strike({ from, to: from, delay, length: 0.03 + lasts * share, level: 0.13 * share * again, skew: 0.16 });
         }
       }
-      // something good: a few notes of the chord, more of them for the best
-      [[], [5, 7, 9], [3, 5, 7, 8, 9, 11]][kind].forEach((n, i) =>
-        strike({ from: TONES[n], to: TONES[n], delay: 0.55 + 0.17 * i, length: 1.9, level: 0.055, skew: 0.22, side: 0.12 * (i % 3 - 1) }));
+      cheer(kind, 0.55);
       perform(name, kind === 1 ? 1.9 : 2.9);
     },
 

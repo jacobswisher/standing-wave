@@ -91,6 +91,14 @@ vec3 conductor(float c, vec3 n, vec3 k) {
  * The fourth, below 1, tilts what it mirrors towards the bright horizon.
  */
 export const heldTo = { value: [1, 0, 1, 1] };
+export const turnGLSL = /* glsl */ `
+vec3 turn(vec3 d) { return vec3(uTurn.x * d.x - uTurn.y * d.z, d.y, uTurn.y * d.x + uTurn.x * d.z); }
+vec3 bothWays(vec3 d) {
+  vec2 sun = normalize(uLamp.xz);
+  d.xz -= 2. * uTurn.z * min(0., dot(d.xz, sun)) * sun;
+  return d;
+}
+`;
 
 const grainGLSL = /* glsl */ `
 // Wood grows a ring a year. Sawn lengthwise they are waves that run round a beam and hardly change
@@ -147,12 +155,7 @@ const material = ({ uTurn = { value: [1, 0, 0, 1] }, uAlight }) => ((shore) => n
     uniform float uTime;
     varying vec4 vGrain, vHaze;
     varying float vAlight, vSunlit;`}
-    vec3 turn(vec3 d) { return vec3(uTurn.x * d.x - uTurn.y * d.z, d.y, uTurn.y * d.x + uTurn.x * d.z); }
-    vec3 bothWays(vec3 d) {
-      vec2 sun = normalize(uLamp.xz);
-      d.xz -= 2. * uTurn.z * min(0., dot(d.xz, sun)) * sun;
-      return d;
-    }
+    ${turnGLSL}
     void main() {
       float around = 1., open = 1.;            // is it in the shade of a dune, or of something nearer?
       ${shore`
@@ -313,13 +316,12 @@ function needle(inHand) {
 }
 
 /**
- * A mesh of the named thing, in metres. `span` is its size along x, y and z, `reach` the distance
+ * A mesh of some skins, in metres. `span` is its size along x, y and z, `reach` the distance
  * from its `middle` to its farthest point, `flat` tells a disc. focus(clock) sums its waves out of step; at clock 0 they agree.
- * face(along, up) turns its x axis one way and its y axis as nearly as possible another.
+ * face(along, up) turns its x axis one way and its y axis as nearly as possible another. `inHand` has it turn about its middle.
  */
-export function cast(name, inHand = false) {
-  const skins = FORMS[name].map((skin) => weave(skin)), geometry = knit(skins), { position } = geometry.attributes;
-  const mesh = new Mesh(geometry, inHand ? held : lying), middle = new Vector3();
+export function mould(skins, geometry, material, inHand) {
+  const mesh = new Mesh(geometry, material), middle = new Vector3(), { position } = geometry.attributes;
   mesh.frustumCulled = false;
   mesh.face = (along, up) => face(mesh, along, up);
   mesh.focus = (clock = 0) => {
@@ -339,10 +341,16 @@ export function cast(name, inHand = false) {
   mesh.span = span;
   mesh.reach = span.length() / 2;
   mesh.flat = span.x < 0.7 * Math.min(span.y, span.z);
+  return mesh.focus();
+}
+
+/** The named thing, as a mesh. */
+export function cast(name, inHand = false) {
+  const skins = FORMS[name].map((skin) => weave(skin)), mesh = mould(skins, knit(skins), inHand ? held : lying, inHand);
   if (name === 'compass') {
     mesh.add(needle(inHand));
-    mesh.children[0].position.copy(mesh.children[0].middle).sub(middle);
+    mesh.children[0].position.copy(mesh.children[0].middle).sub(mesh.middle);
   }
-  geometry.attributes.cover.array.forEach((_, i, cover) => { if (i % 4 === 2) cover[i] = 14 / mesh.reach; });
-  return mesh.focus();
+  mesh.geometry.attributes.cover.array.forEach((_, i, cover) => { if (i % 4 === 2) cover[i] = 14 / mesh.reach; });
+  return mesh;
 }
