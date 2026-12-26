@@ -181,8 +181,8 @@ shapes, literal colours and dice, surveys the beach, follows every hint and ever
 than people took, walks into everything solid from all sides, keeps an ear on each pipe of a dozen organs,
 chases the birds and the seals, holds a gamepad, turns round with a compass in hand, measures the rainbow, the glory and the
 northern lights in the finished picture, watches your shadow walk, sends a quarter of a million rays of light
-through the ripples to see where they land, takes the graphics card away and gives it back, makes sure that no shader is still to be
-compiled once you set out, looks for room
+through the ripples to see where they land, takes the graphics card away and gives it back, makes sure that all files
+are asked for at once and that no shader is used before it is ready, looks for room
 between the words on windows of six shapes, and compares the land, water and sunlight worked out in JavaScript
 with those in the shaders. All of it takes a minute or two.
 It cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a plain grey light
@@ -224,7 +224,8 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/sound.js` | the land's chord, humming trees, wind, surf, rain, insects, birds, seals, steps, echo, fire, bells, organs, the detector |
 | `src/hud.js`, `src/spectra.js` | words, tab title, pointer, thumb-stick, the detector's display |
 | `src/walker.js`, `src/input.js`, `src/shake.js` | walking, controls, and what your hand feels |
-| `src/pace.js`, `src/main.js` | resolution to match the device; start-up and the frame loop |
+| `src/pace.js` | resolution to match the device |
+| `src/main.js`, `src/arrival.js`, `src/later.js` | start-up and the frame loop; what comes in after the first picture, and sums that can wait |
 
 ## Adding something
 
@@ -245,5 +246,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 - **Words:** `hud.say([{ text, y, size }])`. New letterforms go in `tools/letters.mjs`.
 - **Chance:** `scatter(n)`, never dice.
 - **For phones:** `haze()` belongs in the vertex shader, and `view()` tells what need not be drawn. In
-  `src/ground.js` every pixel counts: put what is rare behind an `if`.
+  `src/ground.js` every pixel counts: put what is rare behind an `if`. Whatever is not needed for the first picture
+  goes into `parties` in `src/main.js`, and long sums into `later()`.
+- **Another file in `src/`:** give it a `modulepreload` line in `index.html`, so that nobody waits for it.
 - Then `npm test`.

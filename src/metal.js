@@ -248,9 +248,17 @@ function knit(skins) {
   return geometry;
 }
 
-/** The shape of something that stands about on the shore, or of what can be seen of it from afar. */
-export function stand(kind, coarse) {
-  const skins = STANDING[kind].map((skin) => weave(skin, coarse)), geometry = knit(skins), { position } = geometry.attributes;
+/**
+ * The shape of something that stands about on the shore, or of what can be seen of it from afar. It is large, so this
+ * goes step by step: see later.js.
+ */
+export function* stand(kind, coarse) {
+  const skins = [];
+  for (const skin of STANDING[kind]) {
+    skins.push(weave(skin, coarse));
+    yield;
+  }
+  const geometry = knit(skins), { position } = geometry.attributes;
   const grain = [], alight = [], middle = new Vector3(), before = new Vector3();
   let start = 0, along = 0;
   for (const skin of skins) for (const copy of skin.copies) {
@@ -274,9 +282,11 @@ export function stand(kind, coarse) {
       }
     }
     start += skin.size;
+    yield;
   }
   geometry.setAttribute('grain', new BufferAttribute(new Float32Array(grain), 4));
   geometry.setAttribute('alight', new BufferAttribute(new Float32Array(alight), 1));
+  yield;
   geometry.computeVertexNormals();
   geometry.computeBoundingBox();
   return geometry;

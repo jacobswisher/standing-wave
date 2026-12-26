@@ -1,16 +1,18 @@
+import { later } from './later.js';
 import { PIPES } from './organ.js';
 import { re, scatter, TAU, vacuum } from './psi.js';
 import { water } from './water.js';
 import { CHORD, gusts, land, landWaves, WIND } from './world.js';
 
 // Two kinds of source, both nothing but sums of sines: oscillators for the notes, and loops
-// of thousands of waves in random phase for whatever hisses, washes or crunches.
+// of thousands of waves in random phase for whatever hisses, washes or crunches. To add up a loop takes a moment,
+// so that goes step by step.
 
 const RATE = 44100;
 const A = 55; // Hz, the pitch of ratio 1
 
 /** Two channels of Σ Aₙ cos(2πfₙt + φₙ) over every harmonic of the loop, via an inverse FFT. */
-function superpose(bits, spectrum, seed, rate = RATE) {
+function* superpose(bits, spectrum, seed, rate = RATE) {
   const N = 1 << bits, x = new Float64Array(N), y = new Float64Array(N);
   for (let n = 1; n < N / 2; n++) {
     const a = spectrum(n * rate / N);
@@ -18,12 +20,14 @@ function superpose(bits, spectrum, seed, rate = RATE) {
     // left rides on the real part, right on the imaginary part
     x[n] = a * (Math.cos(l) - Math.sin(r)); y[n] = a * (Math.sin(l) + Math.cos(r));
     x[N - n] = a * (Math.cos(l) + Math.sin(r)); y[N - n] = a * (Math.cos(r) - Math.sin(l));
+    if (n % 2048 === 0) yield;
   }
   for (let i = 1, j = 0; i < N; i++) {
     let bit = N >> 1;
     for (; j & bit; bit >>= 1) j ^= bit;
     j ^= bit;
     if (i < j) { [x[i], x[j]] = [x[j], x[i]]; [y[i], y[j]] = [y[j], y[i]]; }
+    if (i % 32768 === 0) yield;
   }
   for (let size = 2; size <= N; size *= 2) {
     const half = size / 2;
@@ -34,20 +38,33 @@ function superpose(bits, spectrum, seed, rate = RATE) {
         x[j] = x[i] - p; y[j] = y[i] - q;
         x[i] += p; y[i] += q;
       }
+      if (k % 8192 === 8191) yield;
     }
+    yield;
   }
   let power = 0;
   for (let i = 0; i < N; i++) power += x[i] * x[i] + y[i] * y[i];
-  const scale = 0.18 / Math.sqrt(power / N / 2);
-  return [x, y].map((channel) => Float32Array.from(channel, (v) => v * scale));
+  const scale = 0.18 / Math.sqrt(power / N / 2), ears = [];
+  for (const channel of [x, y]) {
+    const ear = new Float32Array(N);
+    for (let i = 0; i < N; i++) ear[i] = channel[i] * scale;
+    ears.push(ear);
+    yield;
+  }
+  return ears;
 }
 
 /** Two channels of an insect: a high note in packets, and those in packets again. */
-function chirp(bits, pitch, beat, song) {
+function* chirp(bits, pitch, beat, song) {
   const N = 1 << bits, turns = (hertz) => Math.round(hertz * N / RATE) * TAU / N; // so that the loop closes
   const [k, b, s] = [pitch, beat, song].map(turns), packet = (kappa, theta) => Math.exp(kappa * (Math.cos(theta) - 1));
-  return [0, 0.3].map((lag) => Float32Array.from({ length: N }, (_, i) =>
-    0.5 * packet(3, b * i) * packet(7, s * i) * (Math.sin(k * i + lag) + 0.25 * Math.sin(2 * k * i + lag))));
+  const ears = [new Float32Array(N), new Float32Array(N)];
+  for (let i = 0; i < N; i++) {
+    const loud = 0.5 * packet(3, b * i) * packet(7, s * i);
+    ears.forEach((ear, n) => { ear[i] = loud * (Math.sin(k * i + 0.3 * n) + 0.25 * Math.sin(2 * k * i + 0.3 * n)); });
+    if (i % 4096 === 0) yield;
+  }
+  return ears;
 }
 
 /** Adds a note that dies away: `turn` radians and 1/`fade` of its loudness from one sample to the next. */
@@ -61,40 +78,40 @@ function pluck(out, from, loud, turn, fade) {
 }
 
 /** Two channels of a fire: many short notes that die at once, now and then a loud one. */
-function crackle(bits) {
-  const N = 1 << bits;
-  return superpose(bits, band(210, 1.2), 8).map((roar, ear) => {
-    const out = roar.map((v) => 0.45 * v);
+function* crackle(bits) {
+  const N = 1 << bits, ears = (yield* superpose(bits, band(210, 1.2), 8)).map((roar) => roar.map((v) => 0.45 * v));
+  for (const [ear, out] of ears.entries()) {
+    yield;
     for (let n = 0; n < 190; n++) {
       const from = Math.floor(N * scatter(n * 3.3)), loud = 0.6 * scatter(n * 7.7) ** 4 * (0.6 + 0.4 * Math.cos(9 * n + 2 * ear));
       pluck(out, from, loud, TAU * (600 + 4800 * scatter(n * 1.9)) / RATE, RATE * (0.001 + 0.005 * scatter(n * 5.1) ** 2));
     }
-    return out;
-  });
+  }
+  return ears;
 }
 
 /** Two channels of rain: drop upon drop, each a short note, over the hiss of all those farther away. */
-function patter(bits) {
-  const N = 1 << bits;
-  return superpose(bits, band(4200, 1.5), 12).map((hiss, ear) => {
-    const out = hiss.map((v) => 0.5 * v);
+function* patter(bits) {
+  const N = 1 << bits, ears = (yield* superpose(bits, band(4200, 1.5), 12)).map((hiss) => hiss.map((v) => 0.5 * v));
+  for (const [ear, out] of ears.entries()) {
     for (let n = 0; n < 1300; n++) {
+      if (n % 200 === 0) yield;
       const from = Math.floor(N * scatter(n * 1.7 + 0.3)), loud = 0.17 * scatter(n * 2.9) ** 3 * (0.55 + 0.45 * Math.cos(7 * n + 2 * ear));
       pluck(out, from, loud, TAU * (900 + 5200 * scatter(n * 4.3)) / RATE, RATE * (0.0012 + 0.004 * scatter(n * 6.1) ** 2));
     }
-    return out;
-  });
+  }
+  return ears;
 }
 
 /** A hump of loudness around `centre` Hz, `octaves` wide. */
 const band = (centre, octaves) => (f) => Math.exp(-((Math.log2(f / centre) / octaves) ** 2)) / Math.sqrt(f);
 
-const LOOPS = {
-  wind: () => superpose(17, band(260, 1.1), 1),
-  wash: () => superpose(17, band(900, 1.7), 2),
-  sand: () => superpose(15, band(2300, 1.0), 3),
-  splash: () => superpose(15, band(1300, 1.2), 4),
+const LOOPS = { // what you hear first comes first
   surf: () => superpose(17, band(420, 1.5), 6),
+  sand: () => superpose(15, band(2300, 1.0), 3),
+  wash: () => superpose(17, band(900, 1.7), 2),
+  wind: () => superpose(17, band(260, 1.1), 1),
+  splash: () => superpose(15, band(1300, 1.2), 4),
   fizz: () => superpose(16, band(4600, 0.9), 7),
   blades: () => superpose(16, band(3300, 0.7), 10),
   cricket: () => chirp(17, 4150, 29, 1.35),
@@ -102,15 +119,16 @@ const LOOPS = {
   fire: () => crackle(18),
   rain: () => patter(17),
 };
-/** Works one out when it is first asked for. That takes a moment, so rehearse() asks early. */
-const played = {}, play = (name) => (played[name] ??= LOOPS[name]());
-/** Works all of them out, one at a time, so that nothing else has to wait for long. */
-export async function rehearse() {
+const played = {}, awaited = {};  // those that are there; what is to be done once another one is
+const when = (name, use) => { if (played[name]) use(played[name]); else (awaited[name] ??= []).push(use); };
+/** Has all of them worked out, one after the other. */
+export const rehearse = () => later(function* () {
   for (const name in LOOPS) {
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    play(name);
+    played[name] = yield* LOOPS[name]();
+    for (const use of awaited[name] ?? []) use(played[name]);
+    yield;
   }
-}
+});
 
 // The note each species of tree hums.
 const SONG = [3, 15 / 4, 4, 9 / 2, 5, 6, 15 / 2, 9].map((ratio) => 2 * A * ratio);
@@ -148,13 +166,16 @@ export function makeSound(ctx) {
     channels.forEach((data, c) => made.copyToChannel(data, c));
     return made;
   };
-  const loops = Object.fromEntries(Object.keys(LOOPS).map((name) => [name, buffer(play(name))]));
+  const loops = {};
+  for (const name in LOOPS) when(name, (channels) => { loops[name] = buffer(channels); });
 
   const master = node('Gain', ctx.destination, { gain: 0 });
   // The echo of a wide space: many waves, dying away. It must match the device's own rate.
   const hall = node('Convolver', node('Gain', master, { gain: 0.5 })), rate = ctx.sampleRate;
-  hall.buffer = buffer(superpose(16, band(700, 2.2), 5, rate)
-    .map((channel) => channel.map((v, i) => v * Math.exp(-i / rate / 0.55))), rate);
+  later(function* () {
+    const echo = yield* superpose(16, band(700, 2.2), 5, rate);
+    hall.buffer = buffer(echo.map((channel) => channel.map((v, i) => v * Math.exp(-i / rate / 0.55))), rate);
+  });
 
   /** A steady voice: panned, fed dry and to the hall. */
   const voice = (wet) => {
@@ -173,10 +194,13 @@ export function makeSound(ctx) {
     return made;
   };
   const loop = (name, playbackRate = 1) => {
-    const made = voice(0.1), source = node('BufferSource', made.gain, { playbackRate });
-    source.buffer = loops[name];
-    source.loop = true;
-    source.start();
+    const made = voice(0.1);
+    when(name, () => {
+      const source = node('BufferSource', made.gain, { playbackRate });
+      source.buffer = loops[name];
+      source.loop = true;
+      source.start();
+    });
     return made;
   };
 
@@ -200,6 +224,7 @@ export function makeSound(ctx) {
 
   /** One wave packet, from a loop or from a gliding sine. */
   function strike({ name, from, to, delay = 0, length: wished, level, skew = 0.45, side = 0 }) {
+    if (name && !loops[name]) return;
     const start = ctx.currentTime + delay, length = name ? Math.min(wished, loops[name].duration) : wished;
     const pan = node('StereoPanner', master, { pan: side });
     pan.connect(node('Gain', hall, { gain: 0.25 }));

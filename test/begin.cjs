@@ -1,0 +1,87 @@
+// How the world begins: all files are asked for at once, and nobody waits for more than what they see first. And how it
+// begins again, when a phone has taken the graphics card away and given it back.
+const { chromium } = require('playwright');
+const { readdirSync, readFileSync } = require('node:fs');
+const { join } = require('node:path');
+
+const results = [];
+const check = (name, ok, detail = '') => {
+  results.push(ok);
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail && ` (${detail})`}`);
+};
+
+(async () => {
+  const root = join(__dirname, '..'), read = (path) => readFileSync(join(root, path), 'utf8'), html = read('index.html');
+  const asked = [...html.matchAll(/<link rel="modulepreload" href="\.\/([^"]+)">/g)].map(([, path]) => path);
+  const needed = new Set([...html.matchAll(/from '\.\/([^']+)'|<script type="module" src="\.\/([^"]+)"/g)].map(([, a, b]) => a ?? b));
+  for (const path of needed) {
+    if (path.startsWith('vendor/')) { if (path.includes('module')) needed.add('vendor/three.core.min.js'); continue; }
+    for (const [, from] of read(path).matchAll(/from '([^']+)'/g)) needed.add(from === 'three' ? 'vendor/three.module.min.js' : `src/${from.slice(2)}`);
+  }
+  const forgotten = [...needed].filter((path) => !asked.includes(path)), idle = asked.filter((path) => !needed.has(path));
+  check('the page asks for every module at once, and for no other', !forgotten.length && !idle.length && new Set(asked).size === asked.length, [...forgotten, ...idle].join(', ') || `${asked.length} of them`);
+  const unused = readdirSync(join(root, 'src')).filter((file) => !needed.has(`src/${file}`));
+  check('and there is none that nobody needs', !unused.length, unused.join(', '));
+
+  const { serve } = await import('../tools/serve.mjs'), { server, url } = await serve(), browser = await chromium.launch(), errors = [];
+  const page = await browser.newPage({ viewport: { width: 480, height: 300 } });
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.addInitScript(() => {
+    localStorage.setItem('standing-wave', JSON.stringify({ dug: [], found: {}, kept: [], at: { x: 47, z: 328, yaw: 2.54 }, time: 1090 })); // ripples in the evening light
+    const now = performance.now.bind(performance);
+    performance.now = () => globalThis.stopped ?? now();
+    const { get, set } = Object.getOwnPropertyDescriptor(ConvolverNode.prototype, 'buffer');
+    Object.defineProperty(ConvolverNode.prototype, 'buffer', { get, set(echo) { globalThis.echo = echo.duration; set.call(this, echo); } });
+  });
+  await page.route('**/src/pace.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export const makePace = () => ({ quality: 1, restart() {}, look() {}, lap() {} });' })); // always the same resolution
+  await page.goto(url);
+  await page.addStyleTag({ content: 'body > canvas ~ canvas { visibility: hidden !important }' }); // no words
+  await page.evaluate(async () => { // counts the frames
+    const { uTime, uPsi } = (await import('/src/world.js')).shared;
+    let { value } = uTime;
+    Object.assign(globalThis, { frames: 0, uPsi });
+    Object.defineProperty(uTime, 'value', { get: () => value, set: (to) => { value = to; globalThis.frames++; } });
+    document.querySelector('canvas').addEventListener('webglcontextrestored', () => { globalThis.frames = 0; });
+  });
+  /** What there is to see at one and the same moment, once everything is there and you look down. */
+  const look = async () => {
+    await page.waitForFunction(() => globalThis.frames > 45 && globalThis.uPsi.value > 0.999, null, { timeout: 90000 });
+    await page.evaluate(async () => { globalThis.stopped = 100000; (await import('/src/hours.js')).hours.time = 1095; });
+    await page.waitForTimeout(1500);
+    const png = (await page.screenshot({ timeout: 60000 })).toString('base64');
+    await page.evaluate(() => { globalThis.stopped = undefined; });
+    return png;
+  };
+  await page.evaluate(async () => { globalThis.addUp = (await import('/src/later.js')).addUp; });
+  await page.waitForFunction(() => globalThis.frames > 15 && !globalThis.addUp(0), null, { timeout: 90000 }); // all is there, and every sum done
+  await page.keyboard.press('Enter'); // you look down, and the sound begins
+  await page.evaluate(() => { globalThis.frames = 0; });
+  const echo = await page.waitForFunction(() => globalThis.echo, null, { timeout: 20000 }).then((it) => it.jsonValue(), () => 0);
+  check('whoever begins late has an echo, too', echo > 1, `${echo.toFixed(1)} s`);
+  const before = await look();
+  await page.evaluate(() => {
+    globalThis.card = document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context');
+    globalThis.card.loseContext();
+  });
+  await page.waitForTimeout(500);
+  const gone = (await page.screenshot({ timeout: 60000 })).toString('base64');
+  await page.evaluate(() => { globalThis.frames = 0; globalThis.card.restoreContext(); });
+  const after = await look();
+  const [bright, dark, off] = await page.evaluate(async (pictures) => {
+    const [a, b, c] = await Promise.all(pictures.map(async (png) => {
+      const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))])), pen = new OffscreenCanvas(image.width, image.height).getContext('2d');
+      pen.drawImage(image, 0, 0);
+      return pen.getImageData(0, 0, image.width, image.height).data.filter((_, i) => i % 4 < 3);
+    }));
+    const mean = (data, value) => data.reduce((sum, v, i) => sum + value(v, i), 0) / data.length;
+    return [mean(a, (v) => v), mean(b, (v) => v), mean(c, (v, i) => Math.abs(v - a[i]))];
+  }, [before, gone, after]);
+  check('without a graphics card there is nothing', dark === 0 && bright > 40, `${bright.toFixed(0)} before, then ${dark.toFixed(0)}`);
+  check('and once it is back the world is as it was', off < 0.5, `${off.toFixed(2)} steps of 255 off on average`);
+  check('no errors', !errors.length, errors.join(' | '));
+
+  await browser.close();
+  server.close();
+  process.exit(results.every(Boolean) ? 0 : 1);
+})();

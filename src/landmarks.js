@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, ShaderMaterial, Vector3 } from 'three';
 import { hours } from './hours.js';
+import { atOnce, later } from './later.js';
 import { emission, film, lightGLSL, LIGHTS, SHADOWS } from './light.js';
 import { face, stand, standing } from './metal.js';
 import { breathe, PIPES } from './organ.js';
@@ -140,10 +141,18 @@ export function makeLandmarks() {
 
   /** The shape of a place, or of what can be seen of it from `far` off. */
   function shape(it, far) {
-    const { kind, own } = it, found = own[far] ?? (shapes[kind + far] ??= stand(kind, far));
+    const { kind, own } = it, found = own[far] ?? (shapes[kind + far] ??= atOnce(stand(kind, far)));
     if (STANCE[kind].lies && !own[far]) own[far] = drape(found.clone(), it);
     return own[far] ?? found;
   }
+
+  /** Has all shapes ready before you come to the first of them. */
+  later(function* () {
+    for (const kind in STANCE) for (const far of [true, false]) {
+      const made = shapes[kind + far] ?? (yield* stand(kind, far));
+      shapes[kind + far] ??= made; // meanwhile it may have been needed
+    }
+  });
 
   /** Bends what lies on the sand to its ups and downs. */
   function drape(geometry, { x, z, height, c, s, rise, sink }) {

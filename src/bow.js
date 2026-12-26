@@ -47,9 +47,15 @@ export function bessel(n, u) {
 
 export const WIDEST = 62 * TAU / 360, SAMPLES = 1024;
 
-/** Reads a table of what `wave` is from `from` to `to`. */
-function table(wave, from, to) {
-  const values = Float32Array.from({ length: (to - from) / STEP + 2 }, (_, i) => wave(from + i * STEP));
+// All that follows takes a moment, so it goes step by step: see later.js.
+
+/** Makes a table of what `wave` is from `from` to `to`, and returns what reads it. */
+function* table(wave, from, to) {
+  const values = new Float32Array((to - from) / STEP + 2);
+  for (let i = 0; i < values.length; i++) {
+    values[i] = wave(from + i * STEP);
+    if (i % 64 === 0) yield;
+  }
   return (x) => {
     const at = (Math.min(to, Math.max(from, x)) - from) / STEP, i = Math.floor(at);
     return values[i] + (values[i + 1] - values[i]) * (at - i);
@@ -57,7 +63,7 @@ function table(wave, from, to) {
 }
 
 /** The colours at SAMPLES angles from 0 to WIDEST, three numbers each: all drops, the whole spectrum. */
-function colours(size, spread, send) {
+function* colours(size, spread, send) {
   const sharp = new Float32Array(3 * SAMPLES);
   for (let nm = 400; nm <= 700; nm += 10) {
     const hue = emission(nm);
@@ -68,6 +74,7 @@ function colours(size, spread, send) {
         for (let c = 0; c < 3; c++) sharp[3 * i + c] += much * hue[c];
       }
     }
+    yield;
   }
   // the sun is a disc, half a degree across, not a point
   const disc = Math.round(SUN / WIDEST * SAMPLES), light = sharp.map((_, i) => {
@@ -79,24 +86,27 @@ function colours(size, spread, send) {
   return light.map((v) => v / most);
 }
 
-const share = table((z) => airy(z) ** 2, -FAR, NEAR);
-/** One bow: how much light there is at some angle. */
-function bow(nm, bounces, drop) {
+const airys = () => table((z) => airy(z) ** 2, -FAR, NEAR);
+/** One bow: how much light there is at some angle. `share`: reads that table. */
+function bow(share, nm, bounces, drop) {
   const { angle, wide } = edge(nm, bounces, drop), way = bounces === 1 ? 1 : -1;
   return (from) => { const z = way * (from - angle) / wide; return z > NEAR ? 0 : share(z); };
 }
 
 /** What rain sends back: both bows. */
-export const rainbow = () => colours(DROP, 0.1, (nm, drop) => {
-  const first = bow(nm, 1, drop), second = bow(nm, 2, drop);
-  return (from) => first(from) + 0.42 * second(from);
-});
+export function* rainbow() {
+  const share = yield* airys();
+  return yield* colours(DROP, 0.1, (nm, drop) => {
+    const first = bow(share, nm, 1, drop), second = bow(share, nm, 2, drop);
+    return (from) => first(from) + 0.42 * second(from);
+  });
+}
 
 /** What mist sends back: the glory, and the white bow. */
-export function mistbow() {
-  const glory = table((u) => bessel(0, u) ** 2 + 2.25 * bessel(2, u) ** 2, 0, 110);
-  return colours(MIST, 0.16, (nm, drop) => {
-    const white = bow(nm, 1, drop), k = TAU * drop / (nm * 1e-9);
+export function* mistbow() {
+  const share = yield* airys(), glory = yield* table((u) => bessel(0, u) ** 2 + 2.25 * bessel(2, u) ** 2, 0, 110);
+  return yield* colours(MIST, 0.16, (nm, drop) => {
+    const white = bow(share, nm, 1, drop), k = TAU * drop / (nm * 1e-9);
     return (from) => glory(k * from) + 0.9 * white(from) * Math.min(1, (from / 0.5) ** 3);
   });
 }

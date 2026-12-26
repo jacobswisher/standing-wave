@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, ShaderMaterial } from 'three';
 import { mistbow, rainbow, SAMPLES, WIDEST } from './bow.js';
+import { later } from './later.js';
 import { banks, mistGLSL } from './mist.js';
 import { Field, mode, psiGLSL } from './psi.js';
 import { lightGLSL, LIGHTS } from './light.js';
@@ -214,10 +215,14 @@ vec4 moon(vec3 d) {
 `;
 
 export function makeSky() {
-  const colours = [...rainbow(), ...mistbow()], texels = Uint16Array.from({ length: 8 * SAMPLES }, (_, i) => DataUtils.toHalfFloat(i % 4 === 3 ? 1 : colours[3 * (i >> 2) + i % 4]));
-  const table = new DataTexture(texels, SAMPLES, 2);
-  Object.assign(table, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter, needsUpdate: true });
+  const texels = new Uint16Array(8 * SAMPLES), table = new DataTexture(texels, SAMPLES, 2);
+  Object.assign(table, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter });
   shared.uBow = { value: table };
+  later(function* () { // nobody sees a bow within the first seconds
+    const colours = [...yield* rainbow(), ...yield* mistbow()];
+    for (let i = 0; i < texels.length; i++) texels[i] = DataUtils.toHalfFloat(i % 4 === 3 ? 1 : colours[3 * (i >> 2) + i % 4]);
+    table.needsUpdate = true;
+  });
   const geometry = new BufferGeometry();
   geometry.setAttribute('corner', new BufferAttribute(new Float32Array([-1, -1, 3, -1, -1, 3]), 2));
   geometry.setIndex([0, 1, 2]);
