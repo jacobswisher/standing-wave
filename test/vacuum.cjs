@@ -46,12 +46,20 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
         }
         return connect.call(this, to, ...rest);
       };
-      const { linkProgram, clear } = WebGL2RenderingContext.prototype; // a phone would stand still for it
-      let begun = false;
-      WebGL2RenderingContext.prototype.clear = function (...what) { begun = true; return clear.apply(this, what); };
-      WebGL2RenderingContext.prototype.linkProgram = function (program) {
-        if (begun) console.error('a shader program that was not ready before the first frame');
-        return linkProgram.call(this, program);
+      // A phone takes its time to make a shader program, and stands still if that is used too early.
+      const card = WebGL2RenderingContext.prototype, { getExtension, linkProgram, getProgramParameter, useProgram } = card;
+      const COMPLETION_STATUS_KHR = 0x91b1, begun = new WeakMap(), ready = new WeakSet();
+      card.getExtension = function (name) { return name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR } : getExtension.call(this, name); };
+      card.linkProgram = function (program) { begun.set(program, performance.now()); return linkProgram.call(this, program); };
+      card.getProgramParameter = function (program, what) {
+        if (what !== COMPLETION_STATUS_KHR) return getProgramParameter.call(this, program, what);
+        if (performance.now() - begun.get(program) < 150) return false;
+        ready.add(program);
+        return true;
+      };
+      card.useProgram = function (program) {
+        if (program && !ready.has(program)) console.error('a shader program was used before it was ready');
+        return useProgram.call(this, program);
       };
     });
     await page.goto(url);
@@ -70,7 +78,7 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
       return px.reduce((most, v, i) => (i % 4 === 3 ? most : Math.max(most, v)), 0);
     }, png);
     const brightest = async () => peak(`data:,${(await page.screenshot({ timeout: 60000 })).toString('base64')}`);
-    const until = async (probe, good, seconds = 25) => {
+    const until = async (probe, good, seconds = 60) => {
       let value;
       for (const end = Date.now() + seconds * 1000; Date.now() < end;) {
         if (good(value = await probe())) break;

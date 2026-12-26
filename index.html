@@ -13,6 +13,58 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #000; cursor
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
 </style>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<!-- All of them at once, first what the words need. Otherwise each is only asked for when another has arrived. -->
+<link rel="modulepreload" href="./src/hud.js">
+<link rel="modulepreload" href="./src/buried.js">
+<link rel="modulepreload" href="./src/hours.js">
+<link rel="modulepreload" href="./src/light.js">
+<link rel="modulepreload" href="./src/psi.js">
+<link rel="modulepreload" href="./src/spectra.js">
+<link rel="modulepreload" href="./src/banks.js">
+<link rel="modulepreload" href="./src/places.js">
+<link rel="modulepreload" href="./src/trails.js">
+<link rel="modulepreload" href="./src/world.js">
+<link rel="modulepreload" href="./src/weather.js">
+<link rel="modulepreload" href="./src/forest.js">
+<link rel="modulepreload" href="./src/main.js">
+<link rel="modulepreload" href="./vendor/three.module.min.js">
+<link rel="modulepreload" href="./src/arrival.js">
+<link rel="modulepreload" href="./src/later.js">
+<link rel="modulepreload" href="./src/aurora.js">
+<link rel="modulepreload" href="./src/birds.js">
+<link rel="modulepreload" href="./src/body.js">
+<link rel="modulepreload" href="./src/castle.js">
+<link rel="modulepreload" href="./src/cloth.js">
+<link rel="modulepreload" href="./src/detector.js">
+<link rel="modulepreload" href="./src/dig.js">
+<link rel="modulepreload" href="./src/fish.js">
+<link rel="modulepreload" href="./src/grass.js">
+<link rel="modulepreload" href="./src/ground.js">
+<link rel="modulepreload" href="./src/input.js">
+<link rel="modulepreload" href="./src/landmarks.js">
+<link rel="modulepreload" href="./src/metal.js">
+<link rel="modulepreload" href="./src/mist.js">
+<link rel="modulepreload" href="./src/pace.js">
+<link rel="modulepreload" href="./src/rain.js">
+<link rel="modulepreload" href="./src/seals.js">
+<link rel="modulepreload" href="./src/shade.js">
+<link rel="modulepreload" href="./src/sky.js">
+<link rel="modulepreload" href="./src/shake.js">
+<link rel="modulepreload" href="./src/sound.js">
+<link rel="modulepreload" href="./src/strewn.js">
+<link rel="modulepreload" href="./src/traces.js">
+<link rel="modulepreload" href="./src/trees.js">
+<link rel="modulepreload" href="./src/walker.js">
+<link rel="modulepreload" href="./src/water.js">
+<link rel="modulepreload" href="./vendor/three.core.min.js">
+<link rel="modulepreload" href="./src/feathers.js">
+<link rel="modulepreload" href="./src/moves.js">
+<link rel="modulepreload" href="./src/trowel.js">
+<link rel="modulepreload" href="./src/organ.js">
+<link rel="modulepreload" href="./src/forms.js">
+<link rel="modulepreload" href="./src/sheets.js">
+<link rel="modulepreload" href="./src/fur.js">
+<link rel="modulepreload" href="./src/bow.js">
 </head>
 <body>
 <script type="module">import { hud } from './src/hud.js'; hud.start();</script>

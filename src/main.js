@@ -1,6 +1,7 @@
 import {
   Group, LinearSRGBColorSpace, PerspectiveCamera, Scene, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
+import { makeArrival } from './arrival.js';
 import { makeAurora } from './aurora.js';
 import { makeBirds } from './birds.js';
 import { makeBody } from './body.js';
@@ -16,6 +17,7 @@ import { hud } from './hud.js';
 import { hours } from './hours.js';
 import { makeInput } from './input.js';
 import { makeLandmarks } from './landmarks.js';
+import { until } from './later.js';
 import { css, film } from './light.js';
 import { heldTo } from './metal.js';
 import { banks } from './mist.js';
@@ -82,18 +84,23 @@ function makeHint() {
 async function main() {
   const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = LinearSRGBColorSpace; // light.js does its own encoding
-  renderer.setClearColor(0, 0);
   document.body.prepend(renderer.domElement);
   const camera = new PerspectiveCamera(60, 1, 0.05, 3000);
   const mirror = new WebGLRenderTarget(4, 4);
-  const sky = makeSky(), trees = makeTrees(), ground = makeGround(), traces = makeTraces(renderer);
-  const cast = makeShade(renderer), landmarks = makeLandmarks(), strewn = makeStrewn(), grass = makeGrass(), birds = makeBirds(), fish = makeFish(), rain = makeRain(), aurora = makeAurora(), castle = makeCastle(), seals = makeSeals();
+  // What you see first. The graphics card can begin with it while all the rest is being made.
+  const sky = makeSky(), ground = makeGround(), traces = makeTraces(renderer), cast = makeShade(renderer);
+  sky.renderOrder = 1; // last: it only fills what is still empty
+  const scene = new Scene().add(ground.direct, ground.mirrored, sky), compile = (one) => renderer.compileAsync(one, camera);
+  const first = [...scene.children, cast.apart, traces.apart];
+  first.forEach(compile);
+  rehearse();
+
+  const trees = makeTrees(), landmarks = makeLandmarks(), strewn = makeStrewn(), grass = makeGrass(), birds = makeBirds();
+  const seals = makeSeals(), fish = makeFish(), castle = makeCastle(), rain = makeRain(), aurora = makeAurora();
   let sound = null, nod = 0, unroll = false;
   const detector = makeDetector(), digging = makeDigging(camera, hud, () => sound), cloth = makeCloth(camera, hud, () => sound);
   const body = makeBody();
   const yours = new Group().add(detector.mesh, digging.mesh, cloth.mesh, camera); // what you hold up hangs on the camera
-  const scene = new Scene().add(ground.direct, ground.mirrored, ...trees.meshes, landmarks.mesh, castle.mesh, strewn.mesh, grass.mesh, ...birds.meshes, ...birds.shadows, fish.mesh, seals.mesh, seals.flat, yours, rain.mesh, sky, aurora.mesh);
-  sky.renderOrder = 1; // last: it only fills what is still empty
 
   const { you, footfalls, step } = makeWalker(pouch.at ?? { x: -16.8, z: 348, yaw: 0.4 });
   const hint = makeHint();
@@ -133,14 +140,14 @@ async function main() {
 
   // Two swells. `all` falls to nothing while the vacuum is asked for. `dawn` lifts the world
   // out of nothing once it has loaded; the words were up before that, and stay.
-  let all = 1, dawn = 0, last;
+  let all = 1, dawn = 0, last, arrival;
   const swell = (s) => (s < 0.002 ? 0 : Math.sin(s * TAU / 4) ** 2);
 
   // A phone may take the graphics card away while you are elsewhere. Until it is back there is nothing, which
   // is black (an empty canvas may be white), and then the world rises again.
   const { domElement: screen } = renderer;
   screen.addEventListener('webglcontextlost', () => { screen.style.visibility = 'hidden'; });
-  screen.addEventListener('webglcontextrestored', () => { screen.style.visibility = ''; dawn = 0; });
+  screen.addEventListener('webglcontextrestored', () => { screen.style.visibility = ''; rise(); });
 
   /** Tells you what it is that you have come to, the first time, and every time what is missing there. */
   let told = null, felt = null; // where you heard that last; and where a heart was
@@ -246,6 +253,7 @@ async function main() {
     hours.step(dt, wish.hurry);
     aurora.step();
 
+    if (arrival.step(passed)) pace.look(); // it may have taken all that for slowness
     unroll ||= Boolean(wish.finds && !(digging.busy && hud.quiet)); // not before a find is named
     if (unroll && digging.busy) digging.press(you);                 // put it away first
     else if (unroll) { cloth.toggle(you, digging); unroll = false; }
@@ -273,7 +281,7 @@ async function main() {
     drops.observe(you.x, you.z);
     trees.gather(you.x, you.z, t);
     landmarks.gather(you, t);
-    seals.step(you, trees.near, t, dt);
+    if (arrival.here.has(seals)) seals.step(you, trees.near, t, dt);
     const [standing, lying] = [landmarks.shaded, seals.shaded], nearer = lying && !(standing?.away < 2 * lying.away && lying.away > 26) ? lying : standing;
     cast(nearer?.mesh, nearer?.still, nearer?.box, nearer?.own);
     birds.step(you, landmarks.near, trees.near, t, dt);
@@ -297,8 +305,8 @@ async function main() {
     trees.look(t);
     castle.gather(you);
     const covered = (x, z) => cloth.covers(x, z) || castle.covers(x, z);
-    strewn.gather(you, packets, covered, t);
-    grass.gather(you, covered, t);
+    if (arrival.here.has(strewn)) strewn.gather(you, packets, covered, t);
+    if (arrival.here.has(grass)) grass.gather(you, covered, t);
     rain.fall(you, weather.rain);
     camera.updateMatrixWorld();
     const busy = digging.busy || cloth.busy;
@@ -333,11 +341,28 @@ async function main() {
     vacuum.amplitude = swell(all);
   }
 
-  const compiled = Promise.all([scene, cast.apart, traces.apart, seals.groups[0].shadows].map((one) => renderer.compileAsync(one, camera)));
-  rehearse();
-  await compiled;
-  last = performance.now() / 1000;
-  renderer.setAnimationLoop(frame);
+  const parties = [
+    [trees, trees.meshes], [detector, [yours]], [landmarks, [landmarks.mesh]], [strewn, [strewn.mesh]], [grass, [grass.mesh]],
+    [birds, [...birds.meshes, ...birds.shadows]], [seals, [seals.mesh, seals.flat], [seals.groups[0].shadows]],
+    [fish, [fish.mesh]], [castle, [castle.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]],
+  ];
+  /** Begins, or begins anew on a card that has forgotten everything. */
+  async function rise() {
+    renderer.setAnimationLoop(null);
+    renderer.setClearColor(0, 0);
+    for (const [, meshes] of parties) scene.remove(...meshes);
+    arrival = makeArrival(renderer, scene, camera, compile, parties);
+    await until(Promise.all(first.map(compile)));
+    dawn = 0;
+    last = performance.now() / 1000;
+    let drawn = 0;
+    renderer.setAnimationLoop((now) => {
+      if (hud.touch && now - drawn < 10) return; // some phones redraw their screen 120 times a second: every other time will do
+      drawn = now;
+      frame();
+    });
+  }
+  await rise();
 }
 
 favicon();

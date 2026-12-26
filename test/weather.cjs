@@ -10,11 +10,11 @@ const check = (name, ok, detail = '') => {
 };
 
 (async () => {
-  const { airy, bessel, mistbow, rainbow, SAMPLES, WIDEST } = await import('../src/bow.js');
+  const { airy, bessel, mistbow, rainbow, SAMPLES, WIDEST } = await import('../src/bow.js'), { atOnce } = await import('../src/later.js');
   const off = [[0, 0.355028], [-1.018793, 0.535657], [-2.338107, 0], [2, 0.034924], [-20, -0.176406]].map(([z, value]) => Math.abs(airy(z) - value));
   check('the waves in a drop add up to Airy’s function', Math.max(...off) < 0.002, `${Math.max(...off).toFixed(4)} off at most`);
 
-  let colours = rainbow();
+  let colours = atOnce(rainbow());
   const degrees = (i) => i / (SAMPLES - 1) * WIDEST * 180 / Math.PI;
   const at = (angle) => Math.round(angle / degrees(1)), light = (angle) => [0, 1, 2].map((c) => colours[3 * at(angle) + c]);
   /** Where, between two angles, a colour is brightest: 0 red, 1 green, 2 blue. */
@@ -31,7 +31,7 @@ const check = (name, ok, detail = '') => {
 
   const round = [[0, 1, 0.765198], [0, 10, -0.245936], [2, 3, 0.486091], [2, 40, -0.001070]].map(([n, u, value]) => Math.abs(bessel(n, u) - value));
   check('and the waves round its rim to Bessel’s', Math.max(...round) < 1e-5, `${Math.max(...round).toExponential(0)} off at most`);
-  colours = mistbow();
+  colours = atOnce(mistbow());
   const ring = [0, 1, 2].map((c) => best(c, [2.8, 2.3, 1.7][c], 4.5)), white = light(best(1, 30, 42)), dim = Math.min(...white) / 2;
   const broad = Array.from({ length: 200 }, (_, n) => 25 + n / 8).filter((angle) => Math.min(...light(angle)) > dim).length / 8;
   check('mist makes a glory: rings, red outside and blue inside', ring[0] > ring[1] && ring[1] > ring[2] && Math.abs(ring[0] / ring[2] - 650 / 450) < 0.2, say(ring));
@@ -86,10 +86,18 @@ const check = (name, ok, detail = '') => {
     const page = await browser.newPage({ viewport: { width: SIZE, height: SIZE } });
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-    await page.addInitScript((kept) => localStorage.setItem('standing-wave', kept), JSON.stringify({ dug: [], found: {}, kept: [], at, time: time - 3 }));
+    await page.addInitScript((kept) => {
+      localStorage.setItem('standing-wave', kept);
+      const now = performance.now.bind(performance);
+      performance.now = () => globalThis.stopped ?? now();
+    }, JSON.stringify({ dug: [], found: {}, kept: [], at, time: time - 3 }));
     await page.goto(url);
     await page.addStyleTag({ content: 'body > canvas ~ canvas { visibility: hidden !important }' }); // no words
-    await page.waitForTimeout(7000);
+    await page.evaluate(async () => { globalThis.shared = (await import('/src/world.js')).shared; });
+    await page.waitForFunction(() => globalThis.shared.uBow?.value.version && globalThis.shared.uPsi.value > 0.99, null, { timeout: 60000 });
+    await page.evaluate(() => new Promise((done) => { let left = 16; (function next() { if (left--) requestAnimationFrame(next); else done(); })(); })); // see arrival.js
+    await page.evaluate(async (time) => { globalThis.stopped = performance.now(); (await import('/src/hours.js')).hours.time = time; }, time); // so that the sun stays where it is
+    await page.waitForTimeout(1500);
     return { page, png: (await page.screenshot({ timeout: 60000 })).toString('base64') };
   }
   const { s } = evening.find(({ gloom, beyond, s }) => s > 150 && gloom < 0.02 && beyond > 0.98);

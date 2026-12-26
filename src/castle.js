@@ -1,5 +1,6 @@
 import { DoubleSide, Group, Mesh, ShaderMaterial } from 'three';
 import { grainsGLSL, wrinklesGLSL } from './ground.js';
+import { atOnce } from './later.js';
 import { lightGLSL, shedGLSL } from './light.js';
 import { stand } from './metal.js';
 import { psiGLSL } from './psi.js';
@@ -81,7 +82,7 @@ const shadow = new ShaderMaterial({
 });
 
 export function makeCastle() {
-  const mesh = new Group(), geometry = stand('castle'), pair = [new Mesh(geometry, shadow), new Mesh(geometry, body)];
+  const mesh = new Group(), geometry = atOnce(stand('castle')), pair = [new Mesh(geometry, shadow), new Mesh(geometry, body)];
   for (const one of pair) { one.frustumCulled = false; mesh.add(one); }
   let at = null;            // where the nearest one is, from you
 

@@ -44,12 +44,18 @@ export function makePace() {
 
     /** Starts over, for a window of another size. */
     restart() {
-      pace.quality = cut = 1;
+      pace.quality = 1;
+      patience = 12;
+      pace.look();
+    },
+
+    /** Looks again from here, even if it had given up. */
+    look() {
       laps = [];
       spent = good = proven = 0;
       warm = settled = false;
       before = Infinity;
-      patience = 12;
+      cut = 1;
     },
 
     /** One frame took this many seconds. */
