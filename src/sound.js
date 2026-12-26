@@ -199,8 +199,8 @@ export function makeSound(ctx) {
   let steps = 0, next = 0, sang = false, muted = false;
 
   /** One wave packet, from a loop or from a gliding sine. */
-  function strike({ name, from, to, delay = 0, length, level, skew = 0.45, side = 0 }) {
-    const start = ctx.currentTime + delay;
+  function strike({ name, from, to, delay = 0, length: wished, level, skew = 0.45, side = 0 }) {
+    const start = ctx.currentTime + delay, length = name ? Math.min(wished, loops[name].duration) : wished;
     const pan = node('StereoPanner', master, { pan: side });
     pan.connect(node('Gain', hall, { gain: 0.25 }));
     const gain = node('Gain', pan, { gain: 0 });
@@ -235,6 +235,23 @@ export function makeSound(ctx) {
     }
     source.start(start);
     source.stop(start + every * times + length);
+  }
+
+  /** A seal's song: one to three long notes that climb and sink. */
+  function moan({ side, away, size, chance }) {
+    const start = ctx.currentTime + away / 340, pitch = A * [4, 9 / 2, 5][Math.floor(8.99 * chance) % 3] / size ** 0.5, near = 1 / (1 + (away / 30) ** 1.3);
+    const pan = node('StereoPanner', master, { pan: side }), gain = node('Gain', pan, { gain: 0 }), source = node('Oscillator', gain, { frequency: pitch });
+    pan.connect(node('Gain', hall, { gain: 0.9 }));
+    source.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(12), Float32Array.from({ length: 12 }, (_, n) => (n ? Math.exp(-(((n - 1.5) / 2.1) ** 2) - away * n / 700) : 0))));
+    // when each begins, how long it lasts, how high it climbs, how loud it is
+    const notes = [[[0, 1.5, 1.5, 0.8], [1.7, 2.7, 1.25, 1]], [[0, 3.4, 1.35, 1]], [[0, 0.9, 1.3, 0.6], [1, 0.9, 1.36, 0.7], [2, 2.4, 1.5, 1]]][Math.floor(2.99 * chance)];
+    for (const [at, length, high, loud] of notes) {
+      source.frequency.setValueCurveAtTime(Float32Array.from({ length: 64 }, (_, i) =>
+        pitch * (1 + (high - 1) * Math.sin(Math.PI * (i / 63) ** 0.7) - 0.14 * i / 63 + 0.011 * Math.sin(0.55 * i))), start + at, 0.98 * length);
+      gain.gain.setValueCurveAtTime(envelope(0.12 * near * loud, 0.6), start + at, length);
+    }
+    source.start(start);
+    source.stop(start + 4.5);
   }
 
   /** Plays what a thing can still play, if anything, after some seconds. */
@@ -405,6 +422,27 @@ export function makeSound(ctx) {
           strike({ from, to: from * 0.72, delay, length: 0.05, level: 0.09 * near * (0.5 + 0.5 * scatter(n + steps)), skew: 0.6, side });
         }
       } else cry(kind, { side, near, away, chance });
+    },
+
+    /** A seal sings, lands on its belly, on sand or in shallow water, plunges into the deep, snorts, or comes up for air. */
+    seal({ kind, dx, dz, away, size, chance }, { yaw }) {
+      const side = 0.9 * (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(4, away), near = 1 / (1 + away / 12);
+      steps++;
+      if (kind === 'song') moan({ side, away, size, chance });
+      else if (kind === 'thump') {
+        strike({ name: 'sand', length: 0.24, level: 0.8 * near ** 1.5, skew: 0.35, side });
+        strike({ from: 72, to: 41, length: 0.17, level: 0.6 * size * near ** 1.5, side });
+      } else if (kind === 'paddle') {
+        strike({ name: 'splash', length: 0.4, level: 0.7 * near, skew: 0.4, side });
+        strike({ from: 120, to: 60, length: 0.16, level: 0.2 * near, side });
+      } else if (kind === 'splash') {
+        strike({ name: 'splash', length: 0.7, level: 1.1 * near, skew: 0.35, side });
+        strike({ name: 'wash', delay: 0.1, length: 1.6, level: 0.5 * near, skew: 0.4, side });
+        strike({ from: 140, to: 52, length: 0.3, level: 0.4 * near, side });
+      } else for (const [delay, level] of kind === 'snort' ? [[0, 1], [0.24, 0.6]] : [[0.5, 0.8]]) { // air through a wide nose
+        strike({ name: 'wash', delay, length: 0.3, level: 0.55 * level * near, skew: 0.3, side });
+        strike({ name: 'splash', delay, length: 0.16, level: 0.25 * level * near, skew: 0.3, side });
+      }
     },
 
     /** You come to a place for the first time. */

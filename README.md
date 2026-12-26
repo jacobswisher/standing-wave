@@ -4,15 +4,17 @@ A walk along an endless shore with a metal detector, in three.js. Sweep the sand
 of what you find is trash. Now and then it is not. There is no clock, no score and no way to lose.
 Evening comes after a few minutes, by night the trees and the surf glow, some nights bring northern lights
 and some mornings mist. Showers pass over and leave rainbows. Along the way there are places worth walking
-to, birds, fish in the shallows, and the footprints of whoever was here before you.
+to, birds, fish in the shallows, seals on the beach, and the footprints of whoever was here before you.
 
 <p>
   <img src="docs/rainbow.jpg" width="99%" alt="A double rainbow over the water, mirrored in it, with trees on the shore and grey cloud behind.">
+  <img src="docs/seals.jpg" width="99%" alt="Evening. Five spotted seals, one of them a pup, lie in a row along the edge of a lagoon with their heads and tails held up, and look at you. Their shadows reach across rippled sand to the foam.">
   <img src="docs/aurora.jpg" width="99%" alt="Midnight. Green and violet curtains of northern lights over a lagoon, a glowing blue tree in the shallows, and the reflections of both between lines of glowing foam.">
   <img src="docs/mist.jpg" width="99%" alt="Sunrise in pink mist. A lighthouse on a dune, its lamp still lit. A long shadow falls across foam and sand towards it, with small rings of colour, a glory, about its head. On both sides stand the feet of a broad white bow.">
   <img src="docs/trail.jpg" width="99%" alt="Evening. The bare footprints of a grown-up and a child come over the rippled sand from a lighthouse. Where the child stopped stands a sand castle with five crowned towers, a moat and a red flag. Its long shadow falls to the right, and in front of it is the hole the sand came out of.">
   <img src="docs/organ.jpg" width="99%" alt="Evening. Ten copper pipes, each longer than the one before, stand in a wooden frame in the surf. The sun is just above the longest, and their shadows lie side by side on the water.">
   <img src="docs/whale.jpg" width="99%" alt="The skeleton of a whale on the beach in the evening sun. Its ribs stand up out of the sand and throw a fan of long shadows. The vertebrae run on, ever smaller, towards the right.">
+  <img src="docs/swimmer.jpg" width="99%" alt="Night. A seal swims past under water, drawn in blue light by the water it stirs. A glowing wake winds away behind its tail. On the surface lie the green reflections of northern lights.">
   <img src="docs/shallows.jpg" width="99%" alt="Noon, up to the knees in clear water. Nets of sunlight on the sandy bed, the shadow of a tree with four lobes, lacy foam, and a school of little fish.">
   <img src="docs/sweeping.jpg" width="49%" alt="A wreck in front of the setting sun. The coil hangs over the sand in its long shadow, and the display reads 17.">
   <img src="docs/find.jpg" width="49%" alt="A gold ring with a sapphire held up in front of the wreck. The words say: the very one that was lost here.">
@@ -71,7 +73,7 @@ and fishing weights lie in the wet sand, foil and bottle caps where people sit. 
 crown cap, one in nine; the rarest that may lie anywhere a bronze axe, one in a thousand.
 
 Whatever is not trash goes into the pouch with its own story. Unroll the cloth on dry sand to look at
-it all: there is a place for each of the 34 kinds worth keeping, and a stitched ring around those still
+it all: there is a place for each of the 35 kinds worth keeping, and a stitched ring around those still
 empty. Pick one up again whenever you like. The compass still points north, the music box still knows its
 tune, a whistle whistles, somebody wrote the letter in the bottle, and some finds have to do with one
 another. Your pouch, and where you stood, are kept in the browser's `localStorage`.
@@ -117,6 +119,13 @@ gulls sit still.
 
 Little fish swim in the shallows. Stand still in the water and they come close; wade on and they dart
 away. In the dark, the water they stir lights up.
+
+On quiet stretches of beach lie seals, four grown ones and a pup, one such group within sight of where you begin.
+They doze, stretch, scratch themselves, and at dusk and in mist one of them sings. They keep an eye on you. Go
+slowly, stand still for a while, and they let you come closer; hurry, and they are all off into the sea, over the
+sand by a wave that runs through the body from the tail to the head. It leaves a broad track. From the water they
+look back at you, and once you have gone they come home. By night a seal under water is drawn by nothing but the
+light of what it stirs, and the water keeps the wave that its tail drew, for a second.
 
 The sun draws moving nets of light on the sea bed there. Every ripple is a lens, and `src/water.js` works
 out from its curvature how much light it gathers where.
@@ -170,9 +179,10 @@ does the same at noon, dusk and midnight, in a shower, in mist, beside a burning
 with the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock
 shapes, literal colours and dice, surveys the beach, follows every hint and every trail, looks for a quicker way
 than people took, walks into everything solid from all sides, keeps an ear on each pipe of a dozen organs,
-chases the birds, holds a gamepad, turns round with a compass in hand, measures the rainbow, the glory and the
+chases the birds and the seals, holds a gamepad, turns round with a compass in hand, measures the rainbow, the glory and the
 northern lights in the finished picture, watches your shadow walk, sends a quarter of a million rays of light
-through the ripples to see where they land, takes the graphics card away and gives it back, looks for room
+through the ripples to see where they land, takes the graphics card away and gives it back, makes sure that no shader is still to be
+compiled once you set out, looks for room
 between the words on windows of six shapes, and compares the land, water and sunlight worked out in JavaScript
 with those in the shaders. All of it takes a minute or two.
 It cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a plain grey light
@@ -198,19 +208,20 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/mist.js` | mist: how dense it is where, and the light in it |
 | `src/sky.js` | air, clouds, sun, moon, stars, the Milky Way |
 | `src/aurora.js` | northern lights: curtains that hang from a curve drawn by ψ |
-| `src/trees.js` | crowns are hydrogen orbitals in two states at once, glowing in the lines of hydrogen; stems are vibrating strings |
+| `src/forest.js`, `src/trees.js` | where trees stand; crowns are hydrogen orbitals in two states at once, glowing in the lines of hydrogen; stems are vibrating strings |
 | `src/grass.js` | marram on the dunes: each blade a quarter of a wave, bent by the gusts |
 | `src/strewn.js` | what the sea leaves where the highest waves end |
 | `src/birds.js`, `src/feathers.js` | what gulls and sanderlings do, and how they look: a wave runs out along each wing |
 | `src/fish.js` | little fish: a wave runs down each body, and pushes it along |
+| `src/banks.js`, `src/seals.js`, `src/fur.js` | where seals lie, what they do and make of you, and how they look, on the sand and under water |
 | `src/places.js`, `src/landmarks.js` | what stands where along the shore, and how it looks, burns, shines, floats and rings |
 | `src/organ.js` | the pipes of a sea organ, and how waves blow them |
 | `src/forms.js`, `src/sheets.js`, `src/metal.js` | finds, tools, landmarks, shells and birds: standing waves on a sheet; metals are coloured by how much of a light wave each reflects |
-| `src/body.js`, `src/shade.js` | your shadow, joint by joint; the shadow of the landmark next to you |
+| `src/body.js`, `src/shade.js` | your shadow, joint by joint; the shadow of the landmark or the seals next to you |
 | `src/buried.js` | what lies where, the wave the coil gets back, what you have found |
 | `src/detector.js`, `src/dig.js`, `src/trowel.js` | sweeping, digging, holding a find up |
 | `src/cloth.js`, `src/moves.js` | the cloth with what you kept, and how your body moves |
-| `src/sound.js` | the land's chord, humming trees, wind, surf, rain, insects, birds, steps, echo, fire, bells, organs, the detector |
+| `src/sound.js` | the land's chord, humming trees, wind, surf, rain, insects, birds, seals, steps, echo, fire, bells, organs, the detector |
 | `src/hud.js`, `src/spectra.js` | words, tab title, pointer, thumb-stick, the detector's display |
 | `src/walker.js`, `src/input.js`, `src/shake.js` | walking, controls, and what your hand feels |
 | `src/pace.js`, `src/main.js` | resolution to match the device; start-up and the frame loop |

@@ -46,6 +46,13 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
         }
         return connect.call(this, to, ...rest);
       };
+      const { linkProgram, clear } = WebGL2RenderingContext.prototype; // a phone would stand still for it
+      let begun = false;
+      WebGL2RenderingContext.prototype.clear = function (...what) { begun = true; return clear.apply(this, what); };
+      WebGL2RenderingContext.prototype.linkProgram = function (program) {
+        if (begun) console.error('a shader program that was not ready before the first frame');
+        return linkProgram.call(this, program);
+      };
     });
     await page.goto(url);
     const loudest = () => page.evaluate(() => {
@@ -205,7 +212,14 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
   // On a dune over the first morning's mist, with the sun at your back.
   const morning = () => weathering('in the mist', { x: 4, z: 384, yaw: 0 }, 1900, async () => (await import('/src/hours.js')).hours.mist > 0.9);
 
-  await Promise.all([greeting(), digging(), visiting(), shower(), morning()]);
+  // Seals, by night. They see you come, and are off.
+  async function herd() {
+    const { banksNear } = await import('../src/banks.js'), [bank] = banksNear(-16.8, 348, 300), up = bank.way + Math.PI;
+    const at = { x: bank.x + 9 * Math.cos(up), z: bank.z + 9 * Math.sin(up), yaw: Math.atan2(Math.cos(up), Math.sin(up)) };
+    await weathering('among seals', at, MIDNIGHT, async () => !(await import('/src/hud.js')).hud.quiet); // you are told what they are
+  }
+
+  await Promise.all([greeting(), digging(), visiting(), shower(), morning(), herd()]);
   const foreign = requests.filter((r) => !/^data:/.test(r) && !(r === url || /\/(src|vendor)\/[\w.]+\.js$/.test(r)));
   check('only code was loaded', !foreign.length, foreign.join(', ') || `${requests.length} requests`);
   check('no errors', !errors.length, errors.join(' | '));

@@ -92,8 +92,8 @@ vec4 surf(float still, float lag, float gap) {
   float breaking = clamp((high / (d + .03) - .2) / .6, 0., 1.);
   float foam = breaking * mix(.2, exp(-.75 * since) * smoothstep(0., .12, since), seen);
 
-  // the shine it leaves on the sand
-  float film = exp(-.4 * max(0., mod(bent, TAU) - dry)) * smoothstep(-top, -.9 * top, still);
+  // the shine it leaves on the sand, which drains the slower the closer that is to the still level
+  float film = exp(-min(.4, 14. * max(0., -still)) * max(0., mod(bent, TAU) - dry)) * smoothstep(-top, -.9 * top, still);
   foam *= smoothstep(-top, -.96 * top, still);
   return vec4(level, tilt, foam, film);
 }`,

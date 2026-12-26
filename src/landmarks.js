@@ -5,7 +5,7 @@ import { face, stand, standing } from './metal.js';
 import { breathe, PIPES } from './organ.js';
 import { placesNear } from './places.js';
 import { psiGLSL, re, TAU } from './psi.js';
-import { makeShade } from './shade.js';
+import { standIn } from './shade.js';
 import { water } from './water.js';
 import { land, mirrorGLSL, shared } from './world.js';
 
@@ -118,18 +118,15 @@ const makeSmoke = () => rising(billboard(40, 6), /* glsl */ `
   light.rgb = film(330., .3) * (.42 * uFill + .4 * uBeam) + film(420., .9) * .8 * exp(-1.2 * h) / uPupil;
   light.a = .5 * uPsi * packet(2.6, cos(vGrid.y * 3.14)) * thread * smoothstep(0., 1.2, h) * exp(-h / 9.) * (1. - vGrid.x);`);
 
-export function makeLandmarks(renderer) {
-  const group = new Group(), cast = makeShade(renderer), shapes = {}, standingNow = new Map();
+export function makeLandmarks() {
+  const group = new Group(), shapes = {}, standingNow = new Map();
   const along = new Vector3(), up = new Vector3(), middle = new Vector3();
   const flames = makeFlames(), smoke = makeSmoke();
   let lamps = 0;                // lit this frame
   let blasts = 0, last = 0;
   smoke.renderOrder = 2;
   flames.renderOrder = 3;
-  // only there so that what draws the places is ready before the first of them is
-  const sample = new Mesh(new BufferGeometry().setAttribute('normal', new BufferAttribute(new Float32Array(3), 3)), standing({ value: [0, 0, 0] }));
-  sample.visible = false;
-  group.add(flames, smoke, sample);
+  group.add(flames, smoke, standIn(standing({ value: [0, 0, 0] })));
 
   /** Settles a place into the land: which way is up there, and how high it lies. */
   function settle({ kind, x, z, way }) {
@@ -177,6 +174,7 @@ export function makeLandmarks(renderer) {
     solid: [],                  // where you cannot walk: [{ dx, dz, girth }]
     tolls: [],                  // bells struck since the last frame
     horn: null,                 // which sounds now: { dx, dz, away }
+    shaded: null,               // the one whose shadow you see, for makeShade: { mesh, still, away }
 
     /** Puts everything where it is, seen from where you are. */
     gather(you, t) {
@@ -235,7 +233,7 @@ export function makeLandmarks(renderer) {
 
       last = t;
       const [first] = landmarks.near;
-      cast(first?.away < SHADED ? first.mesh : null, first?.kind !== 'buoy');
+      landmarks.shaded = first?.away < SHADED ? { mesh: first.mesh, still: first.kind !== 'buoy', away: first.away } : null;
     },
 
     /** Leaves out what stands beside the heading and spread of the view (see ground.fan). */
