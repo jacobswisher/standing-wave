@@ -2,7 +2,7 @@
 // forms.mjs. Everything lies with its upper side towards +y. Lengths are millimetres.
 import { blunt, drawn, ramp, sheet } from './skins.mjs';
 
-const { PI, abs, cos, sin, min, max, hypot } = Math;
+const { PI, abs, cos, sin, min, max, hypot, sqrt } = Math;
 
 /**
  * Half of a bivalve: a fan spread from its beak, which points to −z. `round`: 1 makes it a circle, less
@@ -118,3 +118,39 @@ export const birds = {
     ...legs(50, 9, 1.9),
   ],
 };
+
+/** A smooth curve through [[x, value]…], x rising, that never overshoots. */
+const smooth = (points) => {
+  const grade = points.slice(1).map(([x, y], i) => (y - points[i][1]) / (x - points[i][0]));
+  const slope = points.map((_, i) => {
+    const a = grade[i - 1], b = grade[i];
+    return a === undefined ? b : b === undefined ? a : a * b <= 0 ? 0 : 2 * a * b / (a + b);
+  });
+  return (x) => {
+    let i = 0;
+    while (i < points.length - 2 && points[i + 1][0] < x) i++;
+    const [a, p] = points[i], [b, q] = points[i + 1], h = b - a, t = min(1, max(0, (x - a) / h));
+    return p * (1 + 2 * t) * (1 - t) ** 2 + q * t * t * (3 - 2 * t) + h * (slope[i] * t * (1 - t) ** 2 - slope[i + 1] * t * t * (1 - t));
+  };
+};
+
+// A seal stretched out straight, its nose towards +x. seals.js lays it on the sand, bends it, and tells how
+// high its middle line lies then. Of the points along it nearly half belong to its head.
+const station = smooth([[0, 872], [0.05, 862], [0.13, 826], [0.22, 776], [0.31, 716], [0.39, 640], [0.47, 540], [0.56, 390], [0.65, 210], [0.74, 0], [0.83, -230], [0.9, -440], [0.96, -620], [1, -715]]);
+const above = smooth([[-715, 14], [-600, 50], [-440, 104], [-230, 162], [0, 198], [210, 190], [390, 150], [540, 112], [640, 101], [700, 98], [745, 84], [785, 57], [825, 43], [855, 33], [872, 20]]);
+const below = smooth([[-715, 14], [-600, 44], [-440, 94], [-230, 152], [0, 186], [210, 176], [390, 138], [540, 106], [640, 88], [700, 78], [760, 64], [800, 53], [835, 45], [860, 31], [872, 14]]);
+const beside = smooth([[-715, 24], [-600, 72], [-440, 142], [-230, 218], [0, 256], [210, 240], [390, 178], [540, 119], [640, 101], [700, 95], [745, 80], [785, 62], [812, 59], [842, 54], [862, 41], [872, 24]]);
+const flipper = (path, up, wide, thin, coat, skin) => both((side) => drawn(path.map(([x, y, z]) => [x, y, side * z]),
+  { up: up.map((v, i) => (i === 2 ? side * v : v)), wide, thin, n: 16, u: 10, v: 8, coat, ...skin }));
+
+export const seal = [
+  sheet((s, v) => {
+    const x = station(s), close = s < 0.05 ? sqrt(max(0, 1 - (1 - s / 0.05) ** 2)) : s > 0.985 ? sqrt(max(0, 1 - ((s - 0.985) / 0.015) ** 2)) : 1, c = cos(v);
+    return [x, close * (c > 0 ? above(x) * c ** 0.92 : -below(x) * (-c) ** 0.8), close * beside(x) * sin(v)];
+  }, { rounds: 7, n: 54, u: 46, v: 24, coat: 'body', faint: 0.05 }),
+  ...flipper([[400, -62, 128], [352, -104, 196], [290, -126, 250], [214, -134, 284]], [0.6, 0, 0.55],
+    blunt(course([[0, 48], [0.4, 52], [0.8, 50], [1, 34]]), 0.04, 0.16), blunt(course([[0, 24], [0.5, 15], [1, 8]]), 0.05, 0.1), 'fore'),
+  ...flipper([[-600, 0, 32], [-720, 2, 42], [-820, 4, 50], [-925, 8, 64]], [0, 1, 0],
+    blunt(course([[0, 34], [0.35, 42], [0.7, 74], [1, 112]]), 0.04, 0.1), blunt(course([[0, 22], [0.5, 13], [1, 7]]), 0.05, 0.08), 'hind'),
+  ...both((side) => sheet((s, v) => [770 + 19 * cos(PI * s), 37 + 19 * sin(PI * s) * cos(v), side * 54 + 19 * sin(PI * s) * sin(v)], { rounds: 2, n: 8, u: 10, v: 12, coat: 'eye' })),
+];

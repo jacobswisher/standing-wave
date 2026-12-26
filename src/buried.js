@@ -1,3 +1,4 @@
+import { banksNear } from './banks.js';
 import { hours } from './hours.js';
 import { PLACES, placesNear } from './places.js';
 import { re, scatter, TAU } from './psi.js';
@@ -100,6 +101,8 @@ const THINGS = {
     notes: ['it gives the a, as pure as the day it was made', 'whoever tuned the organ went home without it'] },
   'harpoon head': { kind: KEEPER, common: [0, 0], id: [-4, 2], broken: 0.35, strength: 4.5, depth: [6, 24], ring: [1150, 0.35],
     notes: ['somebody threw this. the whale swam on with it for years', 'the point turns across, so that it holds. it held'] },
+  'seal tag': { kind: KEEPER, common: [0, 0], id: [11, 2], strength: 0.7, depth: [2, 11], ring: [4600, 0.12],
+    notes: ['a seal wore it on its flipper. it has come 900 km', 'number 2718. somebody would like to know where you found it'] },
   "ship's nail": { kind: KEEPER, common: [0.25, 0.5], id: [28, 2], strength: 1.8, depth: [6, 26], ring: [2050, 0.35],
     notes: ['copper, and square. it held a ship together', 'made by hand, one at a time'] },
 
@@ -171,6 +174,7 @@ function lost(i, j, x, z) {
   const often = Math.max(0.9 * Math.exp(-(((height - 0.4) / 1.5) ** 2)), place ? 0.65 : 0);
   if (draw(3) > often || height < -0.7 || place?.away < place?.core) return null;
   if (draw(10) < place?.own?.[1]) return lying(place.own[0], at, key, draw);
+  if (draw(11) < 0.035 && banksNear(at.x, at.z, 11).length) return lying('seal tag', at, key, draw);
   return lying(pick(draw(4), NAMES, (name) => THINGS[name].common[height < 0.12 ? 1 : 0] * (place?.more[name] ?? 1)), at, key, draw);
 }
 

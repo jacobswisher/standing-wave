@@ -62,7 +62,7 @@ const check = (name, ok, detail = '') => {
   const seen = await page.evaluate(async () => {
     const { makeBirds } = await import('/src/birds.js'), { makeLandmarks } = await import('/src/landmarks.js'), { makeTrees } = await import('/src/trees.js');
     const { makeWalker } = await import('/src/walker.js'), { water } = await import('/src/water.js'), { hours } = await import('/src/hours.js'), { land } = await import('/src/world.js');
-    const birds = makeBirds(), landmarks = makeLandmarks({ extensions: { has: () => false }, domElement: new EventTarget() }), trees = makeTrees(), DT = 1 / 30;
+    const birds = makeBirds(), landmarks = makeLandmarks(), trees = makeTrees(), DT = 1 / 30;
     const { you, step } = makeWalker({ x: -16.8, z: 348, yaw: 0.4 }), { gulls, flock } = birds;
     const seen = { deepest: 0, sunk: 0, fastest: 0, lowest: Infinity, crowns: 0, near: Infinity, sat: Infinity, flights: 0, calls: {}, jolt: 0, landed: 0, stood: 0, dry: 0, night: null };
     const speeds = [];

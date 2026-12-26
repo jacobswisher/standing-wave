@@ -229,10 +229,11 @@ export function makeGround() {
           pit.yz += fresh * side * c.yz;
           crease = fresh * exp(-abs(c.x) * 900.) * smoothstep(.02, .004, length(dx) + length(dy));
         }
-        pit.xyz += traces(at.xz, dx, dy, dist);
+        vec4 trod = traces(at.xz, dx, dy, dist);
+        pit.xyz += trod.xyz;
         vec4 slow = drift(at.xz, dx, dy);
         vec2 slope = vLand.yz + slow.yz * .6 + pit.yz;
-        if (dist < 110.) slope += (1. - .9 * fresh) * (1. - .85 * wet) * wrinkles(at.xz, slow, dx, dy);
+        if (dist < 110.) slope += (1. - .9 * fresh) * (1. - .85 * wet) * (1. - .9 * min(1., trod.w)) * wrinkles(at.xz, slow, dx, dy);
         if (dist < 14.) slope += .5 * wake(at.xz, 2.6, .28);
         vec3 n = normalize(vec3(-slope.x, 1., -slope.y));
         // while the sun is low it only reaches the rim of a hole
@@ -313,7 +314,7 @@ export function makeGround() {
         }
         light = mix(film(640., .7) * .22 * uFill, light, clear);
         // And a sheet of water, or the shine it left, throws back what is above it.
-        float skin = depth > 0. ? 1. - exp(-depth * 60.) : .9 * swash.w;
+        float skin = depth > 0. ? 1. : .9 * swash.w;
         if (skin > .01) {
           vec3 n = normalize(vec3(-s.y, 1., -s.z)), r = reflect(v, n);
           r.y = abs(r.y);
@@ -365,7 +366,8 @@ export function makeGround() {
       varying vec4 vLand, vHaze;
       varying float vDepth, vSunlit;
       void main() {
-        if (vDepth > 0.) discard;
+        // the shore you stand on slopes down to the water, and its wet sand shows what is beyond, not itself
+        if (vDepth > 0. || (vPos.y - uTide < ${RUN} && dot(vLand.yz, vPos.xz) < 0.)) discard;
         vec3 n = normalize(vec3(-vLand.y, 1., -vLand.z));
         float wet = max(.72 * uWeather.w, packet(120., cos(clamp(uTide - vPos.y + ${RUN}, -1., 0.))));
         vec3 light = grains(vPos, n, max(0., dot(n, uLamp)) * vSunlit, 0., wet, 0.);
@@ -392,8 +394,9 @@ export function makeGround() {
       for (const mesh of [direct, mirrored]) mesh.geometry = mesh.shapes[which];
     },
 
-    /** Hands over the footfalls, newest first, whose rings are still running. */
-    ring(footfalls, { x, z }, t) {
+    /** Hands over the footfalls, and what else stirs the water, newest first, whose rings are still running. */
+    ring(all, { x, z }, t) {
+      const footfalls = all.slice(0, RINGS_ALIVE);
       footfalls.forEach((foot, i) =>
         shared.uFootfall.value.set([foot.x - x, foot.z - z, t - foot.at, foot.aloft ? 0 : foot.force], i * 4));
       shared.uFeet.value = footfalls.filter(({ at }) => t - at < DIED).length;

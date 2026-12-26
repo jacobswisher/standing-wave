@@ -9,11 +9,14 @@ import { water } from './water.js';
 import { land, shared } from './world.js';
 
 // Footprints, yours and those of others (see trails.js). A print is a handful of wave packets of height. All of
-// them are drawn into one map of the sand around you, [height, ∂x, ∂z], which the ground reads like any other wave.
+// them are drawn into one map of the sand around you, which the ground reads like any other wave: [height, ∂x, ∂z],
+// and how far they have flattened what the wind had drawn there.
 //
 // The map shrinks what is far, as your eyes do: r metres from its middle become r / (r + NEAR), times what
 // brings REACH to 1.
-const YOURS = 220, MOST = 1600; // prints: of your own that are remembered, and that are drawn at a time
+const SEAL = 6;                 // a kind of print; for the others see trails.js
+const YOURS = 360, MOST = 1600; // prints: of yours and of seals that are remembered, and all that are drawn at a time
+const TURNS = 4;                // it takes so many frames to look after all of yours
 const REACH = 30, NEAR = 6;     // m
 const SLACK = 1;                // m, how far you may be from its middle
 const SIZE = matchMedia('(pointer: coarse)').matches ? 1024 : 1536; // samples across it
@@ -26,13 +29,13 @@ Object.assign(shared, { uTraces: { value: null }, uTraceAt: { value: [0, 0] } })
 export const tracesGLSL = /* glsl */ `
 uniform sampler2D uTraces;
 uniform vec2 uTraceAt;
-// Height and slope of the prints at p; dx, dy lead to the neighbouring samples.
-vec3 traces(vec2 p, vec2 dx, vec2 dy, float dist) {
-  if (dist > ${REACH - SLACK}.) return vec3(0.);
+// Height and slope of the prints at p, and how flat it is there; dx, dy lead to the neighbouring samples.
+vec4 traces(vec2 p, vec2 dx, vec2 dy, float dist) {
+  if (dist > ${REACH - SLACK}.) return vec4(0.);
   p += uTraceAt;
   float r = length(p) + 1e-4, s = ${(K / 2).toFixed(6)} / (r + ${NEAR}.);
   vec2 bend = p / (r * (r + ${NEAR}.));
-  return textureGrad(uTraces, s * p + .5, s * (dx - p * dot(bend, dx)), s * (dy - p * dot(bend, dy))).xyz * smoothstep(${REACH - SLACK}., ${(0.6 * REACH).toFixed(1)}, dist);
+  return textureGrad(uTraces, s * p + .5, s * (dx - p * dot(bend, dx)), s * (dy - p * dot(bend, dy))) * smoothstep(${REACH - SLACK}., ${(0.6 * REACH).toFixed(1)}, dist);
 }
 `;
 
@@ -104,7 +107,10 @@ export function makeTraces(renderer) {
         if (kind < 4.5) { // a hoof: deepest at the toe, and between its heels the frog leaves a ridge
           return dent(p, vec2(.066, .06), -.8) + dent(p - vec2(.03, 0.), vec2(.032, .05), -.3) + dent(p - vec2(-.045, 0.), vec2(.048, .014), .75) + rim(p, vec2(.125, .115), .3);
         }
-        return dent(p, vec2(.032, .016), -1.) + rim(p, vec2(.05, .038), .3); // a stroke
+        if (kind < 5.5) return dent(p, vec2(.032, .016), -1.) + rim(p, vec2(.05, .038), .3); // a stroke
+        // where a seal has come down: its belly, and the flippers beside it
+        p.y = abs(p.y);
+        return dent(p, vec2(.18, .105), -.8) + dent(p - vec2(.04 + .4 * (p.y - .128), .128), vec2(.028, .014), -.42) + rim(p, vec2(.2, .14), .3);
       }
       void main() {
         vec2 q = gl_FragCoord.xy / ${(SIZE / 2).toFixed(1)} - 1.;
@@ -120,9 +126,11 @@ export function makeTraces(renderer) {
           vec2 p = d + along * ((float(i) + .5) / float(n) - .5);
           s += print(vec2(dot(p, way), dot(p, across)), abs(vFoot.z), toes);
         }
-        s *= vFoot.x / float(n);
+        s /= float(n);
+        float flat_ = min(1., max(0., -3.2 * s.x)) * smoothstep(0., .012, vFoot.x);
+        s *= vFoot.x;
         s.yz /= vFoot.y;
-        gl_FragColor = vec4(s.x, s.y * way + s.z * across, 0.);
+        gl_FragColor = vec4(s.x, s.y * way + s.z * across, flat_);
       }`,
   }));
   mesh.frustumCulled = false;
@@ -130,6 +138,9 @@ export function makeTraces(renderer) {
   const middle = { x: 0, z: 0 };    // of the map, in the world
   let due = Infinity;               // seconds until it must be drawn again
   let shown = '';                   // what of the others' prints was drawn last
+  let side = -1;                    // your foot that landed last
+  const waited = new Array(TURNS).fill(0); // s since each of these parts was looked after
+  let turn = 0;
   renderer.domElement.addEventListener('webglcontextrestored', () => { due = 0; }); // a phone may take it away for a while
 
   function draw(others, left) {
@@ -150,23 +161,36 @@ export function makeTraces(renderer) {
   }
 
   return {
+    apart: mesh,                    // never in the world, but to be compiled with it
+
     /** A foot lands, and you face `yaw`. */
     print({ x, z, force }, you) {
       const ground = land.at(x - you.x, z - you.z)[0], wet = shared.uTide.value - ground > -0.16;
-      const side = prints[0]?.side === 1 ? -1 : 1, way = you.yaw - 0.11 * side; // toes point outwards
+      side = -side;
+      const way = you.yaw - 0.11 * side; // toes point outwards
       prints.unshift({ x, z, ground, side, kind: SHOE, size: 1, way: [-Math.sin(way), -Math.cos(way)], deep: (wet ? 0.024 : 0.04) * force });
       if (prints.length > YOURS) prints.pop();
       due = 0;
     },
 
+    /** A seal comes down on the sand. */
+    drag({ x, z, way, size }, you) {
+      prints.unshift({ x, z, ground: land.at(x - you.x, z - you.z)[0], side: 1, kind: SEAL, size: 1.75 * size, way, deep: 0.055 * size });
+      if (prints.length > YOURS) prints.pop();
+      due = Math.min(due, 0.1);
+    },
+
     /** Lets wind and water at yours, and draws what is left when it has changed. `others`: see trails.js. */
     step(you, dt, { near, left }) {
       if (!fine) return;
-      for (const print of prints) {
-        const under = print.deep > 0.0005 && water.at(print.x - you.x, print.z - you.z, print.ground)[0] > print.ground;
-        print.deep *= Math.exp(-dt / (under ? WASH : WIND));
+      waited.forEach((_, n) => { waited[n] += dt; });
+      turn = (turn + 1) % TURNS;
+      for (let n = turn; n < prints.length; n += TURNS) {
+        const print = prints[n], under = print.deep > 0.0005 && water.at(print.x - you.x, print.z - you.z, print.ground)[0] > print.ground;
+        print.deep *= Math.exp(-waited[turn] / (under ? WASH : WIND));
         if (under) due = Math.min(due, 0.1);
       }
+      waited[turn] = 0;
       due -= dt;
       const now = `${near.map(({ prints: theirs }) => theirs.length)} ${left.toFixed(2)}`;
       if (now !== shown || Math.hypot(you.x - middle.x, you.z - middle.z) > SLACK) {

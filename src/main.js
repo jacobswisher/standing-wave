@@ -23,6 +23,8 @@ import { makePace } from './pace.js';
 import { PLACES } from './places.js';
 import { TAU, vacuum } from './psi.js';
 import { makeRain } from './rain.js';
+import { makeSeals } from './seals.js';
+import { makeShade } from './shade.js';
 import { clouds, makeSky, rows } from './sky.js';
 import { shake } from './shake.js';
 import { makeSound, rehearse } from './sound.js';
@@ -85,12 +87,12 @@ async function main() {
   const camera = new PerspectiveCamera(60, 1, 0.05, 3000);
   const mirror = new WebGLRenderTarget(4, 4);
   const sky = makeSky(), trees = makeTrees(), ground = makeGround(), traces = makeTraces(renderer);
-  const landmarks = makeLandmarks(renderer), strewn = makeStrewn(), grass = makeGrass(), birds = makeBirds(), fish = makeFish(), rain = makeRain(), aurora = makeAurora(), castle = makeCastle();
+  const cast = makeShade(renderer), landmarks = makeLandmarks(), strewn = makeStrewn(), grass = makeGrass(), birds = makeBirds(), fish = makeFish(), rain = makeRain(), aurora = makeAurora(), castle = makeCastle(), seals = makeSeals();
   let sound = null, nod = 0, unroll = false;
   const detector = makeDetector(), digging = makeDigging(camera, hud, () => sound), cloth = makeCloth(camera, hud, () => sound);
   const body = makeBody();
   const yours = new Group().add(detector.mesh, digging.mesh, cloth.mesh, camera); // what you hold up hangs on the camera
-  const scene = new Scene().add(ground.direct, ground.mirrored, ...trees.meshes, landmarks.mesh, castle.mesh, strewn.mesh, grass.mesh, ...birds.meshes, ...birds.shadows, fish.mesh, yours, rain.mesh, sky, aurora.mesh);
+  const scene = new Scene().add(ground.direct, ground.mirrored, ...trees.meshes, landmarks.mesh, castle.mesh, strewn.mesh, grass.mesh, ...birds.meshes, ...birds.shadows, fish.mesh, seals.mesh, seals.flat, yours, rain.mesh, sky, aurora.mesh);
   sky.renderOrder = 1; // last: it only fills what is still empty
 
   const { you, footfalls, step } = makeWalker(pouch.at ?? { x: -16.8, z: 348, yaw: 0.4 });
@@ -199,6 +201,20 @@ async function main() {
     bowed = true;
   }
 
+  /** Tells you how to meet seals, and what becomes of them if you go about it too fast, each once. */
+  let met = false, scared = false;
+  function meet(t) {
+    if (!hud.quiet || digging.busy || cloth.busy || hint.begun === undefined) return;
+    const say = (text) => hud.say([{ text, y: 0.7, size: 10 }], 6), { resting, fled } = seals;
+    if (!met && resting && resting.away < 48 && -Math.sin(you.yaw) * resting.dx - Math.cos(you.yaw) * resting.dz > 0.8 * Math.hypot(resting.dx, resting.dz)) {
+      say('seals    go slowly and they let you come closer');
+      met = true;
+    } else if (!scared && t > fled + 5) {
+      if (t < fled + 30) say('they come back once you are gone');
+      scared = met = true;
+    }
+  }
+
   /** Tells you what there is to read in the sand: once that somebody was here, and whenever you come to where they stopped. */
   let followed = false, looked = 0;
   const seen = new Set();
@@ -245,7 +261,7 @@ async function main() {
     wish.stroll = detector.out;
     const { ahead, aside } = wish;
     if (digging.still || cloth.busy) wish.ahead = wish.aside = 0;
-    const landed = step(wish, dt, t, hours.tide, trees.near.concat(landmarks.solid), landmarks.floor);
+    const landed = step(wish, dt, t, hours.tide, trees.near.concat(landmarks.solid, seals.solid), landmarks.floor);
     cloth.step(you, { ahead, aside }, dt);
     detector.step(you, wish, { busy: digging.busy || cloth.busy, clear: digging.clear }, dt, t);
     body(you, detector.hand, dt);
@@ -257,10 +273,14 @@ async function main() {
     drops.observe(you.x, you.z);
     trees.gather(you.x, you.z, t);
     landmarks.gather(you, t);
+    seals.step(you, trees.near, t, dt);
+    const [standing, lying] = [landmarks.shaded, seals.shaded], nearer = lying && !(standing?.away < 2 * lying.away && lying.away > 26) ? lying : standing;
+    cast(nearer?.mesh, nearer?.still, nearer?.box, nearer?.own);
     birds.step(you, landmarks.near, trees.near, t, dt);
     fish.step(you, landmarks.near, t, dt);
-    ground.ring(footfalls, you, t);
+    ground.ring(footfalls.concat(seals.rings).sort((a, b) => b.at - a.at), you, t);
     if (landed && !you.aloft) traces.print(footfalls[0], you);
+    for (const mark of seals.marks) traces.drag(mark, you);
     traces.step(you, dt * (1 + 12 * weather.rain), trails);
 
     // whichever way you face, light falls on what you hold, or look down on
@@ -291,7 +311,7 @@ async function main() {
       shared.uReflection.value = mirrored ? null : mirror.texture;
       shared.uMist.value = [hours.mist, camera.position.y - shared.uTide.value, +mirrored];
       ground.mirrored.visible = mirrored;
-      for (const one of [ground.direct, sky, castle.mesh, strewn.mesh, grass.mesh, ...birds.shadows, fish.mesh, yours, rain.mesh]) one.visible = !mirrored; // small things have no reflection
+      for (const one of [ground.direct, sky, castle.mesh, strewn.mesh, grass.mesh, ...birds.shadows, fish.mesh, seals.flat, yours, rain.mesh]) one.visible = !mirrored; // small things have no reflection
       renderer.setRenderTarget(mirrored ? mirror : null);
       renderer.render(scene, camera);
     }
@@ -301,6 +321,7 @@ async function main() {
     arrive();
     skies();
     track(t);
+    meet(t);
     if (landed) sound?.step(footfalls[0]);
     sound?.sweep(detector.reading, detector.side);
     if (detector.reading.level > 0.4) shake(28 * detector.reading.level, 1, 240); // you feel it in the grip, too
@@ -308,10 +329,11 @@ async function main() {
     for (const bell of landmarks.tolls) sound?.toll(bell, you);
     if (landmarks.horn) sound?.horn(landmarks.horn, you);
     for (const bird of birds.calls) sound?.call(bird, you);
+    for (const seal of seals.calls) sound?.seal(seal, you);
     vacuum.amplitude = swell(all);
   }
 
-  const compiled = renderer.compileAsync(scene, camera);
+  const compiled = Promise.all([scene, cast.apart, traces.apart, seals.groups[0].shadows].map((one) => renderer.compileAsync(one, camera)));
   rehearse();
   await compiled;
   last = performance.now() / 1000;

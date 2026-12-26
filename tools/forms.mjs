@@ -4,7 +4,7 @@
 import { writeFileSync } from 'node:fs';
 import { MOUTH, PIPES } from '../src/organ.js';
 import { LETTERS } from './letters.mjs';
-import { birds, strewn } from './life.mjs';
+import { birds, seal, strewn } from './life.mjs';
 import { arc, even } from './series.mjs';
 import { BEAM, blunt, BOARD, circle, disc, drawn, emboss, line, ramp, S, scatter, sheet, Skin, strokes, turned } from './skins.mjs';
 
@@ -322,6 +322,21 @@ const things = {
       .crumple('out', 1, { waves: 7, rounds: 4, seed: 23 }),
     turned([[-7.4, 0], [-7.4, 4.4], [7.4, 4.4], [7.4, 0]], { n: 12, u: 14, v: 16, metal: 'iron', coat: 'rust' }).placed(1, 90, [6, 1, 0]),
   ],
+  'seal tag': (() => { // a strap bent double, with a point through its other end, and a number
+    const face = (x) => 2.5 + 0.018 * (x + 15), digits = [...'2718'], gap = 0.36, scale = 3.8;
+    let at = -(digits.reduce((sum, d) => sum + LETTERS[d][0], 0) + 3 * gap) / 2;
+    const number = digits.flatMap((d) => {
+      const [advance, ...drawing] = LETTERS[d], from = at;
+      at += advance + gap;
+      return drawing.map((stroke) => stroke.map(([x, y]) => [scale * (from + x), scale * (y - 0.7), 0]));
+    });
+    return [
+      drawn([[-16, 0, face(-16)], [9, 0, face(9)], ...arc(9, 0, 2.9, 2.93, 90, -90, 20).map(([x, z]) => [x, 0, z]), [-13, 0, -2.4], [-17, 0, -1.6]],
+        { up: [0, 1, 0], wide: blunt(4.7, 0.016), thin: blunt(0.45, 0.016), corner: 0.1, n: 48, u: 96, v: 24, metal: 'nickel', coat: 'worn' }).crumple(2, 0.35, { waves: 5, rounds: 1, seed: 9 }),
+      turned([[1.6, 0], [1.5, 1.1], [0.3, 1.9], [-3.8, 1.5], [-3.8, 0]], { n: 14, u: 16, v: 14, metal: 'nickel', coat: 'worn' }).placed(1, -90, [-13, 0, face(-13)]),
+      ...number.map((stroke) => drawn(stroke.map(([x, y]) => [x + 1.6, y, face(x) + 0.5]), { wide: blunt(0.22, 0.05), thin: blunt(0.42, 0.05), n: 20, u: 30, v: 8, metal: 'nickel', coat: 'black' })),
+    ];
+  })(),
   'tuning fork': [
     drawn([[70, 8.4], [0, 8.2], ...arc(-3, 0, 8.2, 8.2, 90, 270, 20), [0, -8.2], [70, -8.4]], { wide: blunt(3.4, 0.006), thin: blunt((s) => 2.5 + 0.9 * Math.exp(-(((s - 0.5) / 0.07) ** 2)), 0.006), corner: 0.1, n: 44, u: 96, v: 16, metal: 'nickel', coat: 'worn' }),
     drawn(line([-9, 0], [-20, 0], [-52, 0]), { wide: blunt((s) => 4.2 - 1.1 * ramp(0, 0.3, s), 0.01), n: 16, u: 24, v: 18, metal: 'nickel', coat: 'worn' }),
@@ -693,4 +708,9 @@ export const STREWN = ${print(strewn)};
 
 // Birds, in the air and on their feet (see birds.js); what covers a skin is the part it is.
 export const BIRDS = ${print(birds)};
+
+// A seal, stretched out straight (see fur.js): its body, fore and hind flippers and eyes, on its right and on its left.
+export const SEAL = [
+${seal.map((skin) => `  ${JSON.stringify(skin)},`).join('\n')}
+];
 `);
