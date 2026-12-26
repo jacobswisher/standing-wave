@@ -8,13 +8,14 @@ import { SHOE } from './trails.js';
 import { water } from './water.js';
 import { land, shared } from './world.js';
 
-// Footprints, yours and those of others (see trails.js). A print is a handful of wave packets of height. All of
-// them are drawn into one map of the sand around you, which the ground reads like any other wave: [height, ∂x, ∂z],
-// and how far they have flattened what the wind had drawn there.
+// Footprints, yours and those of others (see trails.js), and the holes of crabs. A print is a handful of wave packets
+// of height. All of them are drawn into one map of the sand around you, which the ground reads like any other wave:
+// [height, ∂x, ∂z], and how far they have flattened what the wind had drawn there.
 //
 // The map shrinks what is far, as your eyes do: r metres from its middle become r / (r + NEAR), times what
 // brings REACH to 1.
-const SEAL = 6;                 // a kind of print; for the others see trails.js
+const SEAL = 6, SEAT = 7;       // kinds of prints; for the others see trails.js
+export const HOLE = 8, PRICKS = 9;
 const YOURS = 360, MOST = 1600; // prints: of yours and of seals that are remembered, and all that are drawn at a time
 const TURNS = 4;                // it takes so many frames to look after all of yours
 const REACH = 30, NEAR = 6;     // m
@@ -108,8 +109,18 @@ export function makeTraces(renderer) {
           return dent(p, vec2(.066, .06), -.8) + dent(p - vec2(.03, 0.), vec2(.032, .05), -.3) + dent(p - vec2(-.045, 0.), vec2(.048, .014), .75) + rim(p, vec2(.125, .115), .3);
         }
         if (kind < 5.5) return dent(p, vec2(.032, .016), -1.) + rim(p, vec2(.05, .038), .3); // a stroke
-        // where a seal has come down: its belly, and the flippers beside it
+        if (kind > 7.5) {
+          // a crab's hole, and what came out of it
+          if (kind < 8.5) return dent(p, vec2(.021, .024), -1.) + rim(p - vec2(.075, .0), vec2(.055, .045), .17) + rim(p, vec2(.046, .048), .07);
+          // the tips of its legs, on either side of it
+          if (abs(p.x) > .054) return vec3(0.);
+          float side = step(0., p.y), row = abs(p.y) - .07 - .006 * side;
+          return dent(vec2(mod(p.x + .015 * side, .036) - .018, row), vec2(.0045, .0075), -1.);
+        }
         p.y = abs(p.y);
+        // where you sat
+        if (kind > 6.5) return dent(p - vec2(0., .066), vec2(.095, .064), -1.) + rim(p, vec2(.15, .15), .35);
+        // where a seal has come down: its belly, and the flippers beside it
         return dent(p, vec2(.18, .105), -.8) + dent(p - vec2(.04 + .4 * (p.y - .128), .128), vec2(.028, .014), -.42) + rim(p, vec2(.2, .14), .3);
       }
       void main() {
@@ -143,7 +154,7 @@ export function makeTraces(renderer) {
   let turn = 0;
   renderer.domElement.addEventListener('webglcontextrestored', () => { due = 0; }); // a phone may take it away for a while
 
-  function draw(others, left) {
+  function draw(others, left, lasting) {
     let count = 0;
     const put = ({ x, z, way, deep, size, kind, side }, rest) => {
       const dx = x - middle.x, dz = z - middle.z;
@@ -152,6 +163,7 @@ export function makeTraces(renderer) {
       foot.setXYZ(count++, deep * rest, size, kind * side);
     };
     for (const print of prints) put(print, 1);
+    for (const print of lasting) put(print, 1);
     for (const { prints: theirs } of others) for (const print of theirs) put(print, left);
     place.needsUpdate = foot.needsUpdate = true;
     geometry.instanceCount = count;
@@ -180,8 +192,19 @@ export function makeTraces(renderer) {
       due = Math.min(due, 0.1);
     },
 
-    /** Lets wind and water at yours, and draws what is left when it has changed. `others`: see trails.js. */
-    step(you, dt, { near, left }) {
+    /** You get up from where you sat, `back` metres behind your feet. */
+    seat(you, back) {
+      const s = Math.sin(you.yaw), c = Math.cos(you.yaw), x = you.x + back * s, z = you.z + back * c;
+      prints.unshift({ x, z, ground: land.at(back * s, back * c)[0], side: 1, kind: SEAT, size: 1.35, way: [-s, -c], deep: 0.045 });
+      if (prints.length > YOURS) prints.pop();
+      due = 0;
+    },
+
+    /**
+     * Lets wind and water at yours, and draws what is left when it has changed. For the first see trails.js; `lasting`:
+     * what is always there.
+     */
+    step(you, dt, { near, left }, lasting) {
       if (!fine) return;
       waited.forEach((_, n) => { waited[n] += dt; });
       turn = (turn + 1) % TURNS;
@@ -198,7 +221,7 @@ export function makeTraces(renderer) {
         shown = now;
         due = 0;
       }
-      if (due <= 0) draw(near, left);
+      if (due <= 0) draw(near, left, lasting());
       shared.uTraceAt.value = [you.x - middle.x, you.z - middle.z];
     },
   };

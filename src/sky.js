@@ -28,18 +28,20 @@ export const airGLSL = /* glsl */ `
 uniform vec3 uSun, uMoon;
 uniform vec4 uHour;    // day, depth of the sun below the horizon, moonlight, sunlight
 uniform vec4 uWeather; // heavy cloud overhead, and opposite the sun; rain; how wet it left the sand
+uniform vec4 uEmber;   // how red the sky about the low sun is; the sun itself: how bright, path difference; its last light
 uniform float uFill;
 
 // Clear air. The lower and the nearer the sun you look, the shorter the path difference. By day it
-// is much the same all over: blue. Once the sun is down the light ebbs away, overhead first.
+// is much the same all over: blue. Once the sun is down the light ebbs away, overhead first, and
+// where it went the sky glows red.
 vec3 air(vec3 d) {
   float level = sqrt(max(0., 1. - d.y * d.y));             // cosine of the elevation
   float side = .5 + .5 * dot(d.xz, uSun.xz) / max(1e-4, length(d.xz) * length(uSun.xz));
   side *= side;
   float low = packet(11., level), glow = packet(7., dot(d, uSun)), down = uHour.y;
   // path difference, strength of the second beam, power
-  vec3 c = vec3(648. - low * mix(150., 232., side) - 115. * glow + 42. * down * low,
-                mix(.50, .66, side), .34 + low * mix(.52, .50, side) + 1.1 * glow);
+  vec3 c = vec3(648. - low * mix(150., 232., side) - (115. - 105. * uEmber.x * low) * glow + 42. * down * low,
+                mix(.50, .66, side), .34 + low * mix(.52, .50, side) + (1.1 - .3 * uEmber.x) * glow);
   c.z *= exp(-down * (.75 + 1.7 * max(0., d.y) + 1.1 * (1. - side)));
   vec3 light = c.z * film(c.x, c.y);
   if (uHour.x > 0.) {
@@ -57,7 +59,11 @@ vec3 air(vec3 d) {
 // of the surface they are mirrored in: rough water widens them into a glitter path.
 vec3 sunlight(vec3 d, float spread) {
   float kappa = 1. / (.00016 + 4. * spread), share = kappa / (kappa + 260.);
-  vec3 light = packet(kappa, dot(d, uSun)) * share * 26. * uHour.w * film(300. + 130. * (1. - uHour.w), .9);
+  vec3 light = packet(kappa, dot(d, uSun)) * share * uEmber.y * film(uEmber.z, .9);
+  if (uEmber.w > 0.) { // the air bends green light more than red, so the green sun sets a little later
+    float off = d.y - .004;
+    light += packet(kappa, dot(d, normalize(vec3(uSun.x, .004, uSun.z)))) * packet(7. * kappa, 1. - .5 * off * off) * share * uEmber.w * film(1330., 1.);
+  }
   if (uHour.z > 0. && spread > 1e-6) light += packet(kappa, dot(d, uMoon)) * share * 5. * uHour.z * film(300., .4);
   return light;
 }

@@ -8,7 +8,8 @@ import { weather } from './weather.js';
 import { land, shared, sunlit, WIND } from './world.js';
 
 // Birds. Gulls circle over the shore, and sit on whatever stands there until you come too close. A flock of
-// sanderlings runs along the edge of the water, down after each wave and up again before the next.
+// sanderlings runs along the edge of the water, down after each wave and up again before the next. All of them get
+// used to whoever sits still, and one of the gulls comes to see whether there is something to eat.
 
 const GULLS = 6, FLOCK = 9;
 const G = 9.81;
@@ -64,7 +65,7 @@ export function makeBirds() {
   const gulls = Array.from({ length: GULLS }, (_, n) => ({ ...bird(n), mode: 'air', until: 0, wet: 0, call: 4 + 5 * n, look: 0, drift: [0, 0], lift: 0, perch: null }));
   const flock = { mode: 'away', next: 0, fled: 0, birds: Array.from({ length: FLOCK }, (_, n) => ({ ...bird(n + 20), air: false, trip: null })) };
   const many = makeFeathers('gull', GULLS), small = makeFeathers('sanderling', FLOCK), at = new Vector3();
-  let you, near, trees, now = 0, dice = 0, begun = false;
+  let you, near, trees, now = 0, dice = 0, begun = false, visits = 0;
 
   const chance = () => scatter(dice++ * 1.618 + 0.7);
   const call = (kind, { x, y, z }) => birds.calls.push({ kind, dx: x - you.x, dz: z - you.z, away: Math.hypot(x - you.x, y - you.eye, z - you.z) });
@@ -183,18 +184,64 @@ export function makeBirds() {
     }
     const good = free.map((perch) => ({ perch, spot: seat(perch) })).filter(({ spot }) => {
       const far = Math.hypot(spot[0] - you.x, spot[2] - you.z);
-      return far > least && far < 95 && gulls.every(({ perch }) => !perch || Math.hypot(perch.last[0] - spot[0], perch.last[2] - spot[2]) > 1.2);
+      return far > least && far < 95 && apart(spot);
     });
     const one = good[Math.floor(chance() * good.length)];
     return one && { ...one.perch, last: one.spot };
   }
+  const apart = ([x, , z]) => gulls.every(({ perch }) => !perch || Math.hypot(perch.last[0] - x, perch.last[2] - z) > 1.2);
+
+  /** Sends it down to sit there, if there is room on the way. Tells whether there is. */
+  function descend(gull, perch) {
+    const trip = { ...gull, mode: 'down', perch, s: 0, rate: 1, turned: 0, push: [0, 0, 0], lasts: 5.5 + Math.hypot(perch.last[0] - gull.x, perch.last[2] - gull.z) / 7.5 };
+    const free = room(trip, perch.last) > 0.5;
+    if (free) Object.assign(gull, trip);
+    return free;
+  }
 
   function settle(gull) {
-    const perch = choose(hours.night > 0.5 ? 30 : 24);
+    const perch = choose((hours.night > 0.5 ? 30 : 24) * (1 - 0.6 * you.quiet));
     gull.until = now + 4 + 8 * chance();
-    if (!perch) return;
-    const trip = { ...gull, mode: 'down', perch, s: 0, rate: 1, turned: 0, push: [0, 0, 0], lasts: 5.5 + Math.hypot(perch.last[0] - gull.x, perch.last[2] - gull.z) / 7.5 };
-    if (room(trip, perch.last) > 0.5) Object.assign(gull, trip);
+    if (perch) descend(gull, perch);
+  }
+
+  /** Whether one could stand there on the sand: dry, not too steep, with nothing about. */
+  function stands(x, z) {
+    const [h, gx, gz] = land.at(x - you.x, z - you.z);
+    return h > shared.uTide.value + 0.22 && Math.hypot(gx, gz) < 0.35 && !near.some((place) => Math.hypot(place.dx + you.x - x, place.dz + you.z - z) < 5)
+      && !trees.some((tree) => Math.hypot(tree.dx + you.x - x, tree.dz + you.z - z) < 1.5);
+  }
+
+  /** One of them comes down near whoever sits still, where they can see it. */
+  function visit() {
+    if (you.quiet < 0.55 || now < visits || hours.night > 0.5 || weather.rain > 0.3) return;
+    visits = now + 5;
+    if (gulls.some(({ mode, perch }) => mode !== 'air' && Math.hypot(perch.last[0] - you.x, perch.last[2] - you.z) < 12)) return;
+    const [gull] = gulls.filter(({ mode }) => mode === 'air').sort((a, b) => away(a) - away(b));
+    for (let k = 0; gull && k < 9; k++) {
+      const a = you.yaw + 1.7 * (chance() - 0.5), r = 6 + 4 * chance(), x = you.x - r * Math.sin(a), z = you.z - r * Math.cos(a), last = [x, land.at(x - you.x, z - you.z)[0], z];
+      if (stands(x, z) && apart(last) && descend(gull, { x, z, last })) return;
+    }
+  }
+
+  /** On the sand it takes a few steps now and then: anywhere, or closer to somebody who sits still. */
+  function stroll(gull, dt) {
+    const { perch } = gull, far = away(gull), curious = you.quiet > 0.5 && far < 16;
+    if (!(gull.next > now)) {
+      gull.next = now + 2.5 + 6 * chance();
+      const a = curious ? Math.atan2(you.z - perch.z, you.x - perch.x) + 1.5 * (chance() - 0.5) : TAU * chance();
+      const r = curious ? Math.min(2, far - 2.7 - gull.own / 4) : 0.3 + chance(), x = perch.x + r * Math.cos(a), z = perch.z + r * Math.sin(a);
+      gull.goes = Math.abs(r) > 0.2 && stands(x, z) ? [x, z] : null;
+    }
+    const [x, z] = gull.goes ?? [perch.x, perch.z], left = Math.hypot(x - perch.x, z - perch.z), aim = Math.atan2(z - perch.z, x - perch.x);
+    if (left < 0.03) gull.goes = null;
+    gull.speed = (gull.speed ?? 0) + ((gull.goes ? 0.36 * Math.max(0, Math.cos(aim - gull.way)) : 0) - (gull.speed ?? 0)) * Math.min(1, 6 * dt);
+    perch.x += gull.speed * dt * Math.cos(gull.way);
+    perch.z += gull.speed * dt * Math.sin(gull.way);
+    gull.phase += TAU / 2 * gull.speed * dt / 0.15;
+    gull.swing = 0.5 * Math.min(1, gull.speed / 0.25);
+    // it looks at you with one eye, so it stands sideways
+    return gull.goes ? aim : curious ? Math.atan2(you.z - perch.z, you.x - perch.x) + (gull.n % 2 ? 0.9 : -0.9) : null;
   }
 
   function leave(gull, startled) {
@@ -207,13 +254,14 @@ export function makeBirds() {
   }
 
   function sit(gull, dt) {
+    gull.roll = gull.swing = 0;
+    const goes = gull.perch.key ? null : stroll(gull, dt);
     const spot = seat(gull.perch), far = Math.hypot(gull.x - you.x, gull.y - you.eye, gull.z - you.z);
     if (spot) [gull.x, gull.y, gull.z] = gull.perch.last = spot;
-    gull.roll = gull.swing = 0;
-    gull.pitch = 0.05 * Math.cos(0.8 * now + gull.own) - 0.03;
-    const want = WIND + TAU / 2 + 0.7 * Math.cos(0.11 * now + 3 * gull.own) + 0.5 * Math.sin(5 * gull.own); // it faces the wind
-    gull.way += around(want - gull.way) * Math.min(1, 0.8 * dt);
-    const startled = far < (gull.y - you.eye > 5 ? 8.5 : you.pace > 4.5 ? 19 : you.pace > 0.3 ? 11.5 : 8);
+    gull.pitch = 0.05 * Math.cos(0.8 * now + gull.own) - 0.03 - (goes === null ? 0 : 0.55 * Math.exp(9 * (Math.cos(0.9 * now + gull.own) - 1)));
+    const want = goes ?? WIND + TAU / 2 + 0.7 * Math.cos(0.11 * now + 3 * gull.own) + 0.5 * Math.sin(5 * gull.own); // it faces the wind
+    gull.way += around(want - gull.way) * Math.min(1, (goes === null ? 0.8 : 3.5) * dt);
+    const startled = far < (gull.y - you.eye > 5 ? 8.5 : you.pace > 4.5 ? 19 : you.pace > 0.3 ? 11.5 : 8) * (1 - 0.76 * you.quiet);
     if (!spot || startled || far > 150 || (now > gull.until && hours.night < 0.5 && !weather.rain)) leave(gull, startled);
   }
 
@@ -231,7 +279,7 @@ export function makeBirds() {
       brake = down ? 0.45 * work : 0;
       if (down && gull.s === 1) Object.assign(gull, { mode: 'sat', until: now + 35 + 80 * chance() });
       else if (!down && gull.s === 0) Object.assign(gull, { mode: 'air', perch: null });
-      else if (down && Math.hypot(spot[0] - you.x, spot[2] - you.z) < 11) { gull.turned = 0; rise(gull, gull.way); } // you were there first
+      else if (down && Math.hypot(spot[0] - you.x, spot[2] - you.z) < 11 * (1 - 0.7 * you.quiet)) { gull.turned = 0; rise(gull, gull.way); } // you were there first
     }
     glide(gull, x, y, z, dt, brake);
     // it beats its wings now and then, or when it has to climb
@@ -257,11 +305,12 @@ export function makeBirds() {
 
   /** Where along the water's edge they could go next; `from`: where they are, if they are there. */
   function edge(from) {
+    const least = 19 * (1 - 0.7 * you.quiet);
     let best = null;
     for (let k = 0; k < 15; k++) {
-      const a = (k % 2 ? 1 : -1) * 0.22 * k, r = 22 + 24 * chance(), yaw = you.yaw + a;
+      const a = (k % 2 ? 1 : -1) * 0.22 * k, r = least + 3 + 24 * chance(), yaw = you.yaw + a;
       const spot = slide([you.x - r * Math.sin(yaw), you.z - r * Math.cos(yaw)], shared.uTide.value + 0.08, [0.02, 0.2], 18);
-      if (!spot || away(spot) < 19 || away(spot) > 65) continue;
+      if (!spot || away(spot) < least || away(spot) > 65) continue;
       const [dx, dz] = [spot.x - you.x, spot.z - you.z];
       if (Math.hypot(dx - 4 * you.vx, dz - 4 * you.vz) < 15) continue; // you will be there by then
       if (trees.some((tree) => Math.hypot(tree.dx - dx, tree.dz - dz) < 2.5) || near.some((place) => Math.hypot(place.dx - dx, place.dz - dz) < 8)) continue;
@@ -284,6 +333,7 @@ export function makeBirds() {
       one.trip = { to: [x, spot ? land.survey(x, z)[0] : 7 + depth, z], since: now + 0.05 * k + 0.12 * chance(), sea: sea.map((c) => c / far) };
     });
     flock.mode = spot ? 'flying' : 'leaving';
+    flock.since = now;
     flock.fled = 0;
     flock.spot = spot ?? old;
     if (away(order[0]) < 45) { call('twitter', order[0]); call('twitter', order[3]); }
@@ -299,7 +349,8 @@ export function makeBirds() {
     const s = Math.min(1, (now - trip.since) / trip.lasts), e = s - Math.sin(TAU * s) / TAU, arc = Math.sin(Math.PI * s), on = trip.lasts * s * (1 - s) ** 2;
     const { from: a, to: b, sea, speed } = trip, out = arc ** 2 * (Math.min(9, 0.25 * Math.hypot(b[0] - a[0], b[2] - a[2])) + 0.7 * Math.cos(6 * s + one.own));
     const x = mix(a[0], b[0], e) + sea[0] * out + speed[0] * on, z = mix(a[2], b[2], e) + sea[1] * out + speed[2] * on;
-    const over = above(land.at(x - you.x, z - you.z)[0], shared.uTide.value, 0.5 * arc), lift = arc ** 1.5;
+    const ground = land.at(x - you.x, z - you.z)[0], [level] = water.at(x - you.x, z - you.z, ground); // they come down on what is there
+    const over = above(Math.max(ground, level - 0.03), shared.uTide.value, 0.5 * arc), lift = arc ** 1.5;
     const y = above(mix(a[1], b[1], soft(s)) + lift * (1.3 + 0.3 * Math.cos(one.own + 4 * s)) + speed[1] * on, over + 0.4 * lift, 0.8 * lift);
     glide(one, x, y, z, dt, 0.35 * soft(clamp((s - 0.85) / 0.1, 0, 1)));
     one.phase += TAU * 8.6 * dt;
@@ -347,10 +398,12 @@ export function makeBirds() {
       if (begun) launch(spot);
       else flock.mode = 'feeding';
     }
-    const { spot } = flock, nearest = Math.min(...all.map(away)), urge = clamp((8.5 - nearest) / 4, 0, 1);
-    if (urge) { // at first they only run ahead of you, round the bends of the shore
-      const side = Math.sign((spot.x - you.x) * spot.along[0] + (spot.z - you.z) * spot.along[1]) || 1;
-      const here = slide([spot.x + side * spot.along[0] * 2 * urge * dt, spot.z + side * spot.along[1] * 2 * urge * dt], shared.uTide.value + 0.08, [0, 1], 3);
+    const { spot } = flock, shy = 1 - 0.7 * you.quiet, nearest = Math.min(...all.map(away)), urge = clamp((8.5 * shy - nearest) / (4 * shy), 0, 1);
+    // at first they only run ahead of you, round the bends of the shore; and past somebody who sits still
+    const drift = urge ? 2 * urge : you.quiet > 0.5 && flock.mode === 'feeding' && away(spot) < 50 ? -0.4 : 0;
+    if (drift) {
+      const off = (spot.x - you.x) * spot.along[0] + (spot.z - you.z) * spot.along[1], by = drift * dt * (drift > 0 ? Math.sign(off) || 1 : clamp(off, -1, 1));
+      const here = slide([spot.x + by * spot.along[0], spot.z + by * spot.along[1]], shared.uTide.value + 0.08, [0, 1], 3);
       if (here) Object.assign(spot, shoreward(here));
     }
     flock.fled = urge ? flock.fled + urge * dt : Math.max(0, flock.fled - dt);
@@ -359,9 +412,10 @@ export function makeBirds() {
       if (all.some(({ trip }) => !trip)) Object.assign(flock, { mode: 'away', next: now + 5 }); // out of sight
     } else if (flock.mode === 'flying') {
       if (all.every(({ trip }) => !trip)) Object.assign(flock, { mode: 'feeding', next: now + 3 });
-      else if (away(spot) < 9 && all.every(({ trip }) => trip?.from && now - trip.since > 1)) launch(edge(spot)); // you got there first
+      // you got there first, or came before the last of them was down
+      else if (now > flock.since + 1.6 && (away(spot) < 9 * shy || all.some((one) => !one.trip && away(one) < 3.6 * shy))) launch(edge(spot));
     } else if (hours.night > 0.55 || nearest > 85) launch(null);
-    else if (nearest < 3.6 || flock.fled > 4 || (you.pace > 4.5 && nearest < 9.5)) launch(edge(spot));
+    else if (nearest < 3.6 * shy || flock.fled > 4 || (you.pace > 4.5 && nearest < 9.5)) launch(edge(spot));
     else if (now > flock.next && nearest < 30) {
       flock.next = now + 3 + 9 * chance();
       call('peep', all[Math.floor(chance() * FLOCK)]);
@@ -398,6 +452,7 @@ export function makeBirds() {
         const perch = gull.n % 2 ? choose(24) : null;
         if (perch) Object.assign(gull, { mode: 'sat', perch, until: t + 20 + 60 * chance() });
       }
+      visit();
       for (const gull of gulls) stepGull(gull, dt);
       stepFlock(dt);
       begun = true;

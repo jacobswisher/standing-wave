@@ -18,6 +18,7 @@ export function makeWalker(start) {
     aloft: false,                // on boards, over sand or sea
     eye: null, bob: [0, 0],
     kneel: 0, lean: 0,           // m, how far down to the sand, and forward
+    sat: 0, quiet: 0,            // how far you have sat down, and how used to you all that lives here is, 0..1
   };
   const footfalls = [];          // [{ x, z, at, depth, force }], newest first
 

@@ -72,9 +72,9 @@ const float RUN = ${RUN};
 // Share of the open sea's waves that is left over so much still water.
 float settled(float still) { return max(still, 0.) / (max(still, 0.) + ${STILL}); }
 
-// The same surf() again. 'gap' is how much 'still' differs between neighbouring samples.
-// x: height, y: its change with 'still', z: foam, w: the film of water left on the sand.
-vec4 surf(float still, float lag, float gap) {
+// The same surf() again. 'gap' is how much 'still' differs between neighbouring samples, 'steep' the slope of the
+// land. x: height, y: its change with 'still', z: foam, w: the film of water left on the sand.
+vec4 surf(float still, float lag, float gap, float steep) {
   float d = max(still, 0.), root = sqrt(d + ${ROOT});
   float own = ${CROWD}. * (root - ${Math.sqrt(ROOT).toFixed(6)}) + lag, crowd = ${CROWD / 2} / root * step(0., still);
   float theta = own + uSwell.x, high = RUN * (.7 + .3 * cos(${SETS} * own + uSwell.y)) / (1. + 2. * d);
@@ -91,12 +91,15 @@ vec4 surf(float still, float lag, float gap) {
   float since = mod(bent + (still < 0. ? dry : mix(${(TAU / 2).toFixed(5)}, ${LEAD}, smoothstep(0., .06, still))), TAU);
   float breaking = clamp((high / (d + .03) - .2) / .6, 0., 1.);
   float foam = breaking * mix(.2, exp(-.75 * since) * smoothstep(0., .12, since), seen);
+  // over flat sand it runs faster, but throws up no wider an edge, and leaves but lace behind
+  foam *= mix(.4, 1., exp(-1.6 * since * max(0., 1. / (.3 + 30. * steep) - 1.)));
 
   // the shine it leaves on the sand, which drains the slower the closer that is to the still level
   float film = exp(-min(.4, 14. * max(0., -still)) * max(0., mod(bent, TAU) - dry)) * smoothstep(-top, -.9 * top, still);
   foam *= smoothstep(-top, -.96 * top, still);
   return vec4(level, tilt, foam, film);
-}`,
+}
+vec4 surf(float still, float lag, float gap) { return surf(still, lag, gap, 1.); }`,
 };
 
 // Where drops of rain fall: in every cell of a lattice now one, now another. On water they send out rings,

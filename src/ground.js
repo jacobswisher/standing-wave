@@ -110,7 +110,8 @@ export function makeGround() {
   const fanGLSL = /* glsl */ `
     ${psiGLSL}${hazeGLSL}${land.glsl}
     attribute vec2 grid;
-    uniform vec3 uFan, uEye, uLamp;
+    uniform vec4 uFan;
+    uniform vec3 uEye, uLamp;
     uniform float uTide;
     ${sunlitGLSL}
     varying vec3 vPos;      // x, z from the observer; y absolute
@@ -122,7 +123,7 @@ export function makeGround() {
       float heading = uFan.x + uFan.y * (grid.y - .5);
       vec2 p = grid.x == 0. ? vec2(0.) : ${NEAR} * exp(grid.x * ${STRETCH.toFixed(6)}) * vec2(sin(heading), -cos(heading));
       dx = p * ${(STRETCH / RINGS).toFixed(6)}; dy = vec2(-p.y, p.x) * uFan.y / uFan.z;
-      return p;
+      return p - uFan.w * vec2(sin(uFan.x), -cos(uFan.x));
     }`;
 
   const surface = new ShaderMaterial({
@@ -265,6 +266,7 @@ export function makeGround() {
           }
         }
         if (dist < 14. && uFill < .75) light += uSparkle * 1.6 * smoothstep(.75, .25, uFill) * wet * sparks(at.xz);
+        light *= 1. - .985 * smoothstep(.02, .06, -trod.x);   // none into that of a crab
         return light * (1. - .35 * deep) * (1. - .45 * crease);
       }
 
@@ -278,7 +280,7 @@ export function makeGround() {
         vec4 s = vec4(0.), swash = vec4(0.);
         float depth = vDepth, stirred = 0., gap = length(vec2(dFdx(vShore.x), dFdy(vShore.x)));
         if (vShore.x > -2. * RUN) {
-          swash = surf(vShore.x, vShore.y, gap);
+          swash = surf(vShore.x, vShore.y, gap, length(vLand.yz));
           s.xyz = vec3(uTide + swash.x, -swash.y * vLand.yz);
           if (vShore.x > 0.) {
             float rest = settled(vShore.x);
@@ -385,12 +387,12 @@ export function makeGround() {
   return {
     direct, mirrored,
 
-    /** Aims the mesh at what the camera sees; looking at your feet takes the full circle. */
-    fan(camera, { yaw, pitch }) {
+    /** Aims the mesh at what the camera sees; looking at your feet takes the full circle. It begins below your eyes. */
+    fan(camera, { yaw, pitch, lean }) {
       const rise = Math.tan(camera.fov * TAU / 720);
       const reach = Math.cos(pitch) - rise * Math.abs(Math.sin(pitch));
       const spread = reach > 0.05 ? 2 * Math.atan2(rise * camera.aspect, reach) + 0.2 : TAU, which = +(spread > NARROW);
-      shared.uFan.value = [-yaw, spread, SPOKES[which]];
+      shared.uFan.value = [-yaw, spread, SPOKES[which], Math.max(0, -lean)];
       for (const mesh of [direct, mirrored]) mesh.geometry = mesh.shapes[which];
     },
 

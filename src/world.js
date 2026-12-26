@@ -122,10 +122,17 @@ float mirrored(float y) { return uMirror > 0. ? y : 2. * uTide - max(y, uTide); 
 
 /** Tells whether something is in view that lies at an offset from you, give or take `margin` metres. */
 export function view() {
-  const [heading, spread] = shared.uFan.value;
+  const [heading, spread, , back = 0] = shared.uFan.value;
   if (spread > 3) return () => true;
   const fx = Math.sin(heading), fz = -Math.cos(heading), wide = Math.tan(spread / 2);
-  return (dx, dz, margin) => Math.abs(dx * fz - dz * fx) < (dx * fx + dz * fz + margin) * wide + margin;
+  return (dx, dz, margin) => Math.abs(dx * fz - dz * fx) < (dx * fx + dz * fz + back + margin) * wide + margin;
+}
+
+/** How far up, as a slope, you look to the highest there is of the land in a direction [dx, dz], from a height above (x, z). */
+export function skyline(x, z, eye, [dx, dz]) {
+  let most = -Infinity;
+  for (let far = 20; far < 1100; far *= 1.04) most = Math.max(most, (Math.max(0, land.survey(x + far * dx, z + far * dz)[0]) - eye) / far);
+  return most;
 }
 
 // Uniforms every shader shares.
@@ -133,7 +140,7 @@ export const shared = {
   uPsi: { value: 1 },
   uTime: { value: 0 },
   uEye: { value: [0, 1.7, 0] },   // relative to the observer's feet, y absolute
-  uFan: { value: [0, TAU, 1] },   // heading and spread of what you see of the ground, and its mesh's spokes
+  uFan: { value: [0, TAU, 1, 0] }, // heading and spread of what you see of the ground, its mesh's spokes, how far behind you it begins
   uSun: { value: [0, 0.1, -1] },  // unit vector towards the sun
   uMoon: { value: [0, -0.1, 1] },
   uLamp: { value: [0, 0.1, -1] }, // towards the one of them that casts the shadows
@@ -141,6 +148,7 @@ export const shared = {
   uBeam: { value: 1 },            // how bright it is; 1 is the low sun
   uFill: { value: 1 },            // how bright the light from everywhere else is
   uHour: { value: [0, 0, 0, 1] }, // day, depth of the sun below the horizon, moonlight, sunlight
+  uEmber: { value: [0, 26, 300, 0] }, // how red the sky about the low sun is; the sun: how bright, path difference; its last, green light
   uWeather: { value: [0, 0, 0, 0] }, // heavy cloud: overhead, opposite the sun; rain; how wet it left the sand
   uMist: { value: [0, 2, 0] },    // see mist.js
   uStars: { value: [1, 0, 0, 0, 1, 0, 0, 0, 1] }, // turns directions into the frame of the stars

@@ -117,6 +117,21 @@ export const birds = {
       { up: [0, 1, -0.6 * side], wide: blunt(course([[0, 9], [0.3, 15], [0.6, 12], [1, 2.5]]), 0.05), thin: blunt(4, 0.05), n: 16, u: 10, v: 6, coat: 'folded' })),
     ...legs(50, 9, 1.9),
   ],
+  // A ghost crab. It looks along +x and runs along z; its eight legs stand by twos, from the front to the back.
+  'crab at rest': [
+    drawn([[19, 21, 0], [12, 22, 0], [0, 22, 0], [-10, 21, 0], [-17, 18, 0]],
+      { up: [0, 1, 0], wide: blunt(course([[0, 6], [0.25, 9.5], [0.7, 9], [1, 5]]), 0.1), thin: blunt(course([[0, 17], [0.2, 21], [0.55, 21.5], [0.85, 17], [1, 12]]), 0.1), corner: 0.05, n: 14, u: 12, v: 16, coat: 'shell' }),
+    ...[[11, 16, 1], [5, 6, 1.08], [-2, -7, 1.06], [-9, -21, 0.86]].flatMap(([x, fan, long]) => both((side) =>
+      drawn([[x, 17, 15], [x + 0.35 * fan, 27, 15 + 14 * long], [x + 0.62 * fan, 25, 15 + 27 * long], [x + 0.85 * fan, 13, 15 + 39 * long], [x + fan, 0, 15 + 47 * long]].map(([a, b, c]) => [a, b, side * c]),
+        { up: [1, 0, 0], wide: blunt(course([[0, 4.2], [0.35, 4.4], [0.6, 3], [0.85, 1.9], [1, 0.8]]), 0.05), thin: blunt(course([[0, 2.8], [0.35, 2.6], [0.7, 1.8], [1, 0.7]]), 0.05), n: 14, u: 9, v: 6, coat: 'walker' }))),
+    ...both((side) => { // one claw is the larger
+      const k = side > 0 ? 1.3 : 0.95;
+      return drawn([[10, 18, 14], [22, 17, 25], [32, 15, 24], [32 + 9 * k, 14, 24 - 8 * k], [32 + 17 * k, 11, 24 - 16 * k]].map(([a, b, c]) => [a, b, side * c]),
+        { up: [0, 1, 0], wide: blunt(course([[0, 3.4], [0.35, 3.6], [0.5, 4 * k], [0.72, 7.5 * k], [1, 1.6]]), 0.05), thin: blunt(course([[0, 3.2], [0.4, 3.4], [0.72, 4.4 * k], [1, 1.4]]), 0.05), n: 16, u: 13, v: 8, coat: 'claw' });
+    }),
+    ...both((side) => drawn([[15, 26, 8.5], [16.5, 34, 9.8], [17, 44, 10.4]].map(([a, b, c]) => [a, b, side * c]),
+      { wide: blunt(course([[0, 1.5], [0.4, 1.6], [0.6, 3.5], [0.85, 3.5], [1, 2.4]]), 0.08), n: 14, u: 9, v: 8, coat: 'stalk' })),
+  ],
 };
 
 /** A smooth curve through [[x, value]…], x rising, that never overshoots. */

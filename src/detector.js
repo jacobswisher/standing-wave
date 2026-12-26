@@ -20,13 +20,15 @@ const SEARCH = { aside: 0, reach: FAR, lift: 0, hand: [0.24, 0.7, -0.3] };
 const CARRY = { aside: 0.62, reach: 1.35, lift: 0.5, hand: [0.36, 0.74, 0.05] }; // running, or on boards
 const REST = { aside: 0.55, reach: 1.75, lift: 0, hand: [0.85, 0.9, 0.25] };     // digging
 const AWAY = { aside: 0.9, reach: 0.9, lift: -0.5, hand: [0.5, 1.9, 0.5] };
+const LAID = { aside: 0.5, reach: 1.5, lift: 0, hand: [0.56, 0.9, -0.02], laid: 1 }; // beside you in the sand, while you sit
+const LIES = 0.075;            // m, how high the grip is over the sand then
 
 const SILENCE = { x: 0, y: 0, level: 0, id: 0, deep: 0 };
 
 export function makeDetector() {
   const [coil, rod, grip, pod] = ['coil', 'rod', 'grip', 'pod'].map((name) => cast(name));
   const along = new Vector3(), up = new Vector3(), foot = new Vector3(), hand = new Vector3();
-  const pose = structuredClone(AWAY), lamp = { from: new Vector3(), onto: new Vector3() };
+  const pose = { ...structuredClone(AWAY), laid: 0 }, lamp = { from: new Vector3(), onto: new Vector3() };
   let swing = 0, x = 0, z = -FAR; // the coil, from where you stand
 
   const detector = {
@@ -38,9 +40,9 @@ export function makeDetector() {
     reading: SILENCE,
     hand: null,           // where yours is, from where you stand, while it holds it
 
-    /** Moves it with you, or lays it down while you dig. */
-    step(you, wish, { busy, clear }, dt, t) {
-      const goal = !detector.out ? AWAY : busy ? REST : you.aloft || (wish.run && you.pace > 1) ? CARRY : SEARCH;
+    /** Moves it with you, or lays it down while you dig, or `sit`. */
+    step(you, wish, { busy, sits, clear }, dt, t) {
+      const goal = !detector.out || (sits && you.aloft) ? AWAY : sits ? LAID : busy ? REST : you.aloft || (wish.run && you.pace > 1) ? CARRY : SEARCH;
       const ease = 1 - Math.exp(-7 * dt), quick = 1 - Math.exp(-14 * dt);
       const walking = Math.min(1, you.pace / 1.2);
       swing += (walking - swing) * ease;
@@ -54,8 +56,9 @@ export function makeDetector() {
       pose.reach += (reach - pose.reach) * quick;
       pose.aside += (goal.aside - pose.aside) * ease;
       pose.lift += (goal.lift - pose.lift) * ease;
+      pose.laid += ((goal.laid ?? 0) - pose.laid) * ease;
       pose.hand.forEach((v, i) => { pose.hand[i] += (goal.hand[i] - v) * ease; });
-      detector.mesh.visible = detector.out || pose.hand[1] < AWAY.hand[1] - 0.02;
+      detector.mesh.visible = (detector.out && goal !== AWAY) || pose.hand[1] < AWAY.hand[1] - 0.02;
       detector.steady = goal === SEARCH && pose.lift < 0.1;
 
       // the coil: over the sand, and level with it unless lifted
@@ -68,13 +71,14 @@ export function makeDetector() {
       const [height, ...slope] = land.at(x, z), level = Math.exp(-6 * Math.max(0, pose.lift));
       const [gx, gz] = slope.map((g) => g * level);
       const least = you.eye - (you.aloft ? 1.25 : 2.4);
-      coil.position.set(x, Math.max(height + HOVER + pose.lift, least), z);
+      coil.position.set(x, Math.max(height + HOVER * (1 - 0.6 * pose.laid) + pose.lift, least), z);
       coil.face(along.set(c, gx * c - gz * s, -s), up.set(-gx, 1, -gz));
 
       // the rod: from there to your hand, stretched to fit; the grip carries on from it
       const [right, below, back] = pose.hand, gait = 0.012 * swing * Math.cos(you.stride);
       const sin = Math.sin(you.yaw), cos = Math.cos(you.yaw);
       hand.set(right * cos + back * sin, you.eye - 0.75 * you.kneel - below + gait, back * cos - right * sin);
+      if (pose.laid > 0.001) hand.y += pose.laid * (land.at(hand.x, hand.z)[0] + LIES - hand.y);
       detector.hand = goal === SEARCH || goal === CARRY ? hand : null;
       foot.set(0, 0.036, 0).applyQuaternion(coil.quaternion).add(coil.position);
       rod.position.copy(foot);
@@ -90,7 +94,7 @@ export function makeDetector() {
       pod.face(along.addScaledVector(foot, -along.dot(foot) / foot.lengthSq()), up.crossVectors(foot, along));
 
       const wet = Math.min(1, Math.max(0, 8 * (water.at(x, z, height)[0] - height)));
-      detector.reading = detector.out && !busy
+      detector.reading = detector.out && !busy && !sits
         ? listen(detector.at, you, t, { clear, wet, damp: weather.soaked, above: coil.position.y - height - HOVER }) : SILENCE;
       shared.uRod.value.set([...rod.position, ...hand]);
       shared.uCoil.value = [x, coil.position.y, z, COIL];

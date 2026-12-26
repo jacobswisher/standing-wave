@@ -300,6 +300,7 @@ export function makeSound(ctx) {
       next = t + 1 / 20;
       glide(master.gain, muted ? 0 : vacuum.amplitude);
       const rx = Math.cos(you.yaw), rz = -Math.sin(you.yaw); // your right hand
+      const keen = 1 + 0.45 * you.quiet; // whoever sits still for a while hears more
 
       // The land is a chord. Each of its waves is one note: loudest on that wave's crest,
       // heard from the side the wave runs towards.
@@ -330,7 +331,7 @@ export function makeSound(ctx) {
       }
       insects.forEach((insect, n) => {
         const [level, side] = chirps[n];
-        insect.set(0.14 * night * (1 - rain) * Math.min(1, level), level > 1e-4 ? 0.9 * side / level : 0);
+        insect.set(0.14 * keen * night * (1 - rain) * Math.min(1, level), level > 1e-4 ? 0.9 * side / level : 0);
       });
 
       const burning = places.find(({ kind }) => kind === 'fire');
@@ -352,7 +353,7 @@ export function makeSound(ctx) {
 
       song.forEach((note, n) => {
         const [level, side] = heard[n];
-        note.set(0.05 * Math.min(1, level), level > 1e-4 ? 0.9 * side / level : 0);
+        note.set(0.05 * keen * Math.min(1, level), level > 1e-4 ? 0.9 * side / level : 0);
       });
 
       // Water, as you see it: how much of it lies around you, and where waves are breaking.
@@ -364,12 +365,12 @@ export function makeSound(ctx) {
         [lying, lying * side, rush, rush * side].forEach((v, k) => { heardAt[k] += v; });
       }
       const [lying, itsSide, rush, rushSide] = heardAt;
-      wash.set(0.24 * Math.sqrt(lying), lying ? 0.8 * itsSide / lying : 0);
+      wash.set(0.24 * keen * Math.sqrt(lying), lying ? 0.8 * itsSide / lying : 0);
       surf.set(4.2 * rush ** 0.9, rush ? 0.9 * rushSide / rush : 0);
-      fizz.set(0.8 * rush ** 0.7, rush ? 0.9 * rushSide / rush : 0);
+      fizz.set(0.8 * keen * rush ** 0.7, rush ? 0.9 * rushSide / rush : 0);
       // Grass whispers in the gusts, and rustles about your legs.
       const [stirred, whither] = grass.heard;
-      blades.set(0.09 * Math.min(1.5, stirred) + 0.14 * Math.min(1, grass.brushed * you.pace / 2), stirred ? 0.8 * (whither[0] * rx + whither[1] * rz) / stirred : 0);
+      blades.set(0.09 * keen * Math.min(1.5, stirred) + 0.14 * Math.min(1, grass.brushed * you.pace / 2), stirred ? 0.8 * (whither[0] * rx + whither[1] * rz) / stirred : 0);
       showers.forEach((shower, n) => shower.set(0.3 * rain ** 0.8, 0.5 - n));
       wind.set(0.09 * (1 - 0.4 * night) * (1 + 0.5 * gloom) * (1 - 0.6 * mist) * (1 + 0.9 * gusts.at(0, 0)[0]), -0.5 * (Math.cos(WIND) * rx + Math.sin(WIND) * rz));
     },
@@ -399,6 +400,21 @@ export function makeSound(ctx) {
       strike({ name: 'sand', length: 0.5, level: 0.34, skew: 0.4, side: -0.3 });
       strike({ name: 'sand', delay: 0.16, length: 0.5, level: 0.13, skew: 0.35, side: -0.35 });
       if (wet) strike({ name: 'splash', delay: 0.05, length: 0.7, level: 0.25, side: -0.3 });
+      steps++;
+    },
+
+    /** You sit down in the sand, or get up. */
+    settle() {
+      strike({ name: 'sand', length: 0.55, level: 0.3, skew: 0.5 });
+      strike({ name: 'sand', delay: 0.22, length: 0.5, level: 0.16, skew: 0.4, side: 0.2 });
+      strike({ from: 66, to: 40, length: 0.2, level: 0.22 });
+      steps++;
+    },
+
+    /** A crab runs: eight feet, lighter than you would think. */
+    scuttle({ dx, dz, away }, { yaw }) {
+      const side = 0.9 * (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(1.5, away), near = 1 / (1 + (away / 2.5) ** 1.5);
+      for (let n = 0; n < 7; n++) strike({ name: 'sand', delay: 0.045 * n + 0.02 * scatter(steps + n), length: 0.03, level: 0.16 * near * (0.6 + 0.4 * scatter(3 * n + steps)), skew: 0.35, side });
       steps++;
     },
 

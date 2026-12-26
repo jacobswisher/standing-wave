@@ -29,18 +29,19 @@ const check = (name, ok, detail = '') => {
     Object.assign(uLamp, { value: [-1, 0, 0] });         // you look towards -z
     Object.assign(uAcross, { value: [0, 1] });
     uPsi.value = 1;
-    makeBody()({ x: 0, z: 0, yaw: 0, eye: EYE, bob: [0, 0], kneel: 0, lean: 0, pace: 1.5, stride: 0, aloft: true, ...you }, null, 0.02);
+    makeBody()({ x: 0, z: 0, yaw: 0, eye: EYE, bob: [0, 0], kneel: 0, lean: 0, sat: 0, pace: 1.5, stride: 0, aloft: true, ...you }, null, 0.02);
     const joints = Array.from({ length: 19 }, (_, n) => Array.from(uBody.value.slice(4 * n, 4 * n + 4)));
     [uLamp.value, uAcross.value, uPsi.value] = before;
     const [left, right] = [joints[0], joints[5]], low = Math.min(left[1], right[1]) - 0.05;
     return { left: [-left[0], left[1] - low - 0.05], right: [-right[0], right[1] - low - 0.05], tall: joints[16][1] + joints[16][3] * -1 - low, hat: joints[17][1] - low };
   }, you);
-  const [landing, passing, later, kneeling] = await Promise.all([{ stride: 0 }, { stride: 1.5 * Math.PI }, { stride: Math.PI }, { kneel: 0.7, lean: 0.4, pace: 0 }].map(pose));
+  const [landing, passing, later, kneeling, sitting] = await Promise.all([{ stride: 0 }, { stride: 1.5 * Math.PI }, { stride: Math.PI }, { kneel: 0.7, lean: 0.4, pace: 0 }, { kneel: 0.86, lean: -0.24, sat: 1, pace: 0 }].map(pose));
   check('you are as tall as somebody whose eyes are 1.68 m up', landing.tall > 1.75 && landing.tall < 1.95, `${landing.tall.toFixed(2)} m`);
   check('your feet land by turns, half a wave apart', landing.right[0] > 0.3 && landing.left[0] < -0.3 && later.left[0] > 0.3 && later.right[0] < -0.3 && landing.right[1] < 0.01 && later.left[1] < 0.01,
     `${landing.right[0].toFixed(2)} m ahead, ${landing.left[0].toFixed(2)} m behind`);
   check('and pass each other in the air', Math.abs(passing.right[0]) < 0.05 && passing.right[1] > 0.08 && passing.left[1] < 0.01, `${(100 * passing.right[1]).toFixed(0)} cm up`);
   check('on your knees you are lower', kneeling.tall < 1.3, `${kneeling.tall.toFixed(2)} m`);
+  check('and lower still sitting in the sand', sitting.tall < 1.1 && sitting.tall > 0.9, `${sitting.tall.toFixed(2)} m`);
 
   // The share of light left on every pixel of the sand ahead, in the middle and at both sides.
   const look = async () => {
