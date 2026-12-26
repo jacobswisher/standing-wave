@@ -21,7 +21,7 @@ const check = (name, ok, detail = '') => {
   const { pad, felt } = await page.evaluate(async () => {
     const { makeInput } = await import('/src/input.js'), { shake } = await import('/src/shake.js'), { vacuum } = await import('/src/psi.js');
     let begun = 0;
-    const read = makeInput({ touch: false, onSun: () => false, onPouch: () => false, point() {}, hold() {}, say() {}, greet() {} }, (first) => { begun += first; });
+    const read = makeInput({ touch: false, onSun: () => false, onSeat: () => false, onPouch: () => false, point() {}, hold() {}, say() {}, greet() {} }, (first) => { begun += first; });
     /** Holds a gamepad for a moment: where its sticks are, and which buttons are down. */
     const hold = (axes, ...down) => {
       globalThis.pad = { mapping: 'standard', axes, buttons: Array.from({ length: 17 }, (_, n) => ({ pressed: down.includes(n) })) };
@@ -32,6 +32,7 @@ const check = (name, ok, detail = '') => {
     Object.assign(pad, { rest: hold([0.08, -0.1, 0.05, 0]), dig: hold([0, 0, 0, 0], 0), still: hold([0, 0, 0, 0], 0) });
     pad.go = hold([0, -1, 1, 0], 6);
     pad.vacuum = hold([0, 0, 0, 0], 8);
+    Object.assign(pad, { sit: hold([0, 0, 0, 0], 13), sits: hold([0, 0, 0, 0], 13) });
     globalThis.pad = null;
     pad.gone = read(0.1);
 
@@ -51,6 +52,7 @@ const check = (name, ok, detail = '') => {
   check('without a gamepad, and with one at rest, nothing moves', quiet(pad.none) && quiet(pad.rest) && quiet(pad.gone));
   check('its first button only starts the walk', pad.begun === 1 && !pad.first.dig);
   check('later ones dig, once per press', Boolean(pad.dig.dig) && !pad.still.dig);
+  check('its cross sits you down, once per press', Boolean(pad.sit.sit) && !pad.sits.sit && !pad.sit.dig);
   check('its sticks walk and look', pad.go.ahead === 1 && pad.go.turn < -0.1 && pad.go.run && pad.vacuum.vacuum);
   const [short, packet, weak, ...none] = felt;
   check('a shake is a wave packet', `${short}` === '30,50' && packet.length === 1 && packet[0][0] < packet[0][2] && packet[0][2] < packet[0][4] && packet[0][4] === 40,

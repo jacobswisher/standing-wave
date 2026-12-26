@@ -132,13 +132,16 @@ const START = { x: -16.8, z: 348 }, EVENING = 1083, SIZE = [320, 240];
     const { trails } = await import('/src/trails.js');
     globalThis.near ??= trails.near;
     trails.near = gone ? [] : globalThis.near;
-    await new Promise((done) => { let n = 4; const next = () => (n-- ? requestAnimationFrame(next) : done()); next(); });
+    // a tenth of a second passes per picture, however long it takes to draw it
+    if (!globalThis.clock) { globalThis.clock = performance.now(); performance.now = () => globalThis.clock; }
+    await new Promise((done) => { let n = 5; const next = () => { globalThis.clock += 100; if (n--) requestAnimationFrame(next); else done(); }; next(); });
   }, gone);
   const views = [];
   for (const gone of [false, true, false]) { await without(gone); views.push(await look()); }
+  await page.evaluate(() => { delete performance.now; });
   const differs = (a, b) => { const from = SIZE[0] * SIZE[1] / 2; return a.slice(from).filter((v, i) => Math.abs(v - b[from + i]) > 25).length / from; }; // of the lower half
   const [seen, still] = [differs(views[0], views[1]), differs(views[0], views[2])];
-  check('prints and castle can be seen', seen > 0.06 && still < 0.25 * seen, `${(100 * seen).toFixed(0)} % of the sand looks different without them`);
+  check('prints and castle can be seen', seen > 0.06 && still < 0.25 * seen, `${(100 * seen).toFixed(0)} % of the sand looks different without them, ${(100 * still).toFixed(1)} % by itself`);
   await page.keyboard.down('Digit0');
   const light = await until(peak, (v) => v === 0);
   check('and without ψ there are none', light === 0, `brightest pixel ${light}/255`);

@@ -74,6 +74,10 @@ export const hours = {
     shared.uBeam.value = clear * (1 - 0.35 * hours.mist) * (up ? up * (1 + 0.35 * day) : 0.11 * moonlight);
     shared.uFill.value = fill * (1 - 0.25 * weather.gloom);
     shared.uHour.value = [day, 10 * Math.max(0, 0.03 - high), clear * moonlight, clear * up];
+    // the lower the sun, the longer the way of its light through the air: it is gold, then red, and at last green
+    const flash = clear * (1 - hours.mist) * swell(high, -0.0125, -0.009) * (1 - swell(high, -0.0065, -0.003));
+    shared.uEmber.value = [1 - swell(high, -0.05, 0.1), clear * (2.4 + 23.6 * swell(high, 0, 0.1)) * swell(high, -0.02, 0),
+      300 + 140 * (1 - clear * swell(high, -0.01, 0.12)), 5 * flash];
     shared.uStars.value = [0, 1, 2].flatMap((i) => [POLE[i],       // columns
       Math.cos(turned) * NOON[i] + Math.sin(turned) * WEST[i], Math.cos(turned) * WEST[i] - Math.sin(turned) * NOON[i]]);
 

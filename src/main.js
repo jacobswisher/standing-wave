@@ -8,13 +8,14 @@ import { makeBody } from './body.js';
 import { keep, missing, pouch } from './buried.js';
 import { makeCastle } from './castle.js';
 import { makeCloth } from './cloth.js';
+import { makeCrabs } from './crabs.js';
 import { makeDetector } from './detector.js';
 import { makeDigging } from './dig.js';
 import { makeFish } from './fish.js';
 import { makeGrass } from './grass.js';
 import { makeGround } from './ground.js';
 import { hud } from './hud.js';
-import { hours } from './hours.js';
+import { DAY, hours } from './hours.js';
 import { makeInput } from './input.js';
 import { makeLandmarks } from './landmarks.js';
 import { until } from './later.js';
@@ -25,6 +26,7 @@ import { makePace } from './pace.js';
 import { PLACES } from './places.js';
 import { TAU, vacuum } from './psi.js';
 import { makeRain } from './rain.js';
+import { makeRest } from './rest.js';
 import { makeSeals } from './seals.js';
 import { makeShade } from './shade.js';
 import { clouds, makeSky, rows } from './sky.js';
@@ -37,7 +39,7 @@ import { makeTrees } from './trees.js';
 import { calm, GAZE, makeWalker } from './walker.js';
 import { drops, foam } from './water.js';
 import { weather } from './weather.js';
-import { clods, crumbs, drift, gusts, jag, ripples, shared, wrack } from './world.js';
+import { clods, crumbs, drift, gusts, jag, ripples, shared, skyline, wrack } from './world.js';
 
 const MOST_PIXELS = 3.2e6;
 
@@ -96,10 +98,10 @@ async function main() {
   rehearse();
 
   const trees = makeTrees(), landmarks = makeLandmarks(), strewn = makeStrewn(), grass = makeGrass(), birds = makeBirds();
-  const seals = makeSeals(), fish = makeFish(), castle = makeCastle(), rain = makeRain(), aurora = makeAurora();
+  const crabs = makeCrabs(), seals = makeSeals(), fish = makeFish(), castle = makeCastle(), rain = makeRain(), aurora = makeAurora();
   let sound = null, nod = 0, unroll = false;
   const detector = makeDetector(), digging = makeDigging(camera, hud, () => sound), cloth = makeCloth(camera, hud, () => sound);
-  const body = makeBody();
+  const body = makeBody(), rest = makeRest(hud, () => sound, traces);
   const yours = new Group().add(detector.mesh, digging.mesh, cloth.mesh, camera); // what you hold up hangs on the camera
 
   const { you, footfalls, step } = makeWalker(pouch.at ?? { x: -16.8, z: 348, yaw: 0.4 });
@@ -150,25 +152,25 @@ async function main() {
   screen.addEventListener('webglcontextrestored', () => { screen.style.visibility = ''; rise(); });
 
   /** Tells you what it is that you have come to, the first time, and every time what is missing there. */
-  let told = null, felt = null; // where you heard that last; and where a heart was
+  let heard = null, felt = null; // where you heard that last; and where a heart was
   function arrive() {
     const [here] = landmarks.near;
     if (!here || hint.begun === undefined || !hud.quiet || digging.busy || cloth.busy) return;
     const { words: [name, more], near, heart } = PLACES[here.kind];
-    if (heart && here.away < 0.9 && felt !== here.key && told === here.key) {
+    if (heart && here.away < 0.9 && felt !== here.key && heard === here.key) {
       felt = here.key;
       hud.say([{ text: heart, y: 0.79, size: 10 }], 8);
       return;
     }
-    if (here.away > 4 * near) told = null;
-    if (here.away > near || told === here.key) return;
+    if (here.away > 4 * near) heard = null;
+    if (here.away > near || heard === here.key) return;
     if (!pouch.places.some(([key]) => key === here.key)) {
       pouch.places.push([here.key, here.kind]);
       hud.say([{ text: name, y: 0.76, size: 20 }, { text: more, y: 0.84, size: 10 }], 7);
       sound?.arrive();
       return;
     }
-    told = here.key;
+    heard = here.key;
     const thing = missing(here, you);
     if (!thing) return;
     if (!pouch.missed.includes(thing.key)) pouch.missed.push(thing.key);
@@ -177,9 +179,9 @@ async function main() {
 
   /**
    * Tells you what the rain is good for, once, what sounds in the mist, and once of a rainbow and of northern lights, if
-   * you look the other way.
+   * you look the other way. And if you look at the sun as it sets: to go on looking.
    */
-  let rained = false, bowed = false, danced = false, horned = false, ringed = false;
+  let rained = false, bowed = false, danced = false, horned = false, ringed = false, watched = 0; // 1: told to, 2: seen it, 3: told what it was
   function skies() {
     if (!hud.quiet || digging.busy || cloth.busy) return;
     const say = (text) => hud.say([{ text, y: 0.7, size: 10 }], 6);
@@ -203,6 +205,18 @@ async function main() {
       ringed = true;
       return;
     }
+    const far = Math.hypot(x, z), facing = -Math.sin(you.yaw) * x - Math.cos(you.yaw) * z > 0.75 * far;
+    if (watched < 3 && y < 0.0175 && y > -0.035 && hours.time % DAY > DAY / 2 && hours.rate < 2) {
+      const open = facing && weather.gloom < 0.2 && hours.mist < 0.2;
+      if (!watched && open && y > 0.004 && skyline(you.x, you.z, you.eye - you.kneel, [x / far, z / far]) < 0.004) {
+        say('watch the last of the sun');
+        watched = 1;
+      } else if (watched === 1 && open && shared.uEmber.value[3] > 3) watched = 2;
+      else if (watched === 2 && y < -0.013) {
+        say('the green flash    who has seen it knows their own heart');
+        watched = 3;
+      }
+    }
     if (bowed || shines < 0.6 || y > 0.5) return;
     if (-Math.sin(you.yaw) * x - Math.cos(you.yaw) * z > -0.4 * Math.hypot(x, z)) say('a rainbow    with the sun at your back');
     bowed = true;
@@ -219,6 +233,25 @@ async function main() {
     } else if (!scared && t > fled + 5) {
       if (t < fled + 30) say('they come back once you are gone');
       scared = met = true;
+    }
+  }
+
+  /** Tells you once that you can sit down, if you stand about for a while, and who comes to see you then. */
+  let idle = 0;
+  const told = { sit: false, still: false, crab: false, gull: false };
+  function linger(t, dt) {
+    idle = you.pace < 0.1 && !digging.busy && !cloth.busy ? idle + dt : 0;
+    if (!hud.quiet || digging.busy || cloth.busy || hint.begun === undefined) return;
+    const say = (what, text) => { told[what] = true; hud.say([{ text, y: 0.7, size: 10 }], 6); };
+    const close = ({ dx, dz, away }, most) => away < most && -Math.sin(you.yaw) * dx - Math.cos(you.yaw) * dz > 0.75 * away;
+    if (rest.still) {
+      told.sit = true;
+      const gull = birds.gulls.filter(({ mode }) => mode === 'sat').map(({ x, z }) => ({ dx: x - you.x, dz: z - you.z, away: Math.hypot(x - you.x, z - you.z) })).find((one) => close(one, 5));
+      if (!told.still && you.sat === 1) say('still', 'whoever keeps still has visitors');
+      else if (!told.crab && crabs.out && close(crabs.out, 6)) say('crab', 'a ghost crab    it takes you for a rock');
+      else if (!told.gull && gull) say('gull', 'a gull    it wonders whether you have brought something to eat');
+    } else if (!told.sit && idle > 14 && t > hint.begun + 45) {
+      say('sit', hud.touch ? 'to sit down for a while    tap the little figure' : 'to sit down for a while    press c');
     }
   }
 
@@ -254,10 +287,13 @@ async function main() {
     aurora.step();
 
     if (arrival.step(passed)) pace.look(); // it may have taken all that for slowness
+    if (wish.sit && !digging.busy && !cloth.busy) rest.toggle(you, digging);
     unroll ||= Boolean(wish.finds && !(digging.busy && hud.quiet)); // not before a find is named
     if (unroll && digging.busy) digging.press(you);                 // put it away first
+    else if (unroll && rest.busy) rest.rise();
     else if (unroll) { cloth.toggle(you, digging); unroll = false; }
     if (cloth.busy) { if (wish.dig) cloth.press(wish.dig); }
+    else if (rest.busy && wish.dig) rest.rise();
     else if (wish.dig && (digging.busy || detector.steady)) digging.press(you, detector.at);
     else if (wish.stow || (wish.dig && !detector.out)) detector.out = !detector.out;
     if (wish.mute && sound) hud.say([{ text: sound.mute() ? 'sound off    m turns it on again' : 'sound on', y: 0.7, size: 10 }], 3);
@@ -268,10 +304,12 @@ async function main() {
 
     wish.stroll = detector.out;
     const { ahead, aside } = wish;
-    if (digging.still || cloth.busy) wish.ahead = wish.aside = 0;
+    if (digging.still || cloth.busy || rest.still) wish.ahead = wish.aside = 0;
     const landed = step(wish, dt, t, hours.tide, trees.near.concat(landmarks.solid, seals.solid), landmarks.floor);
     cloth.step(you, { ahead, aside }, dt);
-    detector.step(you, wish, { busy: digging.busy || cloth.busy, clear: digging.clear }, dt, t);
+    rest.step(you, { ahead, aside }, digging.busy || cloth.busy, dt, t);
+    hud.seated = rest.still;
+    detector.step(you, wish, { busy: digging.busy || cloth.busy, sits: rest.still, clear: digging.clear }, dt, t);
     body(you, detector.hand, dt);
     trails.step(you, dt);
     packets.push(...trails.dug(you));
@@ -285,11 +323,12 @@ async function main() {
     const [standing, lying] = [landmarks.shaded, seals.shaded], nearer = lying && !(standing?.away < 2 * lying.away && lying.away > 26) ? lying : standing;
     cast(nearer?.mesh, nearer?.still, nearer?.box, nearer?.own);
     birds.step(you, landmarks.near, trees.near, t, dt);
+    crabs.step(you, t, dt);
     fish.step(you, landmarks.near, t, dt);
     ground.ring(footfalls.concat(seals.rings).sort((a, b) => b.at - a.at), you, t);
     if (landed && !you.aloft) traces.print(footfalls[0], you);
     for (const mark of seals.marks) traces.drag(mark, you);
-    traces.step(you, dt * (1 + 12 * weather.rain), trails);
+    traces.step(you, dt * (1 + 12 * weather.rain), trails, () => crabs.prints);
 
     // whichever way you face, light falls on what you hold, or look down on
     const [lx, , lz] = shared.uLamp.value, bearing = Math.atan2(lx, -lz);
@@ -310,7 +349,7 @@ async function main() {
     rain.fall(you, weather.rain);
     camera.updateMatrixWorld();
     const busy = digging.busy || cloth.busy;
-    detector.shine(camera, detector.out || busy ? hours.night : 0, busy, dt);
+    detector.shine(camera, (detector.out || busy) && you.sat < 0.5 ? hours.night : 0, busy, dt); // you sit in the dark
 
     const rods = shared.uRods.value;
     for (const mirrored of [true, false]) {
@@ -319,7 +358,7 @@ async function main() {
       shared.uReflection.value = mirrored ? null : mirror.texture;
       shared.uMist.value = [hours.mist, camera.position.y - shared.uTide.value, +mirrored];
       ground.mirrored.visible = mirrored;
-      for (const one of [ground.direct, sky, castle.mesh, strewn.mesh, grass.mesh, ...birds.shadows, fish.mesh, seals.flat, yours, rain.mesh]) one.visible = !mirrored; // small things have no reflection
+      for (const one of [ground.direct, sky, castle.mesh, strewn.mesh, grass.mesh, ...birds.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, yours, rain.mesh]) one.visible = !mirrored; // small things have no reflection
       renderer.setRenderTarget(mirrored ? mirror : null);
       renderer.render(scene, camera);
     }
@@ -330,6 +369,7 @@ async function main() {
     skies();
     track(t);
     meet(t);
+    linger(t, dt);
     if (landed) sound?.step(footfalls[0]);
     sound?.sweep(detector.reading, detector.side);
     if (detector.reading.level > 0.4) shake(28 * detector.reading.level, 1, 240); // you feel it in the grip, too
@@ -337,13 +377,14 @@ async function main() {
     for (const bell of landmarks.tolls) sound?.toll(bell, you);
     if (landmarks.horn) sound?.horn(landmarks.horn, you);
     for (const bird of birds.calls) sound?.call(bird, you);
+    for (const crab of crabs.calls) sound?.scuttle(crab, you);
     for (const seal of seals.calls) sound?.seal(seal, you);
     vacuum.amplitude = swell(all);
   }
 
   const parties = [
     [trees, trees.meshes], [detector, [yours]], [landmarks, [landmarks.mesh]], [strewn, [strewn.mesh]], [grass, [grass.mesh]],
-    [birds, [...birds.meshes, ...birds.shadows]], [seals, [seals.mesh, seals.flat], [seals.groups[0].shadows]],
+    [birds, [...birds.meshes, ...birds.shadows]], [crabs, [crabs.mesh, crabs.shadow]], [seals, [seals.mesh, seals.flat], [seals.groups[0].shadows]],
     [fish, [fish.mesh]], [castle, [castle.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]],
   ];
   /** Begins, or begins anew on a card that has forgotten everything. */

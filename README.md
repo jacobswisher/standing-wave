@@ -4,13 +4,16 @@ A walk along an endless shore with a metal detector, in three.js. Sweep the sand
 of what you find is trash. Now and then it is not. There is no clock, no score and no way to lose.
 Evening comes after a few minutes, by night the trees and the surf glow, some nights bring northern lights
 and some mornings mist. Showers pass over and leave rainbows. Along the way there are places worth walking
-to, birds, fish in the shallows, seals on the beach, and the footprints of whoever was here before you.
+to, birds, fish in the shallows, seals on the beach, and the footprints of whoever was here before you. Or
+sit down in the sand and see who comes.
 
 <p>
   <img src="docs/rainbow.jpg" width="99%" alt="A double rainbow over the water, mirrored in it, with trees on the shore and grey cloud behind.">
+  <img src="docs/company.jpg" width="99%" alt="Sitting on the beach before sunset. The sun is gold and the sky orange to violet. A gull stands on the rippled sand a few steps away and looks round, a pale crab feeds nearer by, and the coil of the detector lies in front of you.">
   <img src="docs/seals.jpg" width="99%" alt="Evening. Five spotted seals, one of them a pup, lie in a row along the edge of a lagoon with their heads and tails held up, and look at you. Their shadows reach across rippled sand to the foam.">
   <img src="docs/aurora.jpg" width="99%" alt="Midnight. Green and violet curtains of northern lights over a lagoon, a glowing blue tree in the shallows, and the reflections of both between lines of glowing foam.">
   <img src="docs/mist.jpg" width="99%" alt="Sunrise in pink mist. A lighthouse on a dune, its lamp still lit. A long shadow falls across foam and sand towards it, with small rings of colour, a glory, about its head. On both sides stand the feet of a broad white bow.">
+  <img src="docs/flash.jpg" width="99%" alt="The same beach twenty seconds later. Where the sun has just gone down, a thin green light stands on the horizon and lies on the water below it.">
   <img src="docs/trail.jpg" width="99%" alt="Evening. The bare footprints of a grown-up and a child come over the rippled sand from a lighthouse. Where the child stopped stands a sand castle with five crowned towers, a moat and a red flag. Its long shadow falls to the right, and in front of it is the hole the sand came out of.">
   <img src="docs/organ.jpg" width="99%" alt="Evening. Ten copper pipes, each longer than the one before, stand in a wooden frame in the surf. The sun is just above the longest, and their shadows lie side by side on the water.">
   <img src="docs/whale.jpg" width="99%" alt="The skeleton of a whale on the beach in the evening sun. Its ribs stand up out of the sand and throw a fan of long shadows. The vertebrae run on, ever smaller, towards the right.">
@@ -41,6 +44,7 @@ No build step, nothing to install: three.js 0.185.1 (MIT) is in `vendor/`, unmod
 | walk | W A S D or arrows, Shift to run | left thumb, far out to run | left stick, B to run |
 | look | mouse after a click, or drag | right thumb | right stick |
 | dig, put a find away | click, E, Space or Enter | tap | A |
+| sit down, get up again | C, or walk on | the little figure in the corner | down on the cross |
 | lay out what you kept, roll it up again | F | the pouch in the corner | X |
 | put the detector away, take it out | Q | | Y |
 | let time run faster | hold T | hold the sun or moon in the corner | hold a shoulder button |
@@ -117,6 +121,13 @@ sanderlings runs down after each wave to peck, and up again before the next. Fol
 ahead of you; press them and they fly a stretch along the shore. At nightfall the flock leaves and the
 gulls sit still.
 
+Ghost crabs live in holes above the wrack line, with the sand they threw out in front and their tracks around it.
+They see you from seven metres off and run home, sideways.
+
+**Sit down for a while.** After half a minute you are a rock to them. A crab puts up its eyes, then comes out to feed
+two metres from your feet. A gull lands to see whether you have brought something to eat, and walks closer. The
+sanderlings pass by. And your ears open to what is quieter. Move, and they are gone. A wave can find you, too.
+
 Little fish swim in the shallows. Stand still in the water and they come close; wade on and they dart
 away. In the dark, the water they stir lights up.
 
@@ -138,6 +149,10 @@ is never far from full. The tide comes and goes every eleven minutes.
 
 Your shadow walks with you, hat, detector and all, and kneels when you dig: short at noon, long in the
 evening, faint by moonlight.
+
+The lower the sun, the longer the way of its light through the air: it turns gold, then red, and the sky goes on
+glowing after it is gone. The air bends short waves more than long ones, so the green sun sets a moment later than
+the red one. Watch the last of it over the sea on a clear evening, and for three seconds it is green.
 
 Light falls by a factor of thirty from noon to night and the picture's exposure opens to make up for
 it, losing colour as eyes do in the dark. So nothing is switched on at nightfall: trees always give off
@@ -179,7 +194,7 @@ does the same at noon, dusk and midnight, in a shower, in mist, beside a burning
 with the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock
 shapes, literal colours and dice, surveys the beach, follows every hint and every trail, looks for a quicker way
 than people took, walks into everything solid from all sides, keeps an ear on each pipe of a dozen organs,
-chases the birds and the seals, holds a gamepad, turns round with a compass in hand, measures the rainbow, the glory and the
+chases the birds, the crabs and the seals, sits still until they come back, watches the sun set, holds a gamepad, turns round with a compass in hand, measures the rainbow, the glory and the
 northern lights in the finished picture, watches your shadow walk, sends a quarter of a million rays of light
 through the ripples to see where they land, takes the graphics card away and gives it back, makes sure that all files
 are asked for at once and that no shader is used before it is ready, looks for room
@@ -212,6 +227,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/grass.js` | marram on the dunes: each blade a quarter of a wave, bent by the gusts |
 | `src/strewn.js` | what the sea leaves where the highest waves end |
 | `src/birds.js`, `src/feathers.js` | what gulls and sanderlings do, and how they look: a wave runs out along each wing |
+| `src/crabs.js` | ghost crabs: where they dig, when they dare come out, and how they run |
 | `src/fish.js` | little fish: a wave runs down each body, and pushes it along |
 | `src/banks.js`, `src/seals.js`, `src/fur.js` | where seals lie, what they do and make of you, and how they look, on the sand and under water |
 | `src/places.js`, `src/landmarks.js` | what stands where along the shore, and how it looks, burns, shines, floats and rings |
@@ -220,6 +236,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/body.js`, `src/shade.js` | your shadow, joint by joint; the shadow of the landmark or the seals next to you |
 | `src/buried.js` | what lies where, the wave the coil gets back, what you have found |
 | `src/detector.js`, `src/dig.js`, `src/trowel.js` | sweeping, digging, holding a find up |
+| `src/rest.js` | sitting down, and how all that lives here gets used to you |
 | `src/cloth.js`, `src/moves.js` | the cloth with what you kept, and how your body moves |
 | `src/sound.js` | the land's chord, humming trees, wind, surf, rain, insects, birds, seals, steps, echo, fire, bells, organs, the detector |
 | `src/hud.js`, `src/spectra.js` | words, tab title, pointer, thumb-stick, the detector's display |

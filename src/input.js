@@ -5,10 +5,11 @@ const KEYS = {
   KeyW: 'ahead', ArrowUp: 'ahead', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', KeyD: 'right',
   ArrowLeft: 'turnLeft', ArrowRight: 'turnRight', ShiftLeft: 'run', ShiftRight: 'run',
   Digit0: 'vacuum', Numpad0: 'vacuum', KeyT: 'hurry',
-  KeyE: 'dig', Space: 'dig', Enter: 'dig', KeyQ: 'stow', KeyF: 'finds', KeyM: 'mute',
+  KeyE: 'dig', Space: 'dig', Enter: 'dig', KeyC: 'sit', KeyQ: 'stow', KeyF: 'finds', KeyM: 'mute',
 };
-// Of a gamepad, in the order in which every browser numbers them: A B X Y, the shoulders, the triggers…
-const BUTTONS = ['dig', 'run', 'finds', 'stow', 'hurry', 'hurry', 'run', 'dig', 'vacuum', 'mute', 'run'];
+// Of a gamepad, in the order in which every browser numbers them: A B X Y, the shoulders, the triggers, the two in the
+// middle, both sticks pressed, and up and down on its cross
+const BUTTONS = ['dig', 'run', 'finds', 'stow', 'hurry', 'hurry', 'run', 'dig', 'vacuum', 'mute', 'run', 'sit', 'sit', 'sit'];
 const STICK = 56; // px of thumb travel for full speed
 
 export function makeInput(hud, begin) {
@@ -16,16 +17,16 @@ export function makeInput(hud, begin) {
   const look = { turn: 0, tilt: 0 };
   let stick = null, drag = null, travelled = 0, going = false, refused = false, hurrying = null;
   const locked = () => document.pointerLockElement !== null;
-  const middle = { x: 0, y: 0 }, once = new Set(['dig', 'stow', 'finds', 'mute']);
+  const middle = { x: 0, y: 0 }, once = new Set(['dig', 'sit', 'stow', 'finds', 'mute']);
   /** The first press only starts the walk. Later ones do `what`, at some place on the screen. */
   const press = (what, at = middle) => {
     if (going && what) pressed.set(what, at);
     begin(!going);
     going = true;
   };
-  /** What a click or tap there means: the pouch in the corner, or else dig. */
+  /** What a click or tap there means: a sign in the corner, or else dig. */
   const pressAt = ({ clientX: x, clientY: y }) =>
-    press(hud.onPouch(x, y) ? 'finds' : 'dig', { x: 2 * x / innerWidth - 1, y: 1 - 2 * y / innerHeight });
+    press(hud.onPouch(x, y) ? 'finds' : hud.onSeat(x, y) ? 'sit' : 'dig', { x: 2 * x / innerWidth - 1, y: 1 - 2 * y / innerHeight });
   const turn = (dx, dy, rate) => { look.turn -= dx * rate; look.tilt -= dy * rate; };
 
   addEventListener('keydown', (e) => {
@@ -140,7 +141,7 @@ export function makeInput(hud, begin) {
       hurry: held.has('hurry'),
       turn: look.turn + dt * (1.7 * axis('turnLeft', 'turnRight') - 2.6 * turning * Math.abs(turning)),
       tilt: look.tilt - 1.8 * dt * tilting * Math.abs(tilting),
-      dig: take('dig'), stow: take('stow'), finds: take('finds'), mute: take('mute'), // once per press, and where on the screen
+      dig: take('dig'), sit: take('sit'), stow: take('stow'), finds: take('finds'), mute: take('mute'), // once per press, and where on the screen
     };
     look.turn = look.tilt = 0;
     return wish;

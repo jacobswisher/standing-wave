@@ -9,7 +9,7 @@ import { pastGLSL } from './trees.js';
 import { RUN } from './water.js';
 import { shared } from './world.js';
 
-// How birds look, in the air and on their feet. What they do is told in birds.js.
+// How birds look, in the air and on their feet, and crabs. What they do is told in birds.js and crabs.js.
 
 /** The colour of a path difference (see light.js), made so bright. */
 const tint = (nm, v, bright) => {
@@ -18,8 +18,9 @@ const tint = (nm, v, bright) => {
 };
 const WHITE = tint(296, 0.2, 0.95), PALE = tint(600, 0.08, 0.7), GREY = tint(630, 0.13, 0.42), BLACK = tint(560, 0.2, 0.045);
 const SAND = tint(350, 0.22, 0.52), DUSKY = tint(400, 0.2, 0.2), YELLOW = tint(405, 0.95, 0.85), FLESH = tint(455, 0.5, 0.62);
+const STRAW = tint(372, 0.42, 0.66), IVORY = tint(330, 0.3, 0.86);
 
-// Each part's colour, given where on it a point lies: x along the bird, y up, r away from its middle, m,
+// Each part's colour, given where on it a point lies: x along the animal, y up, r away from its middle, m,
 // and whether that side looks up.
 const COATS = {
   gull: {
@@ -33,18 +34,25 @@ const COATS = {
     wing: ({ x, r, upper }) => (upper ? (r > 0.03 && r < 0.13 && x < 0.012 ? WHITE : DUSKY) : WHITE), // a white bar along it
     folded: ({ x }) => (x < -0.07 ? BLACK : SAND),
   },
+  crab: {
+    shell: ({ x, y, r, upper }) => (!upper ? IVORY : y > 0.026 && Math.abs(x + 0.004) < 0.004 && r > 0.004 && r < 0.011 ? DUSKY : r > 0.017 ? SAND : STRAW),
+    walker: ({ r }) => (r > 0.054 ? SAND : STRAW), claw: () => IVORY, stalk: ({ y }) => (y > 0.0355 ? BLACK : STRAW),
+  },
 };
 // How high the hips are, how far out the shoulders, how long a wing is from there, and an eye, at rest and in
 // the air: how far ahead, how high, how far out at least, how large.
 const BUILD = {
   gull: { hinge: [0.14, 0.03, 0.61], eye: [0.106, 0.309, 0.014, 0.0046], flying: [0.159, 0.018, 0.014, 0.0046] },
   sanderling: { hinge: [0.05, 0.012, 0.185], eye: [0.0535, 0.1015, 0.006, 0.0027], flying: [0.056, 0.0095, 0.006, 0.0027] },
+  crab: { hinge: [0.018, 0, 1], eye: [0, 0, 9, 0] },
 };
-const LIMBS = { wing: 1, leg: 2, foot: 2 }; // 2: on its right, 3: on its left
+// The first number of each kind of limb: they are counted on from there, first the one on its right, then on its left.
+const LIMBS = { wing: 1, leg: 2, foot: 2, walker: 4, claw: 12 };
 
 function shape(kind, rest) {
   const geometry = new InstancedBufferGeometry(), skins = BIRDS[rest ? `${kind} at rest` : kind].map((skin) => weave(skin));
   const count = skins.reduce((sum, { size }) => sum + size, 0), position = new Float32Array(count * 3), limb = [], coat = [], index = [];
+  const counted = {};
   let start = 0;
   for (const skin of skins) {
     skin.sum(0, position, start);
@@ -57,8 +65,8 @@ function shape(kind, rest) {
     }
     if (volume < 0) own.reverse();
     for (const n of own) index.push(n);
-    const side = z(start + (skin.size >> 1)) > 0 ? 0 : 1, at = LIMBS[skin.coat] ?? 0;
-    for (let n = 0; n < skin.size; n++) limb.push(at === 2 ? at + side : at);
+    const at = LIMBS[skin.coat] ?? 0, same = counted[skin.coat] = (counted[skin.coat] ?? -1) + 1;
+    for (let n = 0; n < skin.size; n++) limb.push(at > 1 ? at + same : at);
     skin.start = start;
     start += skin.size;
   }
@@ -78,9 +86,9 @@ function shape(kind, rest) {
 const moveGLSL = /* glsl */ `
 attribute vec4 place;   // where it is, and how large
 attribute vec4 pose;    // which way it looks (cosine, sine), how far up, and how far it leans over
-attribute vec4 beat;    // of its wings or legs: phase, how far; how high it holds the wings; how much sun it gets
+attribute vec4 beat;    // of its wings or legs: phase, how far; how high it holds the wings, or the phase of its claws; how much sun it gets
 attribute vec4 fall;    // the plane its shadow falls on, y = x + y·X + z·Z, and how dark that is
-attribute float limb;   // 0: body, 1: wing, 2 and 3: a leg
+attribute float limb;   // 0: body, 1: wing, 2 and 3: a leg, 4 to 11: a crab's, 12 and 13: a claw
 uniform vec3 uHinge;    // how high its hips are if it stands, how far out its shoulders, how long its wings
 vec2 turned(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
 /** Where a point of it is now, and which way it faces. */
@@ -95,7 +103,16 @@ vec3 move(out vec3 n) {
     p.z = side * (min(side * p.z, uHinge.y) + q.x); p.y = q.y;
     n.z = side * m.x; n.y = m.y;
   }
-  if (limb > 1.5) {        // one leg swings forward while the other pushes back
+  if (limb > 11.5) {       // claws bring food to the mouth, one after the other
+    float lift = max(0., psi(1., beat.z + (limb - 12.) * .5 * TAU).x) * smoothstep(.014, .05, p.x);
+    p += lift * vec3(-.014, .012, 0.);
+  } else if (limb > 3.5) { // a crab's legs reach out and pull. Of any two that are neighbours only one is in the air
+    float left = mod(limb, 2.), out_ = smoothstep(.015, .06, abs(p.z));
+    vec2 z = psi(1., beat.x + (floor(.5 * limb) + left) * .5 * TAU);
+    p.z += beat.y * z.x * out_;
+    p.y += .55 * beat.y * max(0., -z.y) * out_;
+  }
+  if (limb > 1.5 && limb < 3.5) { // one leg swings forward while the other pushes back
     vec2 z = psi(1., beat.x + (limb - 2.) * .5 * TAU);
     p.xy = hips + turned(p.xy - hips, beat.y * z.x);
     p.y += .3 * uHinge.x * beat.y * max(0., -z.y);
@@ -110,6 +127,7 @@ vec3 move(out vec3 n) {
 `;
 
 const hinge = (kind, rest) => ({ value: rest ? BUILD[kind].hinge : [0, ...BUILD[kind].hinge.slice(1)] });
+const known = (kind, rest) => Boolean(BIRDS[rest ? `${kind} at rest` : kind]);
 
 const feathers = (kind, rest) => new ShaderMaterial({
   uniforms: { ...shared, uHinge: hinge(kind, rest), uGaze: { value: rest ? BUILD[kind].eye : BUILD[kind].flying } },
@@ -168,7 +186,7 @@ const shadow = (kind, rest) => new ShaderMaterial({
       float s = (p.y - fall.x - dot(fall.yz, p.xz)) / max(.03, uLamp.y - dot(fall.yz, uLamp.xz));
       vPos = p - uLamp * max(0., s) + vec3(0., .003, 0.);
       vNormal = normalize(vec3(-fall.y, 1., -fall.z));
-      vDark = vec2(fall.w, beat.w); vHaze = haze(vPos - uEye, 1.);
+      vDark = vec2(.82 * fall.w, beat.w); vHaze = haze(vPos - uEye, 1.);
       gl_Position = fall.w > .01 ? projectionMatrix * viewMatrix * vec4(vPos, 1.) : vec4(0., 0., -9., 1.);
     }`,
   fragmentShader: /* glsl */ `
@@ -188,10 +206,11 @@ const shadow = (kind, rest) => new ShaderMaterial({
     }`,
 });
 
-/** A flock of up to `most` birds of a kind. put() adds one to what is drawn next. */
+/** A flock of up to `most` animals of a kind. put() adds one to what is drawn next. */
 export function makeFeathers(kind, most) {
   const mesh = new Group(), darkness = new Group();
   const [flying, resting] = [false, true].map((rest) => {
+    if (!known(kind, rest)) return null;
     const geometry = shape(kind, rest), slots = Object.fromEntries(Object.entries({ place: 4, pose: 4, beat: 4, fall: 4, level: 1 }).map(([key, size]) => {
       const slot = new InstancedBufferAttribute(new Float32Array(most * size), size).setUsage(DynamicDrawUsage);
       geometry.setAttribute(key, slot);
@@ -203,9 +222,10 @@ export function makeFeathers(kind, most) {
     darkness.add(dark);
     return { geometry, slots, count: 0 };
   });
+  const both = [flying, resting].filter(Boolean);
   return {
     mesh, darkness,
-    clear() { flying.count = resting.count = 0; },
+    clear() { for (const flock of both) flock.count = 0; },
     put({ rest, at, size = 1, way, pitch = 0, roll = 0, phase = 0, swing = 0, hold = 0, sun = 1, fall = [0, 0, 0, 0], level = 0 }) {
       const flock = rest ? resting : flying, n = flock.count++, { slots } = flock;
       slots.place.setXYZW(n, ...at, size);
@@ -215,7 +235,7 @@ export function makeFeathers(kind, most) {
       slots.level.setX(n, level);
     },
     done() {
-      for (const { geometry, slots, count } of [flying, resting]) {
+      for (const { geometry, slots, count } of both) {
         geometry.instanceCount = count;
         for (const slot of Object.values(slots)) slot.needsUpdate = true;
       }

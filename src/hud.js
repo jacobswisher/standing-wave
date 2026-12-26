@@ -105,6 +105,9 @@ function sunSign(light, t, dpr) {
   ink.stroke();
 }
 
+/** Below it somebody sits in the sand: tap them to sit down as well, and again to get up. */
+const SEAT = [27, 96, 13], seatLight = () => (touch ? (hud.seated ? 1 : 0.6) : 0);
+
 /** How bright the pouch in the corner is: there to be tapped, or lit up when something goes in. */
 const pouchLight = () => (carried ? Math.min(1, Math.max(touch ? 0.6 : 0, 4 * glow)) : 0);
 
@@ -147,6 +150,7 @@ function draw(ms) {
     write(text, w - 18 - width(text) * 13, 42, 13, 0.3 * Math.max(0, glow - 0.8), sign, dpr);
   }
   if (sun) sunSign(sun, t, dpr);
+  if (sun) write('_', ...SEAT, 0, seatLight(), dpr);
   ink.shadowBlur = 0;
   if (pointer) rings(pointer.x, pointer.y, 20, t);
   if (stick) {
@@ -216,6 +220,7 @@ function drawDial({ x, y, level, id, deep }, dt) {
 
 export const hud = {
   touch,
+  seated: false,             // whether you sit
   start() {
     document.title = Array.from({ length: TITLE.length }, (_, j) =>
       String.fromCharCode(Math.round(TITLE.waves.reduce((sum, [a, phase], k) =>
@@ -229,9 +234,9 @@ export const hud = {
     if (!have.length) have.push('people have lost things here for centuries');
     const lines = touch
       ? ['left thumb to walk', 'right thumb to look', 'tap to dig', 'tap to begin']
-      : small ? ['w a s d to walk    shift to run', 'mouse to look', `click to dig${kept ? '    f for your finds' : ''}`, 'click to begin']
+      : small ? ['w a s d to walk    shift to run', 'mouse to look', `click to dig    c to sit${kept ? '    f for your finds' : ''}`, 'click to begin']
         : ['w a s d to walk    mouse to look    shift to run',
-          `click to dig    q to put the detector away${kept ? '    f to look at your finds' : ''}`, 'click to begin'];
+          `click to dig    q to put the detector away    c to sit down${kept ? '    f to look at your finds' : ''}`, 'click to begin'];
     this.say([
       { text: 'standing wave', y: 0.25, size: Math.min(44, innerWidth * 0.048) },
       ...have.map((text, n) => ({ text, y: 0.36 + n * 0.05, size: 10 })),
@@ -268,8 +273,9 @@ export const hud = {
     const matrix = [r[0] * 2 / w, r[1] * 2 / w, -u[0] * 2 / h, -u[1] * 2 / h, m[0] - r[0] + u[0], m[1] - r[1] + u[1]];
     dial.style.transform = `matrix(${matrix.map((v) => v.toFixed(4)).join(',')})`;
   },
-  /** Whether a place on the screen is the sun's sign, or the pouch's. */
-  onSun: (x, y) => sunLight() > 0.1 && x < 72 && y < 72,
+  /** Whether a place on the screen is the sun's sign, that of who sits, or the pouch's. */
+  onSun: (x, y) => sunLight() > 0.1 && x < 72 && y < 62,
+  onSeat: (x, y) => seatLight() > 0.1 && x < 72 && y >= 62 && y < 116,
   onPouch: (x, y) => pouchLight() > 0.1 && x > innerWidth - 96 && y < 64,
   point(at) { pointer = at; },
   hold(at) { stick = at; },

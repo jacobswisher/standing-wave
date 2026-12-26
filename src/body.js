@@ -6,7 +6,7 @@ import { land, shared } from './world.js';
 // that rocks your head and sets your feet down. Once a frame they are laid out as the lamp sees them, flat
 // on a plane square to its beam; there a shadow is no more than the distance to a few lines.
 
-const HIP = 0.93;                 // m, over the ground
+const HIP = 0.93, SEATED = 0.12;  // m, over the ground, on your feet and in the sand
 const LEG = 0.445, ARM = 0.29;    // m, half of one
 const BRIM = 0.2;                 // m, half the width of your hat
 const KNEELING = 0.7;             // m, how far that brings your eyes down
@@ -51,20 +51,20 @@ export function makeBody() {
   /** Puts every joint where it is now. All of them are [right, up, ahead] of you; `hand` is in the world. */
   return function step(you, hand, dt) {
     const sin = Math.sin(you.yaw), cos = Math.cos(you.yaw), brisk = Math.min(1, you.pace / 1.2);
-    const ground = you.eye - EYE, down = Math.min(1, you.kneel / KNEELING), [sway, bob] = you.bob;
+    const { sat } = you, ground = you.eye - EYE, down = Math.min(1, you.kneel / KNEELING) * (1 - sat), [sway, bob] = you.bob;
     held += (Number(Boolean(hand)) - held) * (1 - Math.exp(-7 * dt));
 
     // the back keeps its length, so whoever kneels leans
-    const head = [sway, you.eye + bob - you.kneel, you.lean], low = ground + HIP + bob - 0.47 * down;
+    const head = [sway, you.eye + bob - you.kneel, you.lean], low = ground + HIP + bob - 0.47 * down - (HIP - SEATED) * sat;
     const back = Math.sqrt(Math.max(0, (EYE - HIP) ** 2 - (head[1] - low) ** 2));
     const hips = [0.5 * sway, low, you.lean - back], spine = (s) => mix(hips, head, s);
 
     const leg = (side) => {
-      const ahead = re(0.4 * brisk, you.stride) * side, lift = Math.max(0, re(0.13 * brisk, you.stride + side * Math.PI / 2));
+      const ahead = re(0.4 * brisk, you.stride) * side + 0.1 * sat, lift = Math.max(0, re(0.13 * brisk, you.stride + side * Math.PI / 2));
       const right = 0.1 * side, under = land.at(right * cos - ahead * sin, -right * sin - ahead * cos)[0];
       const foot = [right, (you.aloft ? ground : Math.max(ground - 0.4, under)) + 0.05 + lift, ahead];
       const hip = [hips[0] + 0.09 * side, hips[1], hips[2]];
-      return [[...foot, 0.05], [...bend(hip, foot, LEG, [0, 0.25, 0.97]), 0.058], [...hip, 0.088]];
+      return [[...foot, 0.05], [...bend(hip, foot, LEG, [0, 0.25 + 0.75 * sat, 0.97 * (1 - sat)]), 0.058], [...hip, 0.088]];
     };
     const arm = (side) => {
       const [right, up, ahead] = spine(0.7), shoulder = [right + 0.17 * side, up, ahead];
@@ -72,6 +72,7 @@ export function makeBody() {
       if (side > 0 && hand) grip = [hand.x * cos - hand.z * sin, hand.y, -hand.x * sin - hand.z * cos];
       if (side > 0) end = mix(end, grip ?? end, held);
       end = mix(end, [0.1 * side, ground + 0.12, you.lean + 0.42], down);
+      end = mix(end, [0.05 * side, ground + 0.27, you.lean + 0.26], sat); // about your knees
       return [[...end, 0.036], [...bend(shoulder, end, ARM, [0.35 * side, -0.4, -0.85]), 0.042], [...shoulder, 0.062]];
     };
     const joints = [

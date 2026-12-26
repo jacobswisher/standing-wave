@@ -74,7 +74,7 @@ export function makeSeals() {
 
   /** What one of them makes of you, 0..1: from there on it is off. */
   function mind(group, seal, dt) {
-    const far = Math.hypot(seal.x - you.x, seal.z - you.z), near = (seal.young ? 7.5 : 9) + 3.1 * Math.min(5, you.pace) - 2.5 * seal.trust;
+    const far = Math.hypot(seal.x - you.x, seal.z - you.z), near = (seal.young ? 7.5 : 9) + 3.1 * Math.min(5, you.pace) - 2.5 * seal.trust - 1.8 * you.quiet;
     seal.trust = ease(seal.trust, far < 30 && you.pace < 0.3 ? 1 : 0, far < 30 && you.pace < 0.3 ? 0.035 : 0.2, dt); // it gets used to whoever keeps still
     seal.fear = clamp(seal.fear + dt * (far < near ? 0.6 + 0.35 * (near - far) : -0.12), 0, 1.3);
     seal.wary = far < near + 13 || seal.fear > 0.15;
@@ -178,7 +178,8 @@ export function makeSeals() {
       seal.turn = ease(seal.turn, clamp(1.2 * facing, -0.9, 0.9), 2, dt);
       seal.speed = ease(seal.speed, away > 26 ? 0.25 : 0, 1.5, dt);
       Object.assign(want, { out: 1, gaze: clamp(facing, -0.7, 0.7) + 0.15 * Math.cos(0.5 * t + own) });
-      if (now > seal.until || away < 6.5 || depth < 0.42) { Object.assign(seal, { mode: 'under', to: choose(group, seal, away < 6.5 ? 13 : 8), until: now + 25 }); splash(seal, 0.5); }
+      const close = 6.5 - 2.5 * you.quiet;
+      if (now > seal.until || away < close || depth < 0.42) { Object.assign(seal, { mode: 'under', to: choose(group, seal, away < close ? 13 : close + 1.5), until: now + 25 }); splash(seal, 0.5); }
       else if (chance() < 0.5 * dt) splash(seal, 0.25);
     }
     if (seal.mode !== 'lies' && seal.mode !== 'off' && seal.mode !== 'home' && group.calm > 16 + 9 * seal.n) Object.assign(seal, { mode: 'home', landing: false });
