@@ -73,10 +73,13 @@ vec4 dug(vec2 p) {
 export const grainsGLSL = /* glsl */ `
 vec3 grains(vec3 p, vec3 n, float direct, float open, float wet, float fresh) {
   float lit = direct * mix(1., 1.75, uHour.x) / (direct + mix(.13, .75, uHour.x));
-  float fill = .5 + .5 * dot(n, uLamp);           // |1 + e^{iα}|² / 4: light from all around
-  float blue = uHour.x * (1. - lit);              // by day it is the blue sky that lights the shade
-  float nm = 625. - 100. * mix(.38, fill, .3 + .7 * uHour.w) - 215. * lit + 45. * wet + fresh * (55. * lit - 45.) + 150. * blue - 14. * uHour.x * lit;
-  vec3 light = film(nm, mix(.3, .58 - .11 * uHour.x, uHour.w) * (1. - .62 * blue)) * (uFill * (.12 + .42 * fill) + uBeam * lit);
+  float fill = dot(n, uLamp);
+  fill = .5 + .5 * mix(fill, .5 * (fill + n.y), uWeather.x); // |1 + e^{iα}|² / 4: light from all around, from above if it is overcast,
+  float hue = mix(lit, .78, uWeather.x);          // and then there is no other light, nor any shade
+  float blue = uHour.x * (1. - hue) * (1. - uWeather.x); // which by day is lit by a blue sky
+  float nm = 625. - 100. * mix(.38, fill, .3 + .7 * uHour.w) - 215. * hue + 45. * wet + fresh * (55. * hue - 45.) + 150. * blue - 14. * uHour.x * hue;
+  float deep = mix(mix(.3, .58 - .11 * uHour.x, uHour.w) * (1. - .62 * blue), .2, uWeather.x);
+  vec3 light = film(nm, deep) * (uFill * (.12 + .42 * fill) + uBeam * lit);
   float dusk = smoothstep(.75, .25, uFill);       // what shines by itself shows as the sky darkens
   if (dusk > 0.) light += film(372., .55) * (8. * dusk * shed(p, n) + 2.2 * open * torch(p, n));
   return light * (1. - .45 * max(wet, fresh));
@@ -239,7 +242,7 @@ export function makeGround() {
         vec3 n = normalize(vec3(-slope.x, 1., -slope.y));
         // while the sun is low it only reaches the rim of a hole
         direct *= max(0., dot(n, uLamp)) * (1. - .95 * (1. - uLamp.y) * smoothstep(.005, .045, -pit.x));
-        float open = 1.;
+        float open = 1., sheen = 0.;
         if (uTorch.w > 0. && dist < 14.) {
           vec3 way = uTorch.xyz - at;                   // the coil stands in the light of its lamp
           float off = abs(length(at.xz + way.xz * (uCoil.y - at.y) / way.y - uCoil.xz) - uCoil.w);
@@ -252,7 +255,9 @@ export function makeGround() {
           if (early > 0.) {
             soaked = mix(soaked, mix(spots(at.xz, uWeather.w), uWeather.w, smoothstep(3., 9., dist)), early);
           }
-          wet = max(wet, .72 * soaked * (1. - deep));
+          soaked *= 1. - deep;
+          wet = max(wet, .72 * soaked);
+          sheen = soaked * (1. - fresh);
         }
         // sand from below is damp and dark, and little light finds its way into a hole
         vec3 light = grains(at, n, direct, open, wet, fresh);
@@ -266,6 +271,10 @@ export function makeGround() {
           }
         }
         if (dist < 14. && uFill < .75) light += uSparkle * 1.6 * smoothstep(.75, .25, uFill) * wet * sparks(at.xz);
+        if (sheen > .02) {                                    // a film of water shows a little of the sky
+          vec3 v = normalize(vPos - uEye), r = reflect(v, n);
+          light = mix(light, air(normalize(vec3(r.x, abs(r.y) + .03, r.z))), .6 * sheen * fresnel(max(.03, -dot(v, n)), 1.33));
+        }
         light *= 1. - .985 * smoothstep(.02, .06, -trod.x);   // none into that of a crab
         return light * (1. - .35 * deep) * (1. - .45 * crease);
       }

@@ -82,7 +82,7 @@ export const hours = {
       Math.cos(turned) * NOON[i] + Math.sin(turned) * WEST[i], Math.cos(turned) * WEST[i] - Math.sin(turned) * NOON[i]]);
 
     shared.uStorm.value = storm(time);
-    shared.uPupil.value = 1 / (0.25 + 0.75 * Math.min(1, shared.uFill.value));
+    shared.uPupil.value = 1 / (0.25 + 0.75 * Math.min(1, (1 - 0.4 * weather.gloom) * shared.uFill.value));
     hours.night = swell(1 - fill, 0.4, 0.97);
     shared.uSparkle.value = emission(483, 0.55);                    // what stirs in the sea by night
     const pale = film(640, 0.3), dim = 0.12 * pale[0] + 0.44 * (pale[1] + pale[2]);
