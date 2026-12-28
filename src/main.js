@@ -25,6 +25,7 @@ import { css, film } from './light.js';
 import { heldTo } from './metal.js';
 import { banks } from './mist.js';
 import { makePace } from './pace.js';
+import { makePen } from './pen.js';
 import { PLACES } from './places.js';
 import { TAU, vacuum } from './psi.js';
 import { makeRain } from './rain.js';
@@ -36,7 +37,7 @@ import { clouds, makeSky, rows } from './sky.js';
 import { shake } from './shake.js';
 import { makeSkimming } from './skim.js';
 import { makeSound, rehearse } from './sound.js';
-import { isFlat, makeStrewn } from './strewn.js';
+import { isFlat, KINDS, makeStrewn } from './strewn.js';
 import { makeTraces } from './traces.js';
 import { STORIES, trails } from './trails.js';
 import { makeTrees } from './trees.js';
@@ -108,10 +109,11 @@ async function main() {
   /** Whatever lives near you, and does not fly or dive just now. */
   const alive = () => [...birds.gulls.filter(({ mode }) => mode === 'sat'), ...(birds.flock.mode === 'feeding' ? birds.flock.birds : []),
     ...seals.groups.flatMap(({ bank, all }) => (bank ? all.filter(({ mode }) => mode !== 'under') : []))];
-  const skim = makeSkimming(camera, hud, () => sound, strewn, rings, alive), combing = makeCombing(camera, hud, () => sound, strewn, rings, skim);
+  const skim = makeSkimming(camera, hud, () => sound, strewn, rings, alive), pen = makePen(camera, hud, () => sound, strewn, traces);
+  const combing = makeCombing(camera, hud, () => sound, strewn, rings, skim, pen);
   const body = makeBody(), rest = makeRest(hud, () => sound, traces);
   const full = () => digging.busy || cloth.busy || combing.busy; // your hands
-  const free = () => hud.quiet && !full() && !skim.flies;        // and nothing else is going on: you can be told something
+  const free = () => hud.quiet && (!full() || pen.idle) && !skim.flies; // and nothing else is going on: you can be told something
   const yours = new Group().add(detector.mesh, digging.mesh, cloth.mesh, camera); // what you hold up hangs on the camera
 
   /** A phone leaves its screen on as long as you walk here, if it can be asked to. */
@@ -278,14 +280,19 @@ async function main() {
     shown = true;
   }
 
-  /** Tells you once, at the water, what a flat stone is good for. */
-  let skipped = pouch.best > 0, sought = 0;
-  function stones(t) {
-    if (skipped || !free() || hint.begun === undefined || t < Math.max(sought, hint.begun + 60)) return;
+  /** Tells you what a flat stone is good for, once, at the water, and what a long stick is. */
+  let skipped = pouch.best > 0, wrote = pouch.written.length > 0, sought = 0;
+  function toys(t) {
+    if ((skipped && wrote) || !free() || pen.holds || hint.begun === undefined || t < Math.max(sought, hint.begun + 60)) return;
     sought = t + 0.4;
-    if (!skim.faced(you) || !combing.glint(you, 2.2, isFlat)) return;
-    hud.say([{ text: `a flat stone    ${hud.touch ? 'tap it' : 'look at it and click'}    it wants to skip over the water`, y: 0.7, size: 10 }], 7);
-    skipped = true;
+    const say = (what, use) => hud.say([{ text: `${what}    ${hud.touch ? 'tap it' : 'look at it and click'}    ${use}`, y: 0.7, size: 10 }], 7);
+    if (!skipped && skim.faced(you) && combing.glint(you, 2.2, isFlat)) {
+      say('a flat stone', 'it wants to skip over the water');
+      skipped = true;
+    } else if (!wrote && combing.glint(you, 4.5, ({ shape }) => KINDS[shape]?.writes)) {
+      say('a long stick', 'to write in the sand');
+      wrote = true;
+    }
   }
 
   /** Tells you what there is to read in the sand: once that somebody was here, and whenever you come to where they stopped. */
@@ -320,7 +327,8 @@ async function main() {
     aurora.step();
 
     if (arrival.step(passed)) pace.look(); // it may have taken all that for slowness
-    if (wish.sit && !full()) rest.toggle(you, digging);
+    if (pen.holds && (wish.sit || wish.stow)) { pen.back(); wish.stow = undefined; }
+    else if (wish.sit && !full()) rest.toggle(you, digging);
     unroll ||= Boolean(wish.finds && !(digging.busy && hud.quiet)); // not before a find is named
     if (unroll && digging.busy) digging.press(you);                 // put it away first
     else if (unroll && combing.busy) combing.press(you);
@@ -338,7 +346,7 @@ async function main() {
     you.pitch += tilt;
     nod -= tilt;
 
-    wish.stroll = detector.out && !combing.leads && !skim.holds;
+    wish.stroll = detector.out && !combing.leads && !skim.holds && !pen.holds;
     const { ahead, aside } = wish;
     if (digging.still || cloth.busy || rest.still || combing.still || skim.throws) wish.ahead = wish.aside = 0;
     const solid = trees.near.concat(landmarks.solid, seals.solid), landed = step(wish, dt, t, hours.tide, solid, landmarks.floor);
@@ -348,8 +356,9 @@ async function main() {
     rest.step(you, { ahead, aside }, full(), dt, t);
     hud.seated = rest.still;
     const near = combing.glint(you, 5), way = near && near.far < 3.6 && Math.abs(near.x) < 0.45;
-    detector.step(you, wish, { busy: full(), sits: rest.still, way: way || combing.leads, other: skim.holds && skim.wide, clear: digging.clear }, dt, t);
-    body(you, skim.hand ? [detector.hands[0], skim.hand] : detector.hands, dt);
+    detector.step(you, wish, { busy: full(), sits: rest.still, way: way || combing.leads, other: skim.holds && skim.wide, away: pen.holds, clear: digging.clear }, dt, t);
+    pen.step(you, dt);
+    body(you, skim.hand || pen.hand ? [detector.hands[0], skim.hand ?? pen.hand] : detector.hands, dt);
     trails.step(you, dt);
     packets.push(...trails.dug(you));
     ground.dig(packets, you);
@@ -389,7 +398,7 @@ async function main() {
     rain.fall(you, weather.rain);
     camera.updateMatrixWorld();
     const busy = full();
-    detector.shine(camera, (detector.out || busy) && you.sat < 0.5 ? hours.night : 0, busy, dt); // you sit in the dark
+    detector.shine(camera, (detector.out || busy) && you.sat < 0.5 ? hours.night : 0, busy, pen.lamp, dt); // you sit in the dark
 
     const rods = shared.uRods.value;
     for (const mirrored of [true, false]) {
@@ -409,7 +418,7 @@ async function main() {
     arrive();
     skies();
     track(t);
-    stones(t);
+    toys(t);
     meet(t);
     linger(t, dt);
     hud.mark(busy || rest.busy || combing.leads ? null : hud.touch ? near && near.far < 3.2 && near : combing.aim(you, hud.aim));

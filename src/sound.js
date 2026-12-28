@@ -208,7 +208,7 @@ export function makeSound(ctx) {
   const chord = CHORD.map((ratio) => hum(A * ratio, 0.8));
   const song = SONG.map((frequency) => hum(frequency, 1));
   const wind = loop('wind'), wash = loop('wash'), surf = loop('surf'), fizz = loop('fizz'), blades = loop('blades');
-  const insects = [loop('cricket'), loop('katydid')], fire = loop('fire');
+  const insects = [loop('cricket'), loop('katydid')], fire = loop('fire'), furrow = loop('sand', 0.86);
   const showers = [loop('rain'), loop('rain', 0.79)]; // which are never in step again
   // The hollow of a shell at your ear rings with all of that, at a few pitches of its own.
   const shell = node('Gain', node('StereoPanner', master, { pan: 0.8 }), { gain: 0 });
@@ -446,6 +446,13 @@ export function makeSound(ctx) {
       strike(hard ? { from: 420, to: 260, delay, length: 0.07, level: 0.4 * near, skew: 0.2, side } : { name: 'sand', delay, length: 0.1 + 0.08 * force, level: 0.55 * force * near, skew: 0.3, side });
       strike({ from: 120, to: 62, delay, length: 0.09, level: (hard ? 0.12 : 0.3 * force) * near, skew: 0.3, side });
       steps++;
+    },
+
+    /** The tip of a stick goes through the sand at so many m/s, so far to your right, −1..1. */
+    scratch(speed, side) {
+      const now = ctx.currentTime;
+      furrow.gain.gain.setTargetAtTime(0.4 * (1 - Math.exp(-1.4 * speed)), now, 0.025);
+      furrow.pan.setTargetAtTime(0.5 * side, now, 0.05);
     },
 
     /** Sand slides off it. */

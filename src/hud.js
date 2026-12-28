@@ -106,8 +106,11 @@ function sunSign(light, t, dpr) {
   ink.stroke();
 }
 
-/** Below it somebody sits in the sand: tap them to sit down as well, and again to get up. */
-const SEAT = [27, 96, 13], seatLight = () => (touch ? (hud.seated ? 1 : 0.6) : 0);
+/**
+ * Below it somebody sits in the sand: tap them to sit down as well, and again to get up. While you hold a stick, there is one
+ * that writes: tap it to walk on, and again to lay it down.
+ */
+const SEAT = [27, 96, 13], seatLight = () => (touch ? (hud.seated || hud.writes ? 1 : 0.6) : 0);
 
 /** How bright the pouch in the corner is: there to be tapped, or lit up when something goes in. */
 const pouchLight = () => (carried ? Math.min(1, Math.max(touch ? 0.6 : 0, 4 * glow)) : 0);
@@ -165,7 +168,7 @@ function draw(ms) {
     write(text, w - 18 - width(text) * 13, 42, 13, 0.3 * Math.max(0, glow - 0.8), sign, dpr);
   }
   if (sun) sunSign(sun, t, dpr);
-  if (sun) write('_', ...SEAT, 0, seatLight(), dpr);
+  if (sun) write(hud.holds ? '/' : '_', ...SEAT, 0, seatLight(), dpr);
   ink.shadowBlur = 0;
   if (mark > 0.02) halo(halo.at = marked ?? halo.at, mark, t);
   if (pointer) rings(pointer.x, pointer.y, 20, t);
@@ -237,6 +240,8 @@ function drawDial({ x, y, level, id, deep }, dt) {
 export const hud = {
   touch,
   seated: false,             // whether you sit
+  holds: false,              // whether you hold a stick
+  writes: false,             // and write with it: then what you do goes there, see input.js
   start() {
     document.title = Array.from({ length: TITLE.length }, (_, j) =>
       String.fromCharCode(Math.round(TITLE.waves.reduce((sum, [a, phase], k) =>
