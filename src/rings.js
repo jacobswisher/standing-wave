@@ -5,7 +5,7 @@ import {
 import { lightGLSL } from './light.js';
 import { psiGLSL } from './psi.js';
 import { airGLSL, hazeGLSL } from './sky.js';
-import { late, water } from './water.js';
+import { foam, late, water } from './water.js';
 import { land, shared, view } from './world.js';
 
 // Where something has touched the water. Out of the heap it leaves come waves of every length, the long ones ahead of
@@ -68,7 +68,7 @@ const rings = new ShaderMaterial({
       gl_Position = before(vPos);
     }`,
   fragmentShader: /* glsl */ `
-    ${psiGLSL}${lightGLSL}${airGLSL}
+    ${psiGLSL}${lightGLSL}${airGLSL}${foam.glsl}
     uniform vec3 uEye, uSparkle;
     uniform float uBeam;
     varying vec3 vPos, vRing;
@@ -91,9 +91,10 @@ const rings = new ShaderMaterial({
       vec3 v = normalize(vPos - uEye), was = encode(mix(vHaze.rgb, glance(v, vec3(0., 1., 0.)), vHaze.a));
       vec3 light = .5 * (glance(v, normalize(vec3(-(slope + rough) * way.x, 1., -(slope + rough) * way.y)))
                        + glance(v, normalize(vec3(-(slope - rough) * way.x, 1., -(slope - rough) * way.y))));
-      // where it fell the water is white for a moment, and by night all that is stirred lights up
-      float white = .85 * min(1., vRing.y) * exp(-3.2 * t) * packet(1., 1. - 26. * r * r / (1. + 5. * t)), dusk = smoothstep(.75, .25, uFill);
-      light = mix(light, film(300., .46) * (.5 * uFill + .7 * uBeam), white);
+      // where it fell there is foam for a moment, and by night all that is stirred lights up
+      float white = min(1., 1.3 * vRing.y) * exp(-1.9 * t) * packet(1., 1. - 60. * r * r / (1. + 7. * t)), dusk = smoothstep(.75, .25, uFill);
+      if (white > .02) white = foam(vPos.xz, white, length(dFdx(vOff)) + length(dFdy(vOff))).x;
+      light = mix(light, film(300., .46) * (.5 * uFill + .85 * uBeam), white);
       light += dusk * uSparkle * (1.6 * white + 5. * high * (.6 + .4 * psi(1., k * r).x));
       vec3 now = encode(mix(vHaze.rgb, light, vHaze.a));
       float less = min(1., (dot(now, vec3(1.)) + .003) / (dot(was, vec3(1.)) + .003));   // it changes what is there by as much

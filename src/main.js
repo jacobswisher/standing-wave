@@ -36,7 +36,7 @@ import { clouds, makeSky, rows } from './sky.js';
 import { shake } from './shake.js';
 import { makeSkimming } from './skim.js';
 import { makeSound, rehearse } from './sound.js';
-import { makeStrewn } from './strewn.js';
+import { isFlat, makeStrewn } from './strewn.js';
 import { makeTraces } from './traces.js';
 import { STORIES, trails } from './trails.js';
 import { makeTrees } from './trees.js';
@@ -278,6 +278,16 @@ async function main() {
     shown = true;
   }
 
+  /** Tells you once, at the water, what a flat stone is good for. */
+  let skipped = pouch.best > 0, sought = 0;
+  function stones(t) {
+    if (skipped || !free() || hint.begun === undefined || t < Math.max(sought, hint.begun + 60)) return;
+    sought = t + 0.4;
+    if (!skim.faced(you) || !combing.glint(you, 2.2, isFlat)) return;
+    hud.say([{ text: `a flat stone    ${hud.touch ? 'tap it' : 'look at it and click'}    it wants to skip over the water`, y: 0.7, size: 10 }], 7);
+    skipped = true;
+  }
+
   /** Tells you what there is to read in the sand: once that somebody was here, and whenever you come to where they stopped. */
   let followed = false, looked = 0;
   const seen = new Set();
@@ -328,17 +338,17 @@ async function main() {
     you.pitch += tilt;
     nod -= tilt;
 
-    wish.stroll = detector.out && !combing.leads;
+    wish.stroll = detector.out && !combing.leads && !skim.holds;
     const { ahead, aside } = wish;
     if (digging.still || cloth.busy || rest.still || combing.still || skim.throws) wish.ahead = wish.aside = 0;
     const solid = trees.near.concat(landmarks.solid, seals.solid), landed = step(wish, dt, t, hours.tide, solid, landmarks.floor);
     skim.step(you, solid, dt, t);
-    for (const { x, z } of skim.noises) { birds.startle(x, z); seals.startle(x, z); }
+    for (const { x, z } of skim.noises) for (const life of [birds, seals, fish]) life.startle(x, z);
     cloth.step(you, { ahead, aside }, dt);
     rest.step(you, { ahead, aside }, full(), dt, t);
     hud.seated = rest.still;
     const near = combing.glint(you, 5), way = near && near.far < 3.6 && Math.abs(near.x) < 0.45;
-    detector.step(you, wish, { busy: full(), sits: rest.still, way: way || combing.leads, other: skim.holds, clear: digging.clear }, dt, t);
+    detector.step(you, wish, { busy: full(), sits: rest.still, way: way || combing.leads, other: skim.holds && skim.wide, clear: digging.clear }, dt, t);
     body(you, skim.hand ? [detector.hands[0], skim.hand] : detector.hands, dt);
     trails.step(you, dt);
     packets.push(...trails.dug(you));
@@ -399,6 +409,7 @@ async function main() {
     arrive();
     skies();
     track(t);
+    stones(t);
     meet(t);
     linger(t, dt);
     hud.mark(busy || rest.busy || combing.leads ? null : hud.touch ? near && near.far < 3.2 && near : combing.aim(you, hud.aim));

@@ -3,7 +3,7 @@ import { describe, KEEPER, keep, pouch, take, TREASURE, TRASH } from './buried.j
 import { handSize, inHand, mix, over, tilting, turn } from './moves.js';
 import { TAU } from './psi.js';
 import { shake } from './shake.js';
-import { KINDS, lift } from './strewn.js';
+import { isFlat, KINDS, lift } from './strewn.js';
 import { calm, GAZE } from './walker.js';
 import { water } from './water.js';
 import { land } from './world.js';
@@ -17,7 +17,6 @@ const REACH = 2.4;               // and for anything else
 const ARM = 0.95;                // m, how near your feet must be, or you walk there first
 const DOWN = 0.72;               // m, how far you bend
 const FINGER = [26, 8];          // px, how far off a press may be, for a gift, and for anything else
-const FLAT = 0.68;               // times as thick as usual: such a stone will skip
 const EAR = [0.3, -0.02, 0.03];  // where that is, seen from your eye
 
 const off = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -113,7 +112,7 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim) {
       keep(you);
       shake(...[[18], [40, 5, 100], [55, 9, 120]][kind]);
     } else {
-      const { says, flies } = KINDS[thing.shape], some = flies && thing.thick < FLAT ? flies.slice(1) : says;
+      const { says, flies } = KINDS[thing.shape], some = isFlat(thing) ? flies.slice(1) : says;
       words = some[Math.floor(thing.own * 9.99) % some.length];
     }
     sound()?.pick(thing, kind);
@@ -264,11 +263,11 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim) {
       return thing && look(you, thing, at);
     },
 
-    /** A gift before your eyes: how far it is, and where on the screen. Of several the nearest. */
-    glint(you, reach) {
+    /** A gift before your eyes, or whatever else is `wanted`: how far it is, and where on the screen. Of several the nearest. */
+    glint(you, reach, wanted = ({ gift }) => gift) {
       let best = null;
       if (!you.aloft) for (const thing of strewn.about(you, reach)) {
-        const seen = thing.gift && look(you, thing, { x: 0, y: 0 });
+        const seen = wanted(thing) && look(you, thing, { x: 0, y: 0 });
         if (seen && Math.abs(seen.x) < 0.9 && Math.abs(seen.y) < 0.9 && seen.far < (best?.far ?? Infinity)) best = { ...seen, thing };
       }
       return best;

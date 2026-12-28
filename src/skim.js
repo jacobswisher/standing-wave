@@ -16,7 +16,7 @@ const DOWN = 0.3;                // m, how far you bend for it
 const SEEN = 0.0022;             // radians: it is drawn no smaller than that
 
 const TIMES = ['', 'once', 'twice', ...['three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'].map((n) => `${n} times`)];
-const WHY = { round: 'straight down    the flat ones skip', steep: 'straight down    go closer to the water', wave: 'a wave took it', slow: 'straight down' };
+const WHY = { round: 'straight down    the flat ones skip', steep: 'straight down    go closer to the water', wobbly: 'straight down    it wobbled', wave: 'a wave took it', slow: 'straight down' };
 
 /** `alive()`: where in the world something lives that it could hit. */
 export function makeSkimming(camera, hud, sound, strewn, rings, alive) {
@@ -82,6 +82,8 @@ export function makeSkimming(camera, hud, sound, strewn, rings, alive) {
     noises: [],                  // where one has just come down, since the last frame
 
     get flies() { return flights.length > 0; },
+    /** How far to either side you see, m, of what is a metre away. */
+    get wide() { return Math.tan(camera.fov * TAU / 720) * camera.aspect; },
 
     /** Whether you face water that is near enough. */
     faced: (you) => shore(you.yaw) < FACED,
@@ -104,6 +106,7 @@ export function makeSkimming(camera, hud, sound, strewn, rings, alive) {
         passed += dt;
         s = Math.min(1, s + dt / 0.4);
         const e = s * s * (3 - 2 * s), [sway, bob] = you.bob;
+        palm.x = Math.min(PALM[0], -0.72 * skim.wide * PALM[2]); // on a tall screen, nearer
         mesh.position.lerpVectors(begun, palm, e);
         mesh.position.x -= 0.5 * e * sway;                       // it lags behind your steps a little
         mesh.position.y -= 0.5 * e * bob + 0.004 * e * Math.cos(1.3 * passed);

@@ -396,7 +396,7 @@ export function makeGround() {
       for (const mesh of [direct, mirrored]) mesh.geometry = mesh.shapes[which];
     },
 
-    /** Hands over the footfalls, and what else stirs the water, newest first, whose rings are still running. */
+    /** Hands over your footfalls, newest first, whose rings are still running. What else stirs the water is in rings.js. */
     ring(all, { x, z }, t) {
       const footfalls = all.slice(0, RINGS_ALIVE);
       footfalls.forEach((foot, i) =>

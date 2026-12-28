@@ -1,4 +1,4 @@
-import { scatter } from './psi.js';
+import { scatter, TAU } from './psi.js';
 import { water } from './water.js';
 import { land, shared } from './world.js';
 
@@ -32,15 +32,16 @@ export function loft(way, speed, high) {
 
 /** One on its way, from a place in the world, going `way` (a yaw) and `up` (radians) so fast. */
 export function fling({ x, y, z, way, up, speed, flat, seed = 0 }) {
-  let vy = speed * Math.sin(up), v = speed * Math.cos(up), spin = 1, dice = seed;
+  let vy = speed * Math.sin(up), v = speed * Math.cos(up), dice = seed;
   const chance = () => scatter(dice++ * 1.618 + 0.3);
+  let spin = 1 - 0.5 * chance();   // no two throws are the same
 
   const stone = {
     x, y, z,
     touches: 0,                  // how often the water has thrown it back
     over: false,                 // it has sunk, or lies on the sand
     lies: false,                 // the latter
-    why: '',                     // why it sank: 'slow', or came down too 'steep'ly, or on a 'wave', or is too 'round'
+    why: '',                     // why it sank: 'slow', or 'wobbly', or came down too 'steep'ly, or on a 'wave', or is too 'round'
     /** Moves it on. `solid`: what stands in the way, as offsets from you. Returns what happened: [{ kind, x, z, force }]. */
     step(dt, you, solid = []) {
       const events = [];
@@ -55,8 +56,9 @@ export function fling({ x, y, z, way, up, speed, flat, seed = 0 }) {
         stone.y += vy * tick;
         const dx = stone.x - you.x, dz = stone.z - you.z;
         for (const { dx: sx, dz: sz, girth = 0.45 } of solid) {
-          if (stone.y > you.eye + 1 || Math.hypot(sx - dx, sz - dz) > 0.5 * girth || v < 1) continue;
-          way = 2 * Math.atan2(sx - dx, sz - dz) - way;   // as from a mirror
+          const ox = sx - dx, oz = sz - dz;
+          if (stone.y > you.eye + 1 || Math.hypot(ox, oz) > 0.5 * girth || ox * Math.sin(way) + oz * Math.cos(way) > 0) continue;
+          way = 2 * Math.atan2(ox, oz) - way + TAU / 2;   // as from a mirror
           v *= 0.3;
           spin = 0;
           tell('knock', 1);
@@ -70,15 +72,16 @@ export function fling({ x, y, z, way, up, speed, flat, seed = 0 }) {
         let out, on;
         stone.y = level;
         if (depth > SHOAL) {
-          if (along < SLOWEST || angle > LOW[0] + (LOW[1] - LOW[0]) * flat * spin) {
+          const most = (spin) => LOW[0] + (LOW[1] - LOW[0]) * flat * spin;
+          if (along < SLOWEST || angle > most(spin)) {
             stone.over = true;
-            stone.why = along < SLOWEST ? 'slow' : slope > 0.09 ? 'wave' : angle > 0.9 * LOW[1] ? 'steep' : 'round';
+            stone.why = along < SLOWEST ? 'slow' : slope > 0.09 ? 'wave' : angle < most(1) ? 'wobbly' : flat > 0.5 ? 'steep' : 'round';
             tell('sink', Math.min(1.5, 0.35 + 0.1 * into));
             break;
           }
-          on = along * (0.93 - 0.13 * (1 - flat) - 0.06 * chance() - 0.3 * angle * angle) - 0.16;
+          on = along * (0.64 + 0.34 * spin - 0.13 * (1 - flat) - 0.06 * chance() - 0.3 * angle * angle) - 0.08;
           out = Math.min(0.24 * along, (0.44 + 0.16 * chance()) * into + 0.055 * flat * along);
-          spin *= 0.95 - 0.12 * angle;
+          spin *= 0.985 - 0.12 * angle;
           way += 0.09 / along + 0.02 * (chance() - 0.5);  // it spins, and so it bears to the left, the more the slower it is
           stone.touches++;
           tell('touch', Math.min(1, 0.25 + 0.09 * into + 0.02 * along));

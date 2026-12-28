@@ -42,7 +42,10 @@ export function makeDetector() {
     reading: SILENCE,
     hands: [null, null],  // where yours are, the left and the right, from where you stand, while they hold it
 
-    /** Moves it with you, or lays it down while you dig, or `sit`, or out of the `way` of something, or into your `other` hand. */
+    /**
+     * Moves it with you, or lays it down while you dig, or `sit`, or out of the `way` of something, or into your `other`
+     * hand: that tells how far to the side you see, m, of what is a metre away.
+     */
     step(you, wish, { busy, sits, way, other, clear }, dt, t) {
       const goal = !detector.out || (sits && you.aloft) ? AWAY : sits ? LAID : other ? OTHER : busy ? REST : you.aloft || (wish.run && you.pace > 1) ? CARRY : way ? ASIDE : SEARCH;
       const ease = 1 - Math.exp(-7 * dt), quick = 1 - Math.exp(-14 * dt);
@@ -56,7 +59,7 @@ export function makeDetector() {
         reach += (seen - FAR) * (1 - walking);
       }
       pose.reach += (reach - pose.reach) * quick;
-      pose.aside += (goal.aside - pose.aside) * ease;
+      pose.aside += (Math.max(goal.aside, goal === OTHER ? -0.7 * Math.atan(other) : -1) - pose.aside) * ease;
       pose.lift += (goal.lift - pose.lift) * ease;
       pose.laid += ((goal.laid ?? 0) - pose.laid) * ease;
       pose.hand.forEach((v, i) => { pose.hand[i] += (goal.hand[i] - v) * ease; });

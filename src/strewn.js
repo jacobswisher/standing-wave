@@ -36,6 +36,9 @@ export const KINDS = {
   pebble: { common: [8, 24, 14], size: [0.5, 1.3], thick: [0.42, 1.42], flies: [15, 'flat and round    a good one', 'as if it were made for skipping'], says: ['it was a mountain once', 'the sea has been working on it for ten thousand years'], tones: [[350, 0.25, 0.4, 20, 2], [560, 0.2, 0.2, 30, 3], [450, 0.45, 0.36, 24, 2], [300, 0.2, 0.75, 12, 2]] },
   cobble: { common: [5, 19, 12], size: [0.6, 1.5], thick: [0.6, 1.3], flies: [11.5, 'flat    but it takes a strong arm'], says: ['the sea is not done with it yet', 'it was a mountain once'], tones: [[380, 0.25, 0.3, 24, 2], [600, 0.25, 0.16, 30, 2], [330, 0.2, 0.5, 40, 6]] },
 };
+/** Whether a thing is a stone that will skip. */
+export const isFlat = ({ shape, thick }) => Boolean(KINDS[shape]?.flies) && thick < 0.68;
+
 const NAMES = Object.keys(KINDS), totals = [0, 1, 2].map((zone) => NAMES.reduce((sum, name) => sum + KINDS[name].common[zone], 0));
 
 // How far along its growth a part of a thing is, 0..1, given where it is on the sheet.
