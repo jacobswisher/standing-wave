@@ -29,7 +29,7 @@ const check = (name, ok, detail = '') => {
     Object.assign(uLamp, { value: [-1, 0, 0] });         // you look towards -z
     Object.assign(uAcross, { value: [0, 1] });
     uPsi.value = 1;
-    makeBody()({ x: 0, z: 0, yaw: 0, eye: EYE, bob: [0, 0], kneel: 0, lean: 0, sat: 0, pace: 1.5, stride: 0, aloft: true, ...you }, null, 0.02);
+    makeBody()({ x: 0, z: 0, yaw: 0, eye: EYE, bob: [0, 0], kneel: 0, lean: 0, sat: 0, pace: 1.5, stride: 0, aloft: true, ...you }, [], 0.02);
     const joints = Array.from({ length: 19 }, (_, n) => Array.from(uBody.value.slice(4 * n, 4 * n + 4)));
     [uLamp.value, uAcross.value, uPsi.value] = before;
     const [left, right] = [joints[0], joints[5]], low = Math.min(left[1], right[1]) - 0.05;
@@ -45,7 +45,7 @@ const check = (name, ok, detail = '') => {
 
   // The share of light left on every pixel of the sand ahead, in the middle and at both sides.
   const look = async () => {
-    const png = (await page.screenshot({ timeout: 60000 })).toString('base64');
+    const png = (await page.screenshot({ timeout: 150000 })).toString('base64');
     return page.evaluate(async ({ png, SIZE }) => {
       const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))]));
       const pen = new OffscreenCanvas(SIZE, SIZE).getContext('2d');

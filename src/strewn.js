@@ -21,8 +21,9 @@ const CLOSE = 4.5;                 // m, within which they are drawn in detail
 const TRIES = 14;                  // chances of something lying in a square metre
 
 // What is common in the line, below it and above it. `tones`: path difference and strength of the colour
-// (see light.js), how bright, how much the first varies, in how many bands. `size`: least, most. `says`: what there is
-// to say about it if you pick it up.
+// (see light.js), how bright, how much the first varies, in how many bands. `size`: least, most; `thick`: how many times as
+// thick as it was drawn, least, most. `says`: what there is to say about it if you pick it up; `flies`: how fast you can
+// throw it, m/s, and what there is to say if it is flat.
 export const KINDS = {
   weed: { common: [44, 1, 0.5], size: [0.6, 1.35], large: true, tones: [[474, 0.85, 0.15, 30, 3], [520, 0.7, 0.09, 40, 2], [446, 0.85, 0.24, 22, 4]] },
   stick: { common: [5, 0.6, 9], size: [0.5, 1.5], large: true, tones: [[372, 0.42, 0.42, 16, 7], [420, 0.5, 0.3, 14, 5]] },
@@ -32,9 +33,12 @@ export const KINDS = {
   whelk: { common: [6, 5, 9], size: [0.7, 1.4], hums: true, says: ['hold it to your ear'], tones: [[330, 0.55, 0.85, 45, 9], [400, 0.6, 0.62, 60, 11], [300, 0.3, 0.8, 20, 6]] },
   'moon snail': { common: [6, 8, 6], size: [0.65, 1.3], hums: true, says: ['hold it to your ear'], tones: [[350, 0.6, 0.75, 50, 8], [420, 0.55, 0.55, 50, 7], [580, 0.35, 0.45, 40, 6]] },
   starfish: { common: [2, 5, 0.3], size: [0.8, 1.4], says: ['it is alive'], tones: [[432, 0.92, 0.8, 24, 3], [462, 0.9, 0.6, 24, 3]] },
-  pebble: { common: [8, 24, 14], size: [0.5, 1.3], says: ['it was a mountain once', 'the sea has been working on it for ten thousand years'], tones: [[350, 0.25, 0.4, 20, 2], [560, 0.2, 0.2, 30, 3], [450, 0.45, 0.36, 24, 2], [300, 0.2, 0.75, 12, 2]] },
-  cobble: { common: [5, 19, 12], size: [0.6, 1.5], says: ['the sea is not done with it yet', 'it was a mountain once'], tones: [[380, 0.25, 0.3, 24, 2], [600, 0.25, 0.16, 30, 2], [330, 0.2, 0.5, 40, 6]] },
+  pebble: { common: [8, 24, 14], size: [0.5, 1.3], thick: [0.42, 1.42], flies: [15, 'flat and round    a good one', 'as if it were made for skipping'], says: ['it was a mountain once', 'the sea has been working on it for ten thousand years'], tones: [[350, 0.25, 0.4, 20, 2], [560, 0.2, 0.2, 30, 3], [450, 0.45, 0.36, 24, 2], [300, 0.2, 0.75, 12, 2]] },
+  cobble: { common: [5, 19, 12], size: [0.6, 1.5], thick: [0.6, 1.3], flies: [11.5, 'flat    but it takes a strong arm'], says: ['the sea is not done with it yet', 'it was a mountain once'], tones: [[380, 0.25, 0.3, 24, 2], [600, 0.25, 0.16, 30, 2], [330, 0.2, 0.5, 40, 6]] },
 };
+/** Whether a thing is a stone that will skip. */
+export const isFlat = ({ shape, thick }) => Boolean(KINDS[shape]?.flies) && thick < 0.68;
+
 const NAMES = Object.keys(KINDS), totals = [0, 1, 2].map((zone) => NAMES.reduce((sum, name) => sum + KINDS[name].common[zone], 0));
 
 // How far along its growth a part of a thing is, 0..1, given where it is on the sheet.
@@ -85,7 +89,7 @@ function lay(name, coarse) {
 const lieGLSL = /* glsl */ `
 attribute vec4 place;  // where it lies, and how large it is
 attribute vec4 pose;   // which way it is turned (cosine, sine), and the slope of the sand there
-attribute vec4 over;   // −1 if it lies on its back, and how far that lifts it; bands of colour; its own phase
+attribute vec4 over;   // how thick it is, below 0 if it lies on its back, and how far that lifts it; bands of colour; its own phase
 attribute vec4 tone;   // its colour: see KINDS
 attribute vec3 state;  // whether the sun gets there, past the dunes; how much light passes through it, below 0 if it is hollow; how smooth it is
 attribute vec4 paint;  // the colour of a part that is not like the rest, and 1; or else how thick it is there, and 0
@@ -107,7 +111,7 @@ const material = (uTurn) => new ShaderMaterial({
     varying vec3 vPos, vNormal, vState;
     varying vec4 vTone, vGrown, vHaze, vAt;
     void main() {
-      vec3 n = vec3(normal.x, over.x * normal.y, normal.z);
+      vec3 n = vec3(normal.x, normal.y / over.x, normal.z);
       n = vec3(pose.x * n.x + pose.y * n.z, n.y, pose.x * n.z - pose.y * n.x);
       vNormal = mat3(modelMatrix) * vec3(n.x - pose.z * n.y, n.y, n.z - pose.w * n.y);
       vPos = (modelMatrix * vec4(lie(position).xyz, 1.)).xyz;
@@ -217,24 +221,26 @@ function strew(i, j) {
     const chance = zone === 0 ? 0.95 * line * (0.6 + 0.4 * along) : zone === 1 ? 0.03 * (1 + along) : 0.012 * (1 + along) * Math.exp(-off);
     if (at(k + 40) > chance) continue;
     let left = at(k + 60) * totals[zone];
-    const shape = NAMES.find((name) => (left -= KINDS[name].common[zone]) < 0), { size, tones, upturned = 0, large, gloss = 0 } = KINDS[shape];
+    const shape = NAMES.find((name) => (left -= KINDS[name].common[zone]) < 0), { size, thick = [1, 1], tones, upturned = 0, large, gloss = 0 } = KINDS[shape];
     const [h, sx, sz] = land.survey(x, z), turn = TAU * at(k + 80), tone = tones[Math.floor(at(k + 100) * tones.length)];
     // weed lies along the line that the wave drew
     const way = shape === 'weed' ? Math.atan2(gx, -gz) + 0.9 * (at(k + 80) - 0.5) : turn;
     found.push({
       x, z, h, shape, name: shape, large, back: at(k + 120) < upturned, own: TAU * at(k + 140), tone, clear: 0, gloss,
-      size: size[0] + (size[1] - size[0]) * at(k + 160), pose: [Math.cos(way), Math.sin(way), sx, sz],
+      size: size[0] + (size[1] - size[0]) * at(k + 160), thick: thick[0] + (thick[1] - thick[0]) * at(k + 180), pose: [Math.cos(way), Math.sin(way), sx, sz],
     });
   }
   return found;
 }
 
 /** Something that lies there, as a mesh to be held up: see mould in metal.js. */
-export function lift({ shape, tone, clear, gloss, own }) {
-  const { skins, geometry } = sew(shape, false, shape in DEEP ? 3 : 2), values = { place: [0, 0, 0, 1], pose: [1, 0, 0, 0], over: [1, 0, tone[4], own], tone: tone.slice(0, 4), state: [1, clear, gloss] };
+export function lift({ shape, tone, clear, gloss, own, thick = 1 }) {
+  const { skins, geometry } = sew(shape, false, shape in DEEP ? 3 : 2), values = { place: [0, 0, 0, 1], pose: [1, 0, 0, 0], over: [thick, 0, tone[4], own], tone: tone.slice(0, 4), state: [1, clear, gloss] };
   for (const [key, value] of Object.entries(values)) geometry.setAttribute(key, new InstancedBufferAttribute(new Float32Array(value), value.length));
   geometry.instanceCount = 1;
-  return Object.assign(mould(skins, geometry, held, true), { front: FRONT[shape] ?? 0.8 });
+  const mesh = Object.assign(mould(skins, geometry, held, true), { front: FRONT[shape] ?? 0.8 });
+  mesh.span.y *= thick;
+  return mesh;
 }
 
 export function makeStrewn() {
@@ -278,6 +284,13 @@ export function makeStrewn() {
     /** All that lies within so many metres of you. */
     about: (you, reach) => near.filter((thing) => !thing.gone && Math.hypot(thing.x - you.x, thing.z - you.z) < reach),
 
+    /** Something small has come to lie elsewhere. */
+    put(thing, x, z) {
+      const [h, sx, sz] = land.survey(x, z), key = Math.floor(x) * 1e6 + Math.floor(z), moved = { ...thing, x, z, h, gone: false, until: 0, pose: [thing.pose[0], thing.pose[1], sx, sz] };
+      cells.get(key)?.push(moved);
+      near.push(moved);
+    },
+
     /**
      * Puts it all where you see it. `packets`: holes and heaps, `covered(x, z)`: whether something is
      * spread over an offset.
@@ -287,7 +300,7 @@ export function makeStrewn() {
       for (const pair of Object.values(kinds)) for (const one of pair) one.count = 0;
       const seen = view();
       for (const thing of near) {
-        const { x, z, h, shape, size, pose, back, own, tone, clear, gloss } = thing;
+        const { x, z, h, shape, size, thick = 1, pose, back, own, tone, clear, gloss } = thing;
         const dx = x - you.x, dz = z - you.z, away = Math.hypot(dx, dz), reach = reachOf(thing);
         if (thing.gone || away > reach || !seen(dx, dz, 0.4)) continue;
         if (!kinds[shape]) prepare(shape);
@@ -302,7 +315,7 @@ export function makeStrewn() {
         const grown = size * Math.sin(TAU / 4 * Math.min(1, (reach - away) / 3)) ** 2, n = one.count++;
         one.slots.place.setXYZW(n, dx, height, dz, grown);
         one.slots.pose.setXYZW(n, ...pose);
-        one.slots.over.setXYZW(n, back ? -1 : 1, back ? one.high : 0, tone[4], own);
+        one.slots.over.setXYZW(n, back ? -thick : thick, back ? one.high : 0, tone[4], own);
         one.slots.tone.setXYZW(n, ...tone);
         if (!(thing.until > t)) { thing.sun = sunlit(dx, height + 0.05, dz); thing.until = t + 1 + scatter(own); } // it moves slowly
         one.slots.state.setXYZ(n, thing.sun, clear, gloss);

@@ -46,13 +46,17 @@ function bend(a, b, long, way) {
 }
 
 export function makeBody() {
-  let held = 0, grip = null;      // whether your right hand holds the detector, 0..1, and where
+  const holds = [-1, 1].map(() => ({ held: 0, grip: null })); // whether each of your hands holds something, 0..1, and where
 
-  /** Puts every joint where it is now. All of them are [right, up, ahead] of you; `hand` is in the world. */
-  return function step(you, hand, dt) {
+  /** Puts every joint where it is now. All of them are [right, up, ahead] of you; `hands`, left and right, are offsets in the world. */
+  return function step(you, hands, dt) {
     const sin = Math.sin(you.yaw), cos = Math.cos(you.yaw), brisk = Math.min(1, you.pace / 1.2);
     const { sat } = you, ground = you.eye - EYE, down = Math.min(1, you.kneel / KNEELING) * (1 - sat), [sway, bob] = you.bob;
-    held += (Number(Boolean(hand)) - held) * (1 - Math.exp(-7 * dt));
+    holds.forEach((one, n) => {
+      const hand = hands[n];
+      one.held += (Number(Boolean(hand)) - one.held) * (1 - Math.exp(-7 * dt));
+      if (hand) one.grip = [hand.x * cos - hand.z * sin, hand.y, -hand.x * sin - hand.z * cos];
+    });
 
     // the back keeps its length, so whoever kneels leans
     const head = [sway, you.eye + bob - you.kneel, you.lean], low = ground + HIP + bob - 0.47 * down - (HIP - SEATED) * sat;
@@ -67,10 +71,9 @@ export function makeBody() {
       return [[...foot, 0.05], [...bend(hip, foot, LEG, [0, 0.25 + 0.75 * sat, 0.97 * (1 - sat)]), 0.058], [...hip, 0.088]];
     };
     const arm = (side) => {
-      const [right, up, ahead] = spine(0.7), shoulder = [right + 0.17 * side, up, ahead];
+      const [right, up, ahead] = spine(0.7), shoulder = [right + 0.17 * side, up, ahead], { held, grip } = holds[+(side > 0)];
       let end = [shoulder[0] + 0.05 * side, up - 0.52, ahead + 0.06 - re(0.24 * brisk, you.stride) * side];
-      if (side > 0 && hand) grip = [hand.x * cos - hand.z * sin, hand.y, -hand.x * sin - hand.z * cos];
-      if (side > 0) end = mix(end, grip ?? end, held);
+      end = mix(end, grip ?? end, held);
       end = mix(end, [0.1 * side, ground + 0.12, you.lean + 0.42], down);
       end = mix(end, [0.05 * side, ground + 0.27, you.lean + 0.26], sat); // about your knees
       return [[...end, 0.036], [...bend(shoulder, end, ARM, [0.35 * side, -0.4, -0.85]), 0.042], [...shoulder, 0.062]];

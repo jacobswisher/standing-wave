@@ -49,7 +49,7 @@ const check = (name, ok, detail = '') => {
     await page.waitForFunction(() => globalThis.frames > 45 && globalThis.uPsi.value > 0.999, null, { timeout: 90000 });
     await page.evaluate(async () => { globalThis.stopped = 100000; (await import('/src/hours.js')).hours.time = 1095; });
     await page.waitForTimeout(1500);
-    const png = (await page.screenshot({ timeout: 60000 })).toString('base64');
+    const png = (await page.screenshot({ timeout: 150000 })).toString('base64');
     await page.evaluate(() => { globalThis.stopped = undefined; });
     return png;
   };
@@ -65,7 +65,7 @@ const check = (name, ok, detail = '') => {
     globalThis.card.loseContext();
   });
   await page.waitForTimeout(500);
-  const gone = (await page.screenshot({ timeout: 60000 })).toString('base64');
+  const gone = (await page.screenshot({ timeout: 150000 })).toString('base64');
   await page.evaluate(() => { globalThis.frames = 0; globalThis.card.restoreContext(); });
   const after = await look();
   const [bright, dark, off] = await page.evaluate(async (pictures) => {

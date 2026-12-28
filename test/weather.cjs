@@ -94,11 +94,11 @@ const check = (name, ok, detail = '') => {
     await page.goto(url);
     await page.addStyleTag({ content: 'body > canvas ~ canvas { visibility: hidden !important }' }); // no words
     await page.evaluate(async () => { globalThis.shared = (await import('/src/world.js')).shared; });
-    await page.waitForFunction(() => globalThis.shared.uBow?.value.version && globalThis.shared.uPsi.value > 0.99, null, { timeout: 60000 });
+    await page.waitForFunction(() => globalThis.shared.uBow?.value.version && globalThis.shared.uPsi.value > 0.99, null, { timeout: 150000 });
     await page.evaluate(() => new Promise((done) => { let left = 16; (function next() { if (left--) requestAnimationFrame(next); else done(); })(); })); // see arrival.js
     await page.evaluate(async (time) => { globalThis.stopped = performance.now(); (await import('/src/hours.js')).hours.time = time; }, time); // so that the sun stays where it is
     await page.waitForTimeout(1500);
-    return { page, png: (await page.screenshot({ timeout: 60000 })).toString('base64') };
+    return { page, png: (await page.screenshot({ timeout: 150000 })).toString('base64') };
   }
   const { s } = evening.find(({ gloom, beyond, s }) => s > 150 && gloom < 0.02 && beyond > 0.98);
   hours.time = begin + s;

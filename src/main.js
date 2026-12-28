@@ -29,12 +29,14 @@ import { PLACES } from './places.js';
 import { TAU, vacuum } from './psi.js';
 import { makeRain } from './rain.js';
 import { makeRest } from './rest.js';
+import { makeRings } from './rings.js';
 import { makeSeals } from './seals.js';
 import { makeShade } from './shade.js';
 import { clouds, makeSky, rows } from './sky.js';
 import { shake } from './shake.js';
+import { makeSkimming } from './skim.js';
 import { makeSound, rehearse } from './sound.js';
-import { makeStrewn } from './strewn.js';
+import { isFlat, makeStrewn } from './strewn.js';
 import { makeTraces } from './traces.js';
 import { STORIES, trails } from './trails.js';
 import { makeTrees } from './trees.js';
@@ -100,11 +102,16 @@ async function main() {
   rehearse();
 
   const trees = makeTrees(), landmarks = makeLandmarks(), strewn = makeStrewn(), grass = makeGrass(), birds = makeBirds();
-  const crabs = makeCrabs(), seals = makeSeals(), fish = makeFish(), castle = makeCastle(), rain = makeRain(), aurora = makeAurora();
+  const crabs = makeCrabs(), seals = makeSeals(), fish = makeFish(), castle = makeCastle(), rain = makeRain(), aurora = makeAurora(), rings = makeRings();
   let sound = null, nod = 0, unroll = false;
   const detector = makeDetector(), digging = makeDigging(camera, hud, () => sound), cloth = makeCloth(camera, hud, () => sound);
-  const body = makeBody(), rest = makeRest(hud, () => sound, traces), combing = makeCombing(camera, hud, () => sound, strewn);
+  /** Whatever lives near you, and does not fly or dive just now. */
+  const alive = () => [...birds.gulls.filter(({ mode }) => mode === 'sat'), ...(birds.flock.mode === 'feeding' ? birds.flock.birds : []),
+    ...seals.groups.flatMap(({ bank, all }) => (bank ? all.filter(({ mode }) => mode !== 'under') : []))];
+  const skim = makeSkimming(camera, hud, () => sound, strewn, rings, alive), combing = makeCombing(camera, hud, () => sound, strewn, rings, skim);
+  const body = makeBody(), rest = makeRest(hud, () => sound, traces);
   const full = () => digging.busy || cloth.busy || combing.busy; // your hands
+  const free = () => hud.quiet && !full() && !skim.flies;        // and nothing else is going on: you can be told something
   const yours = new Group().add(detector.mesh, digging.mesh, cloth.mesh, camera); // what you hold up hangs on the camera
 
   /** A phone leaves its screen on as long as you walk here, if it can be asked to. */
@@ -163,7 +170,7 @@ async function main() {
   let heard = null, felt = null; // where you heard that last; and where a heart was
   function arrive() {
     const [here] = landmarks.near;
-    if (!here || hint.begun === undefined || !hud.quiet || full()) return;
+    if (!here || hint.begun === undefined || !free()) return;
     const { words: [name, more], near, heart } = PLACES[here.kind];
     if (heart && here.away < 0.9 && felt !== here.key && heard === here.key) {
       felt = here.key;
@@ -191,7 +198,7 @@ async function main() {
    */
   let rained = false, bowed = false, danced = false, horned = false, ringed = false, watched = 0; // 1: told to, 2: seen it, 3: told what it was
   function skies() {
-    if (!hud.quiet || full()) return;
+    if (!free()) return;
     const say = (text) => hud.say([{ text, y: 0.7, size: 10 }], 6);
     if (!rained && weather.rain > 0.6) {
       say('rain    the coil hears deeper in damp sand');
@@ -233,7 +240,7 @@ async function main() {
   /** Tells you how to meet seals, and what becomes of them if you go about it too fast, each once. */
   let met = false, scared = false;
   function meet(t) {
-    if (!hud.quiet || full() || hint.begun === undefined) return;
+    if (!free() || hint.begun === undefined) return;
     const say = (text) => hud.say([{ text, y: 0.7, size: 10 }], 6), { resting, fled } = seals;
     if (!met && resting && resting.away < 48 && -Math.sin(you.yaw) * resting.dx - Math.cos(you.yaw) * resting.dz > 0.8 * Math.hypot(resting.dx, resting.dz)) {
       say('seals    go slowly and they let you come closer');
@@ -249,7 +256,7 @@ async function main() {
   const told = { sit: false, still: false, crab: false, gull: false };
   function linger(t, dt) {
     idle = you.pace < 0.1 && !full() ? idle + dt : 0;
-    if (!hud.quiet || full() || hint.begun === undefined) return;
+    if (!free() || hint.begun === undefined) return;
     const say = (what, text) => { told[what] = true; hud.say([{ text, y: 0.7, size: 10 }], 6); };
     const close = ({ dx, dz, away }, most) => away < most && -Math.sin(you.yaw) * dx - Math.cos(you.yaw) * dz > 0.75 * away;
     if (rest.still) {
@@ -266,16 +273,26 @@ async function main() {
   /** Tells you once that there is something for the eye, too. */
   let shown = pouch.kept.some(([name]) => GIFTS[name]);
   function show(gift) {
-    if (shown || !gift || !hud.quiet || full() || hint.begun === undefined) return;
+    if (shown || !gift || !free() || hint.begun === undefined) return;
     hud.say([{ text: `something lies in the sand    ${hud.touch ? 'tap it to pick it up' : 'look at it and click to pick it up'}`, y: 0.7, size: 10 }], 7);
     shown = true;
+  }
+
+  /** Tells you once, at the water, what a flat stone is good for. */
+  let skipped = pouch.best > 0, sought = 0;
+  function stones(t) {
+    if (skipped || !free() || hint.begun === undefined || t < Math.max(sought, hint.begun + 60)) return;
+    sought = t + 0.4;
+    if (!skim.faced(you) || !combing.glint(you, 2.2, isFlat)) return;
+    hud.say([{ text: `a flat stone    ${hud.touch ? 'tap it' : 'look at it and click'}    it wants to skip over the water`, y: 0.7, size: 10 }], 7);
+    skipped = true;
   }
 
   /** Tells you what there is to read in the sand: once that somebody was here, and whenever you come to where they stopped. */
   let followed = false, looked = 0;
   const seen = new Set();
   function track(t) {
-    if (!hud.quiet || full() || hint.begun === undefined || t < Math.max(looked, hint.begun + 9) || trails.left < 0.5) return;
+    if (!free() || hint.begun === undefined || t < Math.max(looked, hint.begun + 9) || trails.left < 0.5) return;
     looked = t + 0.5;
     const say = (text) => { followed = true; hud.say([{ text, y: 0.7, size: 10 }], 6); };
     const [spot] = trails.spots(you, 4), { words, says } = STORIES[spot?.kind] ?? {};
@@ -321,16 +338,18 @@ async function main() {
     you.pitch += tilt;
     nod -= tilt;
 
-    wish.stroll = detector.out && !combing.leads;
+    wish.stroll = detector.out && !combing.leads && !skim.holds;
     const { ahead, aside } = wish;
-    if (digging.still || cloth.busy || rest.still || combing.still) wish.ahead = wish.aside = 0;
-    const landed = step(wish, dt, t, hours.tide, trees.near.concat(landmarks.solid, seals.solid), landmarks.floor);
+    if (digging.still || cloth.busy || rest.still || combing.still || skim.throws) wish.ahead = wish.aside = 0;
+    const solid = trees.near.concat(landmarks.solid, seals.solid), landed = step(wish, dt, t, hours.tide, solid, landmarks.floor);
+    skim.step(you, solid, dt, t);
+    for (const { x, z } of skim.noises) for (const life of [birds, seals, fish]) life.startle(x, z);
     cloth.step(you, { ahead, aside }, dt);
     rest.step(you, { ahead, aside }, full(), dt, t);
     hud.seated = rest.still;
     const near = combing.glint(you, 5), way = near && near.far < 3.6 && Math.abs(near.x) < 0.45;
-    detector.step(you, wish, { busy: full(), sits: rest.still, way: way || combing.leads, clear: digging.clear }, dt, t);
-    body(you, detector.hand, dt);
+    detector.step(you, wish, { busy: full(), sits: rest.still, way: way || combing.leads, other: skim.holds && skim.wide, clear: digging.clear }, dt, t);
+    body(you, skim.hand ? [detector.hands[0], skim.hand] : detector.hands, dt);
     trails.step(you, dt);
     packets.push(...trails.dug(you));
     ground.dig(packets, you);
@@ -345,7 +364,8 @@ async function main() {
     birds.step(you, landmarks.near, trees.near, t, dt);
     crabs.step(you, t, dt);
     fish.step(you, landmarks.near, t, dt);
-    ground.ring(footfalls.concat(seals.rings, combing.rings).sort((a, b) => b.at - a.at), you, t);
+    ground.ring(footfalls, you, t);
+    rings.step(you, seals.rings, t);
     if (landed && !you.aloft) traces.print(footfalls[0], you);
     for (const mark of seals.marks) traces.drag(mark, you);
     traces.step(you, dt * (1 + 12 * weather.rain), trails, () => crabs.prints);
@@ -378,7 +398,7 @@ async function main() {
       shared.uReflection.value = mirrored ? null : mirror.texture;
       shared.uMist.value = [hours.mist, camera.position.y - shared.uTide.value, +mirrored];
       ground.mirrored.visible = mirrored;
-      for (const one of [ground.direct, sky, castle.mesh, strewn.mesh, grass.mesh, ...birds.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, yours, rain.mesh]) one.visible = !mirrored; // small things have no reflection
+      for (const one of [ground.direct, sky, castle.mesh, strewn.mesh, grass.mesh, ...birds.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, yours, rain.mesh, rings.mesh]) one.visible = !mirrored; // small things have no reflection
       renderer.setRenderTarget(mirrored ? mirror : null);
       renderer.render(scene, camera);
     }
@@ -389,6 +409,7 @@ async function main() {
     arrive();
     skies();
     track(t);
+    stones(t);
     meet(t);
     linger(t, dt);
     hud.mark(busy || rest.busy || combing.leads ? null : hud.touch ? near && near.far < 3.2 && near : combing.aim(you, hud.aim));
@@ -407,7 +428,7 @@ async function main() {
   const parties = [
     [trees, trees.meshes], [detector, [yours]], [landmarks, [landmarks.mesh]], [strewn, [strewn.mesh]], [grass, [grass.mesh]],
     [birds, [...birds.meshes, ...birds.shadows]], [crabs, [crabs.mesh, crabs.shadow]], [seals, [seals.mesh, seals.flat], [seals.groups[0].shadows]],
-    [fish, [fish.mesh]], [castle, [castle.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]],
+    [fish, [fish.mesh]], [rings, [rings.mesh]], [castle, [castle.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]],
   ];
   /** Begins, or begins anew on a card that has forgotten everything. */
   async function rise() {

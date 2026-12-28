@@ -349,6 +349,15 @@ export function makeSeals() {
       }
     },
 
+    /** Something falls down at a place: they do not like that. */
+    startle(x, z) {
+      for (const { bank, all } of groups) if (bank) for (const seal of all) {
+        const far = Math.hypot(seal.x - x, seal.z - z);
+        if (seal.mode === 'lies') seal.fear += 0.7 * Math.max(0, 1 - far / 15);
+        else if (seal.mode === 'looks' && far < 6) seal.until = now;
+      }
+    },
+
     /** How far off the nearest are that lie there undisturbed, and which way, or null. */
     get resting() {
       const [group] = groups.filter(({ bank, all }) => bank && all.every(({ mode }) => mode === 'lies')).sort((a, b) => a.away - b.away);

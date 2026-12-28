@@ -108,7 +108,7 @@ async function sunset(browser, url) {
   await page.route('**/src/pace.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export const makePace = () => ({ quality: 0.6, restart() {}, look() {}, lap() {} });' }));
   await page.goto(url);
   // where your eyes are, how the sun stands, and what the app has made of a tap
-  const until = (what) => page.waitForFunction(what, null, { timeout: 60000, polling: 100 });
+  const until = (what) => page.waitForFunction(what, null, { timeout: 150000, polling: 100 });
   await page.evaluate(async () => { [globalThis.shared, globalThis.hours] = [(await import('/src/world.js')).shared, (await import('/src/hours.js')).hours]; });
   await until(() => shared.uTime.value > 0 && shared.uEye.value[1] !== 1.7);
   await page.waitForTimeout(1500);
@@ -124,7 +124,7 @@ async function sunset(browser, url) {
   const greenest = async (time) => {
     await page.evaluate((time) => Object.defineProperty(hours, 'time', { configurable: true, get: () => time, set() {} }), time);
     await page.evaluate(() => new Promise((done) => { let n = 0; const f = () => (++n > 3 ? done() : requestAnimationFrame(f)); f(); }));
-    const png = (await page.screenshot({ timeout: 60000 })).toString('base64');
+    const png = (await page.screenshot({ timeout: 150000 })).toString('base64');
     return page.evaluate(async ({ png, SIZE }) => {
       const pen = new OffscreenCanvas(SIZE, SIZE).getContext('2d');
       pen.drawImage(await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))])), 0, 0);

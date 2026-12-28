@@ -108,6 +108,7 @@ export function makeFish() {
     return null;
   }
 
+  let splash = null;               // where something has just fallen into the water
   const school = {
     mesh, all,
     there: false, x: 0, z: 0, vx: 0, vz: 0,
@@ -116,6 +117,9 @@ export function makeFish() {
     shown: 0, look: 0,
 
     /** `near`: the places around you. */
+    /** Something falls into the water at a place. */
+    startle(x, z) { if (school.there && Math.hypot(school.x - x, school.z - z) < 4) splash = { x, z }; },
+
     step(you, near, t, dt) {
       let dx = school.x - you.x, dz = school.z - you.z, away = Math.hypot(dx, dz);
       if ((!school.there || away > 26) && t > school.look) {
@@ -135,9 +139,11 @@ export function makeFish() {
       // Whoever wades up to them, scatters them: along the shore, or out, but never onto the sand.
       const dread = you.aloft ? 0 : you.pace > 0.25 ? 1.5 + 0.5 * you.pace : 0.7;
       const [h, gx, gz] = land.at(dx, dz), steep = Math.max(0.02, Math.hypot(gx, gz)), up = [gx / steep, gz / steep], along = [-up[1], up[0]];
-      const nearest = Math.min(...all.map((one) => Math.hypot(one.x - you.x, one.z - you.z)));
-      if (nearest < dread && school.fright < 0.4) {
-        const off = [dx / (away + 0.01), dz / (away + 0.01)], shoreward = Math.max(-0.2, off[0] * up[0] + off[1] * up[1]) + 0.2;
+      const nearest = Math.min(...all.map((one) => Math.hypot(one.x - you.x, one.z - you.z))), cause = nearest < dread ? you : splash;
+      splash = null;
+      if (cause && school.fright < 0.4) {
+        const ox = school.x - cause.x, oz = school.z - cause.z, r = Math.hypot(ox, oz) + 0.01;
+        const off = [ox / r, oz / r], shoreward = Math.max(-0.2, off[0] * up[0] + off[1] * up[1]) + 0.2;
         const flee = off.map((v, k) => v - 1.2 * shoreward * up[k] + 0.3 * (chance() - 0.5)), far = Math.hypot(...flee) || 1;
         school.fright = 1;
         school.dash = flee.map((v) => 2.6 * v / far);

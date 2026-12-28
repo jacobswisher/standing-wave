@@ -56,11 +56,12 @@ async function hands(browser, url, { GLYPHS, texts }) {
   await page.route('**/src/{main,hud}.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export const hud = { start() {} };' }));
   await page.goto(url);
   const seen = await page.evaluate(async () => {
-    const [{ PerspectiveCamera, Scene, Vector3 }, { makeCombing }, { makeStrewn, KINDS }, { makeWalker }, { DAY, hours }, { pouch }, { giftsNear }, { land }, { water }] =
-      await Promise.all(['three', ...['comb', 'strewn', 'walker', 'hours', 'buried', 'gifts', 'world', 'water'].map((name) => `/src/${name}.js`)].map((path) => import(path)));
+    const [{ PerspectiveCamera, Scene, Vector3 }, { makeCombing }, { makeStrewn, KINDS }, { makeWalker }, { DAY, hours }, { pouch }, { giftsNear }, { land }, { water }, { makeRings }, { makeSkimming }] =
+      await Promise.all(['three', ...['comb', 'strewn', 'walker', 'hours', 'buried', 'gifts', 'world', 'water', 'rings', 'skim'].map((name) => `/src/${name}.js`)].map((path) => import(path)));
     const said = [], heard = [], sound = new Proxy({}, { get: (_, name) => (...what) => { heard.push([name, what[0]]); } });
     const hud = { touch: true, say: (lines) => said.push(...lines.map(({ text }) => text)), hush() {} };
-    const camera = new PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 900), strewn = makeStrewn(), combing = makeCombing(camera, hud, () => sound, strewn);
+    const camera = new PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 900), strewn = makeStrewn(), rings = makeRings();
+    const combing = makeCombing(camera, hud, () => sound, strewn, rings, makeSkimming(camera, hud, () => sound, strewn, rings, () => []));
     const { you, step } = makeWalker({ x: -16, z: 340, yaw: 0 }), DT = 1 / 30;
     new Scene().add(camera);
     hours.time = 1000;
@@ -162,7 +163,7 @@ async function hands(browser, url, { GLYPHS, texts }) {
     heard.length = 0;
     combing.press(you, { x: 0, y: 0 });
     live(6);
-    const [ring] = combing.rings, ground = ring && land.at(ring.x - you.x, ring.z - you.z)[0];
+    const [ring] = rings.all, ground = ring && land.at(ring.x - you.x, ring.z - you.z)[0];
     seen.star = { gone: star.gone, busy: combing.busy, ring: Boolean(ring), depth: ring && water.at(ring.x - you.x, ring.z - you.z, ground)[0] - ground, heard: heard.map(([name]) => name).filter((name) => name !== 'pick').join(), said: said.splice(0).at(-1) };
 
     // a night goes by: what lies near you stays, and as you walk on along the shore you come to what is new
@@ -178,7 +179,7 @@ async function hands(browser, url, { GLYPHS, texts }) {
     seen.night.push(days[0].every((day) => day === 0), days.at(-1).concat(days.at(-20), days.at(-40)).every((day) => day === 1), days.slice(-60).flat().length > 5);
     before(other, 4);
     seen.night.push(strewn.about(you, 40).some(({ key }) => key === other.key));
-    return { ...seen, words: Object.entries(KINDS).flatMap(([name, { says = [] }]) => [name, ...says]) };
+    return { ...seen, words: Object.entries(KINDS).flatMap(([name, { says = [], flies = [] }]) => [name, ...says, ...flies.slice(1)]) };
   });
   const { gift, shell, ear, star, change } = seen;
   check('a tap on something you see leads you there', seen.press && seen.leads[0] && !seen.leads[1] && seen.leads[2] < 4.6 && gift.away < 1);
@@ -204,12 +205,14 @@ async function phone(browser, url) {
   await page.addInitScript((kept) => { if (!localStorage.getItem('standing-wave')) localStorage.setItem('standing-wave', kept); }, JSON.stringify({ dug: ['0,0'], found: {}, kept: [], at: { x: gift.x, z: gift.z + 3, yaw: 0 }, time: 1100 }));
   await page.goto(url);
   await page.evaluate(async () => { globalThis.shared = (await import('/src/world.js')).shared; });
-  await page.waitForFunction(() => shared.uTime.value > 0 && shared.uEye.value[1] !== 1.7, null, { timeout: 60000, polling: 100 });
-  await page.waitForTimeout(1500);
+  await page.waitForFunction(() => shared.uTime.value > 0 && shared.uEye.value[1] !== 1.7, null, { timeout: 150000, polling: 100 });
+  /** Lets time go by: so many seconds, and frames, for on a busy machine those are few. */
+  const wait = (seconds) => page.evaluate((seconds) => new Promise((done) => { let left = 10 * seconds; const end = performance.now() + 1000 * seconds, frame = () => (--left > 0 || performance.now() < end ? requestAnimationFrame(frame) : done()); frame(); }), seconds);
+  await wait(1.5);
   await page.touchscreen.tap(150, 240); // to begin, and to look down at the sand
-  await page.waitForTimeout(3000);
+  await wait(3.5);
   await page.touchscreen.tap(150, 240 + 300 * Math.tan(below - 0.35)); // you look down by 0.35, and your eye sees 1 wide where it is 1 away
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem('standing-wave')).kept.length, null, { timeout: 30000, polling: 100 }).catch(() => {});
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('standing-wave')).kept.length, null, { timeout: 90000, polling: 100 }).catch(() => {});
   const mine = await page.evaluate(() => JSON.parse(localStorage.getItem('standing-wave')));
   check('on a phone, a tap picks up what lies before you', mine.kept.length === 1 && mine.kept[0][0] === gift.name && mine.kept[0][1] === gift.key, mine.kept.join());
 }

@@ -82,7 +82,9 @@ const check = (name, ok, detail = '') => {
     const calm = live(40, () => ({})), chased = live(40, () => { towards(); return { ahead: 1 }; }), run = live(20, () => { towards(); return { ahead: 1, run: true }; });
     const after = live(30, () => ({}));
     live(8, () => ({}));
-    const again = live(10, () => ({}));
+    const again = live(10, () => ({})), stone = { x: fish.x + 0.4, z: fish.z + 0.4 }, off = () => Math.hypot(fish.x - stone.x, fish.z - stone.z);
+    fish.startle(stone.x, stone.z);
+    const splash = { ...live(1.5, () => ({})), off: off() };
     let far = null;                 // somewhere without water
     for (let k = 0; k < 4000 && !far; k++) {
       const x = 300 * Math.sin(k), z = 600 + 300 * Math.cos(1.7 * k);
@@ -90,14 +92,15 @@ const check = (name, ok, detail = '') => {
     }
     [you.x, you.z] = far;
     live(6, () => ({}));
-    return { calm, chased, run, after, again, inland: live(5, () => ({})).there };
+    return { calm, chased, run, after, again, splash, inland: live(5, () => ({})).there };
   });
-  const { calm, chased, run, after, again, inland } = seen;
+  const { calm, chased, run, after, again, splash, inland } = seen;
   check('there are little fish in the shallows', calm.there > 0.9 && calm.shallow > 0.05 && calm.fast < 0.6, `never in less than ${(100 * calm.shallow).toFixed(0)} cm of water`);
   check('they scatter when you wade up to them', chased.frights > 1 && chased.near > 0.35 && run.near > 0.25 && Math.max(chased.fast, run.fast) < 4,
     `${chased.frights + run.frights} times, ${Math.min(chased.near, run.near).toFixed(2)} m at the closest, ${Math.max(chased.fast, run.fast).toFixed(1)} m/s`);
   check('but never onto the sand', Math.min(chased.shallow, run.shallow, after.shallow) > 0.02, `${(100 * Math.min(chased.shallow, run.shallow, after.shallow)).toFixed(0)} cm of water at least`);
   check('and gather again', again.wide < 2.2 && again.fast < 0.6 && !again.frights, `within ${again.wide.toFixed(1)} m of each other`);
+  check('a stone that falls among them scatters them, too', splash.frights === 1 && splash.off > 1.3 && splash.shallow > 0.02, `${splash.off.toFixed(1)} m from there`);
   check('there are none inland', inland === 0);
 
   await browser.close();
