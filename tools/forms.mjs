@@ -404,6 +404,11 @@ const things = {
       return [20 + 950 * t, r * cos(a), r * sin(a)];
     }), { up: [1, 0, 0], wide: 2.2, n: 72, u: 260, v: 6, metal: 'plastic', coat: 'black' }),
   ],
+  'peg': [ // that a kite is tied to: its point at 0, x runs up it; and the string that is wound about it
+    drawn(line([0, 0], [420, 0]), { wide: blunt((s) => 3 + 13 * ramp(0, 0.3, s) - 3 * ramp(0.84, 0.88, s) * ramp(0.95, 0.91, s), 0.02, 0.2), n: 40, u: 56, v: 18, metal: 'wood', coat: 'driftwood' }),
+    turned([[232, 0], [232, 15], [240, 22], [262, 27.5], [290, 29], [318, 27.5], [340, 22], [348, 15], [348, 0]], { n: 32, u: 60, v: 28, metal: 'stone', coat: 'faded red' })
+      .swell(1, (s) => 0.9 * sin(46 * s)),
+  ],
   'grip': [ // x runs back along the rod from its upper end, y up
     drawn([[0, 0], [60, 0], [110, 18], [160, 62], [220, 78], [330, 78], [420, 70]], { wide: blunt(11.5, 0.01), n: 24, u: 56, v: 16, metal: 'plastic', coat: 'carbon' }),
     drawn([[62, 2], [84, 40], [96, 84], [101, 112]], { wide: blunt((s) => 16.5 + 1.2 * cos(40 * s), 0.07), n: 32, u: 48, v: 20, metal: 'plastic', coat: 'black' }),

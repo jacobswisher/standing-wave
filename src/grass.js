@@ -212,7 +212,7 @@ export function makeGrass() {
           heard[1][0] += loud * dx / (away + 1);
           heard[1][1] += loud * dz / (away + 1);
         }
-        if (away > REACH || !seen(dx, dz, 1)) continue;
+        if (away > REACH || !seen(dx, dz, 1, h)) continue;
         // farther off there is less of it, and what is left grows out of the sand as you come near
         const thin = Math.min(1, Math.max(0, (away - 26) / 40)), grown = Math.min(1, (1 - 0.62 * thin - pick) * 7, (REACH - away) / 12);
         if (grown <= 0 || covered(dx, dz)) continue;

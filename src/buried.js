@@ -313,12 +313,13 @@ export function describe({ name, notes, years, after: [mate, words] = [], draw }
 // that is not trash, in the order you found it; the cell tells the rest of its story. places: [key,
 // kind] of those you have been to. missed: the cells of what you were told somebody still misses. best: how often a stone
 // of yours touched the water, at most. written: what is left of your writing in the sand, newest first (see strokes.js).
+// kites: where you have left those that you took along, each as [x, z] (see pegs.js).
 const KEY = 'standing-wave';
-export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], best: 0, written: [], at: null };
+export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], best: 0, written: [], kites: {}, at: null };
 try {
-  const { dug, found, kept, places, missed, best, written, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
+  const { dug, found, kept, places, missed, best, written, kites, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
   hours.time = time ?? hours.time;
-  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], missed: missed ?? [], best: best ?? 0, written: unpack(written ?? []), at: at ?? null });
+  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], missed: missed ?? [], best: best ?? 0, written: unpack(written ?? []), kites: kites ?? {}, at: at ?? null });
   pouch.kept = kept ?? remember();
 } catch { /* a new pouch, then */ }
 

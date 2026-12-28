@@ -112,6 +112,32 @@ function sunSign(light, t, dpr) {
  */
 const SEAT = [27, 96, 13], seatLight = () => (touch ? (hud.seated || hud.writes ? 1 : 0.6) : 0);
 
+/** And if you hold the string of a kite, there is one below that. Tap it to see what yours sees, and again to come down; hold it to tie yours down. */
+const KITE = [34, 144, 12], kiteLight = () => (touch && hud.flies ? (hud.flies > 1 ? 1 : 0.6) : 0);
+function kiteSign(light, t, dpr) {
+  const [x, y, r] = KITE;
+  ink.beginPath();
+  for (let i = 0; i <= 96; i++) { // waves of odd order make straight edges
+    let across = 0, up = 0;
+    for (let n = 1; n < 16; n += 2) {
+      const wave = 0.8106 / (n * n) * r;
+      across += wave * Math.sin(n * TAU * i / 96) * (n % 4 === 1 ? 1 : -1);
+      up += wave * Math.cos(n * TAU * i / 96);
+    }
+    ink[i ? 'lineTo' : 'moveTo'](x + 0.8 * across, y - (up > 0 ? 0.75 : 1.15) * up);
+  }
+  for (let i = 0; i <= 24; i++) { // and its tail is one, too
+    const s = i / 24;
+    ink[i ? 'lineTo' : 'moveTo'](x + 4.5 * s * Math.sin(9 * s - 4 * t), y + 1.15 * r + 15 * s);
+  }
+  ink.shadowColor = css(film(545, 0.8).map((c) => c * 0.2), 0.75 * light);
+  ink.shadowBlur = 12 * dpr;
+  ink.lineWidth = 1.6;
+  ink.strokeStyle = css(film(262), light);
+  ink.stroke();
+  ink.stroke();
+}
+
 /** How bright the pouch in the corner is: there to be tapped, or lit up when something goes in. */
 const pouchLight = () => (carried ? Math.min(1, Math.max(touch ? 0.6 : 0, 4 * glow)) : 0);
 
@@ -169,6 +195,7 @@ function draw(ms) {
   }
   if (sun) sunSign(sun, t, dpr);
   if (sun) write(hud.holds ? '/' : '_', ...SEAT, 0, seatLight(), dpr);
+  if (kiteLight()) kiteSign(kiteLight(), t, dpr);
   ink.shadowBlur = 0;
   if (mark > 0.02) halo(halo.at = marked ?? halo.at, mark, t);
   if (pointer) rings(pointer.x, pointer.y, 20, t);
@@ -243,6 +270,8 @@ export const hud = {
   holds: false,              // whether you hold a stick
   writes: false,             // and write with it: then what you do goes there, see input.js
   rubs: null,                // where something is that you can rub: { x, y, r }, px
+  leads: null,               // where your kite is, if you can lead it, likewise
+  flies: 0,                  // 1: you hold its string, 2: you see what it sees
   start() {
     document.title = Array.from({ length: TITLE.length }, (_, j) =>
       String.fromCharCode(Math.round(TITLE.waves.reduce((sum, [a, phase], k) =>
@@ -295,9 +324,10 @@ export const hud = {
     const matrix = [r[0] * 2 / w, r[1] * 2 / w, -u[0] * 2 / h, -u[1] * 2 / h, m[0] - r[0] + u[0], m[1] - r[1] + u[1]];
     dial.style.transform = `matrix(${matrix.map((v) => v.toFixed(4)).join(',')})`;
   },
-  /** Whether a place on the screen is the sun's sign, that of who sits, or the pouch's. */
+  /** Whether a place on the screen is the sun's sign, that of who sits, the kite's, or the pouch's. */
   onSun: (x, y) => sunLight() > 0.1 && x < 72 && y < 62,
   onSeat: (x, y) => seatLight() > 0.1 && x < 72 && y >= 62 && y < 116,
+  onKite: (x, y) => kiteLight() > 0.1 && x < 72 && y >= 116 && y < 184,
   onPouch: (x, y) => pouchLight() > 0.1 && x > innerWidth - 96 && y < 64,
   point(at) { pointer = at; },
   /** Where that points, −1..1 each way: the middle, if you look about with it. */

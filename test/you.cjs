@@ -29,7 +29,7 @@ const check = (name, ok, detail = '') => {
     Object.assign(uLamp, { value: [-1, 0, 0] });         // you look towards -z
     Object.assign(uAcross, { value: [0, 1] });
     uPsi.value = 1;
-    makeBody()({ x: 0, z: 0, yaw: 0, eye: EYE, bob: [0, 0], kneel: 0, lean: 0, sat: 0, pace: 1.5, stride: 0, aloft: true, ...you }, [], 0.02);
+    makeBody('float past(vec3 p) { return 1.; }').step({ x: 0, z: 0, yaw: 0, eye: EYE, bob: [0, 0], kneel: 0, lean: 0, sat: 0, pace: 1.5, stride: 0, aloft: true, ...you }, [], 0.02);
     const joints = Array.from({ length: 19 }, (_, n) => Array.from(uBody.value.slice(4 * n, 4 * n + 4)));
     [uLamp.value, uAcross.value, uPsi.value] = before;
     const [left, right] = [joints[0], joints[5]], low = Math.min(left[1], right[1]) - 0.05;

@@ -76,7 +76,7 @@ const shadow = new ShaderMaterial({
     vec2 p = vPos.xz, dx = dFdx(p), dy = dFdy(p);
     vec4 slow = drift(p, dx, dy);
     float wet = .72 * damp(slow.x);
-    vec2 slope = vNormal.yz + .6 * slow.yz + traces(p, dx, dy, distance(vPos, uEye)).yz + (1. - .85 * wet) * wrinkles(p, slow, dx, dy);
+    vec2 slope = vNormal.yz + .6 * slow.yz + traces(p, dx, dy, length(vPos.xz)).yz + (1. - .85 * wet) * wrinkles(p, slow, dx, dy);
     vec3 n = normalize(vec3(-slope.x, 1., -slope.y));
     light = grains(vPos, n, .1 * max(0., dot(n, uLamp)) * uSunlit, 1., wet, 0.);`),
 });

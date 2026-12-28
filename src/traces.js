@@ -32,13 +32,13 @@ Object.assign(shared, { uTraces: { value: null }, uTraceAt: { value: [0, 0] } })
 export const tracesGLSL = /* glsl */ `
 uniform sampler2D uTraces;
 uniform vec2 uTraceAt;
-// Height and slope of the prints at p, and how flat it is there; dx, dy lead to the neighbouring samples.
-vec4 traces(vec2 p, vec2 dx, vec2 dy, float dist) {
-  if (dist > ${REACH - SLACK}.) return vec4(0.);
+// Height and slope of the prints at p, far metres from you, and how flat it is there; dx, dy lead to the neighbouring samples.
+vec4 traces(vec2 p, vec2 dx, vec2 dy, float far) {
+  if (far > ${REACH - SLACK}.) return vec4(0.);
   p += uTraceAt;
   float r = length(p) + 1e-4, s = ${(K / 2).toFixed(6)} / (r + ${NEAR}.);
   vec2 bend = p / (r * (r + ${NEAR}.));
-  return textureGrad(uTraces, s * p + .5, s * (dx - p * dot(bend, dx)), s * (dy - p * dot(bend, dy))) * smoothstep(${REACH - SLACK}., ${(0.6 * REACH).toFixed(1)}, dist);
+  return textureGrad(uTraces, s * p + .5, s * (dx - p * dot(bend, dx)), s * (dy - p * dot(bend, dy))) * smoothstep(${REACH - SLACK}., ${(0.6 * REACH).toFixed(1)}, far);
 }
 `;
 

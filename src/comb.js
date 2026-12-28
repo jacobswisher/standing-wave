@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import { describe, KEEPER, keep, pouch, take, TREASURE, TRASH } from './buried.js';
-import { handSize, inHand, mix, over, tilting, turn } from './moves.js';
+import { approach, around, handSize, inHand, mix, over, tilting, turn } from './moves.js';
 import { TAU } from './psi.js';
 import { shake } from './shake.js';
 import { isFlat, KINDS, lift } from './strewn.js';
@@ -18,8 +18,6 @@ const ARM = 0.95;                // m, how near your feet must be, or you walk t
 const DOWN = 0.72;               // m, how far you bend
 const FINGER = [26, 8];          // px, how far off a press may be, for a gift, and for anything else
 const EAR = [0.3, -0.02, 0.03];  // where that is, seen from your eye
-
-const off = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
   const spot = new Vector3(), from = new Vector3(), hand = new Vector3(...inHand), ear = new Vector3(...EAR);
@@ -65,28 +63,15 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
     return -Math.atan2(you.eye - you.kneel - land.at(thing.x - you.x, thing.z - you.z)[0], distance - you.lean); // how you look at it
   }
 
-  /** Walks there, your eyes on it, unless you would rather do something else. Tells whether you have arrived. */
-  function* go(you, thing) {
-    for (let left = 2 + away(you, thing); away(you, thing) > ARM; left -= yield) {
-      if (left < 0 || moving) return false;
-      if (calm) return true;     // it comes to you
-      const ease = 1 - Math.exp(-6 * step.dt), eyes = -Math.atan2(you.eye - thing.h, away(you, thing));
-      combing.leads = true;
-      will.turn += ease * off(Math.atan2(you.x - thing.x, you.z - thing.z) - you.yaw);
-      will.tilt += 0.7 * ease * (eyes - you.pitch);
-      will.ahead = Math.min(1, 0.2 + 1.2 * (away(you, thing) - ARM));
-    }
-    return true;
-  }
-
   function* pick(you, thing) {
-    const there = yield* go(you, thing);
+    combing.leads = !calm && away(you, thing) > ARM;
+    const there = yield* approach(you, thing, ARM, () => will, () => moving);
     combing.leads = false;
     if (!there) return;
 
     combing.busy = combing.still = true;
     const mesh = lift(thing), size = handSize(mesh), mine = thing.gift;
-    const { yaw, pitch } = you, turning = off(Math.atan2(you.x - thing.x, you.z - thing.z) - yaw);
+    const { yaw, pitch } = you, turning = around(Math.atan2(you.x - thing.x, you.z - thing.z) - yaw);
     yield* over(0.42, (s) => {
       if (calm) return;
       const eyes = bend(you, thing, s);
@@ -213,7 +198,7 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
   function* back(you, mesh) {
     const there = deep(you);
     if (!there) return false;
-    const { yaw } = you, turning = off(there.a - yaw), lookOut = tilting(you, -0.08);
+    const { yaw } = you, turning = around(there.a - yaw), lookOut = tilting(you, -0.08);
     yield* over(0.5, (s) => {
       if (!calm) you.yaw = yaw + s * turning;
       lookOut(s);
@@ -253,7 +238,6 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
   /** `otherwise`: you have begun something else. */
   const step = (you, wish, otherwise, dt, t) => {
     if (otherwise && combing.leads) leave();
-    step.dt = dt;
     will = wish;
     now = t;
     const walks = Boolean(wish.ahead || wish.aside);

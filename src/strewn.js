@@ -17,7 +17,7 @@ import { land, shared, sunlit, view, wrack } from './world.js';
 
 const REACH = 15, FAR = 42;        // m, how far from you small things are drawn, and large ones
 const GLINTS = 24;                 // m, from where gifts are seen
-const CLOSE = 4.5;                 // m, within which they are drawn in detail
+const CLOSE = 4.5, AFAR = 12;      // m, within which they are drawn in detail, and from where on large ones have the least
 const TRIES = 14;                  // chances of something lying in a square metre
 
 // What is common in the line, below it and above it. `tones`: path difference and strength of the colour
@@ -249,7 +249,7 @@ export function makeStrewn() {
   const mesh = new Group(), kinds = {};
   /** Has what it takes to draw one shape, near by and farther off. */
   function prepare(name) {
-    kinds[name] = [false, true].map((coarse) => {
+    kinds[name] = (KINDS[name]?.large ? [0, 1, 2] : [0, 1]).map((coarse) => {
       const { geometry, high } = lay(name, coarse), most = !KINDS[name] ? 12 : coarse ? 220 : 40;
       const slots = Object.fromEntries(Object.entries({ place: 4, pose: 4, over: 4, tone: 4, state: 3 }).map(([key, size]) => {
         const slot = new InstancedBufferAttribute(new Float32Array(most * size), size).setUsage(DynamicDrawUsage);
@@ -300,13 +300,13 @@ export function makeStrewn() {
     gather(you, packets, covered, t) {
       if (Math.hypot(you.x - from[0], you.z - from[1]) > 1) look(you.x, you.z);
       for (const pair of Object.values(kinds)) for (const one of pair) one.count = 0;
-      const seen = view();
+      const seen = view(), up = Math.max(0, shared.uEye.value[1] - you.eye); // from high up small things are too small to be seen
       for (const thing of near) {
-        const { x, z, h, shape, size, thick = 1, pose, back, own, tone, clear, gloss } = thing;
-        const dx = x - you.x, dz = z - you.z, away = Math.hypot(dx, dz), reach = reachOf(thing);
-        if (thing.gone || away > reach || !seen(dx, dz, 0.4)) continue;
+        const { x, z, h, shape, size, thick = 1, pose, back, own, tone, clear, gloss, large } = thing;
+        const dx = x - you.x, dz = z - you.z, away = Math.hypot(dx, dz), reach = reachOf(thing) - (large ? 0 : up);
+        if (thing.gone || away > reach || !seen(dx, dz, 0.4, h)) continue;
         if (!kinds[shape]) prepare(shape);
-        const one = kinds[shape][+(away > CLOSE)];
+        const one = kinds[shape][away + up < CLOSE ? 0 : large && away + up > AFAR ? 2 : 1];
         if (one.count === one.most || covered(dx, dz)) continue;
         let height = vacuum.amplitude === 1 ? h : land.at(dx, dz)[0], under = false;
         for (const [px, pz, high, width] of packets) {

@@ -2,10 +2,10 @@ import { TAU } from './psi.js';
 
 // Adds up the standing waves on a sheet, which bend it into the shape of something (see forms.js).
 
-/** One skin of a thing: its mesh, and the values of every wave on it, ready to be summed. */
-export function weave([shape, u, v, metal, coat, waves, copies = [null]], coarse = false) {
+/** One skin of a thing: its mesh, and the values of every wave on it, ready to be summed. `coarse`: how many times that has only half as many threads. */
+export function weave([shape, u, v, metal, coat, waves, copies = [null]], coarse = 0) {
   const loop = shape === 1, poles = shape === 0;
-  if (coarse) [u, v] = [Math.max(Math.min(u, loop ? 8 : 4), u >> 1), Math.max(4, v >> 1)];
+  if (coarse) [u, v] = [Math.max(Math.min(u, loop ? 8 : 4), u >> coarse), Math.max(4, v >> coarse)];
   const rows = u + (loop ? 0 : 1), size = rows * v;
   const most = Math.max(...waves.map((wave) => wave.length - 2));
   const along = new Float32Array(rows * most); // the waves of 1, cos u, sin u… or cos nu

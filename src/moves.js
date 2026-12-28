@@ -14,6 +14,27 @@ export function* over(seconds, each = () => {}) {
   }
 }
 
+/** An angle, the short way round. */
+export const around = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+/**
+ * Walks to a `thing` { x, z, h }, eyes on it, until it is `near` metres away. `will()`: what you want to do in this frame, which
+ * that changes; `stop()`: whether you would rather do something else. Tells whether you have arrived.
+ */
+export function* approach(you, thing, near, will, stop) {
+  const away = () => Math.hypot(thing.x - you.x, thing.z - you.z);
+  for (let left = 2 + away(), dt = 0; away() > near; left -= dt) {
+    if (left < 0 || stop()) return false;
+    if (calm) return true;       // it comes to you
+    const wish = will(), ease = 1 - Math.exp(-6 * dt);
+    wish.turn += ease * around(Math.atan2(you.x - thing.x, you.z - thing.z) - you.yaw);
+    wish.tilt += 0.7 * ease * (-Math.atan2(you.eye - thing.h, away()) - you.pitch);
+    wish.ahead = Math.min(1, 0.2 + 1.2 * (away() - near));
+    dt = yield;
+  }
+  return true;
+}
+
 /** Tilts your head to an angle, leaving room for you to look about meanwhile. */
 export function tilting(you, angle) {
   const by = calm ? 0 : angle - you.pitch;

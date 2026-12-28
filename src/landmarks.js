@@ -8,7 +8,7 @@ import { placesNear } from './places.js';
 import { psiGLSL, re, TAU } from './psi.js';
 import { standIn } from './shade.js';
 import { water } from './water.js';
-import { land, mirrorGLSL, shared } from './world.js';
+import { land, mirrorGLSL, shared, view } from './world.js';
 
 // What stands about on the shore: puts it on the sand, or on the sea, and lights its lamps.
 
@@ -245,12 +245,12 @@ export function makeLandmarks() {
       landmarks.shaded = first?.away < SHADED ? { mesh: first.mesh, still: first.kind !== 'buoy', away: first.away } : null;
     },
 
-    /** Leaves out what stands beside the heading and spread of the view (see ground.fan). */
-    look([heading, spread]) {
-      for (const { mesh, dx, dz, away } of landmarks.near) {
-        const off = Math.abs(((Math.atan2(dx, -dz) - heading) % TAU + 1.5 * TAU) % TAU - TAU / 2);
+    /** Leaves out what stands beside the view. */
+    look() {
+      const seen = view();
+      for (const { mesh, dx, dz, height } of landmarks.near) {
         const { min, max } = mesh.geometry.boundingBox;
-        mesh.visible = off < spread / 2 + 2 * Math.atan(Math.max(max.x, max.z, -min.x, -min.z) / away);
+        mesh.visible = seen(dx, dz, Math.hypot(Math.max(max.x, -min.x), Math.max(max.z, -min.z)), 0, Math.max(height, 0) + max.y);
       }
     },
 

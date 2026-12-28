@@ -101,7 +101,7 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     let light = await until(brightest, (v) => v > 200);
     check('greeting: with ψ there is light', light > 200, `brightest pixel ${light}/255`);
     check('the tab title is spelled by waves', await page.title() === 'standing wave', await page.title());
-    const icon = await peak(await page.getAttribute('link[rel=icon]', 'href'));
+    const icon = await peak(await page.getAttribute('link[rel=icon]', 'href', { timeout: 150000 }));
     check('the tab icon is drawn by waves', icon > 200, `brightest pixel ${icon}/255`);
     await page.keyboard.down('Digit0');
     light = await until(brightest, (v) => v === 0);
@@ -236,7 +236,18 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     await weathering('among seals', at, MIDNIGHT, async () => !(await import('/src/hud.js')).hud.quiet); // you are told what they are
   }
 
-  await Promise.all([greeting(), digging(), visiting(), shower(), morning(), herd()]);
+  // By night, up there where the kite is whose string you hold: you see yourself, with your lamp.
+  async function aloft() {
+    const { kitesNear } = await import('../src/pegs.js'), [{ x, z }] = kitesNear(-16.8, 348, 100);
+    await weathering('up at the kite', { x: x - 0.7, z: z - 0.6, yaw: Math.atan2(-0.7, -0.6) }, MIDNIGHT, async () => {
+      const { hud } = await import('/src/hud.js'), { shared } = await import('/src/world.js');
+      if (hud.flies < 2) for (const type of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(type, { code: 'KeyK' })); // take it, then look down from it
+      return shared.uEye.value[1] > 18;
+    });
+  }
+
+  const scenes = [digging, aloft, greeting, visiting, shower, morning, herd]; // four at a time: all at once they keep each other waiting
+  await Promise.all([0, 1, 2, 3].map(async () => { for (let scene; (scene = scenes.shift());) await scene(); }));
   const foreign = requests.filter((r) => !/^data:/.test(r) && !(r === url || /\/(src|vendor)\/[\w.]+\.js$/.test(r)));
   check('only code was loaded', !foreign.length, foreign.join(', ') || `${requests.length} requests`);
   check('no errors', !errors.length, errors.join(' | '));
