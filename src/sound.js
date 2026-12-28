@@ -424,11 +424,27 @@ export function makeSound(ctx) {
     /** You throw something. */
     whoosh() { strike({ name: 'wash', length: 0.34, level: 0.42, skew: 0.8 }); },
 
-    /** Something small falls into the water. */
-    plop({ dx, dz, away }, { yaw }) {
+    /** Something falls into the water, and it is so large. */
+    plop({ dx, dz, away }, { yaw }, size = 1) {
       const side = 0.9 * (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(4, away), near = 1 / (1 + away / 12), delay = away / 340;
-      strike({ name: 'splash', delay, length: 0.34, level: 0.6 * near, skew: 0.3, side });
-      strike({ from: 340, to: 760, delay: delay + 0.05, length: 0.09, level: 0.2 * near, skew: 0.6, side }); // the bubble it draws down with it closes
+      strike({ name: 'splash', delay, length: 0.34 * size, level: 0.6 * near * Math.sqrt(size), skew: 0.3, side });
+      strike({ from: 340 / size, to: 760 / size, delay: delay + 0.05 * size, length: 0.09 * size, level: 0.2 * near * size, skew: 0.6, side }); // the bubble it draws down with it closes
+      steps++;
+    },
+
+    /** A stone touches the water and is off again. */
+    skip({ dx, dz, away, force }, { yaw }) {
+      const side = 0.9 * (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(4, away), near = 1 / (1 + away / 15), delay = away / 340;
+      strike({ name: 'splash', delay, length: 0.07 + 0.11 * force, level: 0.62 * force * near, skew: 0.32, side });
+      strike({ from: 640, to: 900 + 500 * force, delay, length: 0.05, level: 0.17 * force * near, skew: 0.4, side });
+      steps++;
+    },
+
+    /** A stone falls on the sand, or against something hard. */
+    thud({ dx, dz, away, force, hard }, { yaw }) {
+      const side = 0.9 * (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(3, away), near = 1 / (1 + away / 10), delay = away / 340;
+      strike(hard ? { from: 420, to: 260, delay, length: 0.07, level: 0.4 * near, skew: 0.2, side } : { name: 'sand', delay, length: 0.1 + 0.08 * force, level: 0.55 * force * near, skew: 0.3, side });
+      strike({ from: 120, to: 62, delay, length: 0.09, level: 0.3 * force * near, skew: 0.3, side });
       steps++;
     },
 

@@ -277,13 +277,14 @@ export function describe({ name, notes, years, after: [mate, words] = [], draw }
 //
 // dug: cells that are empty now. found: how many of each thing. kept: [name, cell] of everything
 // that is not trash, in the order you found it; the cell tells the rest of its story. places: [key,
-// kind] of those you have been to. missed: the cells of what you were told somebody still misses.
+// kind] of those you have been to. missed: the cells of what you were told somebody still misses. best: how often a stone
+// of yours touched the water, at most.
 const KEY = 'standing-wave';
-export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], at: null };
+export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], best: 0, at: null };
 try {
-  const { dug, found, kept, places, missed, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
+  const { dug, found, kept, places, missed, best, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
   hours.time = time ?? hours.time;
-  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], missed: missed ?? [], at: at ?? null });
+  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], missed: missed ?? [], best: best ?? 0, at: at ?? null });
   pouch.kept = kept ?? remember();
 } catch { /* a new pouch, then */ }
 

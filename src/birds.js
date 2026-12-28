@@ -435,6 +435,13 @@ export function makeBirds() {
   }
 
   const birds = {
+    /** Something falls down at a place: whoever is close to that takes off. */
+    startle(x, z) {
+      const close = (one, most) => Math.hypot(one.x - x, one.z - z) < most;
+      for (const gull of gulls) if (gull.mode === 'sat' && close(gull, 7)) leave(gull, true);
+      if (flock.mode === 'feeding' && flock.birds.some((one) => close(one, 5))) launch(edge(flock.spot));
+    },
+
     meshes: [many.mesh, small.mesh], shadows: [many.darkness, small.darkness],
     calls: [],               // since the last frame: [{ kind, dx, dz, away }]
     gulls, flock,
