@@ -118,7 +118,6 @@ const LOOPS = { // what you hear first comes first
   katydid: () => chirp(17, 5200, 46, 0.67),
   fire: () => crackle(18),
   rain: () => patter(17),
-  shell: () => superpose(17, (f) => [[640, 1], [1480, 0.5], [2650, 0.3]].reduce((sum, [at, share]) => sum + share / Math.hypot(1, 9 * (f / at - at / f)), 0.03) / Math.sqrt(f), 11),
 };
 const played = {}, awaited = {};  // those that are there; what is to be done once another one is
 const when = (name, use) => { if (played[name]) use(played[name]); else (awaited[name] ??= []).push(use); };
@@ -178,10 +177,10 @@ export function makeSound(ctx) {
     hall.buffer = buffer(echo.map((channel) => channel.map((v, i) => v * Math.exp(-i / rate / 0.55))), rate);
   });
 
-  const outside = node('Gain', master, { gain: 1 }); // all that sounds steadily about you
+  const outside = node('Gain', master, { gain: 1 }), about = node('Gain', outside); // all that sounds steadily about you
   /** A steady voice: panned, fed dry and to the hall. */
-  const voice = (wet, to = outside) => {
-    const pan = node('StereoPanner', to);
+  const voice = (wet) => {
+    const pan = node('StereoPanner', about);
     pan.connect(node('Gain', hall, { gain: wet }));
     const gain = node('Gain', pan, { gain: 0 });
     return { gain, pan: pan.pan, set(level, side) { glide(gain.gain, level); glide(pan.pan, side); } };
@@ -195,8 +194,8 @@ export function makeSound(ctx) {
     node('Oscillator', twin, { frequency: frequency + 0.1 + 0.35 * scatter(frequency) }).start();
     return made;
   };
-  const loop = (name, playbackRate = 1, ...to) => {
-    const made = voice(0.1, ...to);
+  const loop = (name, playbackRate = 1) => {
+    const made = voice(0.1);
     when(name, () => {
       const source = node('BufferSource', made.gain, { playbackRate });
       source.buffer = loops[name];
@@ -211,7 +210,10 @@ export function makeSound(ctx) {
   const wind = loop('wind'), wash = loop('wash'), surf = loop('surf'), fizz = loop('fizz'), blades = loop('blades');
   const insects = [loop('cricket'), loop('katydid')], fire = loop('fire');
   const showers = [loop('rain'), loop('rain', 0.79)]; // which are never in step again
-  const shell = loop('shell', 1, master);
+  // The hollow of a shell at your ear rings with all of that, at a few pitches of its own.
+  const shell = node('Gain', node('StereoPanner', master, { pan: 0.8 }), { gain: 0 });
+  const hollow = [[640, 1], [1480, 0.7], [2650, 0.5]].map(([frequency, share]) =>
+    Object.assign(node('BiquadFilter', node('Gain', shell, { gain: share }), { frequency, Q: 5 }), { type: 'bandpass' }));
   /** A reedy voice, its overtones fading by `fall` from one to the next. */
   const reed = (frequency, overtones, fall, wet = 0.07) => {
     const made = voice(wet), source = node('Oscillator', made.gain, { frequency });
@@ -380,9 +382,6 @@ export function makeSound(ctx) {
       blades.set(0.09 * keen * Math.min(1.5, stirred) + 0.14 * Math.min(1, grass.brushed * you.pace / 2), stirred ? 0.8 * (whither[0] * rx + whither[1] * rz) / stirred : 0);
       showers.forEach((shower, n) => shower.set(0.3 * rain ** 0.8, 0.5 - n));
       wind.set(0.09 * (1 - 0.4 * night) * (1 + 0.5 * gloom) * (1 - 0.6 * mist) * (1 + 0.9 * gusts.at(0, 0)[0]), -0.5 * (Math.cos(WIND) * rx + Math.sin(WIND) * rz));
-      // A shell at your ear sounds with whatever sounds outside, and keeps the rest from that ear.
-      shell.set(ear * (0.16 + 0.05 * gusts.at(0, 0)[0] + 1.6 * rush ** 0.8 + 0.12 * Math.sqrt(lying)), 0.8);
-      glide(outside.gain, 1 - 0.55 * ear);
     },
 
     /** What the detector hears, as it hears it. Pitch tells the metal; iron only grunts. */
@@ -407,18 +406,23 @@ export function makeSound(ctx) {
 
     /** You pick something up out of the sand. For what is worth it, a few notes: see `find`. */
     pick({ ring = [1300, 0.012] }, kind) {
-      strike({ name: 'sand', length: 0.16, level: 0.2, skew: 0.4 });
+      strike({ name: 'sand', length: 0.16, level: 0.34, skew: 0.4 });
       const [pitch, lasts] = ring;
-      for (const [ratio, share] of [[1, 1], [2.76, 0.4]]) strike({ from: pitch * ratio, to: pitch * ratio, delay: 0.09, length: 0.03 + lasts * share, level: 0.08 * share, skew: 0.16 });
+      for (const [ratio, share] of [[1, 1], [2.76, 0.4]]) strike({ from: pitch * ratio, to: pitch * ratio, delay: 0.09, length: 0.03 + lasts * share, level: 0.13 * share, skew: 0.16 });
       cheer(kind, 0.4);
       steps++;
     },
 
-    /** You hold a shell to your ear, so much of the way. */
-    hark(share) { ear = share; },
+    /** You hold a shell to your ear, so much of the way. It keeps some of the rest from it. */
+    hark(share) {
+      if ((share > 0) !== (ear > 0)) for (const tone of hollow) about[share > 0 ? 'connect' : 'disconnect'](tone);
+      ear = share;
+      glide(shell.gain, 2.4 * ear);
+      glide(outside.gain, 1 - 0.55 * ear);
+    },
 
     /** You throw something. */
-    whoosh() { strike({ name: 'wash', length: 0.32, level: 0.16, skew: 0.8 }); },
+    whoosh() { strike({ name: 'wash', length: 0.34, level: 0.42, skew: 0.8 }); },
 
     /** Something small falls into the water. */
     plop({ dx, dz, away }, { yaw }) {

@@ -45,6 +45,8 @@ const GROWN = {
 };
 // How thick something clear is there, 0..1, as far as its slope does not tell.
 const THICK = (u) => Math.abs(Math.cos(Math.PI * u)) ** 0.8, DEEP = { shard: THICK, slab: THICK, stub: THICK, amber: THICK };
+// How far round you hold it first.
+const FRONT = { duck: -1.2, whelk: 0.1, 'moon snail': 0.3 };
 // Parts that are not like the rest of a thing: path difference and strength of their colour, and how bright.
 const PAINTS = { blue: [604, 0.97, 0.62], orange: [440, 0.92, 1.3], black: [560, 0.3, 0.05], cord: [372, 0.42, 0.62], root: [420, 0.5, 0.42] };
 
@@ -232,7 +234,7 @@ export function lift({ shape, tone, clear, gloss, own }) {
   const { skins, geometry } = sew(shape, false, shape in DEEP ? 3 : 2), values = { place: [0, 0, 0, 1], pose: [1, 0, 0, 0], over: [1, 0, tone[4], own], tone: tone.slice(0, 4), state: [1, clear, gloss] };
   for (const [key, value] of Object.entries(values)) geometry.setAttribute(key, new InstancedBufferAttribute(new Float32Array(value), value.length));
   geometry.instanceCount = 1;
-  return Object.assign(mould(skins, geometry, held, true), { front: shape === 'duck' ? -1.2 : 0.8 });
+  return Object.assign(mould(skins, geometry, held, true), { front: FRONT[shape] ?? 0.8 });
 }
 
 export function makeStrewn() {

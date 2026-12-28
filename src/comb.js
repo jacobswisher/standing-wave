@@ -2,6 +2,7 @@ import { Quaternion, Vector3 } from 'three';
 import { describe, KEEPER, keep, pouch, take, TREASURE, TRASH } from './buried.js';
 import { handSize, inHand, mix, over, tilting, turn } from './moves.js';
 import { TAU } from './psi.js';
+import { shake } from './shake.js';
 import { KINDS, lift } from './strewn.js';
 import { calm, GAZE } from './walker.js';
 import { water } from './water.js';
@@ -10,7 +11,7 @@ import { land } from './world.js';
 // Beachcombing. You see something, go there and pick it up. What the sea gives (see gifts.js) is yours. Everything else
 // goes back to where it lay, only a starfish goes back into the sea. And a snail's shell you can hold to your ear.
 
-const SEEN = 6.5, REACH = 2.4;   // m, from where you go for a gift, and for anything else
+const SEEN = 12, REACH = 2.4;    // m, from where you go for a gift, and for anything else
 const ARM = 0.95;                // m, how near your feet must be, or you walk there first
 const DOWN = 0.72;               // m, how far you bend
 const FINGER = [26, 8];          // px, how far off a press may be, for a gift, and for anything else
@@ -21,7 +22,7 @@ const off = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 export function makeCombing(camera, hud, sound, strewn) {
   const spot = new Vector3(), from = new Vector3(), hand = new Vector3(...inHand), ear = new Vector3(...EAR);
   const turned = new Quaternion(), shown = new Quaternion(), UP = new Vector3(0, 1, 0), ACROSS = new Vector3(1, 0, 0);
-  let act = null, pressed = false, moving = false, rested = false, will = null, now = 0;
+  let act = null, goal = null, pressed = false, moving = false, rested = false, will = null, now = 0;
 
   const away = (you, { x, z }) => Math.hypot(x - you.x, z - you.z);
   /** Where a thing lies on the screen, in pixels from a place there (−1..1 each way), and how near, m. */
@@ -36,7 +37,7 @@ export function makeCombing(camera, hud, sound, strewn) {
   function under(you, at, singing) {
     const px = innerHeight / 2 / Math.tan(camera.fov * TAU / 720); // that a metre has, one metre from your eye
     let best = null, least = 1;
-    for (const thing of strewn.about(you, SEEN)) {
+    if (!you.aloft) for (const thing of strewn.about(you, SEEN)) {
       if (!thing.gift && (singing || !KINDS[thing.shape].says || away(you, thing) > REACH)) continue;
       const seen = look(you, thing, at);
       if (!seen) continue;
@@ -54,9 +55,9 @@ export function makeCombing(camera, hud, sound, strewn) {
     return -Math.atan2(you.eye - you.kneel - land.at(thing.x - you.x, thing.z - you.z)[0], distance - you.lean); // how you look at it
   }
 
-  /** Walks there, your eyes on it, unless you would rather go elsewhere. Tells whether you have arrived. */
+  /** Walks there, your eyes on it, unless you would rather do something else. Tells whether you have arrived. */
   function* go(you, thing) {
-    for (let left = 4; away(you, thing) > ARM; left -= yield) {
+    for (let left = 2 + away(you, thing); away(you, thing) > ARM; left -= yield) {
       if (left < 0 || moving) return false;
       if (calm) return away(you, thing) < REACH;  // you will have to go yourself
       const ease = 1 - Math.exp(-6 * step.dt), eyes = -Math.atan2(you.eye - thing.h, away(you, thing));
@@ -107,6 +108,7 @@ export function makeCombing(camera, hud, sound, strewn) {
       kind = thing.great ? TREASURE : first ? KEEPER : TRASH;
       words = describe(thing, pouch.kept.slice(0, -1));
       keep(you);
+      shake(...[[18], [40, 5, 100], [55, 9, 120]][kind]);
     } else words = KINDS[thing.shape].says[Math.floor(thing.own * 9.99) % KINDS[thing.shape].says.length];
     sound()?.pick(thing, kind);
     const lookUp = tilting(you, -0.16);
@@ -178,9 +180,9 @@ export function makeCombing(camera, hud, sound, strewn) {
 
   /** In a high arc back into the sea. Tells whether there is any. */
   function* back(you, mesh) {
-    const goal = deep(you);
-    if (!goal) return false;
-    const { yaw } = you, turning = off(goal.a - yaw), lookOut = tilting(you, -0.08);
+    const there = deep(you);
+    if (!there) return false;
+    const { yaw } = you, turning = off(there.a - yaw), lookOut = tilting(you, -0.08);
     yield* over(0.5, (s) => {
       if (!calm) you.yaw = yaw + s * turning;
       lookOut(s);
@@ -188,34 +190,38 @@ export function makeCombing(camera, hud, sound, strewn) {
     });
     camera.parent.attach(mesh);
     from.copy(mesh.position);
-    const seconds = 0.55 + goal.r / 13, high = 0.8 + 0.09 * goal.r, large = mesh.scale.x;
+    const seconds = 0.55 + there.r / 13, high = 0.8 + 0.09 * there.r, large = mesh.scale.x;
     sound()?.whoosh();
     for (let gone = 0; gone < seconds;) {
-      const dt = yield, s = Math.min(1, (gone += dt) / seconds), level = water.at(goal.x, goal.z, land.at(goal.x, goal.z)[0])[0];
-      mesh.position.set(mix(from.x, goal.x, s), mix(from.y, level, s) + 4 * high * s * (1 - s), mix(from.z, goal.z, s));
+      const dt = yield, s = Math.min(1, (gone += dt) / seconds), level = water.at(there.x, there.z, land.at(there.x, there.z)[0])[0];
+      mesh.position.set(mix(from.x, there.x, s), mix(from.y, level, s) + 4 * high * s * (1 - s), mix(from.z, there.z, s));
       mesh.scale.setScalar(mix(large, 1.3, Math.min(1, 3 * s)));
       mesh.rotateX(7 * dt);
       mesh.rotateY(4 * dt);
     }
     mesh.visible = false;
-    combing.rings.unshift({ x: you.x + goal.x, z: you.z + goal.z, at: now, force: 1.5 });
+    combing.rings.unshift({ x: you.x + there.x, z: you.z + there.z, at: now, force: 1.5 });
     combing.rings.length = Math.min(combing.rings.length, 6);
-    sound()?.plop({ dx: goal.x, dz: goal.z, away: goal.r }, you);
+    sound()?.plop({ dx: there.x, dz: there.z, away: there.r }, you);
     hud.say([{ text: 'back in the sea    it made a difference to this one', y: 0.79, size: 10 }], 5);
     return true;
   }
 
-  const step = (you, wish, dt, t) => {
+  function leave() {
+    act = goal = null;
+    combing.busy = combing.still = combing.leads = false;
+  }
+
+  /** `otherwise`: you have begun something else. */
+  const step = (you, wish, otherwise, dt, t) => {
+    if (otherwise && combing.leads) leave();
     step.dt = dt;
     will = wish;
     now = t;
     const walks = Boolean(wish.ahead || wish.aside);
     rested ||= !walks;           // who is on the way when they see something need not stop for it
     moving = walks && rested;
-    if (act?.next(dt).done) {
-      act = null;
-      combing.busy = combing.still = combing.leads = false;
-    }
+    if (act?.next(dt).done) leave();
   };
 
   const combing = {
@@ -228,11 +234,14 @@ export function makeCombing(camera, hud, sound, strewn) {
     /** A press at a place on the screen. Tells whether it was for something that lies there, or that you hold. */
     press(you, at, singing) {
       pressed = true;
-      if (act) return true;
-      const thing = under(you, at, singing);
-      if (!thing) return false;
+      if (combing.busy) return true;
+      const thing = under(you, at, singing), going = Boolean(act);
+      if (going && thing === goal) return true;
+      if (going) leave();        // not to that one, then
+      if (!thing) return going;
       hud.hush();
       rested = moving = false;
+      goal = thing;
       act = pick(you, thing);
       act.next();
       return true;
@@ -247,7 +256,7 @@ export function makeCombing(camera, hud, sound, strewn) {
     /** A gift before your eyes: how far it is, and where on the screen. Of several the nearest. */
     glint(you, reach) {
       let best = null;
-      for (const thing of strewn.about(you, reach)) {
+      if (!you.aloft) for (const thing of strewn.about(you, reach)) {
         const seen = thing.gift && look(you, thing, { x: 0, y: 0 });
         if (seen && Math.abs(seen.x) < 0.9 && Math.abs(seen.y) < 0.9 && seen.far < (best?.far ?? Infinity)) best = { ...seen, thing };
       }

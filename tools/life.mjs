@@ -93,12 +93,12 @@ const duck = () => {
 
 /** A ball of blown glass that held up a net, with what is left of that. */
 const float = () => {
-  const R = 47, cord = { wide: 1.5, thin: 1.5, n: 5, u: 44, v: 5, coat: 'cord' };
-  const around = (at) => loop(round((a) => { const y = at + 3 * cos(6 * a), r = sqrt((R + 1.2) ** 2 - y * y); return [r * cos(a), r * sin(a), y]; }), { ...cord, n: 17, u: 60 });
+  const R = 47, cord = { wide: 1.4, thin: 1.4, pure: true, n: 5, u: 44, v: 5, coat: 'cord' };
+  const around = (at, turned) => loop(round((a) => { const y = at + 5 * cos(6 * a + turned), r = sqrt((R + 1) ** 2 - y * y); return [r * cos(a), r * sin(a), y]; }, 144), { ...cord, n: 33, u: 72 });
   return [
-    sheet((s, v) => [R * sin(PI * s) * cos(v), R * cos(PI * s), R * sin(PI * s) * sin(v)], { rounds: 1, n: 5, u: 20, v: 30 }),
-    around(0), around(28), around(-28),
-    ...[0, 1, 2].map((k) => drawn(round((a) => [(R + 1.2) * cos(a) * cos(k * PI / 3), (R + 1.2) * sin(a), (R + 1.2) * cos(a) * sin(k * PI / 3)]),
+    sheet((s, v) => [R * sin(PI * s) * cos(v), R * cos(PI * s), R * sin(PI * s) * sin(v)], { rounds: 1, pure: true, n: 13, u: 24, v: 36 }),
+    around(0, 0), around(27, PI), around(-27, PI),
+    ...[0, 1, 2].map((k) => drawn(round((a) => [(R + 1) * cos(a) * cos(k * PI / 3), (R + 1) * sin(a), (R + 1) * cos(a) * sin(k * PI / 3)]),
       { loop: true, up: [-sin(k * PI / 3), 0, cos(k * PI / 3)], ...cord })),
   ].map((skin) => skin.placed(0, 24)); // it has rolled
 };
@@ -170,7 +170,7 @@ export const strewn = {
     return [(24 + rows) * r ** 0.85 * cos(v), 13.2 * (c * (1 - 0.16 * c ** 8) + 1) + rows * c, (24 + rows) * r ** 0.85 * sin(v)];
   }, { rounds: 22, n: 30, u: 40, v: 80, faint: 0.01 })],
   ammonite: [ammonite()],
-  marble: [sheet((s, v) => [8.6 * sin(PI * s) * cos(v), 8.6 * (cos(PI * s) + 1), 8.6 * sin(PI * s) * sin(v)], { rounds: 1, n: 5, u: 16, v: 24 })],
+  marble: [sheet((s, v) => [8.6 * sin(PI * s) * cos(v), 8.6 * (cos(PI * s) + 1), 8.6 * sin(PI * s) * sin(v)], { rounds: 1, pure: true, n: 13, u: 16, v: 24 })],
   'clay pipe': pipe(),
   duck: duck(),
 

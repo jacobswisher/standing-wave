@@ -71,8 +71,9 @@ function given(i, j, day) {
   // in the line, or below it, where the sand is still wet: from anywhere in the cell up or down the beach until there
   let x = (i + draw(1)) * CELL, z = (j + draw(2)) * CELL, shift = 0;
   const off = draw(3) < 0.7 ? 0.022 * (2 * draw(4) - 1) : -0.03 - 0.16 * draw(4);
-  for (let round = 0; round < 2; round++) {
-    const [height, gx, gz] = land.survey(x, z), by = (wrack.survey(x, z)[0] + off - height) / (gx * gx + gz * gz);
+  for (let round = 0; round < 4; round++) {
+    const [height, gx, gz] = land.survey(x, z), up = wrack.survey(x, z)[0] + off - height, by = up / (gx * gx + gz * gz);
+    if (round === 3 && Math.abs(up) > 0.02) return null; // there is no such place near by
     x += by * gx;
     z += by * gz;
     shift += by * Math.hypot(gx, gz);

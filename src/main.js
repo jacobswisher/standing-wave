@@ -316,7 +316,7 @@ async function main() {
     else if (wish.stow || (wish.dig && !detector.out)) detector.out = !detector.out;
     if (wish.mute && sound) hud.say([{ text: sound.mute() ? 'sound off    m turns it on again' : 'sound on', y: 0.7, size: 10 }], 3);
     const packets = digging.step(you, wish, dt);
-    combing.step(you, wish, dt, t);
+    combing.step(you, wish, digging.busy || cloth.busy || rest.busy, dt, t);
     const tilt = nod * (calm ? 1 : 1 - Math.exp(-2.2 * dt));
     you.pitch += tilt;
     nod -= tilt;
@@ -385,12 +385,12 @@ async function main() {
 
     hud.meter(detector.reading, detector.screen(camera, innerWidth, innerHeight), dt);
     hint(detector.reading.level, you.pace, digging, t);
+    show(near);
     arrive();
     skies();
     track(t);
     meet(t);
     linger(t, dt);
-    show(near);
     hud.mark(busy || rest.busy || combing.leads ? null : hud.touch ? near && near.far < 3.2 && near : combing.aim(you, hud.aim));
     if (landed) sound?.step(footfalls[0]);
     sound?.sweep(detector.reading, detector.side);
