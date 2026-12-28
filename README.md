@@ -11,6 +11,7 @@ sit down in the sand and see who comes.
 
 <p>
   <img src="docs/rainbow.jpg" width="99%" alt="A double rainbow over the water, mirrored in it, with trees on the shore and grey cloud behind.">
+  <img src="docs/crust.jpg" width="99%" alt="A lump of sand held up before the setting sun, a lagoon and a lighthouse. Its upper half has been rubbed off, and out of it looks the dial of a silver watch. The words say: something round and heavy, rub it with the mouse.">
   <img src="docs/company.jpg" width="99%" alt="Sitting on the beach before sunset. The sun is gold and the sky orange to violet. A gull stands on the rippled sand a few steps away and looks round, a pale crab feeds nearer by, and the coil of the detector lies in front of you.">
   <img src="docs/glass.jpg" width="99%" alt="A smooth piece of green glass held up before the setting sun over a lagoon. Its rim is pale where the light has little way to go through it. The words say: green glass, somebody had a good summer, and this is left of it.">
   <img src="docs/skip.jpg" width="99%" alt="Night at the edge of a lagoon. Where a stone has skipped over the water, rings of blue light run out one behind the other, the last with a small spray above it. Behind them glowing trees, a lighthouse, the moon and northern lights.">
@@ -49,6 +50,7 @@ No build step, nothing to install: three.js 0.185.1 (MIT) is in `vendor/`, unmod
 | walk | W A S D or arrows, Shift to run | left thumb, far out to run | left stick, B to run |
 | look | mouse after a click, or drag | right thumb | right stick |
 | dig, put a find away | click, E, Space or Enter | tap | A |
+| rub the sand off a find | move the mouse over it | rub it with a finger | right stick |
 | pick up what you see | look at it and click | tap it | look at it, A |
 | throw the stone in your hand | look there and click | tap where it is to go | look there, A |
 | write with the stick in your hand | click the sand, then hold the button down; the other button smooths it | tap the sand, then write with a finger; two of them smooth it | A, then the right stick with A held down |
@@ -80,10 +82,21 @@ the thing were a coin: a can lies deeper than it says, foil less deep. The numbe
 | 9 to 18 | ring pulls, can tabs, **and most gold rings** |
 | 19 and up | bottle caps, brass, lead, copper, silver, cans |
 
-So the numbers cannot tell a ring from a ring pull, and you dig a lot of trash. About 83 % of what is
-buried is trash, 13 % is worth keeping, 4 % is treasure; a signal comes every 20 seconds or so. Rings
+So the numbers cannot tell a ring from a ring pull, and you dig a lot of trash. About 82 % of what is
+buried is trash, 14 % is worth keeping, 4 % is treasure; a signal comes every 20 seconds or so. Rings
 and fishing weights lie in the wet sand, foil and bottle caps where people sit. The commonest thing is a
 crown cap, one in nine; the rarest that may lie anywhere a bronze axe, one in a thousand.
+
+Not everything was lost alone. Four coins in ten fell out of a pocket together with others, two to six of them
+within a step, and now and then it was a purse of old silver. So a hole that has given something up may well go
+on singing. And iron hides what lies beside it. The coil hears both at once, now more of the one and now of the
+other, so the number jumps about: a coin of 13 under a nail reads 12, 10, 8, 6, 7. Take the nail out and listen
+again.
+
+What the years have baked a crust of sand on comes up as a lump. You see that it is round, or long, or has a hole
+in it, but not what it is. Rub it with a finger and the sand comes off where you rub, grain by grain, until
+something shines. Most of what is worth keeping comes up like that, and one piece of trash in six: a lump
+promises a little, and no more. Only gold is clean at once.
 
 Whatever is not trash goes into the pouch with its own story. Unroll the cloth on dry sand to look at
 it all: there is a place for each of the 55 kinds worth keeping, and a stitched ring around those still
@@ -244,7 +257,7 @@ with the cloth unrolled, and checks every pixel and sample. It also scans `src/`
 shapes, literal colours and dice, surveys the beach, follows every hint and every trail, looks for a quicker way
 than people took, walks into everything solid from all sides, keeps an ear on each pipe of a dozen organs,
 chases the birds, the crabs and the seals, sits still until they come back, watches the sun set, holds a gamepad, turns round with a compass in hand, measures the rainbow, the glory and the
-northern lights in the finished picture, picks up glass, listens to a shell, throws a starfish back, skips stones, writes in the sand and lets waves, rain, feet and hands
+northern lights in the finished picture, empties a pocket coin by coin, rubs three dozen lumps bare, picks up glass, listens to a shell, throws a starfish back, skips stones, writes in the sand and lets waves, rain, feet and hands
 take it away, watches your shadow walk, sends a quarter of a million rays of light
 through the ripples to see where they land, takes the graphics card away and gives it back, makes sure that all files
 are asked for at once and that no shader is used before it is ready, looks for room
@@ -289,6 +302,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/body.js`, `src/shade.js` | your shadow, joint by joint; the shadow of the landmark or the seals next to you |
 | `src/buried.js` | what lies where, the wave the coil gets back, what you have found |
 | `src/detector.js`, `src/dig.js`, `src/trowel.js` | sweeping, digging, holding a find up |
+| `src/crust.js` | the crust of sand on it, and how that comes off under your finger |
 | `src/rest.js` | sitting down, and how all that lives here gets used to you |
 | `src/cloth.js`, `src/moves.js` | the cloth with what you kept, and how your body moves |
 | `src/sound.js` | the land's chord, humming trees, wind, surf, rain, insects, birds, seals, steps, echo, fire, bells, organs, the detector |
@@ -300,8 +314,8 @@ wave amplitudes, and the amplitudes are all the app gets.
 ## Adding something
 
 - **Something to find:** draw it in `tools/forms.mjs`, run `npm run spectra`, then give it a line in
-  `THINGS` in `src/buried.js`: how common, how deep, its number, how it rings, and what there is to say
-  about it. If it plays something, that goes into `TUNES` in `src/sound.js`.
+  `THINGS` in `src/buried.js`: how common, how deep, its number, how it rings, what there is to say
+  about it, and what it looks like as a `lump` in its crust, if it gets one. If it plays something, that goes into `TUNES` in `src/sound.js`.
 - **Somewhere to walk to:** draw it in `tools/forms.mjs` and add it to `standing` there, run
   `npm run spectra`, then describe it in `PLACES` in `src/places.js` (how common, on what ground, what
   people lost there; what is not `common` only fills gaps and moves nothing else) and in `STANCE` in `src/landmarks.js` (what of it you can bump into).

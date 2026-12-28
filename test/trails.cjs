@@ -86,9 +86,8 @@ const START = { x: -16.8, z: 348 }, EVENING = 1083, SIZE = [320, 240];
     if (!STORIES[spot.kind].things) continue;
     things++;
     trails.step(spot, PATIENT);
-    landWaves.observe(spot.x, spot.z, 0);
-    const thing = around(spot, spot, 2).find(({ key }) => key === spot.key);
-    if (!thing || listen(thing, spot, 0).level < 0.35 || !(thing.name in STORIES[spot.kind].things)) silent.push(`${spot.kind}: ${thing?.name}`);
+    const thing = around(spot, 2).find(({ key }) => key === spot.key);
+    if (!thing || listen(thing, 0).level < 0.35 || !(thing.name in STORIES[spot.kind].things)) silent.push(`${spot.kind}: ${thing?.name}`);
   }
   gaps.sort((a, b) => a - b);
   check('no print lies where the waves reach', over.length > 9000 && over.reduce((least, h) => Math.min(least, h), 1) > 0.01, `${over.length} prints`);

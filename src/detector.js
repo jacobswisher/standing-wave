@@ -55,7 +55,7 @@ export function makeDetector() {
       let { reach } = goal;
       if (goal === SEARCH) {      // the stiller you stand, the closer it follows your eyes
         const height = you.eye - you.kneel - land.at(x, z)[0];
-        const seen = you.pitch < -0.1 ? Math.min(FAR, Math.max(NEAR, height / Math.tan(-you.pitch))) : FAR;
+        const seen = you.pitch < -0.1 ? Math.min(FAR, Math.max(NEAR, you.lean + height / Math.tan(-you.pitch))) : FAR;
         reach += (seen - FAR) * (1 - walking);
       }
       pose.reach += (reach - pose.reach) * quick;
@@ -100,7 +100,7 @@ export function makeDetector() {
 
       const wet = Math.min(1, Math.max(0, 8 * (water.at(x, z, height)[0] - height)));
       detector.reading = detector.out && !busy && !sits
-        ? listen(detector.at, you, t, { clear, wet, damp: weather.soaked, above: coil.position.y - height - HOVER }) : SILENCE;
+        ? listen(detector.at, t, { clear, wet, damp: weather.soaked, above: coil.position.y - height - HOVER }) : SILENCE;
       shared.uRod.value.set([...rod.position, ...hand]);
       shared.uCoil.value = [x, coil.position.y, z, COIL];
       if (!detector.mesh.visible) shared.uCoil.value[1] = shared.uRod.value[1] = shared.uRod.value[4] = -99; // no shadow

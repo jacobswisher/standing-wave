@@ -242,6 +242,7 @@ export const hud = {
   seated: false,             // whether you sit
   holds: false,              // whether you hold a stick
   writes: false,             // and write with it: then what you do goes there, see input.js
+  rubs: null,                // where something is that you can rub: { x, y, r }, px
   start() {
     document.title = Array.from({ length: TITLE.length }, (_, j) =>
       String.fromCharCode(Math.round(TITLE.waves.reduce((sum, [a, phase], k) =>
