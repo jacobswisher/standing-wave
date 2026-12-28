@@ -23,7 +23,8 @@ const TRIES = 14;                  // chances of something lying in a square met
 // What is common in the line, below it and above it. `tones`: path difference and strength of the colour
 // (see light.js), how bright, how much the first varies, in how many bands. `size`: least, most; `thick`: how many times as
 // thick as it was drawn, least, most. `says`: what there is to say about it if you pick it up; `flies`: how fast you can
-// throw it, m/s, and what there is to say if it is flat.
+// throw it, m/s, and what there is to say if it is flat; `writes`: it is long enough to write with, and then it has a `name`
+// of its own.
 export const KINDS = {
   weed: { common: [44, 1, 0.5], size: [0.6, 1.35], large: true, tones: [[474, 0.85, 0.15, 30, 3], [520, 0.7, 0.09, 40, 2], [446, 0.85, 0.24, 22, 4]] },
   stick: { common: [5, 0.6, 9], size: [0.5, 1.5], large: true, tones: [[372, 0.42, 0.42, 16, 7], [420, 0.5, 0.3, 14, 5]] },
@@ -34,6 +35,7 @@ export const KINDS = {
   'moon snail': { common: [6, 8, 6], size: [0.65, 1.3], hums: true, says: ['hold it to your ear'], tones: [[350, 0.6, 0.75, 50, 8], [420, 0.55, 0.55, 50, 7], [580, 0.35, 0.45, 40, 6]] },
   starfish: { common: [2, 5, 0.3], size: [0.8, 1.4], says: ['it is alive'], tones: [[432, 0.92, 0.8, 24, 3], [462, 0.9, 0.6, 24, 3]] },
   pebble: { common: [8, 24, 14], size: [0.5, 1.3], thick: [0.42, 1.42], flies: [15, 'flat and round    a good one', 'as if it were made for skipping'], says: ['it was a mountain once', 'the sea has been working on it for ten thousand years'], tones: [[350, 0.25, 0.4, 20, 2], [560, 0.2, 0.2, 30, 3], [450, 0.45, 0.36, 24, 2], [300, 0.2, 0.75, 12, 2]] },
+  branch: { common: [0.6, 0, 1.7], size: [1, 1.2], large: true, writes: true, name: 'long stick', says: ['good for writing in the sand'], tones: [[372, 0.42, 0.42, 16, 9], [396, 0.46, 0.36, 14, 7]] },
   cobble: { common: [5, 19, 12], size: [0.6, 1.5], thick: [0.6, 1.3], flies: [11.5, 'flat    but it takes a strong arm'], says: ['the sea is not done with it yet', 'it was a mountain once'], tones: [[380, 0.25, 0.3, 24, 2], [600, 0.25, 0.16, 30, 2], [330, 0.2, 0.5, 40, 6]] },
 };
 /** Whether a thing is a stone that will skip. */
@@ -226,7 +228,7 @@ function strew(i, j) {
     // weed lies along the line that the wave drew
     const way = shape === 'weed' ? Math.atan2(gx, -gz) + 0.9 * (at(k + 80) - 0.5) : turn;
     found.push({
-      x, z, h, shape, name: shape, large, back: at(k + 120) < upturned, own: TAU * at(k + 140), tone, clear: 0, gloss,
+      x, z, h, shape, name: KINDS[shape].name ?? shape, large, back: at(k + 120) < upturned, own: TAU * at(k + 140), tone, clear: 0, gloss,
       size: size[0] + (size[1] - size[0]) * at(k + 160), thick: thick[0] + (thick[1] - thick[0]) * at(k + 180), pose: [Math.cos(way), Math.sin(way), sx, sz],
     });
   }

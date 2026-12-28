@@ -1,5 +1,6 @@
 // Keys, mouse, touch, gamepad → what you want to do. Ways to look around: pointer lock after a
-// click, dragging where the browser refuses the lock, a thumb on the right half, or a stick.
+// click, dragging where the browser refuses the lock, a thumb on the right half, or a stick. While you
+// write in the sand (`hud.writes`), all of these move what you write with instead.
 
 const KEYS = {
   KeyW: 'ahead', ArrowUp: 'ahead', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', KeyD: 'right',
@@ -16,6 +17,8 @@ export function makeInput(hud, begin) {
   const held = new Set(), pressed = new Map(), fingers = new Map();
   const look = { turn: 0, tilt: 0 };
   let stick = null, drag = null, travelled = 0, going = false, refused = false, hurrying = null;
+  let nib = null, wipes = false, path = []; // the finger that writes, whether two of them wipe, and where they went since the last frame: see `written`
+  const writes = () => going && hud.writes;
   const locked = () => document.pointerLockElement !== null;
   const middle = { x: 0, y: 0 }, once = new Set(['dig', 'sit', 'stow', 'finds', 'mute']);
   /** The first press only starts the walk. Later ones do `what`, at some place on the screen. */
@@ -24,9 +27,10 @@ export function makeInput(hud, begin) {
     begin(!going);
     going = true;
   };
+  const placeOf = ({ clientX: x, clientY: y }) => ({ x: 2 * x / innerWidth - 1, y: 1 - 2 * y / innerHeight });
   /** What a click or tap there means: a sign in the corner, or else dig. */
-  const pressAt = ({ clientX: x, clientY: y }) =>
-    press(hud.onPouch(x, y) ? 'finds' : hud.onSeat(x, y) ? 'sit' : 'dig', { x: 2 * x / innerWidth - 1, y: 1 - 2 * y / innerHeight });
+  const signAt = ({ clientX: x, clientY: y }) => (hud.onPouch(x, y) ? 'finds' : hud.onSeat(x, y) ? 'sit' : null);
+  const pressAt = (e) => press(signAt(e) ?? 'dig', placeOf(e));
   const turn = (dx, dy, rate) => { look.turn -= dx * rate; look.tilt -= dy * rate; };
 
   addEventListener('keydown', (e) => {
@@ -37,12 +41,19 @@ export function makeInput(hud, begin) {
     if (what !== 'vacuum' && !e.repeat) press(once.has(what) && what);
   });
   addEventListener('keyup', (e) => held.delete(KEYS[e.code]));
-  addEventListener('blur', () => { held.clear(); fingers.clear(); stick = drag = null; hud.hold(null); });
+  addEventListener('blur', () => { held.clear(); fingers.clear(); stick = drag = nib = null; wipes = false; hud.hold(null); });
 
   addEventListener('pointerdown', (e) => {
     travelled = 0;
     if (going && hud.onSun(e.clientX, e.clientY)) { hurrying = e.pointerId; held.add('hurry'); return; }
-    if (e.pointerType === 'touch') fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, at: e.timeStamp });
+    const wrote = writes() && (locked() || !signAt(e));
+    if (e.pointerType === 'touch') fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, at: e.timeStamp, wrote });
+    if (wrote) {
+      wipes = nib !== null || e.button === 2; // a second finger, or the other button
+      nib ??= e.pointerId;
+      path.push({ ...(!locked() && placeOf(e)), down: !wipes, wipes });
+      return;
+    }
     if (e.pointerType === 'touch' && e.clientX < innerWidth / 2 && !stick) {
       stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
       hud.hold(stick);
@@ -53,12 +64,17 @@ export function makeInput(hud, begin) {
   // While locked, mouse events: not every browser fills in the movement on pointer events.
   addEventListener('mousemove', (e) => {
     // some report a wild jump right after locking
-    if (locked() && Math.hypot(e.movementX, e.movementY) < 300) turn(e.movementX, e.movementY, 0.0022);
+    if (!locked() || Math.hypot(e.movementX, e.movementY) > 300) return;
+    if (writes()) path.push({ dx: e.movementX, dy: e.movementY, down: nib !== null && !wipes, wipes });
+    else turn(e.movementX, e.movementY, 0.0022);
   });
   addEventListener('pointermove', (e) => {
     if (locked()) return;
     if (e.pointerType === 'mouse') hud.point({ x: e.clientX, y: e.clientY });
-    if (stick?.id === e.pointerId) {
+    if (nib === e.pointerId || (writes() && e.pointerType === 'mouse')) { // a browser may have bundled several into one
+      const all = e.getCoalescedEvents?.() ?? [];
+      for (const one of all.length ? all : [e]) path.push({ ...placeOf(one), down: nib !== null && !wipes, wipes });
+    } else if (stick?.id === e.pointerId) {
       stick.x = e.clientX;
       stick.y = e.clientY;
     } else if (drag?.id === e.pointerId) {
@@ -71,6 +87,7 @@ export function makeInput(hud, begin) {
   });
   const release = (e) => {
     fingers.delete(e.pointerId);
+    if (nib === e.pointerId) { nib = null; wipes = false; path.push({ down: false }); }
     if (hurrying === e.pointerId) { hurrying = null; held.delete('hurry'); }
     if (stick?.id === e.pointerId) { stick = null; hud.hold(null); }
     if (drag?.id === e.pointerId) drag = null;
@@ -79,7 +96,7 @@ export function makeInput(hud, begin) {
     const down = fingers.get(e.pointerId);
     release(e);
     // a tap is short and stays where it is
-    if (!down) return;
+    if (!down || down.wrote) return;
     if (e.timeStamp - down.at < 300 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12) pressAt(e);
     else press();
   });
@@ -87,7 +104,7 @@ export function makeInput(hud, begin) {
   document.documentElement.addEventListener('pointerleave', () => hud.point(null));
 
   addEventListener('click', (e) => {
-    if (e.pointerType === 'touch' || hud.touch || travelled > 6) return;
+    if (e.pointerType === 'touch' || hud.touch || travelled > 6 || (writes() && (locked() || (refused && !signAt(e))))) return;
     if (locked()) return press('dig');
     if (refused) return pressAt(e);
     press();
@@ -118,15 +135,31 @@ export function makeInput(hud, begin) {
       const now = one.buttons[n]?.pressed;
       if (now === down[n]) return;
       down[n] = now;
-      if (!once.has(what)) held[now ? 'add' : 'delete'](what);
+      held[now ? 'add' : 'delete'](what);
       if (now) press(once.has(what) && what);
     });
     return one.axes.slice(0, 4).map((v) => Math.sign(v) * Math.max(0, (Math.abs(v) - 0.14) / 0.86)); // sticks never rest quite in the middle
   }
 
   const take = (what) => { const at = pressed.get(what); pressed.delete(what); return at; };
+  let keyed = false;
+  /**
+   * Where what you write with went since the last frame, in order: { x, y } is a place on the screen, −1..1 each way, { dx, dy }
+   * px from where it was, and `down` tells whether it is pressed into the sand then, `wipes` whether you smooth it instead. A
+   * key or button that would dig writes, too.
+   */
+  function written(turning, tilting, dt) {
+    const went = path, was = keyed;
+    path = [];
+    keyed = held.has('dig');
+    if (!writes()) return null;
+    if (turning || tilting) went.push({ dx: 560 * dt * turning, dy: 560 * dt * tilting, down: keyed || nib !== null });
+    if (keyed !== was) went.push({ down: keyed });
+    return went;
+  }
   return function read(dt) {
     const [x, y, turning, tilting] = pad(), axis = (plus, minus) => held.has(plus) - held.has(minus);
+    const went = written(turning, tilting, dt), looks = went ? 0 : 1;
     let ahead = axis('ahead', 'back') - y, aside = axis('right', 'left') + x;
     let run = held.has('run');
     if (stick) {
@@ -139,8 +172,9 @@ export function makeInput(hud, begin) {
       ahead: ahead / over, aside: aside / over, run,
       vacuum: held.has('vacuum') || fingers.size > 2, // "0", or three fingers
       hurry: held.has('hurry'),
-      turn: look.turn + dt * (1.7 * axis('turnLeft', 'turnRight') - 2.6 * turning * Math.abs(turning)),
-      tilt: look.tilt - 1.8 * dt * tilting * Math.abs(tilting),
+      turn: looks * (look.turn + dt * (1.7 * axis('turnLeft', 'turnRight') - 2.6 * turning * Math.abs(turning))),
+      tilt: looks * (look.tilt - 1.8 * dt * tilting * Math.abs(tilting)),
+      nib: went,
       dig: take('dig'), sit: take('sit'), stow: take('stow'), finds: take('finds'), mute: take('mute'), // once per press, and where on the screen
     };
     look.turn = look.tilt = 0;

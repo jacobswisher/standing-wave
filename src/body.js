@@ -73,9 +73,9 @@ export function makeBody() {
     const arm = (side) => {
       const [right, up, ahead] = spine(0.7), shoulder = [right + 0.17 * side, up, ahead], { held, grip } = holds[+(side > 0)];
       let end = [shoulder[0] + 0.05 * side, up - 0.52, ahead + 0.06 - re(0.24 * brisk, you.stride) * side];
-      end = mix(end, grip ?? end, held);
       end = mix(end, [0.1 * side, ground + 0.12, you.lean + 0.42], down);
       end = mix(end, [0.05 * side, ground + 0.27, you.lean + 0.26], sat); // about your knees
+      end = mix(end, grip ?? end, held);
       return [[...end, 0.036], [...bend(shoulder, end, ARM, [0.35 * side, -0.4, -0.85]), 0.042], [...shoulder, 0.062]];
     };
     const joints = [

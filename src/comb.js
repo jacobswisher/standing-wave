@@ -9,11 +9,11 @@ import { water } from './water.js';
 import { land } from './world.js';
 
 // Beachcombing. You see something, go there and pick it up. What the sea gives (see gifts.js) is yours. Everything else
-// goes back to where it lay, only a starfish goes back into the sea. A snail's shell you can hold to your ear, and stones
-// you can throw: see skim.js.
+// goes back to where it lay, only a starfish goes back into the sea. A snail's shell you can hold to your ear, stones you
+// can throw: see skim.js, and with a long stick you can write: see pen.js.
 
 const SEEN = calm ? 3.4 : 12;    // m, from where you go for a gift
-const REACH = 2.4;               // and for anything else
+const REACH = 2.4, FAR = 5;      // and for anything else, or a long stick
 const ARM = 0.95;                // m, how near your feet must be, or you walk there first
 const DOWN = 0.72;               // m, how far you bend
 const FINGER = [26, 8];          // px, how far off a press may be, for a gift, and for anything else
@@ -21,10 +21,11 @@ const EAR = [0.3, -0.02, 0.03];  // where that is, seen from your eye
 
 const off = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
-export function makeCombing(camera, hud, sound, strewn, rings, skim) {
+export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
   const spot = new Vector3(), from = new Vector3(), hand = new Vector3(...inHand), ear = new Vector3(...EAR);
   const turned = new Quaternion(), shown = new Quaternion(), UP = new Vector3(0, 1, 0), ACROSS = new Vector3(1, 0, 0);
-  let act = null, goal = null, pressed = false, moving = false, rested = false, will = null, now = 0, aimed; // where you pressed last
+  let act = null, goal = null, then = null; // what you do, what for, and what you want after that
+  let pressed = false, moving = false, rested = false, will = null, now = 0, aimed; // where you pressed last
 
   const away = (you, { x, z }) => Math.hypot(x - you.x, z - you.z);
   /** Where a thing lies on the screen, in pixels from a place there (−1..1 each way), and how near, m. */
@@ -34,14 +35,21 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim) {
     spot.project(camera);
     return Math.abs(spot.z) > 1 ? null : { off: Math.hypot((spot.x - at.x) * innerWidth, (spot.y - at.y) * innerHeight) / 2, far, x: spot.x, y: spot.y };
   }
+  /** The same for the nearest part of a long one. */
+  function lookAlong(you, thing, at) {
+    const { x, z, size, pose: [c, s] } = thing;
+    return [-0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6].map((k) => look(you, { ...thing, x: x + k * size * c, z: z - k * size * s }, at))
+      .reduce((a, b) => (b && b.off < (a?.off ?? Infinity) ? b : a), null);
+  }
 
   /** What a press at a place on the screen means, if it means something that lies there. `singing`: you may well want to dig. */
-  function under(you, at, singing) {
+  function under(you, at, singing, wanted = () => true) {
     const px = innerHeight / 2 / Math.tan(camera.fov * TAU / 720); // that a metre has, one metre from your eye
     let best = null, least = 1;
     if (!you.aloft) for (const thing of strewn.about(you, SEEN)) {
-      if (!thing.gift && (singing || !KINDS[thing.shape].says || away(you, thing) > REACH)) continue;
-      const seen = look(you, thing, at);
+      const { says, writes } = KINDS[thing.shape] ?? {};
+      if (!wanted(thing) || (!thing.gift && (singing || !says || away(you, thing) > (writes ? FAR : REACH)))) continue;
+      const seen = (writes ? lookAlong : look)(you, thing, at);
       if (!seen) continue;
       const share = seen.off / (0.022 * thing.size * px / seen.far + FINGER[thing.gift ? 0 : 1] * (hud.touch ? 1.3 : 1));
       if (share < least) { least = share; best = thing; }
@@ -85,6 +93,18 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim) {
       you.yaw = yaw + s * turning;
       you.pitch = mix(pitch, eyes, s);
     });
+
+    if (KINDS[thing.shape]?.writes) { // that you take along
+      sound()?.pick(thing, TRASH);
+      hud.say([{ text: thing.name, y: 0.76, size: 17 }, { text: KINDS[thing.shape].says[0], y: 0.84, size: 10 },
+        { text: hud.touch ? 'tap the sand to write    tap the stick up there to lay it down' : 'click to write    q to lay it down', y: 0.9, size: 10 }], 7);
+      const lookUp = tilting(you, GAZE);
+      pen.rises = over(0.6, (s) => { if (!calm) bend(you, thing, 1 - s); lookUp(s); });
+      pen.rises.next();
+      combing.still = false;
+      yield* pen.bear(you, thing, () => will, () => { const at = aimed; aimed = undefined; return at; });
+      return;
+    }
 
     // out of the sand, before your eyes
     let passed = 0;
@@ -217,6 +237,14 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim) {
     return true;
   }
 
+  function begin(you, thing) {
+    hud.hush();
+    rested = moving = false;
+    goal = thing;
+    act = pick(you, thing);
+    act.next();
+  }
+
   function leave() {
     act = goal = null;
     combing.busy = combing.still = combing.leads = false;
@@ -231,7 +259,10 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim) {
     const walks = Boolean(wish.ahead || wish.aside);
     rested ||= !walks;           // who is on the way when they see something need not stop for it
     moving = walks && rested;
-    if (act?.next(dt).done) leave();
+    if (!act?.next(dt).done) return;
+    leave();
+    if (then) begin(you, then);
+    then = null;
   };
 
   const combing = {
@@ -244,23 +275,22 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim) {
     press(you, at = null, singing = false) {
       pressed = true;
       aimed = at;
-      if (combing.busy) return true;
+      if (combing.busy) {
+        then = at && pen?.idle ? under(you, at, true) : null;
+        if (then) aimed = null;  // for a gift you lay the stick down
+        return true;
+      }
       const thing = under(you, at, singing), going = Boolean(act);
       if (going && thing === goal) return true;
       if (going) leave();        // not to that one, then
-      if (!thing) return going;
-      hud.hush();
-      rested = moving = false;
-      goal = thing;
-      act = pick(you, thing);
-      act.next();
-      return true;
+      if (thing) begin(you, thing);
+      return going || Boolean(thing);
     },
 
-    /** The gift that a press at some place on the screen would be for, and where that lies. */
-    aim(you, at) {
-      const thing = under(you, at, true);
-      return thing && look(you, thing, at);
+    /** The gift or long stick that a press at some place on the screen would be for, and where that lies. */
+    aim(you, at, singing) {
+      const thing = under(you, at, singing, ({ gift, shape }) => gift || KINDS[shape].writes);
+      return thing && (thing.gift ? look : lookAlong)(you, thing, at);
     },
 
     /** A gift before your eyes, or whatever else is `wanted`: how far it is, and where on the screen. Of several the nearest. */

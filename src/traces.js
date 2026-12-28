@@ -3,26 +3,28 @@ import {
   InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, Scene, ShaderMaterial,
   UnsignedByteType, WebGLRenderTarget,
 } from 'three';
+import { pouch } from './buried.js';
 import { psiGLSL } from './psi.js';
-import { SHOE } from './trails.js';
+import { FURROW, POKE } from './strokes.js';
+import { SHOE, STROKE } from './trails.js';
 import { water } from './water.js';
 import { land, shared } from './world.js';
 
-// Footprints, yours and those of others (see trails.js), and the holes of crabs. A print is a handful of wave packets
-// of height. All of them are drawn into one map of the sand around you, which the ground reads like any other wave:
+// Footprints, yours and those of others (see trails.js), the holes of crabs, and what you write with a stick (see pen.js).
+// A print is a handful of wave packets of height. All of them are drawn into one map of the sand around you, which the ground reads like any other wave:
 // [height, ∂x, ∂z], and how far they have flattened what the wind had drawn there.
 //
 // The map shrinks what is far, as your eyes do: r metres from its middle become r / (r + NEAR), times what
 // brings REACH to 1.
-const SEAL = 6, SEAT = 7;       // kinds of prints; for the others see trails.js
+const SEAL = 6, SEAT = 7;       // kinds of prints; for the others see trails.js and strokes.js
 export const HOLE = 8, PRICKS = 9;
-const YOURS = 360, MOST = 1600; // prints: of yours and of seals that are remembered, and all that are drawn at a time
-const TURNS = 4;                // it takes so many frames to look after all of yours
+const MOST = 3400;              // prints that are drawn at a time
 const REACH = 30, NEAR = 6;     // m
 const SLACK = 1;                // m, how far you may be from its middle
 const SIZE = matchMedia('(pointer: coarse)').matches ? 1024 : 1536; // samples across it
-const WIND = 260;               // s, for dry prints of yours to blow over
 const WASH = 0.5;               // s, for a wave to take one
+const DRY = 0.45;               // m: no wave comes up so high
+const SOLE = 0.15;              // m, how far from the middle of a foot it smooths what was written
 const K = (REACH + NEAR) / REACH;
 
 Object.assign(shared, { uTraces: { value: null }, uTraceAt: { value: [0, 0] } });
@@ -67,7 +69,7 @@ export function makeTraces(renderer) {
       void main() {
         vPlace = place; vFoot = foot;
         float r = length(place.xy) + ${NEAR}., sample_ = r * r / ${(K * NEAR * SIZE / 2).toFixed(2)};
-        vec2 on = corner * (foot.y * vec2(.26, .17) + .5 * sample_);
+        vec2 on = corner * (foot.y * (abs(abs(foot.z) - ${STROKE}.) < .5 ? vec2(.12, .09) : vec2(.26, .17)) + .5 * sample_);
         vec2 at = place.xy + on.x * place.zw + on.y * vec2(-place.w, place.z);
         gl_Position = vec4(at * ${K.toFixed(6)} / (length(at) + ${NEAR}.), 0., 1.);
       }`,
@@ -86,6 +88,12 @@ export function makeTraces(renderer) {
         p /= wide;
         float h = psi(a, 0.).x * exp(-dot(p, p));
         return vec3(h, -2. * h * p / wide);
+      }
+      // A groove, or the heaps beside it. If the map is too coarse for it there, it is drawn wider and less deep.
+      float coarse;            // m
+      vec3 groove(vec2 p, vec2 wide, float a) {
+        float w = length(vec2(wide.y, coarse));
+        return rim(p, vec2(wide.x, w), a * wide.y / w);
       }
       // p: along the foot, and across it towards its inner side.
       vec3 print(vec2 p, float kind, bool toes) {
@@ -108,7 +116,10 @@ export function makeTraces(renderer) {
         if (kind < 4.5) { // a hoof: deepest at the toe, and between its heels the frog leaves a ridge
           return dent(p, vec2(.066, .06), -.8) + dent(p - vec2(.03, 0.), vec2(.032, .05), -.3) + dent(p - vec2(-.045, 0.), vec2(.048, .014), .75) + rim(p, vec2(.125, .115), .3);
         }
-        if (kind < 5.5) return dent(p, vec2(.032, .016), -1.) + rim(p, vec2(.05, .038), .3); // a stroke
+        // strokes: as long as they are apart, such packets add up to an even line
+        if (kind < 5.5) return groove(p, vec2(.032, .0165), -1.) + groove(p, vec2(.046, .038), .3);
+        if (kind > ${FURROW - 0.5}) return kind > ${POKE - 0.5} ? rim(p, vec2(.021), -1.1) + rim(p, vec2(.044), .3) // the tip of a stick, pressed in,
+          : groove(p, vec2(.082, .0145), -1.) + groove(p, vec2(.095, .034), .3);                                // or dragged along
         if (kind > 7.5) {
           // a crab's hole, and what came out of it
           if (kind < 8.5) return dent(p, vec2(.021, .024), -1.) + rim(p - vec2(.075, .0), vec2(.055, .045), .17) + rim(p, vec2(.046, .048), .07);
@@ -130,7 +141,9 @@ export function makeTraces(renderer) {
         // a sample is longer than it is wide, the farther the more: look along it
         float r = length(at) + ${NEAR}., long_ = r * r / ${(K * NEAR * SIZE / 2).toFixed(2)};
         vec2 along = at / (length(at) + 1e-4) * long_ / vFoot.y;
+        bool line = abs(abs(vFoot.z) - ${STROKE}.) < .5 || abs(vFoot.z) > ${FURROW - 0.5}; // thin ones
         int n = int(clamp(long_ / .022, 1., 14.));
+        coarse = .55 * long_;
         bool toes = r < 20.;
         vec3 s = vec3(0.);
         for (int i = 0; i < n; i++) {
@@ -138,67 +151,104 @@ export function makeTraces(renderer) {
           s += print(vec2(dot(p, way), dot(p, across)), abs(vFoot.z), toes);
         }
         s /= float(n);
-        float flat_ = min(1., max(0., -3.2 * s.x)) * smoothstep(0., .012, vFoot.x);
+        float flat_ = min(1., max(0., -3.2 * s.x));
+        // what a stick pushed aside covers the ripples along its way
+        if (line) flat_ = max(flat_, .5 * rim(vec2(dot(d, way), dot(d, across)), vec2(.05, .046), 1.).x);
+        flat_ *= smoothstep(0., .012, vFoot.x);
         s *= vFoot.x;
         s.yz /= vFoot.y;
         gl_FragColor = vec4(s.x, s.y * way + s.z * across, flat_);
       }`,
   }));
   mesh.frustumCulled = false;
-  const scene = new Scene().add(mesh), camera = new Camera(), prints = [];
+  const scene = new Scene().add(mesh), camera = new Camera();
+  // What is remembered, newest first: at most how much, how many seconds the wind needs for it, and how many frames it takes to look after all of it
+  const kind = (marks, most, wind, turns) => ({ marks, most, wind, turns, turn: 0, waited: new Array(turns).fill(0) });
+  const feet = kind([], 360, 260, 4), written = kind(pouch.written, 1200, 900, 16), dragged = kind([], 400, 260, 8), yours = [feet, written, dragged];
   const middle = { x: 0, z: 0 };    // of the map, in the world
   let due = Infinity;               // seconds until it must be drawn again
+  let fresh = [];                   // what can be added to it as it is
   let shown = '';                   // what of the others' prints was drawn last
   let side = -1;                    // your foot that landed last
-  const waited = new Array(TURNS).fill(0); // s since each of these parts was looked after
-  let turn = 0;
+  let count = 0;
   renderer.domElement.addEventListener('webglcontextrestored', () => { due = 0; }); // a phone may take it away for a while
 
-  function draw(others, left, lasting) {
-    let count = 0;
-    const put = ({ x, z, way, deep, size, kind, side }, rest) => {
-      const dx = x - middle.x, dz = z - middle.z;
-      if (count === MOST || dx * dx + dz * dz > REACH * REACH || deep * rest < 0.0005) return;
-      place.setXYZW(count, dx, dz, way[0], way[1]);
-      foot.setXYZ(count++, deep * rest, size, kind * side);
-    };
-    for (const print of prints) put(print, 1);
-    for (const print of lasting) put(print, 1);
-    for (const { prints: theirs } of others) for (const print of theirs) put(print, left);
+  function put({ x, z, way, deep, size, kind, side }, rest = 1) {
+    const dx = x - middle.x, dz = z - middle.z;
+    if (count === MOST || dx * dx + dz * dz > REACH * REACH || deep * rest < 0.0005) return;
+    place.setXYZW(count, dx, dz, way[0], way[1]);
+    foot.setXYZ(count++, deep * rest, size, kind * side);
+  }
+  /** Draws what was put there, on top of what there is, or on nothing. */
+  function draw(onTop) {
     place.needsUpdate = foot.needsUpdate = true;
     geometry.instanceCount = count;
+    count = 0;
+    renderer.autoClear = !onTop;
     renderer.setRenderTarget(map);
     renderer.render(scene, camera);
-    due = Infinity;
+    renderer.autoClear = true;
+  }
+
+  function add({ marks, most }, mark) {
+    marks.unshift(mark);
+    if (marks.length > most) marks.pop();
+  }
+
+  /** Lets wind and water at some of it, in this frame at one part of them. */
+  function wear(some, you, dt) {
+    const { marks, wind, turns, waited } = some, turn = some.turn = (some.turn + 1) % turns;
+    for (let n = 0; n < turns; n++) waited[n] += dt;
+    for (let n = marks.length - 1 - turn; n >= 0; n -= turns) {
+      const mark = marks[n], ground = mark.ground ??= land.survey(mark.x, mark.z)[0];
+      const under = ground < DRY && mark.deep > 0.0005 && water.at(mark.x - you.x, mark.z - you.z, ground)[0] > ground;
+      mark.deep *= Math.exp(-waited[turn] / (under ? WASH : wind));
+      if (under) { due = Math.min(due, 0.1); some.washed = true; }
+    }
+    waited[turn] = 0;
+    if (turn === 0) for (let n = marks.length - 1; n >= 0; n--) if (marks[n].deep < 0.0005) marks.splice(n, 1); // it is gone
   }
 
   return {
     apart: mesh,                    // never in the world, but to be compiled with it
 
-    /** A foot lands, and you face `yaw`. */
+    /** A foot lands, and you face `yaw`. What was written there is smoothed. */
     print({ x, z, force }, you) {
       const ground = land.at(x - you.x, z - you.z)[0], wet = shared.uTide.value - ground > -0.16;
       side = -side;
       const way = you.yaw - 0.11 * side; // toes point outwards
-      prints.unshift({ x, z, ground, side, kind: SHOE, size: 1, way: [-Math.sin(way), -Math.cos(way)], deep: (wet ? 0.024 : 0.04) * force });
-      if (prints.length > YOURS) prints.pop();
+      add(feet, { x, z, ground, side, kind: SHOE, size: 1, way: [-Math.sin(way), -Math.cos(way)], deep: (wet ? 0.024 : 0.04) * force });
+      for (const { marks } of [written, dragged]) for (const mark of marks) if (Math.hypot(mark.x - x, mark.z - z) < SOLE) mark.deep *= 0.3;
       due = 0;
     },
 
     /** A seal comes down on the sand. */
     drag({ x, z, way, size }, you) {
-      prints.unshift({ x, z, ground: land.at(x - you.x, z - you.z)[0], side: 1, kind: SEAL, size: 1.75 * size, way, deep: 0.055 * size });
-      if (prints.length > YOURS) prints.pop();
+      add(feet, { x, z, ground: land.at(x - you.x, z - you.z)[0], side: 1, kind: SEAL, size: 1.75 * size, way, deep: 0.055 * size });
       due = Math.min(due, 0.1);
     },
 
     /** You get up from where you sat, `back` metres behind your feet. */
     seat(you, back) {
       const s = Math.sin(you.yaw), c = Math.cos(you.yaw), x = you.x + back * s, z = you.z + back * c;
-      prints.unshift({ x, z, ground: land.at(back * s, back * c)[0], side: 1, kind: SEAT, size: 1.35, way: [-s, -c], deep: 0.045 });
-      if (prints.length > YOURS) prints.pop();
+      add(feet, { x, z, ground: land.at(back * s, back * c)[0], side: 1, kind: SEAT, size: 1.35, way: [-s, -c], deep: 0.045 });
       due = 0;
     },
+
+    /** The tip of your stick goes through the sand, to write, or because you drag it along. For strokes see strokes.js. */
+    scratch(strokes, along = false) {
+      for (const stroke of strokes) add(along ? dragged : written, stroke);
+      fresh.push(...strokes);
+    },
+    /** You smooth the sand about a place. */
+    smooth(x, z, reach) {
+      for (const { marks } of yours) for (const mark of marks) if (Math.hypot(mark.x - x, mark.z - z) < reach) mark.deep *= 0.45;
+      due = 0;
+    },
+    /** Whether something of yours is written within so many metres of a place. */
+    writtenNear: (x, z, reach) => written.marks.some((mark) => mark.deep > 0.002 && Math.hypot(mark.x - x, mark.z - z) < reach),
+    /** Whether the waves have taken something that you wrote, since you asked last. */
+    get washed() { const was = written.washed; written.washed = false; return was; },
 
     /**
      * Lets wind and water at yours, and draws what is left when it has changed. For the first see trails.js; `lasting`:
@@ -206,22 +256,25 @@ export function makeTraces(renderer) {
      */
     step(you, dt, { near, left }, lasting) {
       if (!fine) return;
-      waited.forEach((_, n) => { waited[n] += dt; });
-      turn = (turn + 1) % TURNS;
-      for (let n = turn; n < prints.length; n += TURNS) {
-        const print = prints[n], under = print.deep > 0.0005 && water.at(print.x - you.x, print.z - you.z, print.ground)[0] > print.ground;
-        print.deep *= Math.exp(-waited[turn] / (under ? WASH : WIND));
-        if (under) due = Math.min(due, 0.1);
-      }
-      waited[turn] = 0;
+      for (const some of yours) wear(some, you, dt);
       due -= dt;
-      const now = `${near.map(({ prints: theirs }) => theirs.length)} ${left.toFixed(2)}`;
+      const now = `${near.map(({ prints }) => prints.length)} ${left.toFixed(2)}`;
       if (now !== shown || Math.hypot(you.x - middle.x, you.z - middle.z) > SLACK) {
         Object.assign(middle, { x: you.x, z: you.z });
         shown = now;
         due = 0;
       }
-      if (due <= 0) draw(near, left, lasting());
+      if (due <= 0) {
+        for (const { marks } of yours) for (const mark of marks) put(mark);
+        for (const mark of lasting()) put(mark);
+        for (const { prints } of near) for (const mark of prints) put(mark, left);
+        draw(false);
+        due = Infinity;
+      } else if (fresh.length) {
+        for (const mark of fresh) put(mark);
+        draw(true);
+      }
+      fresh = [];
       shared.uTraceAt.value = [you.x - middle.x, you.z - middle.z];
     },
   };

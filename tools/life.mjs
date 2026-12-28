@@ -197,6 +197,11 @@ export const strewn = {
   ],
   stick: [drawn([[-190, 8, 14], [-90, 9, -3], [-20, 10, -8], [60, 11, 4], [150, 9, 20], [205, 7, 16]],
     { up: [0, 1, 0], wide: blunt((s) => 9 - 3.5 * s + 1.1 * cos(23 * s), 0.03), thin: blunt((s) => 9.5 - 4 * s + 1.3 * sin(19 * s), 0.03), n: 28, u: 22, v: 8 })],
+  branch: [ // long enough to write with: its thin end at +x, and what is left of a twig
+    drawn([[-650, 14, 0], [-560, 15, -9], [-420, 17, -26], [-250, 17, -20], [-90, 15, 8], [70, 14, 27], [230, 15, 24], [380, 15, 5], [520, 14, -8], [650, 13, 0]],
+      { up: [0, 1, 0], wide: blunt((s) => 14 - 6.5 * s + 1.5 * cos(29 * s) * (1 - s), 0.012), thin: blunt((s) => 14.5 - 7 * s + 1.7 * sin(23 * s) * (1 - s), 0.012), n: 40, u: 44, v: 8 }),
+    drawn([[-262, 16, -18], [-228, 24, -44], [-206, 33, -78]], { up: [0, 1, 0], wide: blunt((s) => 7 - 1.5 * s, 0.05), thin: blunt((s) => 7 - 2 * s, 0.05), n: 14, u: 8, v: 6 }),
+  ],
 };
 
 /** A value that runs smoothly through [[s, value]…]. */

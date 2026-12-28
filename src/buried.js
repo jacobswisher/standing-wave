@@ -3,6 +3,7 @@ import { bygone, chances, GIFTS } from './gifts.js';
 import { hours } from './hours.js';
 import { PLACES, placesNear } from './places.js';
 import { re, scatter, TAU } from './psi.js';
+import { pack, unpack } from './strokes.js';
 import { STORIES, trails } from './trails.js';
 import { land } from './world.js';
 
@@ -278,13 +279,13 @@ export function describe({ name, notes, years, after: [mate, words] = [], draw }
 // dug: cells that are empty now. found: how many of each thing. kept: [name, cell] of everything
 // that is not trash, in the order you found it; the cell tells the rest of its story. places: [key,
 // kind] of those you have been to. missed: the cells of what you were told somebody still misses. best: how often a stone
-// of yours touched the water, at most.
+// of yours touched the water, at most. written: what is left of your writing in the sand, newest first (see strokes.js).
 const KEY = 'standing-wave';
-export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], best: 0, at: null };
+export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], best: 0, written: [], at: null };
 try {
-  const { dug, found, kept, places, missed, best, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
+  const { dug, found, kept, places, missed, best, written, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
   hours.time = time ?? hours.time;
-  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], missed: missed ?? [], best: best ?? 0, at: at ?? null });
+  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], missed: missed ?? [], best: best ?? 0, written: unpack(written ?? []), at: at ?? null });
   pouch.kept = kept ?? remember();
 } catch { /* a new pouch, then */ }
 
@@ -318,7 +319,7 @@ export const collection = () => Object.keys(KEPT).filter((name) => KEPT[name].ki
 export function keep({ x, z, yaw }) {
   pouch.at = { x, z, yaw };
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...pouch, dug: [...pouch.dug].filter((key) => !bygone(key)), time: Math.round(hours.time) }));
+    localStorage.setItem(KEY, JSON.stringify({ ...pouch, dug: [...pouch.dug].filter((key) => !bygone(key)), written: pack(pouch.written), time: Math.round(hours.time) }));
   } catch { /* it lasts until you leave */ }
 }
 

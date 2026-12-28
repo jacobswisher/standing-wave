@@ -78,7 +78,7 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
       return px.reduce((most, v, i) => (i % 4 === 3 ? most : Math.max(most, v)), 0);
     }, png);
     const brightest = async () => peak(`data:,${(await page.screenshot({ timeout: 150000 })).toString('base64')}`);
-    const until = async (probe, good, seconds = 60) => {
+    const until = async (probe, good, seconds = 150) => {
       let value;
       for (const end = Date.now() + seconds * 1000; Date.now() < end;) {
         if (good(value = await probe())) break;

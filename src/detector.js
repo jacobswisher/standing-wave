@@ -44,10 +44,10 @@ export function makeDetector() {
 
     /**
      * Moves it with you, or lays it down while you dig, or `sit`, or out of the `way` of something, or into your `other`
-     * hand: that tells how far to the side you see, m, of what is a metre away.
+     * hand: that tells how far to the side you see, m, of what is a metre away. Or puts it `away`.
      */
-    step(you, wish, { busy, sits, way, other, clear }, dt, t) {
-      const goal = !detector.out || (sits && you.aloft) ? AWAY : sits ? LAID : other ? OTHER : busy ? REST : you.aloft || (wish.run && you.pace > 1) ? CARRY : way ? ASIDE : SEARCH;
+    step(you, wish, { busy, sits, way, other, away, clear }, dt, t) {
+      const goal = !detector.out || away || (sits && you.aloft) ? AWAY : sits ? LAID : other ? OTHER : busy ? REST : you.aloft || (wish.run && you.pace > 1) ? CARRY : way ? ASIDE : SEARCH;
       const ease = 1 - Math.exp(-7 * dt), quick = 1 - Math.exp(-14 * dt);
       const walking = Math.min(1, you.pace / 1.2);
       swing += (walking - swing) * ease;
@@ -63,7 +63,7 @@ export function makeDetector() {
       pose.lift += (goal.lift - pose.lift) * ease;
       pose.laid += ((goal.laid ?? 0) - pose.laid) * ease;
       pose.hand.forEach((v, i) => { pose.hand[i] += (goal.hand[i] - v) * ease; });
-      detector.mesh.visible = (detector.out && goal !== AWAY) || pose.hand[1] < AWAY.hand[1] - 0.02;
+      detector.mesh.visible = goal !== AWAY || pose.hand[1] < AWAY.hand[1] - 0.02;
       detector.steady = (goal === SEARCH || goal === ASIDE) && pose.lift < 0.1;
 
       // the coil: over the sand, and level with it unless lifted
@@ -108,13 +108,14 @@ export function makeDetector() {
 
     /**
      * Shines the lamp: from the grip onto the coil while you search, and wherever you look from
-     * beside your head while your hands are busy.
+     * beside your head while your hands are busy, unless you have `put` it down.
      */
-    shine(camera, strength, busy, dt) {
+    shine(camera, strength, busy, put, dt) {
       const ease = shared.uTorch.value[3] ? 1 - Math.exp(-7 * dt) : 1;
       const from = busy ? along.set(0.3, 0.22, 0.05) : along.copy(pod.position);
       if (busy) camera.localToWorld(from);
       const onto = busy ? camera.localToWorld(up.set(0, 0, -1)) : up.copy(coil.position);
+      if (put) { from.set(...put.from); onto.set(...put.onto); }
       lamp.from.lerp(from, ease);
       lamp.onto.lerp(onto, ease);
       shared.uTorch.value = [...lamp.from, strength];
