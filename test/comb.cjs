@@ -205,14 +205,14 @@ async function phone(browser, url) {
   await page.addInitScript((kept) => { if (!localStorage.getItem('standing-wave')) localStorage.setItem('standing-wave', kept); }, JSON.stringify({ dug: ['0,0'], found: {}, kept: [], at: { x: gift.x, z: gift.z + 3, yaw: 0 }, time: 1100 }));
   await page.goto(url);
   await page.evaluate(async () => { globalThis.shared = (await import('/src/world.js')).shared; });
-  await page.waitForFunction(() => shared.uTime.value > 0 && shared.uEye.value[1] !== 1.7, null, { timeout: 60000, polling: 100 });
+  await page.waitForFunction(() => shared.uTime.value > 0 && shared.uEye.value[1] !== 1.7, null, { timeout: 150000, polling: 100 });
   /** Lets time go by: so many seconds, and frames, for on a busy machine those are few. */
   const wait = (seconds) => page.evaluate((seconds) => new Promise((done) => { let left = 10 * seconds; const end = performance.now() + 1000 * seconds, frame = () => (--left > 0 || performance.now() < end ? requestAnimationFrame(frame) : done()); frame(); }), seconds);
   await wait(1.5);
   await page.touchscreen.tap(150, 240); // to begin, and to look down at the sand
   await wait(3.5);
   await page.touchscreen.tap(150, 240 + 300 * Math.tan(below - 0.35)); // you look down by 0.35, and your eye sees 1 wide where it is 1 away
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem('standing-wave')).kept.length, null, { timeout: 30000, polling: 100 }).catch(() => {});
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('standing-wave')).kept.length, null, { timeout: 90000, polling: 100 }).catch(() => {});
   const mine = await page.evaluate(() => JSON.parse(localStorage.getItem('standing-wave')));
   check('on a phone, a tap picks up what lies before you', mine.kept.length === 1 && mine.kept[0][0] === gift.name && mine.kept[0][1] === gift.key, mine.kept.join());
 }

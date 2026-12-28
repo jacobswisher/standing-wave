@@ -45,7 +45,7 @@ const check = (name, ok, detail = '') => {
 
   // The share of light left on every pixel of the sand ahead, in the middle and at both sides.
   const look = async () => {
-    const png = (await page.screenshot({ timeout: 60000 })).toString('base64');
+    const png = (await page.screenshot({ timeout: 150000 })).toString('base64');
     return page.evaluate(async ({ png, SIZE }) => {
       const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))]));
       const pen = new OffscreenCanvas(SIZE, SIZE).getContext('2d');

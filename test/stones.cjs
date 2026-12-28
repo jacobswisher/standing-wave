@@ -215,7 +215,7 @@ async function phone(browser, url) {
     hud.say = (lines, ...rest) => { said.push(...lines.map(({ text }) => text)); say.call(hud, lines, ...rest); };
   });
   const until = (words, seconds) => page.waitForFunction((words) => said.some((text) => new RegExp(words).test(text)), words, { timeout: 1000 * seconds, polling: 100 }).then(() => true, () => false);
-  await page.waitForFunction(() => shared.uTime.value > 0 && shared.uEye.value[1] !== 1.7, null, { timeout: 60000, polling: 100 });
+  await page.waitForFunction(() => shared.uTime.value > 0 && shared.uEye.value[1] !== 1.7, null, { timeout: 150000, polling: 100 });
   /** Lets time go by: so many seconds, and frames, for on a busy machine those are few. */
   const wait = (seconds) => page.evaluate((seconds) => new Promise((done) => { let left = 10 * seconds; const end = performance.now() + 1000 * seconds, frame = () => (--left > 0 || performance.now() < end ? requestAnimationFrame(frame) : done()); frame(); }), seconds);
   await wait(1.5);

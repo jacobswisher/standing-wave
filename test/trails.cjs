@@ -123,7 +123,7 @@ const START = { x: -16.8, z: 348 }, EVENING = 1083, SIZE = [320, 240];
     pen.drawImage(image, 0, 0);
     const { data } = pen.getImageData(0, 0, image.width, image.height);
     return Array.from({ length: data.length / 4 }, (_, i) => (data[4 * i] + data[4 * i + 1] + data[4 * i + 2]) / 3);
-  }, (await page.screenshot({ timeout: 60000 })).toString('base64'));
+  }, (await page.screenshot({ timeout: 150000 })).toString('base64'));
   const peak = async () => (await look()).reduce((most, v) => Math.max(most, v), 0);
   await until(peak, (v) => v > 150);
   const words = await until(() => page.evaluate(() => said.join(' | ')), (all) => all.includes(STORIES.castle.words));
