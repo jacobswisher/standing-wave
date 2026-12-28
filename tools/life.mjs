@@ -1,6 +1,6 @@
 // What the sea leaves on the sand, and the birds that come for it: drawn here, turned into waves by
 // forms.mjs. Everything lies with its upper side towards +y. Lengths are millimetres.
-import { blunt, drawn, ramp, sheet } from './skins.mjs';
+import { blunt, drawn, ramp, sheet, turned } from './skins.mjs';
 
 const { PI, abs, cos, sin, min, max, hypot, sqrt } = Math;
 
@@ -44,7 +44,137 @@ const strand = (from, way, long, bends, wide, skin) => drawn(Array.from({ length
   return [...path, [x + long / 90 * cos(a), 4 + 2.5 * sin(path.length * 0.19 + way), z + long / 90 * sin(a)]];
 }, [from]), { up: [0, 1, 0], wide: blunt(1.3, 0.02), thin: blunt((s) => wide * (1 - 0.35 * s) * (1 + 0.35 * cos(34 * s)), 0.02), n: 40, u: 26, v: 6, ...skin });
 
+/**
+ * Something flat that the sea has rolled for years: `round(v)` is its outline, 1 on average, `edge` how blunt it is
+ * at the rim, up to 1, and `bent` how much it curves, as a piece of a bottle does.
+ */
+const worn = (x, y, z, { round = () => 1, edge = 0.5, bent = 0, wedge = 0, ...skin } = {}) => sheet((s, v) => {
+  const r = sin(PI * s) ** edge * round(v), c = cos(PI * s), px = x * r * cos(v), pz = z * r * sin(v);
+  return [px, y * (c * (1 + wedge * r * cos(v)) + 1) - bent * px * px / (2 * x), pz];
+}, { rounds: 8, n: 16, u: 14, v: 28, ...skin });
+
+/** A smooth ring along points, lying flat: [x, z]…, and how high it lies. */
+const loop = (points, skin) => drawn(points.map(([x, z, y = 0]) => [x, y, z]), { loop: true, up: [0, 1, 0], ...skin });
+const round = (f, n = 72) => Array.from({ length: n }, (_, i) => f(2 * PI * i / n));
+
+/** A snail's shell that never left the plane, with ribs: what a squid's cousin lived in. */
+const ammonite = () => {
+  const turns = 3.6, by = 2.05, R = 23, path = [], sizes = [], ribs = [];
+  for (let i = 0; i <= 900; i++) {
+    const th = 2 * PI * turns * (i / 900) ** 0.85, r = R * by ** (th / (2 * PI) - turns);
+    path.push([r * cos(th), 0, r * sin(th)]);
+    sizes.push(0.36 * r);
+    ribs.push(cos(27 * th));
+  }
+  const at = [0];
+  path.slice(1).forEach((p, i) => at.push(at[i] + hypot(p[0] - path[i][0], p[2] - path[i][2])));
+  const there = (list) => (s) => { let i = 1; while (i < 900 && at[i] < s * at[900]) i++; return list[i]; };
+  const size = there(sizes), rib = there(ribs);
+  return drawn(path, { up: [0, 1, 0], wide: blunt((s) => 0.86 * size(s) * (1 + 0.075 * rib(s)), 0.001, 0.02), thin: blunt((s) => size(s) * (1 + 0.05 * rib(s)), 0.001, 0.02), n: 170, u: 230, v: 10, faint: 0.006 });
+};
+
+const duck = () => {
+  const body = sheet((s, v) => { // from the tail, which it holds up, to the breast
+    const x = -40 + 74 * s, wide = 27 * sin(PI * min(1, s * 0.96 + 0.04) ** 0.8) ** 0.62, high = 21 * sin(PI * min(1, s + 0.02) ** 0.72) ** 0.7;
+    const up = sin(v), flat = up < 0 ? 0.8 : 1; // its belly is flatter
+    return [x, 21 + high * up * flat + 19 * max(0, 1 - s / 0.34) ** 2, wide * cos(v) * (1 + 0.08 * up)];
+  }, { rounds: 6, n: 20, u: 22, v: 24 });
+  const ball = (x, y, z, a, b, c, skin) => sheet((s, v) => [x + a * cos(PI * s), y + b * sin(PI * s) * cos(v), z + c * sin(PI * s) * sin(v)], { rounds: 2, n: 8, u: 12, v: 16, ...skin });
+  return [
+    body, ball(17, 50, 0, 19, 18.5, 18.5), ball(15, 35, 0, 15, 14, 14.5),
+    ball(38, 46, 0, 9.5, 3.4, 9.5, { coat: 'orange' }), ball(36, 42.6, 0, 7, 2, 7, { coat: 'orange' }),
+    ...[1, -1].map((side) => ball(29.5, 54.5, 10.6 * side, 2.6, 3.4, 2.6, { coat: 'black', u: 6, v: 8 })),
+    ...[1, -1].map((side) => sheet((s, v) => { // a wing
+      const r = sin(PI * s), a = 17 * cos(PI * s);
+      return [-6 + a, 29 + 8 * r * cos(v) - 0.2 * a, side * (23 + 5 * r * sin(v) - 0.02 * a * a)];
+    }, { rounds: 2, n: 8, u: 10, v: 12 })),
+  ];
+};
+
+/** A ball of blown glass that held up a net, with what is left of that. */
+const float = () => {
+  const R = 47, cord = { wide: 1.4, thin: 1.4, pure: true, n: 5, u: 44, v: 5, coat: 'cord' };
+  const around = (at, turned) => loop(round((a) => { const y = at + 5 * cos(6 * a + turned), r = sqrt((R + 1) ** 2 - y * y); return [r * cos(a), r * sin(a), y]; }, 144), { ...cord, n: 33, u: 72 });
+  return [
+    sheet((s, v) => [R * sin(PI * s) * cos(v), R * cos(PI * s), R * sin(PI * s) * sin(v)], { rounds: 1, pure: true, n: 13, u: 24, v: 36 }),
+    around(0, 0), around(27, PI), around(-27, PI),
+    ...[0, 1, 2].map((k) => drawn(round((a) => [(R + 1) * cos(a) * cos(k * PI / 3), (R + 1) * sin(a), (R + 1) * cos(a) * sin(k * PI / 3)]),
+      { loop: true, up: [-sin(k * PI / 3), 0, cos(k * PI / 3)], ...cord })),
+  ].map((skin) => skin.placed(0, 24)); // it has rolled
+};
+
+const pipe = () => [ // of clay, broken off where it was bitten most
+  drawn([[-34, 0, 3], [-10, 0, 0.6], [12, 0, 0], [21, 0, -1.4]], { up: [0, 1, 0], wide: blunt((s) => 3.5 + 1.6 * s, 0.02), n: 14, u: 18, v: 12 }),
+  turned([[0, 0], [0.6, 5.4], [6, 8.3], [16, 9.6], [27, 9.3], [33, 8.1], [33.4, 7.2], [32.4, 6.5], [22, 7.4], [10, 6.4], [6, 0]], { n: 24, u: 30, v: 20 }).placed(1, 66, [17, 0, 4.4]),
+  drawn([[15, 0, 1.6], [16, 0, 8]], { up: [0, 1, 0], wide: blunt(2.2, 0.2), n: 8, u: 6, v: 8 }), // it stood on this
+];
+
+const plate = () => { // a corner of it, with some of the pattern
+  const bowl = (x, z) => 4.4 + 0.0045 * (x * x + 0.4 * z * z), on = (...points) => points.map(([x, z]) => [x, bowl(x, z) + 0.05, z]);
+  const stroke = (wide, ...points) => drawn(on(...points), { up: [0, 1, 0], wide: blunt(0.22, 0.05), thin: blunt(wide, 0.09), n: 12, u: 12, v: 6, coat: 'blue' });
+  const leaf = (x, z, a, r = 4.4) => drawn(on([x, z], [x + r * cos(a), z + r * sin(a)]), { up: [0, 1, 0], wide: blunt(0.24, 0.05), thin: (s) => 1.35 * sin(PI * s) ** 0.8, n: 8, u: 7, v: 6, coat: 'blue' });
+  const arch = (r, from, to) => Array.from({ length: 9 }, (_, i) => { const a = from + (to - from) * i / 8; return [-26 + r * cos(a), 4 + r * sin(a)]; });
+  return [
+    sheet((s, v) => {
+      const e = 1 + 0.13 * cos(4 * v + 0.5) + 0.07 * cos(3 * v) + 0.04 * cos(5 * v + 2), r = sin(PI * s) ** 0.34 * e, x = 21 * r * cos(v), z = 16 * r * sin(v);
+      return [x, bowl(x, z) - 2.2 + 2.2 * cos(PI * s), z];
+    }, { rounds: 8, n: 18, u: 14, v: 32 }),
+    stroke(0.75, ...arch(41, -0.27, 0.13)), stroke(0.4, ...arch(38.6, -0.3, 0.16)),
+    stroke(0.5, [-14, 6], [-7, 2.4], [0, 1.2], [8, -1.6]), stroke(0.4, [-3, 1.6], [0, 5.4], [1.4, 9]),
+    ...[[-11, 4.4, -1.2], [-6.6, 2.4, 1.9], [-3, 1.6, -1.7], [1.6, 0.8, -0.9], [4.6, -0.4, 0.9], [0.4, 5.8, 0.4], [-0.2, 5.4, 2.7], [1.4, 9, 1.7]].map((at) => leaf(...at)),
+  ];
+};
+
+const purse = () => { // four horns held it in the weed
+  const out = { up: [0, 1, 0], wide: blunt((s) => 2.7 - 1.9 * s, 0.02, 0.05), thin: blunt((s) => 4.2 - 3.5 * s, 0.02, 0.05), n: 14, u: 16, v: 8 };
+  const superellipse = (v) => (abs(cos(v)) ** 3.4 + abs(sin(v)) ** 3.4) ** (-1 / 3.4);
+  return [
+    worn(26, 5.2, 16.5, { edge: 0.4, round: (v) => superellipse(v) * (1 - 0.05 * cos(v) ** 2), rounds: 12, n: 18, u: 16, v: 40 }),
+    ...[[1, 1, 9, 1], [1, -1, 6, 0.8], [-1, 1, 7, 1.25], [-1, -1, 10, 1.1]].map(([a, b, y, far]) =>
+      drawn([[17 * a, 5.4, 11.8 * b], [25 * a, 5.6, 14 * b], [25 * a + 11 * far * a, 6, 15.4 * b], [25 * a + 20 * far * a, y, 14 * b], [25 * a + 26 * far * a, y + 1, 10.4 * b]], out)),
+  ];
+};
+
 export const strewn = {
+  // ------------------------------------------------------------ what it leaves once in a while
+  shard: [worn(17, 2.9, 14, { round: (v) => 1 + 0.17 * cos(3 * v) + 0.05 * cos(2 * v + 1), edge: 0.42, bent: 0.24 })],
+  slab: [worn(15.5, 2.5, 13, { round: (v) => 1 + 0.13 * cos(4 * v + 0.4) + 0.06 * cos(3 * v + 2) + 0.05 * cos(v), edge: 0.38, bent: 0.34 })],
+  stub: [worn(13.5, 4.6, 12, { round: (v) => 1 + 0.09 * cos(2 * v + 0.6) + 0.08 * cos(3 * v + 1), edge: 0.55, wedge: 0.34 })],
+  amber: [sheet((s, v) => {
+    const c = cos(PI * s), r = sin(PI * s) ** 0.85, out = 1 + r * (0.16 * cos(2 * v + 3 * s) + 0.1 * cos(3 * v + 1 - 4 * s) + 0.05 * cos(5 * v + 6 * s));
+    return [16 * r * cos(v) * out, 8.6 * (c * (1 + 0.14 * cos(3 * PI * s)) + 1), 11.5 * r * sin(v) * out];
+  }, { rounds: 8, n: 16, u: 16, v: 26 })],
+  "shark's tooth": [
+    sheet((s, v) => { // a blade, bent a little to one side
+      const w = 11.8 * s ** 0.8, end = sqrt(max(0, 1 - max(0, (s - 0.9) / 0.1) ** 2)), e = cos(v);
+      return [-24 + 29 * s + 2.4 * s * e * e, 3.6 + 2.9 * s ** 0.6 * sin(v) * end * (1 - 0.4 * e * e), w * e * end + 3.4 * (1 - s) ** 2];
+    }, { rounds: 5, n: 16, u: 24, v: 18 }),
+    sheet((s, v) => { // its root has two lobes
+      const a = 2 * s - 1, end = sqrt(max(0, 1 - a ** 6)), c = cos(v);
+      return [7.6 + 4.2 * a * a + 3.9 * c * end * (1 + 0.35 * a * a), 3.6 + 3.6 * sin(v) * end, 14.6 * a];
+    }, { rounds: 3, n: 16, u: 20, v: 14, coat: 'root' }),
+  ],
+  'sea heart': [worn(25, 9, 23, { round: (v) => 1 + 0.05 * cos(2 * v) - 0.2 * Math.exp(5 * (cos(v - 1.2) - 1)) + 0.07 * cos(v + 2), edge: 0.8, n: 14, u: 18, v: 32 })],
+  'holed stone': (() => { // the hole is where a clam sat, not in the middle
+    const thick = (a) => 9.4 + 3.9 * cos(a - 0.6) + 1.5 * cos(2 * a + 1.3) + 0.7 * cos(3 * a);
+    const path = round((a) => { const r = 4 + 0.5 * cos(2 * a) + thick(a); return [r * cos(a), r * sin(a), 7.6]; }), at = [0];
+    [...path.slice(1), path[0]].forEach((p, i) => at.push(at[i] + hypot(p[0] - path[i][0], p[1] - path[i][1])));
+    const angle = (s) => { let i = 1; while (i < 72 && at[i] < s * at[72]) i++; return 2 * PI * (i - 1 + (s * at[72] - at[i - 1]) / (at[i] - at[i - 1])) / 72; };
+    return [loop(path, { wide: (s) => 7.8 + 0.9 * cos(angle(s) + 2) + 0.4 * cos(3 * angle(s)), thin: (s) => thick(angle(s)), n: 13, u: 44, v: 20 })];
+  })(),
+  sherd: plate(),
+  float: float(),
+  "mermaid's purse": purse(),
+  'sea urchin': [sheet((s, v) => {
+    const c = cos(PI * s), r = sin(PI * s), rows = 0.95 * cos(20 * v) * cos(18 * PI * s) * r ** 1.5 + 0.5 * cos(10 * v) * r;
+    return [(24 + rows) * r ** 0.85 * cos(v), 13.2 * (c * (1 - 0.16 * c ** 8) + 1) + rows * c, (24 + rows) * r ** 0.85 * sin(v)];
+  }, { rounds: 22, n: 30, u: 40, v: 80, faint: 0.01 })],
+  ammonite: [ammonite()],
+  marble: [sheet((s, v) => [8.6 * sin(PI * s) * cos(v), 8.6 * (cos(PI * s) + 1), 8.6 * sin(PI * s) * sin(v)], { rounds: 1, pure: true, n: 13, u: 16, v: 24 })],
+  'clay pipe': pipe(),
+  duck: duck(),
+
+  // ------------------------------------------------------------ and what lies about everywhere
   cockle: [valve({ long: 38, wide: 40, high: 13, round: 0.9, ribs: 13, deep: 0.75 })],
   scallop: [valve({ long: 62, wide: 56, high: 11, round: 0.45, ribs: 11, deep: 1.5 })],
   mussel: [valve({ long: 60, wide: 30, high: 12, round: 0.8, lean: 0.16 })],

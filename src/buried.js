@@ -1,4 +1,5 @@
 import { banksNear } from './banks.js';
+import { bygone, chances, GIFTS } from './gifts.js';
 import { hours } from './hours.js';
 import { PLACES, placesNear } from './places.js';
 import { re, scatter, TAU } from './psi.js';
@@ -140,6 +141,8 @@ const THINGS = {
 };
 
 const NAMES = Object.keys(THINGS);
+// What you can keep: these, and what the sea gives.
+const KEPT = { ...THINGS, ...Object.fromEntries(Object.entries(GIFTS).map(([name, gift]) => [name, { ...gift, kind: gift.great ? TREASURE : KEEPER }])) };
 
 /** One of some names, drawn by weight; `chance` in 0..1. */
 function pick(chance, names, weigh) {
@@ -284,6 +287,12 @@ try {
   pouch.kept = kept ?? remember();
 } catch { /* a new pouch, then */ }
 
+/** Whether you have ever dug for something, and not only picked up what you saw. */
+export function hasDug() {
+  for (const key of pouch.dug) if (key[0] !== 'g') return true;
+  return false;
+}
+
 /** For pouches from before there was `kept`. Which cell held what is forgotten, so any will do. */
 function remember() {
   const cells = [...pouch.dug];
@@ -299,20 +308,20 @@ export function take({ name, kind, key }) {
 }
 
 /** Every kind of thing worth keeping that the beach holds, with the stories of those you have. */
-export const collection = () => NAMES.filter((name) => THINGS[name].kind !== TRASH).map((name) => ({
-  ...THINGS[name], name,
+export const collection = () => Object.keys(KEPT).filter((name) => KEPT[name].kind !== TRASH).map((name) => ({
+  ...KEPT[name], name,
   stories: pouch.kept.flatMap(([one, cell], n) => (one !== name ? []
-    : [describe({ ...THINGS[name], name, draw: drawing(cell) }, pouch.kept.slice(0, n))])),
+    : [describe({ ...KEPT[name], name, draw: (GIFTS[name] ? chances : drawing)(cell) }, pouch.kept.slice(0, n))])),
 }));
 
 export function keep({ x, z, yaw }) {
   pouch.at = { x, z, yaw };
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...pouch, dug: [...pouch.dug], time: Math.round(hours.time) }));
+    localStorage.setItem(KEY, JSON.stringify({ ...pouch, dug: [...pouch.dug].filter((key) => !bygone(key)), time: Math.round(hours.time) }));
   } catch { /* it lasts until you leave */ }
 }
 
-const several = (name) => name.replace(/(ny|ty|ch|ss|x|s|)(?= with|$)/, (end) => ({ ny: 'nies', ty: 'ties', ch: 'ches', ss: 'sses', x: 'xes' })[end] ?? 's');
+const several = (name) => name.replace(/(tooth|ny|ty|ch|ss|x|s|)(?= with| of|$)/, (end) => ({ tooth: 'teeth', ny: 'nies', ty: 'ties', ch: 'ches', ss: 'sses', x: 'xes' })[end] ?? 's');
 
 /** Where you have been, in at most `most` letters. */
 function travels(most) {
@@ -327,10 +336,13 @@ function travels(most) {
 
 /** What you have, as lines of at most `most` letters. */
 export function tally(most) {
-  const have = Object.entries(pouch.found).filter(([name]) => THINGS[name]);
-  const trash = have.reduce((sum, [name, n]) => sum + (THINGS[name].kind === TRASH ? n : 0), 0);
-  const kept = have.filter(([name]) => THINGS[name].kind !== TRASH)
-    .sort(([a], [b]) => THINGS[b].kind - THINGS[a].kind).map(([name, n]) => (n > 1 ? `${n} ${several(name)}` : name));
+  const have = Object.entries(pouch.found).filter(([name]) => KEPT[name]), counts = {};
+  const trash = have.reduce((sum, [name, n]) => sum + (KEPT[name].kind === TRASH ? n : 0), 0);
+  for (const [name, n] of have) {
+    const { kind, counted = name } = KEPT[name];
+    if (kind !== TRASH) counts[counted] = [kind, (counts[counted]?.[1] ?? 0) + n];
+  }
+  const kept = Object.entries(counts).sort(([, [a]], [, [b]]) => b - a).map(([name, [, n]]) => (n > 1 ? `${n} ${several(name)}` : name));
   const lines = trash ? [`${trash} bit${trash > 1 ? 's' : ''} of trash off the beach`] : [];
   for (const words of kept) {
     if (lines.length > 1 && `${lines.at(-1)}, ${words}`.length <= most) lines.push(`${lines.pop()}, ${words}`);

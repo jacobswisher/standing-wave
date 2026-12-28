@@ -19,6 +19,7 @@ const SCREEN = [0.047, 0.0295]; // m, half the size of its display
 const SEARCH = { aside: 0, reach: FAR, lift: 0, hand: [0.24, 0.7, -0.3] };
 const CARRY = { aside: 0.62, reach: 1.35, lift: 0.5, hand: [0.36, 0.74, 0.05] }; // running, or on boards
 const REST = { aside: 0.55, reach: 1.75, lift: 0, hand: [0.85, 0.9, 0.25] };     // digging
+const ASIDE = { aside: 0.6, reach: 1.75, lift: 0, hand: [0.34, 0.72, -0.16] };   // out of the way of something you see
 const AWAY = { aside: 0.9, reach: 0.9, lift: -0.5, hand: [0.5, 1.9, 0.5] };
 const LAID = { aside: 0.5, reach: 1.5, lift: 0, hand: [0.56, 0.9, -0.02], laid: 1 }; // beside you in the sand, while you sit
 const LIES = 0.075;            // m, how high the grip is over the sand then
@@ -40,9 +41,9 @@ export function makeDetector() {
     reading: SILENCE,
     hand: null,           // where yours is, from where you stand, while it holds it
 
-    /** Moves it with you, or lays it down while you dig, or `sit`. */
-    step(you, wish, { busy, sits, clear }, dt, t) {
-      const goal = !detector.out || (sits && you.aloft) ? AWAY : sits ? LAID : busy ? REST : you.aloft || (wish.run && you.pace > 1) ? CARRY : SEARCH;
+    /** Moves it with you, or lays it down while you dig, or `sit`, or out of the `way` of something. */
+    step(you, wish, { busy, sits, way, clear }, dt, t) {
+      const goal = !detector.out || (sits && you.aloft) ? AWAY : sits ? LAID : busy ? REST : you.aloft || (wish.run && you.pace > 1) ? CARRY : way ? ASIDE : SEARCH;
       const ease = 1 - Math.exp(-7 * dt), quick = 1 - Math.exp(-14 * dt);
       const walking = Math.min(1, you.pace / 1.2);
       swing += (walking - swing) * ease;
@@ -59,7 +60,7 @@ export function makeDetector() {
       pose.laid += ((goal.laid ?? 0) - pose.laid) * ease;
       pose.hand.forEach((v, i) => { pose.hand[i] += (goal.hand[i] - v) * ease; });
       detector.mesh.visible = (detector.out && goal !== AWAY) || pose.hand[1] < AWAY.hand[1] - 0.02;
-      detector.steady = goal === SEARCH && pose.lift < 0.1;
+      detector.steady = (goal === SEARCH || goal === ASIDE) && pose.lift < 0.1;
 
       // the coil: over the sand, and level with it unless lifted
       const sweep = goal === SEARCH ? SWEEP * swing * Math.sin(you.stride / 2) : 0;
@@ -79,7 +80,7 @@ export function makeDetector() {
       const sin = Math.sin(you.yaw), cos = Math.cos(you.yaw);
       hand.set(right * cos + back * sin, you.eye - 0.75 * you.kneel - below + gait, back * cos - right * sin);
       if (pose.laid > 0.001) hand.y += pose.laid * (land.at(hand.x, hand.z)[0] + LIES - hand.y);
-      detector.hand = goal === SEARCH || goal === CARRY ? hand : null;
+      detector.hand = goal === SEARCH || goal === CARRY || goal === ASIDE ? hand : null;
       foot.set(0, 0.036, 0).applyQuaternion(coil.quaternion).add(coil.position);
       rod.position.copy(foot);
       rod.scale.x = foot.distanceTo(hand);

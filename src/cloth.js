@@ -1,9 +1,11 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector3 } from 'three';
 import { collection, pouch } from './buried.js';
 import { lightGLSL } from './light.js';
+import { GIFTS, typical } from './gifts.js';
 import { cast } from './metal.js';
 import { handSize, inHand, mix, over, turn } from './moves.js';
 import { psiGLSL, TAU } from './psi.js';
+import { lift } from './strewn.js';
 import { EYE } from './walker.js';
 import { water } from './water.js';
 import { land, shared } from './world.js';
@@ -13,7 +15,7 @@ import { land, shared } from './world.js';
 
 const AHEAD = 0.95, SLANT = 0.96;             // m from your feet to its middle; radians you look down
 const CELL = 0.118, HEM = 0.05;                // m: from place to place, beyond the outer ones
-const MOST = 40;                               // places the shader can take
+const MOST = 60;                               // places the shader can take
 const NEAR = 0.085;                            // m, how near your eyes must come to a thing
 const middle = { x: 0, y: 0 };                 // of the screen
 
@@ -104,7 +106,7 @@ function makeSheet() {
 /** Turns a thing so that it lies as it would on a table. */
 function lay(mesh) {
   const [x, y, z] = mesh.span.toArray(), round = Math.abs(y - z) < 0.12 * y;
-  const up = round && x < 1.3 * y ? 'x' : z <= Math.min(x, y) ? 'z' : x <= y ? 'x' : 'y';
+  const up = mesh.front !== undefined ? 'y' : round && x < 1.3 * y ? 'x' : z <= Math.min(x, y) ? 'z' : x <= y ? 'x' : 'y';
   if (up === 'x') mesh.face(new Vector3(0, 1, 0), new Vector3(0, 0, -1));
   else if (up === 'z') mesh.face(new Vector3(0.9, 0, -0.35), new Vector3(0.35, 0, -0.9));
   else mesh.face(new Vector3(0.9, 0, -0.35), new Vector3(0, 1, 0));
@@ -136,7 +138,7 @@ export function makeCloth(camera, hud, sound) {
     .reduce((best, one) => (one[0] < best[0] ? one : best), [NEAR, null])[1];
 
   function arrange() {
-    const kinds = collection(), many = Math.min(8, Math.max(4, Math.round(Math.sqrt(1.3 * kinds.length * camera.aspect))));
+    const kinds = collection(), many = Math.min(11, Math.max(4, Math.round(Math.sqrt(1.3 * kinds.length * camera.aspect))));
     const empty = (columns) => Math.ceil(kinds.length / columns) * columns - kinds.length, columns = empty(many - 1) < empty(many) ? many - 1 : many;
     const rows = Math.ceil(kinds.length / columns), at = (n, of) => (n - (of - 1) / 2) * CELL;
     uniforms.uSize.value = [columns * CELL + 2 * HEM, rows * CELL + 2 * HEM];
@@ -193,7 +195,7 @@ export function makeCloth(camera, hud, sound) {
     let told = nearest(meets(middle)); // those words stay until you look at another
     while (!leaving) {
       if (waiting.length) {     // one more thing out of the pouch
-        const place = waiting.shift(), mesh = place.mesh = cast(place.name, true);
+        const place = waiting.shift(), mesh = place.mesh = GIFTS[place.name] ? lift(typical(place.name)) : cast(place.name, true);
         place.low = lay(mesh) / 2;
         place.size = 0.046 / mesh.reach * (mesh.reach / 0.025) ** 0.2;
         place.low *= place.size;

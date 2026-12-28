@@ -15,10 +15,10 @@ export const ramp = (a, b, x) => { const t = min(1, max(0, (x - a) / (b - a))); 
 export class Skin {
   /**
    * n waves along u; a mesh of u × v; what it is made of and covered with. If u is no loop, the sheet
-   * closes at both its ends, unless it is `open`.
+   * closes at both its ends, unless it is `open`. Its waves are tapered unless it is `pure`: smooth all over.
    */
-  constructor({ loop = false, open = false, n = 24, u = 48, v = 16, metal = 'brass', coat = 'bare', faint = 0.004 }) {
-    Object.assign(this, { loop, open, n, u, v, metal, coat, faint, modes: new Map(), copies: [] });
+  constructor({ loop = false, open = false, pure = false, n = 24, u = 48, v = 16, metal = 'brass', coat = 'bare', faint = 0.004 }) {
+    Object.assign(this, { loop, open, pure, n, u, v, metal, coat, faint, modes: new Map(), copies: [] });
   }
 
   /** Lays it down again and again, each time moved by x, y, z in mm, turned about y, in radians, and so many times as wide and as tall. */
@@ -33,7 +33,7 @@ export class Skin {
     const into = this.modes.get(m)[axis];
     const waves = (this.loop ? ring : box)(f, this.n).map((a, i) => {
       const n = this.loop ? (i + 1) >> 1 : i, x = PI * n / (this.loop ? this.n / 2 + 1 : this.n + 1);
-      return n ? a * sin(x) / x : a; // tapered, or sharp edges would ring
+      return n && !this.pure ? a * sin(x) / x : a; // tapered, or sharp edges would ring
     });
     if (!this.loop) { // hold both ends where they belong, or poles would gape; felt only there
       const at = (sign) => waves.reduce((sum, a, n) => sum + a * sign ** n, 0);

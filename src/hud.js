@@ -23,6 +23,7 @@ let words = [];           // [{ text, y, size }], y in screen heights, size = x-
 let clock = 0.35;         // how far out of step the letters are
 let shown = 0, wanted = 0;
 let pointer = null, stick = null;
+let marked = null, mark = 0; // something that you can pick up, and how brightly it is ringed
 let last = 0, fading = 0;
 let carried = pouch.kept.length, glow = 0; // things in the pouch, and how brightly its sign is lit
 
@@ -122,6 +123,19 @@ function rings(x, y, reach, t) {
   }
 }
 
+/** Around something you can pick up: a string without ends, swinging in six parts. */
+function halo({ x, y }, light, t) {
+  const swing = 1.7 * Math.cos(2.6 * t);
+  ink.beginPath();
+  for (let i = 0; i <= 72; i++) {
+    const angle = TAU * i / 72, r = 21 + swing * Math.cos(6 * angle);
+    ink[i ? 'lineTo' : 'moveTo'](x + r * Math.cos(angle), y + r * Math.sin(angle));
+  }
+  ink.lineWidth = 1.5;
+  ink.strokeStyle = css(film(265), 0.75 * light);
+  ink.stroke();
+}
+
 function draw(ms) {
   requestAnimationFrame(draw);
   const t = ms / 1000, dt = Math.min(0.1, t - last);
@@ -131,7 +145,8 @@ function draw(ms) {
   if (pouch.kept.length > carried) glow = 1;
   carried = pouch.kept.length;
   glow = Math.max(0, glow - dt / 8);
-  const sign = pouchLight(), sun = sunLight(), busy = shown > 0.01 || pointer || stick || sign || sun;
+  mark += ((marked ? 1 : 0) - mark) * (1 - Math.exp(-6 * dt));
+  const sign = pouchLight(), sun = sunLight(), busy = shown > 0.01 || pointer || stick || sign || sun || mark > 0.02;
   canvas.style.display = busy ? '' : 'none';
   if (!busy) return;
 
@@ -152,6 +167,7 @@ function draw(ms) {
   if (sun) sunSign(sun, t, dpr);
   if (sun) write('_', ...SEAT, 0, seatLight(), dpr);
   ink.shadowBlur = 0;
+  if (mark > 0.02) halo(halo.at = marked ?? halo.at, mark, t);
   if (pointer) rings(pointer.x, pointer.y, 20, t);
   if (stick) {
     rings(stick.x0, stick.y0, 58, t * 0.5);
@@ -278,5 +294,9 @@ export const hud = {
   onSeat: (x, y) => seatLight() > 0.1 && x < 72 && y >= 62 && y < 116,
   onPouch: (x, y) => pouchLight() > 0.1 && x > innerWidth - 96 && y < 64,
   point(at) { pointer = at; },
+  /** Where that points, −1..1 each way: the middle, if you look about with it. */
+  get aim() { return pointer ? { x: 2 * pointer.x / innerWidth - 1, y: 1 - 2 * pointer.y / innerHeight } : { x: 0, y: 0 }; },
+  /** Rings something that you can pick up, at such a place, or nothing. */
+  mark(at) { marked = at ? { x: (at.x + 1) * innerWidth / 2, y: (1 - at.y) * innerHeight / 2 } : null; },
   hold(at) { stick = at; },
 };

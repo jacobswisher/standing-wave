@@ -1,7 +1,8 @@
 # Standing wave
 
 A walk along an endless shore with a metal detector, in three.js. Sweep the sand, listen, dig. Most
-of what you find is trash. Now and then it is not. There is no clock, no score and no way to lose.
+of what you find is trash. Now and then it is not. Or keep your eyes open, and pick up the glass that the
+sea has polished. There is no clock, no score and no way to lose.
 Evening comes after a few minutes, by night the trees and the surf glow, some nights bring northern lights
 and some mornings mist. Showers pass over and leave rainbows. Along the way there are places worth walking
 to, birds, fish in the shallows, seals on the beach, and the footprints of whoever was here before you. Or
@@ -10,6 +11,7 @@ sit down in the sand and see who comes.
 <p>
   <img src="docs/rainbow.jpg" width="99%" alt="A double rainbow over the water, mirrored in it, with trees on the shore and grey cloud behind.">
   <img src="docs/company.jpg" width="99%" alt="Sitting on the beach before sunset. The sun is gold and the sky orange to violet. A gull stands on the rippled sand a few steps away and looks round, a pale crab feeds nearer by, and the coil of the detector lies in front of you.">
+  <img src="docs/glass.jpg" width="99%" alt="A smooth piece of green glass held up before the setting sun over a lagoon. Its rim is pale where the light has little way to go through it. The words say: green glass, somebody had a good summer, and this is left of it.">
   <img src="docs/seals.jpg" width="99%" alt="Evening. Five spotted seals, one of them a pup, lie in a row along the edge of a lagoon with their heads and tails held up, and look at you. Their shadows reach across rippled sand to the foam.">
   <img src="docs/aurora.jpg" width="99%" alt="Midnight. Green and violet curtains of northern lights over a lagoon, a glowing blue tree in the shallows, and the reflections of both between lines of glowing foam.">
   <img src="docs/mist.jpg" width="99%" alt="Sunrise in pink mist. A lighthouse on a dune, its lamp still lit. A long shadow falls across foam and sand towards it, with small rings of colour, a glory, about its head. On both sides stand the feet of a broad white bow.">
@@ -21,7 +23,7 @@ sit down in the sand and see who comes.
   <img src="docs/shallows.jpg" width="99%" alt="Noon, up to the knees in clear water. Nets of sunlight on the sandy bed, the shadow of a tree with four lobes, lacy foam, and a school of little fish.">
   <img src="docs/sweeping.jpg" width="49%" alt="A wreck in front of the setting sun. The coil hangs over the sand in its long shadow, and the display reads 17.">
   <img src="docs/find.jpg" width="49%" alt="A gold ring with a sapphire held up in front of the wreck. The words say: the very one that was lost here.">
-  <img src="docs/cloth.jpg" width="49%" alt="Two dozen finds laid out on a cloth beside the detector, among them a horseshoe, a compass, a padlock, rings and a green bottle. Stitched rings show where some are still missing.">
+  <img src="docs/cloth.jpg" width="49%" alt="Three dozen finds laid out on a cloth beside the detector, among them a compass, a padlock, a toy car, a green bottle, sea glass in six colours and a rubber duck. Stitched rings show where some are still missing.">
   <img src="docs/night.jpg" width="49%" alt="The same wreck by night. Trees and surf glow.">
   <img src="docs/shadow.jpg" width="99%" alt="Evening. The long shadow of somebody in a hat, in mid-step, a metal detector in their right hand, falls over rippled sand towards a lagoon.">
 </p>
@@ -44,6 +46,7 @@ No build step, nothing to install: three.js 0.185.1 (MIT) is in `vendor/`, unmod
 | walk | W A S D or arrows, Shift to run | left thumb, far out to run | left stick, B to run |
 | look | mouse after a click, or drag | right thumb | right stick |
 | dig, put a find away | click, E, Space or Enter | tap | A |
+| pick up what you see | look at it and click | tap it | look at it, A |
 | sit down, get up again | C, or walk on | the little figure in the corner | down on the cross |
 | lay out what you kept, roll it up again | F | the pouch in the corner | X |
 | put the detector away, take it out | Q | | Y |
@@ -77,10 +80,28 @@ and fishing weights lie in the wet sand, foil and bottle caps where people sit. 
 crown cap, one in nine; the rarest that may lie anywhere a bronze axe, one in a thousand.
 
 Whatever is not trash goes into the pouch with its own story. Unroll the cloth on dry sand to look at
-it all: there is a place for each of the 35 kinds worth keeping, and a stitched ring around those still
+it all: there is a place for each of the 55 kinds worth keeping, and a stitched ring around those still
 empty. Pick one up again whenever you like. The compass still points north, the music box still knows its
 tune, a whistle whistles, somebody wrote the letter in the bottle, and some finds have to do with one
 another. Your pouch, and where you stood, are kept in the browser's `localStorage`.
+
+## Beachcombing
+
+Not everything good is made of metal. The sea leaves some of it in the open, most of it in the line where the
+highest waves end: something every 25 m or so. No coil hears it, so look. You walk up to it, bend down and hold it to
+the light.
+
+Three in four are pieces of glass: bottles, broken, and then rolled in the sand for thirty years or a hundred. White,
+brown and green ones are common, deep blue and violet ones rare, and red you may never find. There are stones with a
+hole, amber, sea urchins, sherds, the purse a skate grew up in, a tooth that some shark lost ten million years ago,
+and a few things nobody expects. Every midnight the sea takes back what is left and brings something else.
+
+Glass looks as it does because of the way light takes through it: the longer, the deeper its colour
+(`src/strewn.js`). Hold it against the sun.
+
+What is common you can pick up as well. It goes back to where it lay. A snail's shell you may hold to your ear first.
+There is no recording of the sea in it: its hollow rings with whatever sounds around you, at a few pitches of its own.
+And a starfish goes back into the water.
 
 ## Places
 
@@ -195,7 +216,7 @@ with the cloth unrolled, and checks every pixel and sample. It also scans `src/`
 shapes, literal colours and dice, surveys the beach, follows every hint and every trail, looks for a quicker way
 than people took, walks into everything solid from all sides, keeps an ear on each pipe of a dozen organs,
 chases the birds, the crabs and the seals, sits still until they come back, watches the sun set, holds a gamepad, turns round with a compass in hand, measures the rainbow, the glory and the
-northern lights in the finished picture, watches your shadow walk, sends a quarter of a million rays of light
+northern lights in the finished picture, picks up glass, listens to a shell, throws a starfish back, watches your shadow walk, sends a quarter of a million rays of light
 through the ripples to see where they land, takes the graphics card away and gives it back, makes sure that all files
 are asked for at once and that no shader is used before it is ready, looks for room
 between the words on windows of six shapes, and compares the land, water and sunlight worked out in JavaScript
@@ -225,7 +246,8 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/aurora.js` | northern lights: curtains that hang from a curve drawn by ψ |
 | `src/forest.js`, `src/trees.js` | where trees stand; crowns are hydrogen orbitals in two states at once, glowing in the lines of hydrogen; stems are vibrating strings |
 | `src/grass.js` | marram on the dunes: each blade a quarter of a wave, bent by the gusts |
-| `src/strewn.js` | what the sea leaves where the highest waves end |
+| `src/strewn.js`, `src/gifts.js` | what the sea leaves where the highest waves end, and what it leaves there once in a while; light on its way through glass |
+| `src/comb.js` | picking up what you see, and what becomes of it |
 | `src/birds.js`, `src/feathers.js` | what gulls and sanderlings do, and how they look: a wave runs out along each wing |
 | `src/crabs.js` | ghost crabs: where they dig, when they dare come out, and how they run |
 | `src/fish.js` | little fish: a wave runs down each body, and pushes it along |
@@ -255,7 +277,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 - **Something to read in the sand:** give it a line in `STORIES` in `src/trails.js` (what is said or written there,
   what lies there) and one in the `stops` of whoever leaves it. What they do there goes into `DEEDS`.
 - **Something the sea leaves:** draw it in `tools/life.mjs`, run `npm run spectra`, then give it a line in
-  `KINDS` in `src/strewn.js`.
+  `KINDS` in `src/strewn.js` if it is common, or in `GIFTS` in `src/gifts.js` if it is worth keeping.
 - **Shape or motion of the land:** a `new Field(name, [mode(amplitude, wavelength, heading, …)])`. Call
   `observe(x, z, t)` each frame, then use `field.at(x, z)` in JS or `name(p, dx, dy)` in GLSL.
 - **Colour:** `film()`, never a literal.
