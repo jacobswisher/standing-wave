@@ -1,7 +1,7 @@
 import { BufferAttribute, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
 import { pouch } from './buried.js';
 import { STREWN } from './forms.js';
-import { giftsNear, today } from './gifts.js';
+import { giftsAbout } from './gifts.js';
 import { grainsGLSL } from './ground.js';
 import { lightGLSL, shedGLSL } from './light.js';
 import { heldTo, mould, turnGLSL } from './metal.js';
@@ -255,15 +255,13 @@ export function makeStrewn() {
   }
   NAMES.forEach(prepare);
 
-  const cells = new Map();
-  let near = [], from = [Infinity, 0], day = today();
+  const cells = new Map(), gifts = giftsAbout(FAR);
+  let near = [], from = [Infinity, 0];
   /** Lists what lies within reach of (x, z): small things near by, large ones farther off. */
   function look(x, z) {
     from = [x, z];
     if (cells.size > 40000) cells.clear();
-    const gifts = (which, reach) => giftsNear(x, z, reach, which).filter(({ key }) => !pouch.dug.has(key));
-    if (day !== today() && !gifts(day, GLINTS).length && !gifts(today(), GLINTS).length) day = today(); // not before your eyes
-    near = gifts(day, FAR);
+    near = gifts(x, z).filter(({ key }) => !pouch.dug.has(key));
     const ci = Math.floor(x), cj = Math.floor(z);
     for (let i = ci - FAR; i <= ci + FAR; i++) for (let j = cj - FAR; j <= cj + FAR; j++) {
       const away = Math.hypot(i - ci, j - cj);

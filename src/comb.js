@@ -11,7 +11,8 @@ import { land } from './world.js';
 // Beachcombing. You see something, go there and pick it up. What the sea gives (see gifts.js) is yours. Everything else
 // goes back to where it lay, only a starfish goes back into the sea. And a snail's shell you can hold to your ear.
 
-const SEEN = 12, REACH = 2.4;    // m, from where you go for a gift, and for anything else
+const SEEN = calm ? 3.4 : 12;    // m, from where you go for a gift
+const REACH = 2.4;               // and for anything else
 const ARM = 0.95;                // m, how near your feet must be, or you walk there first
 const DOWN = 0.72;               // m, how far you bend
 const FINGER = [26, 8];          // px, how far off a press may be, for a gift, and for anything else
@@ -59,7 +60,7 @@ export function makeCombing(camera, hud, sound, strewn) {
   function* go(you, thing) {
     for (let left = 2 + away(you, thing); away(you, thing) > ARM; left -= yield) {
       if (left < 0 || moving) return false;
-      if (calm) return away(you, thing) < REACH;  // you will have to go yourself
+      if (calm) return true;     // it comes to you
       const ease = 1 - Math.exp(-6 * step.dt), eyes = -Math.atan2(you.eye - thing.h, away(you, thing));
       combing.leads = true;
       will.turn += ease * off(Math.atan2(you.x - thing.x, you.z - thing.z) - you.yaw);

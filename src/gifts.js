@@ -89,17 +89,30 @@ function given(i, j, day) {
 }
 
 const known = new Map();
-/** Everything of the kind within so many metres of a place. */
+/** Everything of the kind within so many metres of a place, on one day, or on that which `day` tells for each cell. */
 export function giftsNear(x, z, reach, day = today()) {
   const found = [], from = (v) => Math.floor((v - reach) / CELL) - 1, to = (v) => Math.floor((v + reach) / CELL) + 1;
   if (known.size > 20000) known.clear();
   for (let i = from(x); i <= to(x); i++) for (let j = from(z); j <= to(z); j++) {
-    const key = `${i},${j},${day}`;
-    if (!known.has(key)) known.set(key, given(i, j, day));
+    const then = typeof day === 'function' ? day(`${i},${j}`) : day, key = `${i},${j},${then}`;
+    if (!known.has(key)) known.set(key, given(i, j, then));
     const gift = known.get(key);
     if (gift && Math.hypot(gift.x - x, gift.z - z) < reach) found.push(gift);
   }
   return found;
+}
+
+/** The same for somebody who walks about: the sea takes nothing and brings nothing as long as they are near. */
+export function giftsAbout(reach) {
+  let laid = new Map();        // the day of what lies in each cell
+  return (x, z) => {
+    const still = new Map(), found = giftsNear(x, z, reach, (cell) => {
+      still.set(cell, laid.get(cell) ?? today());
+      return still.get(cell);
+    });
+    laid = still;
+    return found;
+  };
 }
 
 /** One of them as it is on the cloth: the most typical there is. */

@@ -287,6 +287,12 @@ try {
   pouch.kept = kept ?? remember();
 } catch { /* a new pouch, then */ }
 
+/** Whether you have ever dug for something, and not only picked up what you saw. */
+export function hasDug() {
+  for (const key of pouch.dug) if (key[0] !== 'g') return true;
+  return false;
+}
+
 /** For pouches from before there was `kept`. Which cell held what is forgotten, so any will do. */
 function remember() {
   const cells = [...pouch.dug];

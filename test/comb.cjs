@@ -165,16 +165,19 @@ async function hands(browser, url, { GLYPHS, texts }) {
     const [ring] = combing.rings, ground = ring && land.at(ring.x - you.x, ring.z - you.z)[0];
     seen.star = { gone: star.gone, busy: combing.busy, ring: Boolean(ring), depth: ring && water.at(ring.x - you.x, ring.z - you.z, ground)[0] - ground, heard: heard.map(([name]) => name).filter((name) => name !== 'pick').join(), said: said.splice(0).at(-1) };
 
-    // a night goes by: what lies before your eyes stays until you look elsewhere
+    // a night goes by: what lies near you stays, and as you walk on along the shore you come to what is new
     before(other, 4);
     hours.time = DAY + 5;
-    you.x += 1.1;
-    live(0.2);
-    const stays = strewn.about(you, 8).includes(other);
-    Object.assign(you, { x: other.x + 160, z: other.z });
-    live(0.2);
+    const days = [];
+    for (let n = 0; n < 120; n++) {
+      you.x += 1.1;
+      live(1 / 30);
+      days.push(strewn.about(you, 24).filter(({ gift }) => gift).map(({ key }) => +key.split(',')[2]));
+      if (n === 3) seen.night = [strewn.about(you, 12).includes(other)];
+    }
+    seen.night.push(days[0].every((day) => day === 0), days.at(-1).concat(days.at(-20), days.at(-40)).every((day) => day === 1), days.slice(-60).flat().length > 5);
     before(other, 4);
-    seen.night = [stays, strewn.about(you, 40).some(({ key }) => key === other.key)];
+    seen.night.push(strewn.about(you, 40).some(({ key }) => key === other.key));
     return { ...seen, words: Object.entries(KINDS).flatMap(([name, { says = [] }]) => [name, ...says]) };
   });
   const { gift, shell, ear, star, change } = seen;
@@ -186,7 +189,7 @@ async function hands(browser, url, { GLYPHS, texts }) {
   check('what is common you look at, and put back where it was', shell[1] === 1 && shell[2] === true && shell[3].startsWith('cockle') && shell.slice(4).join() === '0,false,false,1', shell[3]);
   check('a snail\'s shell you can hold to your ear', ear[0].includes('you hear the sea') && ear[1] === 1 && ear[2] === 0 && ear[3] === false && ear[4] === false);
   check('a starfish goes back into the sea', star.gone && !star.busy && star.ring && star.depth > 0.05 && star.heard === 'whoosh,plop' && star.said.startsWith('back in the sea'), `into ${(100 * star.depth).toFixed(0)} cm of water`);
-  check('what the sea takes back at night it does not take from under your eyes', seen.night.join() === 'true,false');
+  check('what the sea takes back at night it does not take from under your eyes', seen.night.join() === 'true,true,true,true,false', seen.night.join());
   const strange = new Set([...texts, ...seen.words].flatMap((text) => [...text]).filter((letter) => letter !== ' ' && !GLYPHS[letter]));
   check('there is a letter for all that is said', !strange.size, [...strange].join(' '));
 }

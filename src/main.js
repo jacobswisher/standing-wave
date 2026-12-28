@@ -5,7 +5,7 @@ import { makeArrival } from './arrival.js';
 import { makeAurora } from './aurora.js';
 import { makeBirds } from './birds.js';
 import { makeBody } from './body.js';
-import { keep, missing, pouch } from './buried.js';
+import { hasDug, keep, missing, pouch } from './buried.js';
 import { makeCastle } from './castle.js';
 import { makeCloth } from './cloth.js';
 import { makeCombing } from './comb.js';
@@ -76,7 +76,7 @@ function makeHint() {
       hud.say([{ text: `night falls    hold ${hud.touch ? 'the moon' : 't'} to hurry it along`, y: 0.7, size: 10 }], 6);
       dark = true;
     }
-    if (hint.begun === undefined || pouch.dug.size || said > 3) return;
+    if (hint.begun === undefined || busy || said > 3 || hasDug()) return;
     still = pace < 0.2 && level > 0.45 ? still + 1 : 0; // frames
     if (!said && t > hint.begun + 1.5 && hud.quiet) say(1, 'sweep the sand and listen', 6);
     else if (said === 1 && level > 0.4) say(2, 'something is down there    stand still and look for the loudest spot', 9);
@@ -384,7 +384,7 @@ async function main() {
     }
 
     hud.meter(detector.reading, detector.screen(camera, innerWidth, innerHeight), dt);
-    hint(detector.reading.level, you.pace, digging, t);
+    hint(detector.reading.level, you.pace, { open: digging.open, busy: full() }, t);
     show(near);
     arrive();
     skies();
