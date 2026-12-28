@@ -208,7 +208,7 @@ export function makeSound(ctx) {
   const chord = CHORD.map((ratio) => hum(A * ratio, 0.8));
   const song = SONG.map((frequency) => hum(frequency, 1));
   const wind = loop('wind'), wash = loop('wash'), surf = loop('surf'), fizz = loop('fizz'), blades = loop('blades');
-  const insects = [loop('cricket'), loop('katydid')], fire = loop('fire'), furrow = loop('sand', 0.86);
+  const insects = [loop('cricket'), loop('katydid')], fire = loop('fire'), furrow = loop('sand', 0.86), grit = loop('sand', 1.62);
   const showers = [loop('rain'), loop('rain', 0.79)]; // which are never in step again
   // The hollow of a shell at your ear rings with all of that, at a few pitches of its own.
   const shell = node('Gain', node('StereoPanner', master, { pan: 0.8 }), { gain: 0 });
@@ -478,17 +478,34 @@ export function makeSound(ctx) {
       steps++;
     },
 
-    /** The scoop touches metal, which rings in modes that are no multiples of each other. */
-    find({ name, ring = [3100, 0.04], kind }) {
+    /**
+     * The scoop touches metal, which rings in modes that are no multiples of each other, or cannot, as long as it is `caked`.
+     * What it is good for you hear once you see it.
+     */
+    find({ name, ring = [3100, 0.04], kind }, caked = false) {
       const [pitch, lasts] = ring;
-      for (const [ratio, share] of [[1, 1], [2.76, 0.45], [5.4, 0.2]]) {
+      for (const [ratio, share] of caked ? [[1, 0.5]] : [[1, 1], [2.76, 0.45], [5.4, 0.2]]) {
         for (const [delay, again] of [[0, 1], [0.13, 0.4]]) {
           const from = pitch * ratio;
-          if (from < 15000) strike({ from, to: from, delay, length: 0.03 + lasts * share, level: 0.13 * share * again, skew: 0.16 });
+          if (from < 15000) strike({ from, to: from, delay, length: 0.03 + (caked ? 0.1 : 1) * lasts * share, level: 0.13 * share * again, skew: 0.16 });
         }
       }
+      if (caked) return;
       cheer(kind, 0.55);
       perform(name, kind === 1 ? 1.9 : 2.9);
+    },
+
+    /** Your finger rubs grit off something, so fast, and more and more of it is bare. */
+    rub(speed, side, bare) {
+      const now = ctx.currentTime;
+      grit.gain.gain.setTargetAtTime(0.32 * (1 - 0.45 * bare) * (1 - Math.exp(-0.22 * speed)), now, 0.03);
+      grit.pan.setTargetAtTime(0.4 * side, now, 0.05);
+    },
+
+    /** What was left of the crust falls, and now it rings as it should. */
+    bare(thing) {
+      strike({ name: 'sand', length: 0.3, level: 0.2, skew: 0.3 });
+      this.find(thing);
     },
 
     /** A bell somewhere, struck once. Far off it comes late, and its high notes hardly at all. */

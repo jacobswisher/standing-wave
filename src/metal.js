@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Mesh, Quaternion,
 import { bodyGLSL } from './body.js';
 import { FORMS, STANDING } from './forms.js';
 import { lightGLSL, shedGLSL } from './light.js';
-import { psiGLSL, TAU } from './psi.js';
+import { psiGLSL, scatter, TAU } from './psi.js';
 import { shadeGLSL } from './shade.js';
 import { triangles, weave } from './sheets.js';
 import { airGLSL, hazeGLSL } from './sky.js';
@@ -113,9 +113,28 @@ vec2 grain(vec3 at) {
 }
 `;
 
+/** Waves from everywhere, about so many radians per unit long, as terms of a sum in q: |ψ|² of that is 1 on average, and grainy. */
+const waves = (many, long, seed) => Array.from({ length: many }, (_, n) => {
+  const chance = (k) => scatter(n * 7.7 + k * 3.1 + seed), up = 2 * chance(0) - 1, turn = TAU * chance(1), k = long * (0.7 + 0.6 * chance(2));
+  const way = [Math.sqrt(1 - up * up) * Math.cos(turn), up, Math.sqrt(1 - up * up) * Math.sin(turn)].map((v) => (k * v).toFixed(3));
+  return `psi(${(1 / Math.sqrt(many)).toFixed(4)}, dot(q, vec3(${way})) + ${(TAU * chance(3)).toFixed(3)})`;
+}).join('\n    + ');
+const cakeGLSL = /* glsl */ `
+// What years in the sand bake onto a thing: how thick that is about a place on it, about −1..1; and its clods and grains.
+float cake(vec3 q) {
+  return .8 * (${waves(6, 0.95, 4)}).x;
+}
+vec2 clod(vec3 q) {
+  return ${waves(7, 2.6, 21)};
+}
+vec2 grit(vec3 q) {
+  return ${waves(9, 7.5, 37)};
+}
+`;
+
 // `uAlight` is given for what stands about on the shore: the light it gives off, if any. Such things
-// also cast shadows on themselves, fade into the distance, and are mirrored in the water.
-const material = ({ uTurn = { value: [1, 0, 0, 1] }, uAlight }) => ((shore) => new ShaderMaterial({
+// also cast shadows on themselves, fade into the distance, and are mirrored in the water. All others may have a crust.
+const material = ({ uTurn = { value: [1, 0, 0, 1] }, uAlight }) => ((shore, small) => new ShaderMaterial({
   side: DoubleSide, uniforms: { ...shared, uTurn, ...(uAlight && { uAlight }) },
   vertexShader: /* glsl */ `
     ${shore`${psiGLSL}${hazeGLSL}${mirrorGLSL}${land.glsl}`}
@@ -128,12 +147,20 @@ const material = ({ uTurn = { value: [1, 0, 0, 1] }, uAlight }) => ((shore) => n
     varying vec4 vGrain, vHaze;
     varying float vAlight, vSunlit;
     ${sunlitGLSL}`}
-    ${uAlight ? '' : 'uniform float uPsi;'}
+    ${small`${psiGLSL}${cakeGLSL}
+    attribute float crust;                   // how much of it is left there, 0..1: see crust.js
+    varying float vCrust;
+    varying vec3 vOut;                       // where its surface is, as vAt tells where that of the thing is`}
     varying vec3 vPos, vNormal, vAt, vIndex, vLoss, vFilm;
     varying vec3 vCover;
     void main() {
       vCover = cover.xyw;
-      vec4 at = modelMatrix * vec4(position * uPsi, 1.);
+      vec3 own = position;
+      ${small`
+      vCrust = crust;
+      if (crust > 0.) own += normal * crust * (.8 + .6 * cake(position * cover.z) + .3 * length(clod(position * cover.z))) / cover.z;
+      vOut = own * cover.z;`}
+      vec4 at = modelMatrix * vec4(own * uPsi, 1.);
       vPos = at.xyz; vNormal = mat3(modelMatrix) * normal; vAt = position * cover.z;
       vIndex = index; vLoss = loss; vFilm = coat;
       ${shore`
@@ -149,6 +176,9 @@ const material = ({ uTurn = { value: [1, 0, 0, 1] }, uAlight }) => ((shore) => n
     uniform vec4 uTurn;
     varying vec3 vPos, vNormal, vAt, vIndex, vLoss, vFilm;
     varying vec3 vCover;
+    ${small`varying float vCrust;
+    varying vec3 vOut;
+    ${cakeGLSL}`}
     ${shore`uniform vec2 uAcross;
     ${shadeGLSL}${bodyGLSL}${shedGLSL}${grainGLSL}
     uniform vec3 uAlight;
@@ -188,6 +218,22 @@ const material = ({ uTurn = { value: [1, 0, 0, 1] }, uAlight }) => ((shore) => n
       if (vCover.x < .1 || vCover.x > .99) covered = vCover.x;
       float facing = dot(n, uLamp);
       vec3 coat = film(vFilm.x + vCover.z * (blotch + 1.3 * fibre.x), vFilm.y) * vFilm.z * (1. + .3 * fibre.x) * (1. - .75 * fibre.y);
+      ${small`
+      if (vCrust > 0.) {                       // sand, caked on in lumps, which gives way where it is thin
+        float lump = cake(vAt), clods = length(clod(vOut)), grains = length(grit(vOut));
+        float thick = 1.7 * vCrust - .66 + .34 * lump + .2 * (clods - .9), there = smoothstep(-.03, .03, thick);
+        float dry = smoothstep(-.7, 1.1, lump + .8 * (clods - .9)) * clamp(1.3 * thick, 0., 1.);
+        vec3 dirt = film(mix(462., 385., dry), .6) * mix(.2, .5, dry) * (.45 + .6 * grains);
+        // its lumps and grains catch the light
+        vec3 m = normalize(vNormal) * -sign(dot(vNormal, vPos - uEye)), sx = dFdx(vPos), sy = dFdy(vPos), a = cross(sy, m), b = cross(m, sx);
+        float unit = length(sx) / (length(dFdx(vOut)) + 1e-6), h = unit * (.6 * lump + .3 * clods + .07 * grains), det = dot(sx, a);
+        m = turn(normalize(abs(det) * m - sign(det) * (dFdx(h) * a + dFdy(h) * b)));
+        n = normalize(mix(n, bothWays(m), there));
+        facing = dot(n, uLamp);
+        coat = mix(coat, dirt, there);
+        covered = mix(covered, 1., there);
+        rough = mix(rough, .6, there);
+      }`}
       light = mix(light, light * mix(1., .1, smoothstep(.04, .08, rough)) + coat * (uFill * (.4 + .5 * (.5 + .5 * n.y))
         + uBeam * (.3 * around * (.5 + .5 * facing) + .9 * open * max(0., facing))), covered);
       if (uTorch.w > 0.) {
@@ -212,7 +258,7 @@ const material = ({ uTurn = { value: [1, 0, 0, 1] }, uAlight }) => ((shore) => n
       light = mix(vHaze.rgb, light, vHaze.a);`}
       gl_FragColor = vec4(encode(light) + dither(gl_FragCoord.xy), 1.);
     }`,
-}))((strings, ...values) => (uAlight ? String.raw({ raw: strings }, ...values) : ''));
+}))((strings, ...values) => (uAlight ? String.raw({ raw: strings }, ...values) : ''), (strings, ...values) => (uAlight ? '' : String.raw({ raw: strings }, ...values)));
 
 const lying = material({}), held = material({ uTurn: heldTo });
 const frame = new Matrix4(), X = new Vector3(), Y = new Vector3(), Z = new Vector3();
@@ -315,6 +361,23 @@ function needle(inHand) {
   return mesh;
 }
 
+/** Which side of a sheet is outside, nobody knows until it is closed: what then holds less than nothing is inside out. Turns that. */
+function outward({ attributes: { position }, index: { array: index } }, skins) {
+  const middle = new Vector3(), corner = (to, n) => to.fromBufferAttribute(position, index[n]).sub(middle);
+  let start = 0, from = 0;
+  for (const { size, u, v } of skins) {
+    const to = from + 6 * u * v;
+    let holds = 0;
+    middle.set(0, 0, 0);
+    for (let n = start; n < start + size; n++) middle.add(X.fromBufferAttribute(position, n));
+    middle.divideScalar(size);
+    for (let n = from; n < to; n += 3) holds += corner(X, n).dot(corner(Y, n + 1).cross(corner(Z, n + 2)));
+    if (holds < 0) for (let n = from; n < to; n += 3) [index[n], index[n + 1]] = [index[n + 1], index[n]];
+    start += size;
+    from = to;
+  }
+}
+
 /**
  * A mesh of some skins, in metres. `span` is its size along x, y and z, `reach` the distance
  * from its `middle` to its farthest point, `flat` tells a disc. focus(clock) sums its waves out of step; at clock 0 they agree.
@@ -341,6 +404,7 @@ export function mould(skins, geometry, material, inHand) {
   mesh.span = span;
   mesh.reach = span.length() / 2;
   mesh.flat = span.x < 0.7 * Math.min(span.y, span.z);
+  outward(geometry, skins);
   return mesh.focus();
 }
 

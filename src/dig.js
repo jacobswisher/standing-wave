@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
-import { around, describe, keep, pouch, take, TRASH } from './buried.js';
+import { around, describe, keep, listen, pouch, take, TRASH } from './buried.js';
+import { ENOUGH, makeCrust } from './crust.js';
 import { cast } from './metal.js';
 import { handSize, inHand, mix, over, tilting, turn } from './moves.js';
 import { water } from './water.js';
@@ -9,13 +10,17 @@ import { makeTrowel } from './trowel.js';
 import { calm, GAZE } from './walker.js';
 
 // Digging: one press, one scoop. If the thing lies deeper, the hole stays and goes on singing.
-// If not, it rises out of the sand while its waves fall into step, and you hold it up.
+// If not, it rises out of the sand while its waves fall into step, and you hold it up. Many a thing comes up in a crust,
+// and until you have rubbed that off, or knocked it off with another press, nobody can say what it is.
 
 const WIDE = 0.17;              // m, half-width of a hole
 const REPOSE = 0.6;             // the slope at which sand comes to rest
 const SCOOP = 0.12, DEEPEST = 0.4;
 const KNEEL = 0.72;             // m, down to the sand
 const MOST = 6;                 // holes that are remembered
+const SINGS = 0.35;             // so loud must it be over a hole for you to go on there
+const CRUSTED = 0.35;           // of the trash that can. All that is worth keeping does, unless it is of gold
+const FEELS = [[30], [40, 5, 100], [55, 9, 120]]; // how your hand shakes when it is trash, something to keep, a treasure
 
 const ordinal = (n) => n + ((n % 100 > 10 && n % 100 < 14 ? 0 : [0, 'st', 'nd', 'rd'][n % 10]) || 'th');
 
@@ -24,10 +29,12 @@ const wideOf = (deep) => Math.cbrt(1.2 * 3 / REPOSE * WIDE ** 2 * Math.sqrt(Math
 
 export function makeDigging(camera, hud, sound) {
   const holes = [];             // newest first: { x, z, deep, heap: { x, z, holds }, filling }
-  const trowel = makeTrowel(), place = new Vector3();
+  const trowel = makeTrowel(), crust = makeCrust(camera, hud), place = new Vector3();
   const from = new Vector3(), to = new Vector3(...inHand);
   let act = null, pressed = false, moving = false, down = false, patience = 0; // down: on your knees
-  let site = null, facing = 0;  // the hole you are at, and which way you look at it
+  let site = null, facing = 0, since = 9; // the hole you are at, which way you look at it, and how long ago the last scoop was, s
+  let will = null;              // what you want to do now
+  const told = {}, still = (what, most) => (told[what] = (told[what] ?? 0) + 1) <= most; // whether you are to be told that again
 
   const surface = (you, { x, z }) => land.at(x - you.x, z - you.z)[0];
   const away = (you, hole) => Math.hypot(hole.x - you.x, hole.z - you.z);
@@ -37,6 +44,16 @@ export function makeDigging(camera, hud, sound) {
     const [, up, back] = eye(you, hole);
     return -Math.atan2(up, back);
   };
+
+  /**
+   * Where you mean to dig. After a scoop the coil takes a moment to come back from beside you: whoever does not wait
+   * for it goes on where they look, if that is at the hole.
+   */
+  function meant(you, coil) {
+    if (moving || since > 1.2 || site.filling || you.pitch > -0.1) return coil;
+    const far = you.lean + eye(you, site)[1] / Math.tan(-you.pitch), x = you.x - far * Math.sin(you.yaw), z = you.z - far * Math.cos(you.yaw);
+    return Math.hypot(x - site.x, z - site.z) < 0.5 ? { x, z } : coil;
+  }
 
   /** Goes down some metres, leaning over the hole. */
   function kneel(you, hole, metres) {
@@ -58,7 +75,7 @@ export function makeDigging(camera, hud, sound) {
 
     const { deep, heap } = hole, { holds } = heap;
     const more = Math.min(DEEPEST - deep, SCOOP * (1 - deep / 0.7));
-    const [thing] = around(hole, you, 0.2).filter((one) => one.deep < deep + more + 0.03).sort((a, b) => a.deep - b.deep);
+    const [thing] = around(hole, 0.2).filter((one) => one.deep < deep + more + 0.03).sort((a, b) => a.deep - b.deep);
     const mesh = thing && cast(thing.name, true); // now, as it takes a moment
     patience = thing ? 0 : 2.5; // if there is nothing, stay down a little: you may want to go on
 
@@ -93,16 +110,41 @@ export function makeDigging(camera, hud, sound) {
     if (thing) yield* behold(you, hole, thing, mesh);
   }
 
-  function* behold(you, hole, thing, mesh) {
-    const { name, kind, notes, missed, found } = thing, again = take(thing);
+  /** Now you know what it is, and it is yours. Returns what you are told. */
+  function name(you, thing) {
+    const { kind, notes, missed, found, out, key } = thing, again = take(thing), lost = key.split(',', 2).join();
     keep(you);
+    const note = kind === TRASH ? notes[again - 1] ?? `your ${ordinal(again)}` : describe(thing, pouch.kept.slice(0, -1));
+    const same = out && pouch.kept.slice(0, -1).some(([, other]) => other.split(',', 2).join() === lost) && out;
+    const wanted = missed && pouch.missed.includes(key) && 'the very one that was lost here';
+    return [{ text: thing.name, y: 0.76, size: kind === TRASH ? 17 : 24 }, { text: note, y: 0.84, size: 10 }, { text: found || same || wanted || '', y: 0.89, size: 10 }];
+  }
 
-    const size = handSize(mesh);
+  /** You rub it until it is bare, or knock it against your boot, or walk off. */
+  function* rub(thing, show) {
+    hud.say([{ text: thing.lump, y: 0.76, size: 17 }, { text: !still('rub', 3) ? '' : hud.touch ? 'rub it with a finger' : 'rub it with the mouse', y: 0.84, size: 10 }]);
+    let on = 0, felt = 0;
+    for (pressed = false; !pressed && !moving && crust.bare < ENOUGH;) {
+      const dt = yield, rubs = crust.rub(will.nib, dt);
+      on += (Number(rubs) - on) * (1 - Math.exp(-9 * dt));
+      show(dt * (1 - on));       // it does not turn under your finger
+      sound()?.rub(crust.speed, crust.side, crust.bare);
+      if (rubs && (felt += crust.speed * dt) > 0.7) { shake(7, 1, 70); felt = 0; }
+    }
+    sound()?.rub(0, 0, 1);
+    sound()?.bare(thing);
+    shake(...FEELS[thing.kind]);
+    crust.fall();
+  }
+
+  function* behold(you, hole, thing, mesh) {
+    const caked = thing.lump && (thing.kind !== TRASH || thing.draw(14) < CRUSTED), size = handSize(mesh);
     let turned = 0;
     const show = (dt) => turn(mesh, turned += dt);
+    if (caked) crust.cover(mesh);
     camera.add(mesh);
-    sound()?.find(thing);
-    shake(...[[30], [40, 5, 100], [55, 9, 120]][kind]);
+    sound()?.find(thing, caked);
+    shake(...FEELS[caked ? TRASH : thing.kind]);
 
     // up it comes, a tangle of waves that slowly agree on what they are
     const bottom = surface(you, hole) - hole.deep, lookUp = tilting(you, -0.16);
@@ -115,20 +157,21 @@ export function makeDigging(camera, hud, sound) {
       mesh.scale.setScalar(size * mix(0.25, 1, up));
       show(dt);
     });
-    const note = kind === TRASH ? notes[again - 1] ?? `your ${ordinal(again)}` : describe(thing, pouch.kept.slice(0, -1));
-    hud.say([{ text: name, y: 0.76, size: kind === TRASH ? 17 : 24 }, { text: note, y: 0.84, size: 10 },
-      { text: found ?? (missed && pouch.missed.includes(thing.key) ? 'the very one that was lost here' : ''), y: 0.89, size: 10 }]);
+    if (caked) yield* rub(thing, show);
+    const words = name(you, thing);
+    hud.say(words);
 
     // look at it as long as you like
     yield* over(0.5, (s, dt) => show(dt));
     for (pressed = false; !pressed && !moving;) show(yield);
 
-    // into the bag it goes, and you leave the beach as you found it
-    hud.hush();
+    // into the bag it goes, and you leave the beach as you found it, unless there is more
+    const more = listen(hole, 0, { clear: digging.clear }).level > SINGS;
+    if (pressed) hud.hush(); else hud.say(words, 3); // who walks on may still be reading
     digging.still = false;
-    hole.filling = true;
+    hole.filling = !more;
     sound()?.toss(false);
-    const { kneel: low } = you, lookDown = tilting(you, GAZE);
+    const { kneel: low } = you, lookDown = tilting(you, more ? -Math.atan2(you.eye - surface(you, hole), away(you, hole)) : GAZE);
     yield* over(0.55, (s, dt) => {
       kneel(you, hole, mix(low, 0, s));
       lookDown(s);
@@ -139,6 +182,8 @@ export function makeDigging(camera, hud, sound) {
     });
     camera.remove(mesh);
     mesh.traverse(({ geometry }) => geometry.dispose());
+    const why = thing.id < 0 ? 'iron hides what lies beside it' : 'there is more';
+    if (more && still(why, 2)) hud.say([{ text: `the hole still sings    ${why}`, y: 0.7, size: 10 }], 6);
   }
 
   const digging = {
@@ -154,12 +199,12 @@ export function makeDigging(camera, hud, sound) {
       return Math.max(most, hole.deep * Math.exp(-(r ** 4)));
     }, 0),
 
-    /** The press that digs at a spot, or that puts the find away. */
-    press(you, spot) {
+    /** The press that digs where the coil is, or that puts the find away. */
+    press(you, coil) {
       pressed = true;
       if (act) return;
       hud.hush();
-      act = scoop(you, spot);
+      act = scoop(you, meant(you, coil));
       act.next();
       digging.busy = digging.still = true;
     },
@@ -167,10 +212,14 @@ export function makeDigging(camera, hud, sound) {
     /** Moves everything on. Returns the holes and heaps, as [x, z, height, width]. */
     step(you, wish, dt) {
       moving = Boolean(wish.ahead || wish.aside);
+      will = wish;
+      crust.step(dt);
       if (act?.next(dt).done) {
         act = null;
+        since = 0;
         digging.busy = digging.still = false;
       }
+      since += dt;
       if (site) trowel.step(place.set(site.x - you.x, surface(you, site), site.z - you.z), eye(you, site), facing, dt);
       if (!act && down) {
         patience = moving ? 0 : patience - dt;

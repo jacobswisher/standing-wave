@@ -134,32 +134,41 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     await page.close();
   }
 
-  // At noon, stand where the coil hangs over something, dig it up and hold it. At dusk, unroll the cloth with
-  // everything you kept, and pick something up from it.
+  // At noon, stand where the coil hangs over something, dig it up, hold it and rub off its crust. At dusk, unroll the
+  // cloth with everything you kept, and pick something up from it.
   async function digging() {
-    const { landWaves } = await import('../src/world.js'), { around } = await import('../src/buried.js');
-    const here = { x: -16, z: 340 };
-    landWaves.observe(here.x, here.z, 0);
-    const thing = around(here, here, 30).sort((a, b) => a.deep - b.deep)[0];
+    const { around, TRASH } = await import('../src/buried.js');
+    const thing = around({ x: -16, z: 340 }, 90).filter((one) => one.lump && one.kind !== TRASH && around(one).length === 1).sort((a, b) => a.deep - b.deep)[1]; // (at the first a press is for something else that lies in sight)
     const kept = ['coin', 'gold ring', 'pocket watch', 'toy car', 'iron meteorite'].map((name, n) => [name, `${n},9`]);
     const before = Object.fromEntries(kept.map(([name]) => [name, 1]));
     const { page, loudest, brightest, until } = await open({ dug: kept.map(([, cell]) => cell), found: before, kept, at: { x: thing.x, z: thing.z + 2.1, yaw: 0 }, time: NOON });
     await until(brightest, (v) => v > 200);
-    const up = await until(async () => {
-      await page.keyboard.press('KeyE'); // the first starts the walk, the next one digs
-      await page.waitForTimeout(400);
-      const { found } = await page.evaluate(() => JSON.parse(localStorage.getItem('standing-wave')));
-      return Object.keys(found).find((name) => found[name] > (before[name] ?? 0));
-    }, Boolean);
-    check('digging where the coil sings brings up what lies there', up === thing.name, `${up}, expected ${thing.name}`);
+    const state = () => page.evaluate(async () => ({ rubs: (await import('/src/hud.js')).hud.rubs, time: (await import('/src/hours.js')).hours.time }));
+    /** Presses, and lets some seconds go by there, or fewer if there is something to rub. */
+    const press = async (seconds) => {
+      await page.keyboard.press('KeyE');
+      const { time } = await state();
+      return (await until(state, (now) => now.rubs || now.time > time + seconds)).rubs;
+    };
+    await press(0.7);              // this one only starts the walk
+    const lump = await until(() => press(3.6), Boolean);
     const words = (some) => until(() => page.evaluate(async () => (await import('/src/hud.js')).hud.quiet), (quiet) => quiet !== some);
-    check('a find is named', await words(true) === false);
+    check('something comes up in a crust, and you are told what to do', Boolean(lump) && await words(true) === false);
     await page.keyboard.down('Digit0');
     let light = await until(brightest, (v) => v === 0), sound = await until(loudest, (v) => v < 1e-5);
     check('find in hand: without ψ every pixel is black', light === 0, `brightest pixel ${light}/255`);
     check('find in hand: without ψ every sample is silent', sound < 1e-5, `peak ${sound.toExponential(1)}`);
 
     await page.keyboard.up('Digit0');
+    let strokes = 0;
+    const up = await until(async () => {
+      const { x, y, r } = lump, side = strokes % 2 ? 1 : -1, high = 0.6 * Math.sin(1.9 * strokes++);
+      await page.mouse.move(x - 0.7 * side * r, y + high * r);
+      await page.mouse.move(x + 0.7 * side * r, y + high * r, { steps: 5 });
+      const { found } = await page.evaluate(() => JSON.parse(localStorage.getItem('standing-wave')));
+      return Object.keys(found).find((name) => found[name] > (before[name] ?? 0));
+    }, Boolean);
+    check('rub it bare, and it is what the coil sang of', up === thing.name, `${up}, expected ${thing.name}`);
     await page.evaluate(async (dusk) => { (await import('/src/hours.js')).hours.time = dusk; }, DUSK);
     await page.keyboard.press('KeyF');
     check('the find is put away', await words(false) === true);

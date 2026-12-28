@@ -71,7 +71,7 @@ function makeHint() {
     hud.say([{ text, y: 0.7, size: 10 }], seconds);
   };
   return function hint(level, pace, { open, busy }, t) {
-    if (!busy && !had && pouch.kept.length) {
+    if (!busy && !had && hud.quiet && pouch.kept.length) {
       hud.say([{ text: hud.touch ? 'tap the pouch to look at what you kept' : 'press f to look at what you kept', y: 0.7, size: 10 }], 7);
       had = 1;
     }
@@ -188,7 +188,7 @@ async function main() {
       return;
     }
     heard = here.key;
-    const thing = missing(here, you);
+    const thing = missing(here);
     if (!thing) return;
     if (!pouch.missed.includes(thing.key)) pouch.missed.push(thing.key);
     hud.say(thing.words.map((text, n) => ({ text, y: 0.79 + 0.065 * n, size: 10 })), 11);
@@ -329,7 +329,8 @@ async function main() {
     if (arrival.step(passed)) pace.look(); // it may have taken all that for slowness
     if (pen.holds && (wish.sit || wish.stow)) { pen.back(); wish.stow = undefined; }
     else if (wish.sit && !full()) rest.toggle(you, digging);
-    unroll ||= Boolean(wish.finds && !(digging.busy && hud.quiet)); // not before a find is named
+    if (wish.finds && hud.rubs) digging.press(you);                 // first see what it is
+    else unroll ||= Boolean(wish.finds && !(digging.busy && hud.quiet)); // and hear its name
     if (unroll && digging.busy) digging.press(you);                 // put it away first
     else if (unroll && combing.busy) combing.press(you);
     else if (unroll && rest.busy) rest.rise();
