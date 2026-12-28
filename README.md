@@ -2,14 +2,16 @@
 
 A walk along an endless shore with a metal detector, in three.js. Sweep the sand, listen, dig. Most
 of what you find is trash. Now and then it is not. Or keep your eyes open, and pick up the glass that the
-sea has polished, a flat stone to skip over the water, or a long stick to write with in the sand. There is no clock, no
-score and no way to lose.
+sea has polished, a flat stone to skip over the water, or a long stick to write with in the sand. Or take the string of
+a kite that somebody has left there. There is no clock, no score and no way to lose.
 Evening comes after a few minutes, by night the trees and the surf glow, some nights bring northern lights
 and some mornings mist. Showers pass over and leave rainbows. Along the way there are places worth walking
 to, birds, fish in the shallows, seals on the beach, and the footprints of whoever was here before you. Or
 sit down in the sand and see who comes.
 
 <p>
+  <img src="docs/kite.jpg" width="99%" alt="Sunrise. An orange kite with a long tail flies over a lagoon, between a purple sky and the golden glow around the sun. Its string runs down to where you stand at the edge of the foam. Trees with petals like soap bubbles stand in the water, and it shows them all again.">
+  <img src="docs/above.jpg" width="99%" alt="The beach by night, seen from a kite thirty metres up. A small figure in a hat walks over the grey sand in the light of a lamp, with a long shadow behind it. Not far off a fire burns between two logs. The surf glows blue along two lagoons, and so do a few trees, in pink and white.">
   <img src="docs/rainbow.jpg" width="99%" alt="A double rainbow over the water, mirrored in it, with trees on the shore and grey cloud behind.">
   <img src="docs/crust.jpg" width="99%" alt="A lump of sand held up before the setting sun, a lagoon and a lighthouse. Its upper half has been rubbed off, and out of it looks the dial of a silver watch. The words say: something round and heavy, rub it with the mouse.">
   <img src="docs/company.jpg" width="99%" alt="Sitting on the beach before sunset. The sun is gold and the sky orange to violet. A gull stands on the rippled sand a few steps away and looks round, a pale crab feeds nearer by, and the coil of the detector lies in front of you.">
@@ -55,6 +57,10 @@ No build step, nothing to install: three.js 0.185.1 (MIT) is in `vendor/`, unmod
 | throw the stone in your hand | look there and click | tap where it is to go | look there, A |
 | write with the stick in your hand | click the sand, then hold the button down; the other button smooths it | tap the sand, then write with a finger; two of them smooth it | A, then the right stick with A held down |
 | lay the stick down | Q | tap the stick in the corner | Y |
+| take the string of a kite | click its peg, or K | tap its peg | look at its peg, A |
+| lead it | hold the button down on it | hold a finger on it | up on the cross, held down, and the right stick |
+| see what it sees, and come down again | K, or click it | the little kite in the corner, or tap it | up on the cross |
+| tie it down | hold K | hold the little kite | hold up on the cross |
 | sit down, get up again | C, or walk on | the little figure in the corner | down on the cross |
 | lay out what you kept, roll it up again | F | the pouch in the corner | X |
 | put the detector away, take it out | Q | | Y |
@@ -144,6 +150,21 @@ rain, wind or your own feet have worn it away, and it will still be there when y
 row of wave packets, one every three centimetres and each a little longer than that, so that they add up to an even
 groove. The sand that was pushed aside stands along it (`src/strokes.js`, `src/traces.js`).
 
+## A kite
+
+Here and there somebody has tied a kite to a peg in the sand and gone home. It flies for whoever comes, and you see it
+from far off; there is one within sight of where you begin. Take the string and it comes along, while your hands stay free
+for the detector. Put a finger on it and lead it: down over the water until the gulls fly up, or straight overhead. Run
+against the wind and it climbs, run with it and it sinks. Mist takes the wind away, and then it comes down and waits.
+
+Tap it, and you see what it sees: the lagoons, the line that the last tide drew, where people have walked, and somebody
+small in a straw hat who goes where you go. By night a lantern burns in it, and the little light down there is yours. Tie
+it down wherever you like. There it stays, and shows you the way back.
+
+It follows no path. The wind pushes it and lifts it the way its nose points, its weight pulls it down, and the string only
+ever pulls. Out of these it finds its place in the sky by itself (`src/flight.js`). What is painted on it is what sand
+draws on a plate that sings, as Chladni showed in 1787: the lines between two waves where nothing moves.
+
 ## Places
 
 Wrecks, old jetties, rowing boats, driftwood fires, bell buoys and lighthouses stand along the shore,
@@ -210,7 +231,7 @@ that golden light lasts five minutes, evening and morning, and the night in betw
 is never far from full. The tide comes and goes every eleven minutes.
 
 Your shadow walks with you, hat, detector and all, and kneels when you dig: short at noon, long in the
-evening, faint by moonlight.
+evening, faint by moonlight. Yourself you only see from a kite.
 
 The lower the sun, the longer the way of its light through the air: it turns gold, then red, and the sky goes on
 glowing after it is gone. The air bends short waves more than long ones, so the green sun sets a moment later than
@@ -252,13 +273,13 @@ Hold **0** and it goes to zero: the page must turn black and silent, words and p
     npm install && npx playwright install chromium
     npm test
 
-does the same at noon, dusk and midnight, in a shower, in mist, beside a burning fire, with a find in hand and
-with the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock
+does the same at noon, dusk and midnight, in a shower, in mist, beside a burning fire, up at a kite, with a find in hand
+and with the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock
 shapes, literal colours and dice, surveys the beach, follows every hint and every trail, looks for a quicker way
 than people took, walks into everything solid from all sides, keeps an ear on each pipe of a dozen organs,
 chases the birds, the crabs and the seals, sits still until they come back, watches the sun set, holds a gamepad, turns round with a compass in hand, measures the rainbow, the glory and the
 northern lights in the finished picture, empties a pocket coin by coin, rubs three dozen lumps bare, picks up glass, listens to a shell, throws a starfish back, skips stones, writes in the sand and lets waves, rain, feet and hands
-take it away, watches your shadow walk, sends a quarter of a million rays of light
+take it away, flies kites in gusts and in mist, watches your shadow walk, sends a quarter of a million rays of light
 through the ripples to see where they land, takes the graphics card away and gives it back, makes sure that all files
 are asked for at once and that no shader is used before it is ready, looks for room
 between the words on windows of six shapes, and compares the land, water and sunlight worked out in JavaScript
@@ -292,6 +313,8 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/comb.js`, `src/skim.js` | picking up what you see, and what becomes of it; a stone in your hand, and throwing it |
 | `src/stone.js`, `src/rings.js` | how a stone flies and skips; the waves it leaves on the water |
 | `src/pen.js`, `src/strokes.js` | a long stick in your hand, and writing with it; its way through the sand as a row of wave packets |
+| `src/pegs.js`, `src/flight.js` | where kites are tied down; how wind, weight and a string make them fly |
+| `src/kites.js`, `src/sail.js` | what you can do with one; its cloth, its tail, and the string that sings |
 | `src/birds.js`, `src/feathers.js` | what gulls and sanderlings do, and how they look: a wave runs out along each wing |
 | `src/crabs.js` | ghost crabs: where they dig, when they dare come out, and how they run |
 | `src/fish.js` | little fish: a wave runs down each body, and pushes it along |
@@ -299,13 +322,13 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/places.js`, `src/landmarks.js` | what stands where along the shore, and how it looks, burns, shines, floats and rings |
 | `src/organ.js` | the pipes of a sea organ, and how waves blow them |
 | `src/forms.js`, `src/sheets.js`, `src/metal.js` | finds, tools, landmarks, shells and birds: standing waves on a sheet; metals are coloured by how much of a light wave each reflects |
-| `src/body.js`, `src/shade.js` | your shadow, joint by joint; the shadow of the landmark or the seals next to you |
+| `src/body.js`, `src/shade.js` | your shadow, joint by joint, and you as your kite sees you; the shadow of the landmark or the seals next to you |
 | `src/buried.js` | what lies where, the wave the coil gets back, what you have found |
 | `src/detector.js`, `src/dig.js`, `src/trowel.js` | sweeping, digging, holding a find up |
 | `src/crust.js` | the crust of sand on it, and how that comes off under your finger |
 | `src/rest.js` | sitting down, and how all that lives here gets used to you |
 | `src/cloth.js`, `src/moves.js` | the cloth with what you kept, and how your body moves |
-| `src/sound.js` | the land's chord, humming trees, wind, surf, rain, insects, birds, seals, steps, echo, fire, bells, organs, the detector |
+| `src/sound.js` | the land's chord, humming trees, wind, surf, rain, insects, birds, seals, kites, steps, echo, fire, bells, organs, the detector |
 | `src/hud.js`, `src/spectra.js` | words, tab title, pointer, thumb-stick, the detector's display |
 | `src/walker.js`, `src/input.js`, `src/shake.js` | walking, controls, and what your hand feels |
 | `src/pace.js` | resolution to match the device |

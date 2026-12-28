@@ -120,10 +120,17 @@ uniform float uMirror, uTide;
 float mirrored(float y) { return uMirror > 0. ? y : 2. * uTide - max(y, uTide); }
 `;
 
-/** Tells whether something is in view that lies at an offset from you, give or take `margin` metres. */
+let sides = null; // four planes about what the camera sees, as [a, b, c, d]: a x + b y + c z + d > 0 inside
+/** For whoever looks down, and has the full circle about their feet before them: the sides of what they see of it. */
+export const frame = (planes) => { sides = planes; };
+
+/**
+ * Tells whether something is in view that lies at an offset from you, give or take `margin` metres; seen from above also give or
+ * take `tall` about the height `y`.
+ */
 export function view() {
   const [heading, spread, , back = 0] = shared.uFan.value;
-  if (spread > 3) return () => true;
+  if (spread > 3) return (dx, dz, margin, y = 0.7, tall = 1) => !sides || sides.every(([a, b, c, d]) => a * dx + b * y + c * dz + d + Math.abs(b) * tall > -margin);
   const fx = Math.sin(heading), fz = -Math.cos(heading), wide = Math.tan(spread / 2);
   return (dx, dz, margin) => Math.abs(dx * fz - dz * fx) < (dx * fx + dz * fz + back + margin) * wide + margin;
 }

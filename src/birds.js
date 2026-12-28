@@ -32,7 +32,7 @@ const around = (a) => ((a % TAU) + 1.5 * TAU) % TAU - TAU / 2;
  * The plane that the shadow of something falls on, which is over an offset from you, and how dark the
  * middle of it gets if the thing is `thick` metres across: the sun is a disc, not a point.
  */
-function fall(x, y, z, thick) {
+export function fall(x, y, z, thick) {
   const [lx, ly, lz] = shared.uLamp.value;
   let h = land.at(x, z)[0], gx, gz, qx, qz, far = 0;
   for (let n = 0, last = -1; n < 5 && Math.abs(far - last) > 0.002; n++) {

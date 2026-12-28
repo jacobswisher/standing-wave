@@ -249,7 +249,7 @@ export function makeTrees() {
 
   /** Plants those that you see, and lets those cast shadows whose shadows you see. */
   function look(t) {
-    const seen = view(), inside = trees.near.map(({ dx, dz, reach }) => seen(dx, dz, reach + 1));
+    const seen = view(), inside = trees.near.map(({ dx, dz, reach, height, rise }) => seen(dx, dz, reach + 1, 0, height + rise)); // or in the water
     close.plant(trees.near.filter((_, n) => n < CLOSE && inside[n]), t);
     distant.plant(trees.near.filter((_, n) => n >= CLOSE && inside[n]).slice(0, MOST), t);
 

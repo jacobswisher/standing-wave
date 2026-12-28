@@ -1,9 +1,12 @@
-import { re } from './psi.js';
+import { BufferAttribute, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
+import { lightGLSL, shedGLSL } from './light.js';
+import { psiGLSL, re, TAU } from './psi.js';
+import { airGLSL, hazeGLSL } from './sky.js';
 import { EYE } from './walker.js';
-import { land, shared } from './world.js';
+import { land, shared, sunlit } from './world.js';
 
-// Your body. You never see it, but it has a shadow. Its joints ride on the wave of your stride, the one
-// that rocks your head and sets your feet down. Once a frame they are laid out as the lamp sees them, flat
+// Your body. You only see it from a kite, but it always has a shadow. Its joints ride on the wave of your
+// stride, the one that rocks your head and sets your feet down. Once a frame they are laid out as the lamp sees them, flat
 // on a plane square to its beam; there a shadow is no more than the distance to a few lines.
 
 const HIP = 0.93, SEATED = 0.12;  // m, over the ground, on your feet and in the sand
@@ -45,11 +48,86 @@ function bend(a, b, long, way) {
   return mix(a, b, 0.5).map((v, i) => v + out * way[i]);
 }
 
-export function makeBody() {
+// What you wear: path difference and strength of its colour (see light.js), how bright it is, and what is on it: 1: stripes, 2: a band.
+const SHIRT = [300, 0.4, 0.8, 1], YOKE = [300, 0.4, 0.8, 0], TROUSERS = [614, 0.62, 0.26, 0], SHOES = [402, 0.5, 0.2, 0], SKIN = [402, 0.46, 0.4, 0], STRAW = [366, 0.46, 0.8, 0], CROWN = [366, 0.46, 0.8, 2];
+const PARTS = 24, ROUND = 14, OVER = 7; // of it, each drawn as a line with two round ends; around that, and over one end
+const NIGH = 0.75;                // m from your eyes, there you do not see it
+
+function parts() {
+  const grid = [], index = [];
+  for (let i = 0; i < 2 * OVER; i++) for (let j = 0; j <= ROUND; j++) {
+    grid.push(i < OVER ? 0 : 1, (i % OVER) / (OVER - 1), j / ROUND);
+    if (i < 2 * OVER - 1 && j < ROUND) {
+      const a = i * (ROUND + 1) + j, b = a + ROUND + 1;
+      index.push(a, a + 1, b, b, a + 1, b + 1);
+    }
+  }
+  const geometry = new InstancedBufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(grid), 3));
+  geometry.setIndex(index);
+  for (const [name, size] of [['from', 4], ['to', 4], ['coat', 4], ['flat_', 1]]) {
+    geometry.setAttribute(name, new InstancedBufferAttribute(new Float32Array(PARTS * size), size).setUsage(DynamicDrawUsage));
+  }
+  return geometry;
+}
+
+/** `past`: the GLSL that tells what keeps the sun from a place. */
+const figure = (past, own) => new ShaderMaterial({
+  uniforms: { ...shared, ...own },
+  vertexShader: /* glsl */ `
+    ${psiGLSL}${hazeGLSL}
+    attribute vec4 from, to, coat;   // both ends, and how thick it is there
+    attribute float flat_;           // how much shorter it is along the line than it is wide
+    uniform vec3 uEye;
+    varying vec3 vPos, vNormal, vCoat;
+    varying vec3 vOn;                // m along it, what is on it, and how far up its last end
+    varying vec4 vHaze;
+    void main() {
+      vec3 along = to.xyz - from.xyz;
+      float size = length(along), lean = asin(clamp((from.w - to.w) / size, -1., 1.));
+      along /= size;
+      vec3 e1 = normalize(cross(along, abs(along.y) < .9 ? vec3(0., 1., 0.) : vec3(1., 0., 0.))), e2 = cross(along, e1);
+      bool last = position.x > .5;   // of two spheres, and what lies between them
+      float a = last ? mix(lean, .25 * TAU, position.y) : mix(-.25 * TAU, lean, position.y), thick = last ? to.w : from.w;
+      vec2 s = psi(1., a), c = psi(1., TAU * position.z);
+      vec3 round_ = c.x * e1 + c.y * e2;
+      vPos = (last ? to.xyz : from.xyz) + thick * (flat_ * s.y * along + s.x * round_);
+      vNormal = s.y / flat_ * along + s.x * round_;
+      vCoat = coat.xyz; vOn = vec3(dot(vPos - from.xyz, along), coat.w, last ? s.y : -1.);
+      vHaze = haze(vPos - uEye, 1.);
+      gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.);
+    }`,
+  fragmentShader: /* glsl */ `
+    ${psiGLSL}${lightGLSL}${airGLSL}${shedGLSL}
+    uniform vec3 uEye, uLamp;
+    uniform float uBeam, uLit;
+    ${past}
+    varying vec3 vPos, vNormal, vCoat, vOn;
+    varying vec4 vHaze;
+    void main() {
+      vec3 n = normalize(vNormal), coat = film(vCoat.x, vCoat.y) * vCoat.z;
+      if (vOn.y > 1.5) coat = mix(coat, film(470., .85) * .5, step(vOn.z, .55));
+      else if (vOn.y > .5) {               // a sailor's shirt
+        float at = TAU * vOn.x / .052, wide = fwidth(at);
+        coat = mix(coat, film(622., .8) * .3, mix(smoothstep(.5 - .5 * wide, .5 + .5 * wide, psi(1., at).x), .32, smoothstep(1.5, 4., wide)));
+      }
+      float facing = dot(n, uLamp), open = uLit, under = .5 - .5 * n.y;
+      if (open * uBeam > .0005 && facing > 0.) open *= past(vPos + .02 * n);
+      vec3 light = coat * (uFill * (.66 - .3 * under) + uBeam * (.95 * open * max(0., facing) + .16 * uLit * under * max(0., uLamp.y)));
+      float dusk = smoothstep(.75, .25, uFill);
+      if (dusk > 0.) light += coat * (8. * dusk * shed(vPos, n) + 1.6 * torch(vPos, n));
+      gl_FragColor = vec4(encode(mix(vHaze.rgb, light, vHaze.a)) + dither(gl_FragCoord.xy), 1.);
+    }`,
+});
+
+/** `past`: see above. */
+export function makeBody(past) {
+  const uLit = { value: 1 }, mesh = new Mesh(parts(), figure(past, { uLit })), { from, to, coat, flat_ } = mesh.geometry.attributes;
+  mesh.frustumCulled = false;
   const holds = [-1, 1].map(() => ({ held: 0, grip: null })); // whether each of your hands holds something, 0..1, and where
 
   /** Puts every joint where it is now. All of them are [right, up, ahead] of you; `hands`, left and right, are offsets in the world. */
-  return function step(you, hands, dt) {
+  function step(you, hands, dt) {
     const sin = Math.sin(you.yaw), cos = Math.cos(you.yaw), brisk = Math.min(1, you.pace / 1.2);
     const { sat } = you, ground = you.eye - EYE, down = Math.min(1, you.kneel / KNEELING) * (1 - sat), [sway, bob] = you.bob;
     holds.forEach((one, n) => {
@@ -93,5 +171,44 @@ export function makeBody() {
     const all = [...joints.map((joint) => [...seen(joint), joint[3]]), [x - BRIM + round, y, z, round], [x + BRIM - round, y, z, round]];
     all.forEach(([a, b, c, thick], n) => body.set([a, b, c, shared.uPsi.value * thick * (LAST.includes(n) ? -1 : 1)], 4 * n));
     body.set([...seen([0, ground + 0.95 - 0.5 * you.kneel, 0.5 * you.lean]).map((v, n) => v - (n === 2)), 1.2 ** 2], 4 * JOINTS);
+
+    // and the same as something to look at
+    let n = 0;
+    const part = (a, b, thick, thin, wears, flat = 1) => {
+      for (const [to_, [right, up, ahead], wide] of [[from, a, thick], [to, b, thin]]) to_.setXYZW(n, right * cos - ahead * sin, up, -right * sin - ahead * cos, wide);
+      coat.setXYZW(n, ...wears);
+      flat_.setX(n++, flat);
+    };
+    const [footL, kneeL, hipL, hipR, kneeR, footR, handL, elbowL, shoulderL, shoulderR, elbowR, handR] = joints;
+    for (const [side, foot, knee, hip] of [[-1, footL, kneeL, hipL], [1, footR, kneeR, hipR]]) {
+      part(knee, foot, 0.06, 0.046, TROUSERS);
+      part(hip, knee, 0.09, 0.062, TROUSERS);
+      const [x, y, z] = foot;
+      part([x, y - 0.015, z - 0.05], [x + 0.03 * side, y - 0.02, z + 0.15], 0.043, 0.04, SHOES);
+    }
+    for (const [hand, elbow, shoulder] of [[handL, elbowL, shoulderL], [handR, elbowR, shoulderR]]) {
+      const wrist = mix(elbow, hand, 0.8);
+      part(shoulder, elbow, 0.064, 0.05, SHIRT);
+      part(elbow, wrist, 0.05, 0.04, SHIRT);
+      part(wrist, hand, 0.033, 0.041, SKIN);
+    }
+    part(hipL, hipR, 0.094, 0.094, TROUSERS);
+    const waist = spine(0.08), breast = spine(0.56);
+    for (const side of [-1, 1]) part([waist[0] + 0.05 * side, waist[1], waist[2]], [breast[0] + 0.085 * side, breast[1], breast[2]], 0.105, 0.108, SHIRT);
+    part(shoulderL, shoulderR, 0.07, 0.07, YOKE);
+    part(spine(0.56), spine(0.74), 0.13, 0.07, YOKE);
+    part(spine(0.76), spine(0.9), 0.056, 0.056, SKIN);
+    part(spine(0.92), spine(1.03), 0.086, 0.098, SKIN);
+    part(spine(1.085), spine(1.095), BRIM, BRIM, STRAW, 0.07);
+    part(spine(1.08), spine(1.17), 0.115, 0.1, CROWN, 0.55);
+    mesh.geometry.instanceCount = n;
+    for (const some of [from, to, coat, flat_]) some.needsUpdate = true;
+    uLit.value = sunlit(0, ground + 1, 0);
+  }
+
+  return {
+    mesh, step,
+    /** Whether you see it from there. From inside your head you do not. */
+    seen: (you, [x, y, z]) => Math.hypot(x + you.lean * Math.sin(you.yaw), y - you.eye + you.kneel, z + you.lean * Math.cos(you.yaw)) > NIGH,
   };
 }

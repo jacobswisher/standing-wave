@@ -103,6 +103,20 @@ function* patter(bits) {
   return ears;
 }
 
+/** Two channels of cloth in the wind: a rustle in packets, a dozen in a second, which now hurry and now take their time. */
+function* flutter(bits) {
+  const ears = yield* superpose(bits, band(720, 1.3), 14), N = 1 << bits;
+  const [beat, sways, swells] = [12.4, 1.7, 0.6].map((hertz) => Math.round(hertz * N / RATE) * TAU / N);
+  for (const [n, ear] of ears.entries()) {
+    yield;
+    for (let i = 0; i < N; i++) {
+      const theta = beat * i + 1.5 * Math.sin(sways * i) + 2.6 * Math.sin(swells * i) + 0.5 * n;
+      ear[i] *= 1.9 * (0.12 + 0.88 * Math.exp(3.4 * (Math.cos(theta) - 1))) * (0.72 + 0.28 * Math.cos(sways * i + 1));
+    }
+  }
+  return ears;
+}
+
 /** A hump of loudness around `centre` Hz, `octaves` wide. */
 const band = (centre, octaves) => (f) => Math.exp(-((Math.log2(f / centre) / octaves) ** 2)) / Math.sqrt(f);
 
@@ -118,6 +132,7 @@ const LOOPS = { // what you hear first comes first
   katydid: () => chirp(17, 5200, 46, 0.67),
   fire: () => crackle(18),
   rain: () => patter(17),
+  flap: () => flutter(17),
 };
 const played = {}, awaited = {};  // those that are there; what is to be done once another one is
 const when = (name, use) => { if (played[name]) use(played[name]); else (awaited[name] ??= []).push(use); };
@@ -201,6 +216,7 @@ export function makeSound(ctx) {
       source.buffer = loops[name];
       source.loop = true;
       source.start();
+      made.rate = source.playbackRate;
     });
     return made;
   };
@@ -210,6 +226,7 @@ export function makeSound(ctx) {
   const wind = loop('wind'), wash = loop('wash'), surf = loop('surf'), fizz = loop('fizz'), blades = loop('blades');
   const insects = [loop('cricket'), loop('katydid')], fire = loop('fire'), furrow = loop('sand', 0.86), grit = loop('sand', 1.62);
   const showers = [loop('rain'), loop('rain', 0.79)]; // which are never in step again
+  const flap = loop('flap');
   // The hollow of a shell at your ear rings with all of that, at a few pitches of its own.
   const shell = node('Gain', node('StereoPanner', master, { pan: 0.8 }), { gain: 0 });
   const hollow = [[640, 1], [1480, 0.7], [2650, 0.5]].map(([frequency, share]) =>
@@ -222,7 +239,7 @@ export function makeSound(ctx) {
     source.start();
     return { ...made, frequency: source.frequency };
   };
-  const singing = reed(TONES[0], 6, 0.42), iron = reed(97, 14, 0.78);
+  const singing = reed(TONES[0], 6, 0.42), iron = reed(97, 14, 0.78), string = reed(2.5 * A, 5, 0.3, 0.3);
   // The pipes of a sea organ, the long ones richer in overtones, and the air that hisses at their mouths.
   const pipes = PIPES.map(({ ratio, long }) => reed(A * ratio, 9, 0.22 + 0.11 * long, 0.55)), hiss = loop('fizz', 0.45);
   let steps = 0, next = 0, sang = false, muted = false, ear = 0;
@@ -303,13 +320,16 @@ export function makeSound(ctx) {
     /** Turns all of it off, or on again. Tells whether it is off. */
     mute: () => (muted = !muted),
 
-    /** Retunes every steady voice to where you are and which way you face. */
-    update(you, trees, places, grass, t, night, { rain, gloom, mist = 0 }) {
+    /**
+     * Retunes every steady voice to where you are and which way you face. `flying`: what you hear of kites (see kites.js);
+     * `high`: how far you are up there with one, 0..1.
+     */
+    update(you, trees, places, grass, t, night, { rain, gloom, mist = 0 }, flying = null, high = 0) {
       if (t < next) return;
       next = t + 1 / 20;
       glide(master.gain, muted ? 0 : vacuum.amplitude);
       const rx = Math.cos(you.yaw), rz = -Math.sin(you.yaw); // your right hand
-      const keen = 1 + 0.45 * you.quiet; // whoever sits still for a while hears more
+      const low = 1 - 0.72 * high, keen = (1 + 0.45 * you.quiet) * low; // whoever sits still for a while hears more
 
       // The land is a chord. Each of its waves is one note: loudest on that wave's crest,
       // heard from the side the wave runs towards.
@@ -344,7 +364,7 @@ export function makeSound(ctx) {
       });
 
       const burning = places.find(({ kind }) => kind === 'fire');
-      fire.set(burning ? 1 / (1 + (burning.away / 4.2) ** 1.7) : 0, burning ? 0.9 * (burning.dx * rx + burning.dz * rz) / Math.max(2, burning.away) : 0);
+      fire.set(burning ? low / (1 + (burning.away / 4.2) ** 1.7) : 0, burning ? 0.9 * (burning.dx * rx + burning.dz * rz) / Math.max(2, burning.away) : 0);
 
       // A pipe that is blown harder is louder, and a little sharper.
       const organ = places.find(({ pipes }) => pipes)?.pipes;
@@ -353,12 +373,12 @@ export function makeSound(ctx) {
       pipes.forEach((pipe, n) => {
         if (!organ) return pipe.set(0, 0);
         const { ratio, dx, dz, breath } = organ[n], away = Math.hypot(dx, dz), near = 1 / (1 + (away / 10) ** 1.2), side = 0.9 * (dx * rx + dz * rz) / Math.max(2, away);
-        pipe.set(0.22 * near * breath ** 1.2 * (ratio / 4) ** 0.25 / many, side);
+        pipe.set(0.22 * low * near * breath ** 1.2 * (ratio / 4) ** 0.25 / many, side);
         glide(pipe.frequency, A * ratio * (1 - 0.018 * (1 - breath) ** 2));
         air += near ** 1.5 * breath;
         itsWay += near ** 1.5 * breath * side;
       });
-      hiss.set(0.05 * Math.min(1.5, air), air > 1e-4 ? itsWay / air : 0);
+      hiss.set(0.05 * low * Math.min(1.5, air), air > 1e-4 ? itsWay / air : 0);
 
       song.forEach((note, n) => {
         const [level, side] = heard[n];
@@ -375,13 +395,21 @@ export function makeSound(ctx) {
       }
       const [lying, itsSide, rush, rushSide] = heardAt;
       wash.set(0.24 * keen * Math.sqrt(lying), lying ? 0.8 * itsSide / lying : 0);
-      surf.set(4.2 * rush ** 0.9, rush ? 0.9 * rushSide / rush : 0);
+      surf.set(4.2 * low * rush ** 0.9, rush ? 0.9 * rushSide / rush : 0);
       fizz.set(0.8 * keen * rush ** 0.7, rush ? 0.9 * rushSide / rush : 0);
       // Grass whispers in the gusts, and rustles about your legs.
       const [stirred, whither] = grass.heard;
-      blades.set(0.09 * keen * Math.min(1.5, stirred) + 0.14 * Math.min(1, grass.brushed * you.pace / 2), stirred ? 0.8 * (whither[0] * rx + whither[1] * rz) / stirred : 0);
+      blades.set(0.09 * keen * Math.min(1.5, stirred) + 0.14 * low * Math.min(1, grass.brushed * you.pace / 2), stirred ? 0.8 * (whither[0] * rx + whither[1] * rz) / stirred : 0);
       showers.forEach((shower, n) => shower.set(0.3 * rain ** 0.8, 0.5 - n));
-      wind.set(0.09 * (1 - 0.4 * night) * (1 + 0.5 * gloom) * (1 - 0.6 * mist) * (1 + 0.9 * gusts.at(0, 0)[0]), -0.5 * (Math.cos(WIND) * rx + Math.sin(WIND) * rz));
+      wind.set(0.09 * (1 + 1.7 * high) * (1 - 0.4 * night) * (1 + 0.5 * gloom) * (1 - 0.6 * mist) * (1 + 0.9 * gusts.at(0, 0)[0]), -0.5 * (Math.cos(WIND) * rx + Math.sin(WIND) * rz));
+
+      // The harder it blows, the faster a sail beats and the higher its string sings.
+      if (!flying) return;
+      const [loud, blows, itsPlace] = flying.flap, [hums, drawn, there] = flying.hum;
+      flap.set(0.42 * loud, itsPlace);
+      if (flap.rate) glide(flap.rate, 0.72 + 0.3 * Math.min(2, blows));
+      string.set(0.05 * hums, there);
+      glide(string.frequency, 2.5 * A * (0.72 + 0.28 * Math.min(2, drawn)));
     },
 
     /** What the detector hears, as it hears it. Pitch tells the metal; iron only grunts. */

@@ -137,7 +137,7 @@ export function makeCrabs() {
 
   /** Hands one to what draws it. */
   function show(hole, seen) {
-    const { crab, size } = hole, dx = crab.x - you.x, dz = crab.z - you.z, away = Math.hypot(dx, dz);
+    const { crab, size } = hole, dx = crab.x - you.x, dz = crab.z - you.z, away = Math.hypot(dx, dz, Math.max(0, shared.uEye.value[1] - you.eye));
     if (crab.up < 0.02 || away > REACH || !seen(dx, dz, 0.3)) return;
     const [h, gx, gz] = land.at(dx, dz), c = Math.cos(crab.way), s = Math.sin(crab.way), grown = size * Math.sin(TAU / 4 * Math.min(1, (REACH - away) / 5)) ** 2;
     if (!(crab.seen > now)) { crab.sun = sunlit(dx, h + 0.05, dz); crab.seen = now + 0.5 + 0.3 * chance(); }

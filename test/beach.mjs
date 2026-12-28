@@ -22,7 +22,7 @@ check('most of it is trash', trash > 80 && trash < 90, `${trash.toFixed(1)} % of
 check('some of it is worth keeping, a little is treasure', kept > 8 && treasure > 2 && treasure < 6,
   `${kept.toFixed(1)} % and ${treasure.toFixed(1)} %`);
 
-const names = new Set(things.map(([thing]) => thing.name)), tools = ['coil', 'rod', 'grip', 'pod', 'trowel', 'needle'];
+const names = new Set(things.map(([thing]) => thing.name)), tools = ['coil', 'rod', 'grip', 'pod', 'trowel', 'needle', 'peg'];
 const shapes = Object.keys(FORMS).filter((name) => !tools.includes(name));
 check('everything has a shape, and every shape can be found',
   names.size === shapes.length && shapes.every((name) => names.has(name)), `${names.size} things`);

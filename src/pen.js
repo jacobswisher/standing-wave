@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { keep, pouch } from './buried.js';
+import { keep } from './buried.js';
 import { over, tilting } from './moves.js';
 import { TAU } from './psi.js';
 import { shake } from './shake.js';
