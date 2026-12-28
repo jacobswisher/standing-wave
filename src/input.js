@@ -17,7 +17,7 @@ export function makeInput(hud, begin) {
   const held = new Set(), pressed = new Map(), fingers = new Map();
   const look = { turn: 0, tilt: 0 };
   let stick = null, drag = null, travelled = 0, going = false, refused = false, hurrying = null;
-  let nib = null, path = [];       // the finger that writes, and where it went since the last frame: see `read`
+  let nib = null, wipes = false, path = []; // the finger that writes, whether two of them wipe, and where they went since the last frame: see `written`
   const writes = () => going && hud.writes;
   const locked = () => document.pointerLockElement !== null;
   const middle = { x: 0, y: 0 }, once = new Set(['dig', 'sit', 'stow', 'finds', 'mute']);
@@ -41,7 +41,7 @@ export function makeInput(hud, begin) {
     if (what !== 'vacuum' && !e.repeat) press(once.has(what) && what);
   });
   addEventListener('keyup', (e) => held.delete(KEYS[e.code]));
-  addEventListener('blur', () => { held.clear(); fingers.clear(); stick = drag = nib = null; hud.hold(null); });
+  addEventListener('blur', () => { held.clear(); fingers.clear(); stick = drag = nib = null; wipes = false; hud.hold(null); });
 
   addEventListener('pointerdown', (e) => {
     travelled = 0;
@@ -49,9 +49,9 @@ export function makeInput(hud, begin) {
     const wrote = writes() && (locked() || !signAt(e));
     if (e.pointerType === 'touch') fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, at: e.timeStamp, wrote });
     if (wrote) {
-      if (nib !== null) return;
-      nib = e.pointerId;
-      path.push({ ...(!locked() && placeOf(e)), down: true });
+      wipes = nib !== null || e.button === 2; // a second finger, or the other button
+      nib ??= e.pointerId;
+      path.push({ ...(!locked() && placeOf(e)), down: !wipes, wipes });
       return;
     }
     if (e.pointerType === 'touch' && e.clientX < innerWidth / 2 && !stick) {
@@ -65,7 +65,7 @@ export function makeInput(hud, begin) {
   addEventListener('mousemove', (e) => {
     // some report a wild jump right after locking
     if (!locked() || Math.hypot(e.movementX, e.movementY) > 300) return;
-    if (writes()) path.push({ dx: e.movementX, dy: e.movementY, down: nib !== null });
+    if (writes()) path.push({ dx: e.movementX, dy: e.movementY, down: nib !== null && !wipes, wipes });
     else turn(e.movementX, e.movementY, 0.0022);
   });
   addEventListener('pointermove', (e) => {
@@ -73,7 +73,7 @@ export function makeInput(hud, begin) {
     if (e.pointerType === 'mouse') hud.point({ x: e.clientX, y: e.clientY });
     if (nib === e.pointerId || (writes() && e.pointerType === 'mouse')) { // a browser may have bundled several into one
       const all = e.getCoalescedEvents?.() ?? [];
-      for (const one of all.length ? all : [e]) path.push({ ...placeOf(one), down: nib !== null });
+      for (const one of all.length ? all : [e]) path.push({ ...placeOf(one), down: nib !== null && !wipes, wipes });
     } else if (stick?.id === e.pointerId) {
       stick.x = e.clientX;
       stick.y = e.clientY;
@@ -87,7 +87,7 @@ export function makeInput(hud, begin) {
   });
   const release = (e) => {
     fingers.delete(e.pointerId);
-    if (nib === e.pointerId) { nib = null; path.push({ down: false }); }
+    if (nib === e.pointerId) { nib = null; wipes = false; path.push({ down: false }); }
     if (hurrying === e.pointerId) { hurrying = null; held.delete('hurry'); }
     if (stick?.id === e.pointerId) { stick = null; hud.hold(null); }
     if (drag?.id === e.pointerId) drag = null;
@@ -145,7 +145,8 @@ export function makeInput(hud, begin) {
   let keyed = false;
   /**
    * Where what you write with went since the last frame, in order: { x, y } is a place on the screen, −1..1 each way, { dx, dy }
-   * px from where it was, and `down` tells whether it is pressed into the sand then. A key or button that would dig does so, too.
+   * px from where it was, and `down` tells whether it is pressed into the sand then, `wipes` whether you smooth it instead. A
+   * key or button that would dig writes, too.
    */
   function written(turning, tilting, dt) {
     const went = path, was = keyed;

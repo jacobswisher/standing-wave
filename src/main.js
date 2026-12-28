@@ -421,7 +421,7 @@ async function main() {
     toys(t);
     meet(t);
     linger(t, dt);
-    hud.mark(busy || rest.busy || combing.leads ? null : hud.touch ? near && near.far < 3.2 && near : combing.aim(you, hud.aim));
+    hud.mark(busy || rest.busy || combing.leads ? null : hud.touch ? near && near.far < 3.2 && near : combing.aim(you, hud.aim, detector.reading.level > 0.25));
     if (landed) sound?.step(footfalls[0]);
     sound?.sweep(detector.reading, detector.side);
     if (detector.reading.level > 0.4) shake(28 * detector.reading.level, 1, 240); // you feel it in the grip, too

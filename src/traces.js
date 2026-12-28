@@ -193,9 +193,9 @@ export function makeTraces(renderer) {
       const under = ground < DRY && mark.deep > 0.0005 && water.at(mark.x - you.x, mark.z - you.z, ground)[0] > ground;
       mark.deep *= Math.exp(-waited[turn] / (under ? WASH : wind));
       if (under) { due = Math.min(due, 0.1); some.washed = true; }
-      if (mark.deep < 0.0005) marks.splice(n, 1);
     }
     waited[turn] = 0;
+    if (turn === 0) for (let n = marks.length - 1; n >= 0; n--) if (marks[n].deep < 0.0005) marks.splice(n, 1); // it is gone
   }
 
   return {
@@ -229,8 +229,13 @@ export function makeTraces(renderer) {
       for (const stroke of strokes) add(along ? dragged : written, stroke);
       fresh.push(...strokes);
     },
+    /** You smooth the sand about a place. */
+    smooth(x, z, reach) {
+      for (const { marks } of yours) for (const mark of marks) if (Math.hypot(mark.x - x, mark.z - z) < reach) mark.deep *= 0.45;
+      due = 0;
+    },
     /** Whether something of yours is written within so many metres of a place. */
-    writtenNear: (x, z, reach) => written.marks.some((mark) => Math.hypot(mark.x - x, mark.z - z) < reach),
+    writtenNear: (x, z, reach) => written.marks.some((mark) => mark.deep > 0.002 && Math.hypot(mark.x - x, mark.z - z) < reach),
     /** Whether the waves have taken something that you wrote, since you asked last. */
     get washed() { const was = written.washed; written.washed = false; return was; },
 

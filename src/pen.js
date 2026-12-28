@@ -11,7 +11,8 @@ import { water } from './water.js';
 import { land, shared } from './world.js';
 
 // A long stick in your hand. As you walk, its tip trails through the sand. Where you press you stand still, look down and
-// write: with a finger, the mouse, or a gamepad's stick. What becomes of it is up to wind and water: see traces.js.
+// write: with a finger, the mouse, or a gamepad's stick. Two fingers or the other button smooth the sand again. What becomes of
+// it is up to wind and water: see traces.js.
 
 // Ways to hold it: where your hand is, m to the right, below your eye and ahead; and the tip, m to the right, ahead and over
 // the sand.
@@ -19,7 +20,9 @@ const TRAILING = { hand: [0.3, 0.84, 0.6], tip: [0.36, 1.95, 0] }, RAISED = { ha
 const WRITING = { hand: [0.42, 0.62, 0.16] };
 const END = 0.1;                 // m, how much of it is behind your hand
 const DOWN = 0.28, LEAN = 0.16;  // m, how far you bend down to write, and forward
-const LOOK = -0.95;              // radians: and look at the sand before your feet
+const LOOK = -0.95, SEEN = -0.55; // radians: and look at the sand before your feet, and at what you wrote when you are done
+const PALM = 0.13;               // m: so far about it a hand smooths the sand
+const PAUSE = 0.7;               // s: who stops for so long near the edge of what they see takes a step aside
 const FARTHEST = 3.4;            // m, from you to where you can write
 const HASTE = 4;                 // m/s: who goes faster than that lifts it
 const MARGIN = 1;                // m: and so does who comes that near to what they wrote
@@ -34,7 +37,7 @@ export function makePen(camera, hud, sound, strewn, traces) {
   const words = makeNib(STROKE, 0.03, 0.0125), line = makeNib(FURROW, 0.08, 0.009);
   const lies = { tip: new Vector3(), hand: new Vector3() }; // both ends, where it lay in the world, or comes to lie
   let mesh = null, long = 1, size = 1, taken = 0;           // taken: how far you have picked it up, 0..1
-  let hold = [...RAISED.hand], back = false, near = false, frames = 0, speed = 0, told = false;
+  let hold = [...RAISED.hand], back = false, near = false, frames = 0, speed = 0, told = false, times = 0;
 
   /** Where on the sand a place on the screen is, in the world. */
   function under({ x, y }, you) {
@@ -69,15 +72,15 @@ export function makePen(camera, hud, sound, strewn, traces) {
   /** You write, until you walk on. `will()`: what you want to do in this frame. Tells whether you would rather lay it down. */
   function* write(you, there, will, asked) {
     const { yaw } = you, look = tilting(you, LOOK), turning = calm ? 0 : -Math.atan(there.x * Math.tan(camera.fov * TAU / 720) * camera.aspect);
-    let rested = false, down = false, since = 0, count = 0, lowest = Infinity, off = false, free = false;
+    let rested = false, down = false, since = 0, count = 0, lowest = Infinity, off = false, free = false, hovers = false, wipes = false, drowned = false;
     const room = [0, 0], was = { x: you.x, z: you.z }; // how far you are about to step aside and ahead, m
     back = false;
     pen.writes = hud.writes = true;
     Object.assign(at, under(there, you));
-    if (!pouch.written.length && !told) {
-      hud.say([{ text: hud.touch ? 'write with a finger' : 'hold the button down to write', y: 0.1, size: 10 },
-        { text: hud.touch ? 'tap the stick up there to walk on' : 'walk on when you are done', y: 0.16, size: 10 }], 7);
-    } else hud.hush();
+    const say = (...lines) => hud.say(lines.map((text, n) => ({ text, y: 0.1 + 0.06 * n, size: 10 })), 7);
+    if (++times === 1) say(hud.touch ? 'write with a finger' : 'hold the button down to write', hud.touch ? 'tap the stick up there to walk on' : 'walk on when you are done');
+    else if (times === 2) say(hud.touch ? 'two fingers smooth the sand' : 'the other button smooths the sand');
+    else hud.hush();
     yield* over(0.5, (s) => {
       will().ahead = will().aside = 0;
       look(s);
@@ -96,37 +99,38 @@ export function makePen(camera, hud, sound, strewn, traces) {
 
       let drew = false;
       for (const one of wish.nib ?? []) {
-        if (one.x !== undefined) { Object.assign(at, under(one, you)); free = false; }
+        if (one.x !== undefined) { Object.assign(at, under(one, you)); free = false; hovers = !one.down && !one.wipes; }
         else if (one.dx !== undefined) {
           const { x, y } = seen(you);
           Object.assign(at, under({ x: Math.min(0.95, Math.max(-0.95, x + 2 * one.dx / innerWidth)), y: Math.min(0.85, Math.max(-0.92, y - 2 * one.dy / innerHeight)) }, you));
           free = true;
         }
         if (one.down && !down && !free) you.vx = you.vz = room[0] = room[1] = 0; // or the sand would move under your finger
+        if (one.wipes) traces.smooth(at.x, at.z, PALM);
         const strokes = one.down ? words.to(at.x, at.z, 1 - 0.3 * Math.min(1, speed / 2.5)) : down ? words.up() : [];
         if (strokes.length) {
           const all = lay(strokes, you);
           count += all;
+          drowned ||= !all;
           for (const { ground } of strokes) lowest = Math.min(lowest, ground);
           shake(6, 1, 70);
         }
-        drew ||= one.down;
-        if (down && !one.down) since = 0;
-        ({ down } = one);
+        drew ||= one.down || one.wipes;
+        ({ down, wipes = false } = one);
       }
       const far = Math.hypot(at.x - from.x, at.z - from.z);
       speed += ((drew ? far / dt : 0) - speed) * (1 - Math.exp(-18 * dt));
       sound()?.scratch(speed, seen(you).x);
       at.high = down ? -0.006 : 0.035;
-      since += dt;
+      since = down || wipes ? 0 : since + dt;            // that you have lifted it
 
-      // Whoever comes to the edge of what they see takes a step: with a finger that is pressed down, not before it is lifted
+      // Whoever comes to the edge of what they see takes a step, but not under a finger that is about to go on
       const { x, y } = seen(you), past = (v, [low, high]) => Math.min(0, v - low) + Math.max(0, v - high);
       if (free) {
         room[0] = 1.6 * past(x, [-0.7, 0.7]);
         room[1] = 1.6 * past(y, [-0.75, 0.7]);
-      } else if (!down && since > 0.25 && since - dt <= 0.25 && count) {
-        const goal = { x: x > 0.5 ? -0.25 : x < -0.88 ? 0 : x, y: y < -0.72 ? -0.1 : y }, to = under(goal, you), dx = at.x - to.x, dz = at.z - to.z;
+      } else if (since > PAUSE && since - dt <= PAUSE && count) {
+        const goal = { x: x > 0.45 ? -0.25 : x < -0.88 ? 0 : x, y: y < -0.72 ? -0.1 : y }, to = under(goal, you), dx = at.x - to.x, dz = at.z - to.z;
         room[0] = dx * Math.cos(you.yaw) - dz * Math.sin(you.yaw);
         room[1] = -dx * Math.sin(you.yaw) - dz * Math.cos(you.yaw);
       }
@@ -134,12 +138,12 @@ export function makePen(camera, hud, sound, strewn, traces) {
         const dx = you.x - was.x, dz = you.z - was.z;
         room[0] -= dx * Math.cos(you.yaw) - dz * Math.sin(you.yaw);
         room[1] -= -dx * Math.sin(you.yaw) - dz * Math.cos(you.yaw);
-        if (since > 2) room[0] = room[1] = 0;            // something is in the way
+        if (since > PAUSE + 1.6) room[0] = room[1] = 0;  // something is in the way
       }
       Object.assign(was, { x: you.x, z: you.z });
       if (!calm) [wish.aside, wish.ahead] = room.map((v) => (Math.abs(v) < 0.03 ? 0 : Math.min(0.45, Math.max(-0.45, 2.5 * v))));
-      if (!free && !down && since > 0.9) Object.assign(at, under({ x: 0.85, y: -0.55 }, you)); // out of the way of what you read
-      if (traces.washed && count && !told) { hud.say([{ text: 'writ in water', y: 0.79, size: 10 }], 5); told = true; }
+      if (!free && !hovers && since > PAUSE) Object.assign(at, under({ x: 0.85, y: -0.55 }, you)); // out of the way of what you read
+      if (((traces.washed && count) || drowned) && !told) { hud.say([{ text: 'writ in water', y: 0.79, size: 10 }], 5); told = true; }
     }
 
     lay(words.up(), you);
@@ -150,7 +154,7 @@ export function makePen(camera, hud, sound, strewn, traces) {
       told = true;
       hud.say([{ text: lowest < LINE ? 'the sea will come up here to read it' : 'there it stays    until rain or wind take it', y: 0.79, size: 10 }], 5);
     } else hud.hush();
-    const lookUp = tilting(you, GAZE), { kneel, lean } = you;
+    const lookUp = tilting(you, count ? SEEN : GAZE), { kneel, lean } = you;
     const rise = over(0.5, (s) => { lookUp(s); you.kneel = kneel * (1 - s); you.lean = lean * (1 - s); });
     rise.next();
     back = false;
@@ -203,7 +207,6 @@ export function makePen(camera, hud, sound, strewn, traces) {
       lies.tip.set(x, land.survey(x, z)[0] + 0.015, z);
       lies.hand.set(ox, land.survey(ox, oz)[0] + 0.015, oz);
       sound()?.toss(false);
-      back = true;
       while (taken > 0) taken = Math.max(0, taken - (yield) / 0.4);
       strewn.put({ ...thing, pose: [way[0], -way[1], 0, 0] }, (x + ox) / 2, (z + oz) / 2);
       pen.holds = hud.holds = false;
@@ -229,7 +232,7 @@ export function makePen(camera, hud, sound, strewn, traces) {
         at.high += (goal.tip[2] - at.high) * ease;
         const trails = goal === TRAILING && taken === 1 && at.high < 0.03 && you.pace > 0.25;
         lay(trails ? line.to(at.x, at.z) : line.up(), you, true);
-        sound()?.scratch(trails ? 0.35 * you.pace : 0, 0.25);
+        sound()?.scratch(trails ? 0.13 * you.pace * (1 + 0.3 * Math.cos(you.stride)) : 0, 0.25); // you hardly press it down
       }
 
       tip.set(at.x - you.x, 0, at.z - you.z);

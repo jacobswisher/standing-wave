@@ -42,12 +42,12 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
   }
 
   /** What a press at a place on the screen means, if it means something that lies there. `singing`: you may well want to dig. */
-  function under(you, at, singing) {
+  function under(you, at, singing, wanted = () => true) {
     const px = innerHeight / 2 / Math.tan(camera.fov * TAU / 720); // that a metre has, one metre from your eye
     let best = null, least = 1;
     if (!you.aloft) for (const thing of strewn.about(you, SEEN)) {
       const { says, writes } = KINDS[thing.shape] ?? {};
-      if (!thing.gift && (singing || !says || away(you, thing) > (writes ? FAR : REACH))) continue;
+      if (!wanted(thing) || (!thing.gift && (singing || !says || away(you, thing) > (writes ? FAR : REACH)))) continue;
       const seen = (writes ? lookAlong : look)(you, thing, at);
       if (!seen) continue;
       const share = seen.off / (0.022 * thing.size * px / seen.far + FINGER[thing.gift ? 0 : 1] * (hud.touch ? 1.3 : 1));
@@ -276,10 +276,10 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
       return true;
     },
 
-    /** The gift that a press at some place on the screen would be for, and where that lies. */
-    aim(you, at) {
-      const thing = under(you, at, true);
-      return thing && look(you, thing, at);
+    /** The gift or long stick that a press at some place on the screen would be for, and where that lies. */
+    aim(you, at, singing) {
+      const thing = under(you, at, singing, ({ gift, shape }) => gift || KINDS[shape].writes);
+      return thing && (thing.gift ? look : lookAlong)(you, thing, at);
     },
 
     /** A gift before your eyes, or whatever else is `wanted`: how far it is, and where on the screen. Of several the nearest. */
