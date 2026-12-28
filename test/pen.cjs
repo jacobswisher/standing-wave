@@ -109,7 +109,7 @@ async function hands(browser, url) {
   await page.route('**/src/{main,hud}.js', (route) => route.fulfill({ contentType: 'text/javascript', body: HUD }));
   await page.goto(url);
   const seen = await page.evaluate(async (load) => {
-    const [{ Group, PerspectiveCamera, Scene, Vector3 }, { makeCombing }, { makePen }, { makeStrewn, KINDS }, { makeWalker }, { hours }, { land }, { water }, { GLYPHS }, { FURROW }, { makeGround }] = await eval(load);
+    const [{ Group, PerspectiveCamera, Scene, Vector3 }, { makeCombing }, { makePen }, { makeStrewn, KINDS }, { makeWalker }, { hours }, { land }, { water }, { GLYPHS }, { FURROW }, { makeGround }, { pouch }] = await eval(load);
     makeGround();                  // it knows of the shadow
     const all = [], said = { get last() { return all.at(-1) ?? ''; } }, heard = [], sound = new Proxy({}, { get: (_, name) => (...what) => { heard.push([name, what[0]]); } });
     const hud = { touch: true, holds: false, writes: false, say: (lines) => all.push(lines.map(({ text }) => text).join(' / ')), hush() {} };
@@ -221,13 +221,29 @@ async function hands(browser, url) {
     out.again = Boolean(now) && combing.press(you, on(now));
     live(4);
     out.again &&= pen.holds;
-    // or puts it away with everything else
+    // for something better you lay it down by yourself
+    const bay = { x: you.x - 2.2 * Math.sin(you.yaw), z: you.z - 2.2 * Math.cos(you.yaw) };
+    strewn.put({ shape: 'shard', name: 'green glass', gift: true, own: 0.6, tone: [430, 0.7, 0.8, 0, 1], clear: 0.9, gloss: 0.2, size: 1, thick: 1, pose: [1, 0, 0, 0], key: '7,7', notes: ['somebody had a good summer'], draw: () => 0 }, bay.x, bay.z);
+    live(0.1);
+    out.gift = [combing.press(you, on(bay)), pen.holds];
+    live(5);
+    out.gift.push(pen.holds, combing.busy, pouch.kept.length, said.last);
+    combing.press(you);
+    live(2);
+    // or put it away with everything else
+    const [there] = lies().filter(({ gone }) => !gone);
+    you.yaw = Math.atan2(you.x - there.x, you.z - there.z);
+    you.pitch = -0.8;
+    live(0.1);
+    combing.press(you, on(there));
+    live(3);
+    out.gift.push(pen.holds);
     combing.press(you);
     live(1.5);
     out.away = !pen.holds && !combing.busy;
     out.strange = [...new Set(all.join(''))].filter((letter) => letter !== ' ' && letter !== '/' && !GLYPHS[letter]).join(' ');
     return out;
-  }, LOAD(['comb', 'pen', 'strewn', 'walker', 'hours', 'world', 'water', 'spectra', 'strokes', 'ground']));
+  }, LOAD(['comb', 'pen', 'strewn', 'walker', 'hours', 'world', 'water', 'spectra', 'strokes', 'ground', 'buried']));
   const { held, line, stands, stroke } = seen;
   check('you pick up a long stick by either end', !seen.beside && seen.took && held.holds && held.gone && held.words.includes('good for writing in the sand') && held.kneel < 0.01 && Math.abs(held.pitch + 0.35) < 0.02, held.words);
   check('it draws a line beside you as you walk', line.kinds && line.length > 0.85 * line.went && line.aside[0] > 0.2 && line.aside[1] < 0.5 && line.gap[0] > 0.07 && line.gap[1] < 0.09, `${line.length.toFixed(1)} m in ${line.went.toFixed(1)}`);
@@ -239,6 +255,7 @@ async function hands(browser, url) {
   check('who walks on takes the stick along', !seen.on.writes && seen.on.holds && seen.on.pitch > -0.6 && seen.on.kneel < 0.01, seen.on.words);
   check('a locked mouse moves its tip as far as you move it, and the view goes with it', Math.abs(seen.mouse[0] - 40) < 2 && Math.abs(seen.mouse[1] - 30) < 2 && seen.mouse[2] && seen.follows[0] < 0.8 && seen.follows[1] > 0.3, seen.mouse.slice(0, 2).map((v) => v.toFixed(1)).join(' and '));
   check('you can stop, lay it down, and pick it up again', !seen.back[0] && seen.back[1] && !seen.laid.holds && seen.laid.away < 2.5 && !seen.laid.hand && seen.again && seen.away);
+  check('for a gift you lay it down by yourself', seen.gift[0] && seen.gift[1] && !seen.gift[2] && seen.gift[3] && seen.gift[4] === 1 && seen.gift[5].startsWith('green glass') && seen.gift[6], seen.gift[5]);
   check('there is a letter for all that is said', !seen.strange, seen.strange);
 }
 

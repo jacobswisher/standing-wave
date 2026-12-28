@@ -4,7 +4,7 @@ import { readdirSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
-const LONG = ['vacuum.cjs', 'weather.cjs', 'begin.cjs', 'stones.cjs', 'trails.cjs', 'rest.cjs', 'comb.cjs'];
+const LONG = ['vacuum.cjs', 'weather.cjs', 'begin.cjs', 'pen.cjs', 'trails.cjs', 'stones.cjs', 'rest.cjs', 'comb.cjs'];
 const here = fileURLToPath(new URL('.', import.meta.url)), rank = (name) => (LONG.includes(name) ? LONG.indexOf(name) : LONG.length);
 const waiting = readdirSync(here).filter((name) => name !== 'all.mjs').sort((a, b) => rank(a) - rank(b)), codes = [];
 

@@ -89,6 +89,12 @@ export function makeTraces(renderer) {
         float h = psi(a, 0.).x * exp(-dot(p, p));
         return vec3(h, -2. * h * p / wide);
       }
+      // A groove, or the heaps beside it. If the map is too coarse for it there, it is drawn wider and less deep.
+      float coarse;            // m
+      vec3 groove(vec2 p, vec2 wide, float a) {
+        float w = length(vec2(wide.y, coarse));
+        return rim(p, vec2(wide.x, w), a * wide.y / w);
+      }
       // p: along the foot, and across it towards its inner side.
       vec3 print(vec2 p, float kind, bool toes) {
         if (kind < 1.5) { // a shoe: heel, waist and sole
@@ -111,9 +117,9 @@ export function makeTraces(renderer) {
           return dent(p, vec2(.066, .06), -.8) + dent(p - vec2(.03, 0.), vec2(.032, .05), -.3) + dent(p - vec2(-.045, 0.), vec2(.048, .014), .75) + rim(p, vec2(.125, .115), .3);
         }
         // strokes: as long as they are apart, such packets add up to an even line
-        if (kind < 5.5) return rim(p, vec2(.032, .0165), -1.) + rim(p, vec2(.046, .038), .3);
+        if (kind < 5.5) return groove(p, vec2(.032, .0165), -1.) + groove(p, vec2(.046, .038), .3);
         if (kind > ${FURROW - 0.5}) return kind > ${POKE - 0.5} ? rim(p, vec2(.021), -1.1) + rim(p, vec2(.044), .3) // the tip of a stick, pressed in,
-          : rim(p, vec2(.082, .0145), -1.) + rim(p, vec2(.095, .034), .3);                                      // or dragged along
+          : groove(p, vec2(.082, .0145), -1.) + groove(p, vec2(.095, .034), .3);                                // or dragged along
         if (kind > 7.5) {
           // a crab's hole, and what came out of it
           if (kind < 8.5) return dent(p, vec2(.021, .024), -1.) + rim(p - vec2(.075, .0), vec2(.055, .045), .17) + rim(p, vec2(.046, .048), .07);
@@ -135,7 +141,9 @@ export function makeTraces(renderer) {
         // a sample is longer than it is wide, the farther the more: look along it
         float r = length(at) + ${NEAR}., long_ = r * r / ${(K * NEAR * SIZE / 2).toFixed(2)};
         vec2 along = at / (length(at) + 1e-4) * long_ / vFoot.y;
+        bool line = abs(abs(vFoot.z) - ${STROKE}.) < .5 || abs(vFoot.z) > ${FURROW - 0.5}; // thin ones
         int n = int(clamp(long_ / .022, 1., 14.));
+        coarse = .55 * long_;
         bool toes = r < 20.;
         vec3 s = vec3(0.);
         for (int i = 0; i < n; i++) {
@@ -143,7 +151,10 @@ export function makeTraces(renderer) {
           s += print(vec2(dot(p, way), dot(p, across)), abs(vFoot.z), toes);
         }
         s /= float(n);
-        float flat_ = min(1., max(0., -3.2 * s.x)) * smoothstep(0., .012, vFoot.x);
+        float flat_ = min(1., max(0., -3.2 * s.x));
+        // what a stick pushed aside covers the ripples along its way
+        if (line) flat_ = max(flat_, .5 * rim(vec2(dot(d, way), dot(d, across)), vec2(.05, .046), 1.).x);
+        flat_ *= smoothstep(0., .012, vFoot.x);
         s *= vFoot.x;
         s.yz /= vFoot.y;
         gl_FragColor = vec4(s.x, s.y * way + s.z * across, flat_);

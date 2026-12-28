@@ -2,7 +2,8 @@
 
 A walk along an endless shore with a metal detector, in three.js. Sweep the sand, listen, dig. Most
 of what you find is trash. Now and then it is not. Or keep your eyes open, and pick up the glass that the
-sea has polished, or a flat stone to skip over the water. There is no clock, no score and no way to lose.
+sea has polished, a flat stone to skip over the water, or a long stick to write with in the sand. There is no clock, no
+score and no way to lose.
 Evening comes after a few minutes, by night the trees and the surf glow, some nights bring northern lights
 and some mornings mist. Showers pass over and leave rainbows. Along the way there are places worth walking
 to, birds, fish in the shallows, seals on the beach, and the footprints of whoever was here before you. Or
@@ -13,6 +14,7 @@ sit down in the sand and see who comes.
   <img src="docs/company.jpg" width="99%" alt="Sitting on the beach before sunset. The sun is gold and the sky orange to violet. A gull stands on the rippled sand a few steps away and looks round, a pale crab feeds nearer by, and the coil of the detector lies in front of you.">
   <img src="docs/glass.jpg" width="99%" alt="A smooth piece of green glass held up before the setting sun over a lagoon. Its rim is pale where the light has little way to go through it. The words say: green glass, somebody had a good summer, and this is left of it.">
   <img src="docs/skip.jpg" width="99%" alt="Night at the edge of a lagoon. Where a stone has skipped over the water, rings of blue light run out one behind the other, the last with a small spray above it. Behind them glowing trees, a lighthouse, the moon and northern lights.">
+  <img src="docs/write.jpg" width="99%" alt="Noon on the beach. Written in the rippled sand with a long stick, whose tip is in view: a wave packet, and below it the words 'it is all waves'. Behind them a line of weed and shells, the surf, a lagoon with trees in it, a wreck and a lighthouse.">
   <img src="docs/seals.jpg" width="99%" alt="Evening. Five spotted seals, one of them a pup, lie in a row along the edge of a lagoon with their heads and tails held up, and look at you. Their shadows reach across rippled sand to the foam.">
   <img src="docs/aurora.jpg" width="99%" alt="Midnight. Green and violet curtains of northern lights over a lagoon, a glowing blue tree in the shallows, and the reflections of both between lines of glowing foam.">
   <img src="docs/mist.jpg" width="99%" alt="Sunrise in pink mist. A lighthouse on a dune, its lamp still lit. A long shadow falls across foam and sand towards it, with small rings of colour, a glory, about its head. On both sides stand the feet of a broad white bow.">
@@ -49,6 +51,8 @@ No build step, nothing to install: three.js 0.185.1 (MIT) is in `vendor/`, unmod
 | dig, put a find away | click, E, Space or Enter | tap | A |
 | pick up what you see | look at it and click | tap it | look at it, A |
 | throw the stone in your hand | look there and click | tap where it is to go | look there, A |
+| write with the stick in your hand | click the sand, then hold the button down; the other button smooths it | tap the sand, then write with a finger; two of them smooth it | A, then the right stick with A held down |
+| lay the stick down | Q | tap the stick in the corner | Y |
 | sit down, get up again | C, or walk on | the little figure in the corner | down on the cross |
 | lay out what you kept, roll it up again | F | the pouch in the corner | X |
 | put the detector away, take it out | Q | | Y |
@@ -115,6 +119,17 @@ flat ones that come down too steeply, or wobble. Your best throw is kept. Nothin
 Every touch leaves a ring that runs out over the water. A falling stone makes waves of all lengths at once, and the long
 ones run ahead of the short, as Cauchy and Poisson worked out in 1815. That is what `src/rings.js` draws. By night the
 water lights up where it is stirred.
+
+## Writing in the sand
+
+Now and then a long stick lies in that line, too. Take it along, and its tip draws a line beside your footprints. Press
+the sand, and you stop, bend down and write: words, a face, a maze for the crabs. Pause at the edge of what you see and
+you take a step aside, so there is room for a long sentence.
+
+What you write is as lasting as anything on a beach. Near the water the next wave takes it. Farther up it stays until
+rain, wind or your own feet have worn it away, and it will still be there when you come back another day. A line is a
+row of wave packets, one every three centimetres and each a little longer than that, so that they add up to an even
+groove. The sand that was pushed aside stands along it (`src/strokes.js`, `src/traces.js`).
 
 ## Places
 
@@ -229,7 +244,8 @@ with the cloth unrolled, and checks every pixel and sample. It also scans `src/`
 shapes, literal colours and dice, surveys the beach, follows every hint and every trail, looks for a quicker way
 than people took, walks into everything solid from all sides, keeps an ear on each pipe of a dozen organs,
 chases the birds, the crabs and the seals, sits still until they come back, watches the sun set, holds a gamepad, turns round with a compass in hand, measures the rainbow, the glory and the
-northern lights in the finished picture, picks up glass, listens to a shell, throws a starfish back, skips stones, watches your shadow walk, sends a quarter of a million rays of light
+northern lights in the finished picture, picks up glass, listens to a shell, throws a starfish back, skips stones, writes in the sand and lets waves, rain, feet and hands
+take it away, watches your shadow walk, sends a quarter of a million rays of light
 through the ripples to see where they land, takes the graphics card away and gives it back, makes sure that all files
 are asked for at once and that no shader is used before it is ready, looks for room
 between the words on windows of six shapes, and compares the land, water and sunlight worked out in JavaScript
@@ -250,7 +266,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/water.js` | tide, sea, surf that breaks and runs up the sand, foam, nets of light on the bed, and where drops of rain fall |
 | `src/ground.js` | the surface of land and sea: light, shadows, reflection, footfall rings, holes |
 | `src/trails.js` | who walked here before you, which way, and what they did, dropped and wrote there |
-| `src/traces.js`, `src/castle.js` | prints in the sand, yours and theirs, until wind or water takes them; a castle made of it |
+| `src/traces.js`, `src/castle.js` | prints and writing in the sand, yours and theirs, until wind or water takes them; a castle made of it |
 | `src/hours.js` | where sun, moon and stars are, how much light that makes, how wide your eyes open, which nights bring northern lights |
 | `src/weather.js` | when cloud and rain come and go, and how wet they leave the sand |
 | `src/rain.js`, `src/bow.js` | falling drops; the rainbow, the white bow and the glory, from the waves in and around one of them |
@@ -262,6 +278,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/strewn.js`, `src/gifts.js` | what the sea leaves where the highest waves end, and what it leaves there once in a while; light on its way through glass |
 | `src/comb.js`, `src/skim.js` | picking up what you see, and what becomes of it; a stone in your hand, and throwing it |
 | `src/stone.js`, `src/rings.js` | how a stone flies and skips; the waves it leaves on the water |
+| `src/pen.js`, `src/strokes.js` | a long stick in your hand, and writing with it; its way through the sand as a row of wave packets |
 | `src/birds.js`, `src/feathers.js` | what gulls and sanderlings do, and how they look: a wave runs out along each wing |
 | `src/crabs.js` | ghost crabs: where they dig, when they dare come out, and how they run |
 | `src/fish.js` | little fish: a wave runs down each body, and pushes it along |
@@ -291,7 +308,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 - **Something to read in the sand:** give it a line in `STORIES` in `src/trails.js` (what is said or written there,
   what lies there) and one in the `stops` of whoever leaves it. What they do there goes into `DEEDS`.
 - **Something the sea leaves:** draw it in `tools/life.mjs`, run `npm run spectra`, then give it a line in
-  `KINDS` in `src/strewn.js` if it is common (what `flies` can be thrown), or in `GIFTS` in `src/gifts.js` if it is worth
+  `KINDS` in `src/strewn.js` if it is common (what `flies` can be thrown, what `writes` can be written with), or in `GIFTS` in `src/gifts.js` if it is worth
   keeping.
 - **Shape or motion of the land:** a `new Field(name, [mode(amplitude, wavelength, heading, …)])`. Call
   `observe(x, z, t)` each frame, then use `field.at(x, z)` in JS or `name(p, dx, dy)` in GLSL.

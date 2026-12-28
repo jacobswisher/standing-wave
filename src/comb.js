@@ -24,7 +24,8 @@ const off = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
   const spot = new Vector3(), from = new Vector3(), hand = new Vector3(...inHand), ear = new Vector3(...EAR);
   const turned = new Quaternion(), shown = new Quaternion(), UP = new Vector3(0, 1, 0), ACROSS = new Vector3(1, 0, 0);
-  let act = null, goal = null, pressed = false, moving = false, rested = false, will = null, now = 0, aimed; // where you pressed last
+  let act = null, goal = null, then = null; // what you do, what for, and what you want after that
+  let pressed = false, moving = false, rested = false, will = null, now = 0, aimed; // where you pressed last
 
   const away = (you, { x, z }) => Math.hypot(x - you.x, z - you.z);
   /** Where a thing lies on the screen, in pixels from a place there (−1..1 each way), and how near, m. */
@@ -236,6 +237,14 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
     return true;
   }
 
+  function begin(you, thing) {
+    hud.hush();
+    rested = moving = false;
+    goal = thing;
+    act = pick(you, thing);
+    act.next();
+  }
+
   function leave() {
     act = goal = null;
     combing.busy = combing.still = combing.leads = false;
@@ -250,7 +259,10 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
     const walks = Boolean(wish.ahead || wish.aside);
     rested ||= !walks;           // who is on the way when they see something need not stop for it
     moving = walks && rested;
-    if (act?.next(dt).done) leave();
+    if (!act?.next(dt).done) return;
+    leave();
+    if (then) begin(you, then);
+    then = null;
   };
 
   const combing = {
@@ -263,17 +275,16 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
     press(you, at = null, singing = false) {
       pressed = true;
       aimed = at;
-      if (combing.busy) return true;
+      if (combing.busy) {
+        then = at && pen?.idle ? under(you, at, true) : null;
+        if (then) aimed = null;  // for a gift you lay the stick down
+        return true;
+      }
       const thing = under(you, at, singing), going = Boolean(act);
       if (going && thing === goal) return true;
       if (going) leave();        // not to that one, then
-      if (!thing) return going;
-      hud.hush();
-      rested = moving = false;
-      goal = thing;
-      act = pick(you, thing);
-      act.next();
-      return true;
+      if (thing) begin(you, thing);
+      return going || Boolean(thing);
     },
 
     /** The gift or long stick that a press at some place on the screen would be for, and where that lies. */
