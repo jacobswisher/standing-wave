@@ -1,3 +1,4 @@
+import { wooded } from './forest.js';
 import { DAY, hours } from './hours.js';
 import { placesNear } from './places.js';
 import { scatter, TAU } from './psi.js';
@@ -11,7 +12,7 @@ import { land, wrack } from './world.js';
 const GLASS = ['shard', 'slab', 'stub'];
 const glass = (common, tone, notes, more) => ({ shapes: GLASS, common, tone, clear: 0.8, gloss: 0.12, size: [0.95, 1.5], ring: [2700, 0.05], counted: 'piece of sea glass', notes, ...more });
 
-// `common`: how often, against the others. `tone`: see KINDS in strewn.js. `clear`: how much light passes through it, below 0
+// `common`: how often, against the others; `dune`: it lies elsewhere. `tone`: see KINDS in strewn.js. `clear`: how much light passes through it, below 0
 // if it is hollow. `gloss`: how smooth it is. `great`: a find to remember. `counted`: as what, if not by its name.
 // The rest as in buried.js.
 export const GIFTS = {
@@ -44,15 +45,20 @@ export const GIFTS = {
     notes: ['ten million years old, and still sharp', 'it had three hundred of them, and lost one every week'] },
   'ammonite': { shapes: ['ammonite'], common: 1.1, tone: [430, 0.72, 0.6, 22, 0.5], gloss: 0.5, size: [0.8, 1.3], ring: [1700, 0.03], great: true,
     notes: ['180 million years old. it liked the sea, too', 'it grew by the same share every day of its life. so waves can draw it'] },
+  // no sea brought this. It lies up on the dunes, where the wind lays it free
+  'petrified lightning': { shapes: ['fulgurite'], common: 0, dune: true, tone: [344, 0.46, 0.86, 30, 6], gloss: 0.35, size: [0.9, 1.4], ring: [2350, 0.035], great: true, counted: 'piece of petrified lightning',
+    notes: ['a lightning struck the sand, and this is the way it took', 'glass, and hollow. a thousandth of a second made it', 'only lightning gets sand this hot'] },
   'glass float': { shapes: ['float'], common: 0.45, tone: [775, 0.5, 1.7, 8, 1], clear: -1, gloss: 1, size: [0.95, 1.2], ring: [1250, 0.5], great: true, large: true,
     notes: ['it held up a net off japan, and then it let go', 'some glassblower\'s breath is still in it'] },
   'rubber duck': { shapes: ['duck'], common: 0.35, tone: [885, 0.6, 1.5, 6, 0.5], gloss: 0.4, size: [1, 1], ring: [640, 0.03], great: true, large: true,
     notes: ['28800 of them fell off a ship in 1992. this one is still on its way'] },
 };
-const NAMES = Object.keys(GIFTS), total = NAMES.reduce((sum, name) => sum + GIFTS[name].common, 0);
+const NAMES = Object.keys(GIFTS), LAID = NAMES.filter((name) => GIFTS[name].dune), total = NAMES.reduce((sum, name) => sum + GIFTS[name].common, 0);
 
 const CELL = 5.5;    // metres. At most one in a cell
 const OFTEN = 0.2;   // so that the line has one every 25 m or so
+const HIGH = 0.025;  // of the cells up on the dunes have one, too: one on every 170 m by 170 m
+const DUNE = [2.4, 0.3]; // m, how high up that is at least, and how steep at most
 const SHUFFLE = 3;   // another number, other gifts
 
 /** The day they came with: it begins at midnight. */
@@ -67,6 +73,10 @@ export const chances = (key) => { const [i, j, day] = key.slice(1).split(',').ma
 /** What the sea left in cell (i, j) on some day, if anything. */
 function given(i, j, day) {
   const key = `g${i},${j},${day}`, draw = chances(key);
+  if (draw(0) > 1 - HIGH) {
+    const x = (i + draw(1)) * CELL, z = (j + draw(2)) * CELL, [h, gx, gz] = land.survey(x, z);
+    return h > DUNE[0] && Math.hypot(gx, gz) < DUNE[1] && !placesNear(x, z, 1.6).length && !wooded(x, z, 1) ? laid(LAID[Math.floor(draw(5) * LAID.length)], key, draw, x, z) : null;
+  }
   if (draw(0) > OFTEN) return null;
   // in the line, or below it, where the sand is still wet: from anywhere in the cell up or down the beach until there
   let x = (i + draw(1)) * CELL, z = (j + draw(2)) * CELL, shift = 0;
@@ -80,8 +90,11 @@ function given(i, j, day) {
   }
   if (!(Math.abs(shift) < CELL / 2) || placesNear(x, z, 1.6).length) return null;
   let left = draw(5) * total;
-  const name = NAMES.find((one) => (left -= GIFTS[one].common) < 0) ?? NAMES[0], gift = GIFTS[name], { shapes, size, tone, clear = 0, gloss = 0.2, large } = gift;
-  const [h, gx, gz] = land.survey(x, z), turn = TAU * draw(6);
+  return laid(NAMES.find((one) => (left -= GIFTS[one].common) < 0) ?? NAMES[0], key, draw, x, z);
+}
+/** One of that name, as it lies there. */
+function laid(name, key, draw, x, z) {
+  const gift = GIFTS[name], { shapes, size, tone, clear = 0, gloss = 0.2, large } = gift, [h, gx, gz] = land.survey(x, z), turn = TAU * draw(6);
   return {
     ...gift, name, key, draw, gift: true, x, z, h, large, tone, clear, gloss, back: false, own: TAU * draw(7),
     shape: shapes[Math.floor(draw(8) * shapes.length)], size: size[0] + (size[1] - size[0]) * draw(9), pose: [Math.cos(turn), Math.sin(turn), gx, gz],

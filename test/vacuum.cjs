@@ -233,6 +233,16 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
   // On a dune over the first morning's mist, with the sun at your back.
   const morning = () => weathering('in the mist', { x: 4, z: 384, yaw: 0 }, 1900, async () => (await import('/src/hours.js')).hours.mist > 0.9);
 
+  // On black sand, while the storm that left it draws off with a last lightning, over and over.
+  async function storm() {
+    const { lightnings, squalls } = await import('../src/squall.js'), { streaksOf } = await import('../src/dregs.js'), [passes] = squalls(1083, 2000);
+    const last = lightnings(passes).at(-1), [{ points }] = streaksOf(passes.n, -16.8, 348, 150), [x, z] = points[points.length >> 1];
+    await weathering('in a thunderstorm, on black sand', { x, z, yaw: -(Math.atan2(last.z, last.x) + Math.PI / 2) }, last.time - 0.2, async () => {
+      const { squall } = await import('/src/squall.js'), { dark } = await import('/src/dregs.js'), { pouch: { at } } = await import('/src/buried.js');
+      return squall.flash?.since < 1 && dark(at.x, at.z) > 0.5;
+    });
+  }
+
   // Seals, by night. They see you come, and are off.
   async function herd() {
     const { banksNear } = await import('../src/banks.js'), [bank] = banksNear(-16.8, 348, 300), up = bank.way + Math.PI;
@@ -250,7 +260,7 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     });
   }
 
-  const scenes = [digging, aloft, greeting, visiting, shower, morning, herd]; // four at a time: all at once they keep each other waiting
+  const scenes = [digging, aloft, greeting, visiting, shower, storm, morning, herd]; // four at a time: all at once they keep each other waiting
   await Promise.all([0, 1, 2, 3].map(async () => { for (let scene; (scene = scenes.shift());) await scene(); }));
   const foreign = requests.filter((r) => !/^data:/.test(r) && !(r === url || /\/(src|vendor)\/[\w.]+\.js$/.test(r)));
   check('only code was loaded', !foreign.length, foreign.join(', ') || `${requests.length} requests`);

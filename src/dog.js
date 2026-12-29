@@ -22,6 +22,7 @@ const STAYS = [400, 240], GONE = [200, 260]; // s, at least, and at most so much
 const SHY = 0.95;                // trust, 0..1, from where on it is your friend
 const SEALS = 24;                // m, how near it goes to them: it knows better
 const HOLE = 0.13;               // m, how wide one is that it digs
+const LOUD = 4200;               // m, from how near thunder is too much for it
 const LONG = 0.24;               // m, from its middle to its hips and its chest
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -41,7 +42,7 @@ export function makeDog(hud) {
   let ahead = [1, 0], still = 0; // the way you go, or look; for how long you have stood
   let next = null, until = 0;    // when it comes, and how long it means to stay
   let called = -Infinity, answered = -Infinity, fond = false, nosed = 0, chased = 0, played = 0; // when you whistled, and when it last let you know that it heard; whether it is to be stroked; until when it leaves noses and gulls alone; when you last threw something
-  let barks = [], snap = 0, heat = 0, sun = 1, lit = 0, strokes = 0, mouthful = null, words = null, wades = 0, brave = 0, splashed = -99, met = 0, came = 0, noticed = 0, stoned = -9, stroked = -9, bent = 0;
+  let barks = [], whines = Infinity, uneasy = -9, snap = 0, heat = 0, sun = 1, lit = 0, strokes = 0, mouthful = null, words = null, wades = 0, brave = 0, splashed = -99, met = 0, came = 0, noticed = 0, stoned = -9, stroked = -9, bent = 0;
 
   const far = ({ x, z }) => Math.hypot(x - dog.x, z - dog.z), away = () => Math.hypot(you.x - dog.x, you.z - dog.z);
   const towards = ({ x, z }) => Math.atan2(z - dog.z, x - dog.x);
@@ -127,7 +128,7 @@ export function makeDog(hud) {
   const TALES = {
     /** You do not know each other yet. */
     *wary() {
-      const room = () => mix(12, 2.4, life.trust ** 0.7);
+      const room = () => mix(12, 2.4, life.trust ** 0.7) * (now < uneasy ? 0.7 : 1);
       for (;;) {
         if (missed()) { // then it goes where you look, and says something
           const side = [1, -1].find((s) => { const { x, z } = by(13, 4 * s); return fine(x, z); }) ?? 1;
@@ -249,6 +250,25 @@ export function makeDog(hud) {
       }
       drop();
       toy.dull = toy.state !== 'yours';
+    },
+    /** It thunders. Playing helps, but if nobody plays it would rather be close to you. */
+    *shelters() {
+      const side = (dog.x - you.x) * -ahead[1] + (dog.z - you.z) * ahead[0] > 0 ? 1 : -1, sees = () => { const { toward } = about.thunder; return { x: dog.x + 60 * Math.cos(toward), y: gait.nose[1] + 9, z: dog.z + 60 * Math.sin(toward) }; };
+      yield* stay(0.7, () => { Object.assign(will, { look: about.thunder && sees(), ears: 0.2, tail: -0.2 }); });
+      let to = by(0, 0.68 * side);
+      yield* go(() => (to = by(0, 0.68 * side)), (left) => clamp(1.4 * left + you.pace, 1, RUN), 0.3, 20, () => Object.assign(will, { look: eyes(), ears: 0.9, tail: -0.55, neck: -0.2 }));
+      say('thunder', 'it does not care for thunder    it would rather be close to you');
+      whines = now + 0.6;
+      let way = Math.atan2(ahead[1], ahead[0]);
+      for (;;) {
+        // at your side as you walk, and where it is as long as you only look round
+        if (you.pace > 0.3 || Math.hypot(to.x - you.x, to.z - you.z) > 1) to = by(0.1 + 0.25 * you.pace, 0.68 * side);
+        if (far(to) > 0.45) Object.assign(will, { to, pace: clamp(1.2 * you.pace + 0.9 * far(to), 0.6, HASTE), near: 0.2 });
+        else Object.assign(will, { face: way, pose: still > 1 ? 'sit' : null });
+        if (still < 1 || Math.abs(around(Math.atan2(ahead[1], ahead[0]) - way)) > 1.9) way = Math.atan2(ahead[1], ahead[0]);
+        Object.assign(will, { look: about.thunder && Math.cos(0.9 * now) > 0.1 ? sees() : eyes(), ears: 0.85, tail: -0.6, neck: -0.2 + 0.1 * Math.cos(0.5 * now), shut: 0 });
+        yield;
+      }
     },
     /** You hold a stone, or have thrown one. It is no stick. */
     *heels() {
@@ -431,7 +451,8 @@ export function makeDog(hud) {
 
   /** What it ought to do now, how important that is, and by what it can be told from something else of the same kind. */
   function mind() {
-    const { toy, holds, stone, pit, busy, aloft } = about, trusts = friend();
+    const { toy, holds, stone, pit, busy, aloft, thunder } = about, trusts = friend();
+    if (thunder?.far < LOUD) uneasy = now + 5;
     const closing = (dog.x - you.x) * ahead[0] + (dog.z - you.z) * ahead[1] > 0.6 * away();
     if (!trusts && closing && away() < 3.2 + 3.4 * (1 - life.trust) && you.pace > 1.2 + 1.6 * life.trust && !mouthful) return ['flees', 6];
     if (trusts && (aloft || herded(you, 7))) return ['waits', 6];
@@ -439,6 +460,7 @@ export function makeDog(hud) {
     if (trusts && fond) return ['cuddles', 6];
     if (toy && !toy.dull && toy.state !== 'yours' && toy.state !== 'lost' && (mouthful || (far(toy) < 45 && !herded(toy)))) return ['fetches', 5, toy];
     if (holds) return ['begs', 4];
+    if (trusts && now < uneasy) return ['shelters', 4];
     if (now > until && now - played > 60 && !busy && !pit) return ['leaves', 4];
     if (!trusts) return [life.trust > 0.93 ? 'befriends' : 'wary', 1];
     if (stone) stoned = now;
@@ -559,6 +581,7 @@ export function makeDog(hud) {
     dog.tail.wags = ease(dog.tail.wags, 0.75 * will.wag, 5, dt);
     heat = clamp(heat + dt * (dog.speed > 1.5 ? dog.speed / 90 : -1 / 50), 0, 1);
 
+    if (now > whines) { if (act?.what === 'shelters') call('whine', { force: 0.7 + 0.3 * chance() }); whines = act?.what === 'shelters' ? now + 5 + 7 * chance() : Infinity; }
     while (barks.length && barks[0] <= now) { barks.shift(); snap = 1; call('bark', { force: 0.8 + 0.2 * chance() }); }
     snap *= Math.exp(-7 * dt);
     const pants = soft(3 * heat - 0.8) * (mouthful || will.sniffs || will.mouth !== null || dog.shakes || will.shut > 0.5 ? 0 : 1), gasp = Math.cos(TAU * strokes);
@@ -665,7 +688,7 @@ export function makeDog(hud) {
      * `situation`: what else is going on. `solid`: what stands in its way, as offsets from you; `gulls` that sit; `shy`: the
      * bank of seals next to you; `toy`: see toy.js; `holds`: whether you hold a stick, `stone`: a stone or have just
      * thrown one, `hand`: where that is, `flying`: where a stone is, `pit`: where you dig, `held`: what you hold up; `busy`: you
-     * sit, or are at something that takes a while; `aloft`: you are on a jetty, or in the air; `seeks`: your detector is out;
+     * sit, or are at something that takes a while; `aloft`: you are on a jetty, or in the air; `seeks`: your detector is out; `thunder`: see squall.js;
      * `begun`: when you set out; `fine`: how much the graphics card can take, 0..1; `calm`: you do not want to be moved.
      */
     step(walker, situation, t, dt) {
@@ -689,7 +712,7 @@ export function makeDog(hud) {
       }
       if (away() > LOST && !mouthful) { vanish(); return; }
       // it gets used to whoever keeps still
-      if (!friend() && away() < 26) life.trust = clamp(life.trust + dt * (you.sat === 1 ? 1 / 24 : still > 1 ? 1 / 65 : you.pace < 1.8 ? 1 / 160 : you.pace > 4.5 ? -1 / 25 : 0), 0, life.met ? SHY - 0.005 : 0.4);
+      if (!friend() && away() < 26) life.trust = clamp(life.trust + dt * (now < uneasy ? 2 : 1) * (you.sat === 1 ? 1 / 24 : still > 1 ? 1 / 65 : you.pace < 1.8 ? 1 / 160 : you.pace > 4.5 ? -1 / 25 : 0), 0, life.met ? SHY - 0.005 : 0.4);
       think(dt);
       if (!dog.here) return;
       move(dt);

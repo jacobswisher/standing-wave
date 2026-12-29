@@ -38,7 +38,8 @@ const eyes = new Frustum(), through = new Matrix4();
 const RINGS_ALIVE = 8, DIED = 5; // footfalls whose waves are still running; s after which none does
 const DUG = 12;                  // holes and heaps in the sand around you
 
-const dugGLSL = /* glsl */ `
+/** Needs uDug and what is in jag, all of them in `shared`. */
+export const dugGLSL = /* glsl */ `
 uniform vec4 uDug[${DUG}]; // x, z, height (a hole's is below 0), width
 uniform int uDugs;
 uniform float jagPhase[${jag.modes.length}];

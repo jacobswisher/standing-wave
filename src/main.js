@@ -13,6 +13,7 @@ import { makeCrabs } from './crabs.js';
 import { makeDetector } from './detector.js';
 import { makeDigging } from './dig.js';
 import { makeDog } from './dog.js';
+import { dark, out } from './dregs.js';
 import { makeFish } from './fish.js';
 import { GIFTS } from './gifts.js';
 import { makeGrass } from './grass.js';
@@ -24,6 +25,7 @@ import { makeKites } from './kites.js';
 import { makeLandmarks } from './landmarks.js';
 import { until } from './later.js';
 import { css, film } from './light.js';
+import { makeLightning } from './lightning.js';
 import { heldTo } from './metal.js';
 import { banks } from './mist.js';
 import { makePace } from './pace.js';
@@ -39,7 +41,9 @@ import { clouds, makeSky, rows } from './sky.js';
 import { shake } from './shake.js';
 import { makeSkimming } from './skim.js';
 import { makeSound, rehearse } from './sound.js';
+import { squall } from './squall.js';
 import { makeStains } from './stains.js';
+import { makeStreaks } from './streaks.js';
 import { isFlat, KINDS, makeStrewn } from './strewn.js';
 import { isToy } from './toy.js';
 import { makeTraces } from './traces.js';
@@ -106,6 +110,7 @@ async function main() {
   // What you see first. The graphics card can begin with it while all the rest is being made.
   const sky = makeSky(), ground = makeGround(), traces = makeTraces(renderer), cast = makeShade(renderer);
   sky.renderOrder = 1; // last: it only fills what is still empty
+  ground.direct.renderOrder = -2; // first, and then what lies on it (see streaks.js)
   const scene = new Scene().add(ground.direct, ground.mirrored, sky), compile = (one) => renderer.compileAsync(one, camera);
   scene.matrixWorldAutoUpdate = false; // see frame()
   const first = [...scene.children, cast.apart, traces.apart];
@@ -113,7 +118,7 @@ async function main() {
   rehearse();
 
   const trees = makeTrees(), landmarks = makeLandmarks(), strewn = makeStrewn(), grass = makeGrass(), birds = makeBirds();
-  const crabs = makeCrabs(), seals = makeSeals(), fish = makeFish(), castle = makeCastle(), rain = makeRain(), aurora = makeAurora(), rings = makeRings(), dog = makeDog(hud);
+  const crabs = makeCrabs(), seals = makeSeals(), fish = makeFish(), castle = makeCastle(), rain = makeRain(), aurora = makeAurora(), lightning = makeLightning(), rings = makeRings(), dog = makeDog(hud);
   let sound = null, nod = 0, unroll = false;
   const detector = makeDetector(), digging = makeDigging(camera, hud, () => sound), cloth = makeCloth(camera, hud, () => sound);
   /** Whatever lives near you, and does not fly or dive just now. */
@@ -121,7 +126,7 @@ async function main() {
     ...seals.groups.flatMap(({ bank, all }) => (bank ? all.filter(({ mode }) => mode !== 'under') : []))];
   const skim = makeSkimming(camera, hud, () => sound, strewn, rings, alive), pen = makePen(camera, hud, () => sound, strewn, traces);
   const combing = makeCombing(camera, hud, () => sound, strewn, rings, skim, pen);
-  const body = makeBody(pastGLSL), rest = makeRest(hud, () => sound, traces), kites = makeKites(camera, hud, () => sound), stains = makeStains();
+  const body = makeBody(pastGLSL), rest = makeRest(hud, () => sound, traces), kites = makeKites(camera, hud, () => sound), stains = makeStains(), streaks = makeStreaks();
   const wonder = makeWonder(camera, hud, () => sound, stains);
   /** You blow the whistle that you have dug up. */
   function blow(t) {
@@ -138,7 +143,7 @@ async function main() {
       solid: [...solid, ...landmarks.low(0.9)], gulls: birds.gulls.filter(({ mode, perch }) => mode === 'sat' && !perch?.key), shy: bank?.away < 60 ? bank : null,
       toy, holds: stick, stone: Boolean(flying || (what && !stick)), flying, hand: hand && { x: you.x + hand.x, y: hand.y, z: you.z + hand.z },
       pit: digging.pit, held: digging.held && placeOf(digging.held), busy: rest.still || cloth.busy, aloft: you.aloft || kites.above,
-      seeks: detector.out, begun: hint.begun, fine: Math.min(1, 0.4 + 0.6 * pace.quality), calm,
+      thunder: squall.thunder, seeks: detector.out, begun: hint.begun, fine: Math.min(1, 0.4 + 0.6 * pace.quality), calm,
     };
   }
   const held = new Vector3(), placeOf = (mesh) => { camera.localToWorld(held.copy(mesh.position)); return { x: you.x + held.x, y: held.y, z: you.z + held.z }; };
@@ -269,6 +274,28 @@ async function main() {
     bowed = true;
   }
 
+  /** Tells you what a lightning is good for, what a storm leaves on the beach, and what that is when you stand on it, each once. */
+  let counted = false, passed = null, dredged = false, tried = false;
+  function storms() {
+    passed = squall.storm?.n ?? passed;
+    if (!free() || hint.begun === undefined) return;
+    const say = (text) => hud.say([{ text, y: 0.7, size: 10 }], 7);
+    if (!counted && squall.flash?.since < 2) {
+      say('lightning    count to the thunder    three seconds are a kilometre');
+      counted = true;
+    } else if (!tried && kites.flown && squall.flash?.since < 2) { // so did franklin, or so he said
+      say(pouch.found['old key'] ? 'a kite, a key and a thunderstorm    franklin did that in 1752' : 'a kite in a thunderstorm    now all you need is a key');
+      tried = true;
+    } else if (!dredged && dark(you.x, you.z) > 0.25) {
+      hud.say([{ text: 'black sand', y: 0.76, size: 20 }, { text: 'the storm took the light sand with it    heavy things stay', y: 0.84, size: 10 }], 7);
+      sound?.arrive();
+      dredged = true;
+    } else if (passed && !dredged && out()[0] === passed && out()[1] > 0.95 && weather.rain < 0.05) {
+      say('the storm is over    look for black sand, where heavy things lie');
+      passed = null;
+    }
+  }
+
   /** Tells you how to meet seals, and what becomes of them if you go about it too fast, each once. */
   let met = false, scared = false;
   function meet(t) {
@@ -355,6 +382,8 @@ async function main() {
     shared.uTime.value = t;
     hours.step(dt, wish.hurry);
     aurora.step();
+    squall.step(hours.time, dt);
+    arrival.has(lightning, lightning.step);
 
     if (arrival.step(passed)) pace.look(); // it may have taken all that for slowness
     if (pen.holds && (wish.sit || wish.stow)) { pen.back(); wish.stow = undefined; }
@@ -439,6 +468,7 @@ async function main() {
     landmarks.look();
     trees.look(t);
     arrival.has(stains, () => stains.gather(you, shared.uEye.value, pouch.marks));
+    arrival.has(streaks, () => streaks.gather(you));
     castle.gather(you);
     const covered = (x, z) => cloth.covers(x, z) || castle.covers(x, z);
     arrival.has(strewn, () => strewn.gather(you, packets, covered, t));
@@ -450,7 +480,7 @@ async function main() {
     detector.shine(camera, (detector.out || busy) && you.sat < 0.5 ? hours.night : 0, busy, pen.lamp, dt); // you sit in the dark
 
     const rods = shared.uRods.value;
-    const small = [ground.direct, sky, castle.mesh, strewn.mesh, grass.mesh, ...birds.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, dog.flat, kites.flat, stains.mesh, yours, rain.mesh, rings.mesh]
+    const small = [ground.direct, sky, castle.mesh, strewn.mesh, grass.mesh, ...birds.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, dog.flat, kites.flat, stains.mesh, streaks.mesh, yours, rain.mesh, rings.mesh]
       .filter(({ visible }) => visible); // they have no reflection
     scene.updateMatrixWorld(); // once for both passes
     for (const mirrored of [true, false]) {
@@ -472,6 +502,7 @@ async function main() {
     arrive();
     wonder.step(you, hint.begun !== undefined && hud.quiet && !full(), dt);
     skies();
+    storms();
     track(t);
     toys(t);
     meet(t);
@@ -485,6 +516,7 @@ async function main() {
     sound?.sweep(detector.reading, detector.side);
     if (detector.reading.level > 0.4) shake(28 * detector.reading.level, 1, 240); // you feel it in the grip, too
     sound?.update(ears, trees.near, landmarks.near, grass, t, hours.night, { ...weather, mist: hours.mist }, kites.heard, kites.height);
+    if (squall.begins) sound?.thunder(squall.flash);
     for (const bell of landmarks.tolls) sound?.toll(bell, ears);
     if (landmarks.horn) sound?.horn(landmarks.horn, ears);
     for (const bird of birds.calls) sound?.call(bird, ears);
@@ -496,9 +528,9 @@ async function main() {
   }
 
   const parties = [
-    [trees, trees.meshes], [detector, [yours]], [body, [body.mesh]], [landmarks, [landmarks.mesh]], [kites, [kites.mesh, kites.flat]], [stains, [stains.mesh]], [strewn, [strewn.mesh]], [grass, [grass.mesh]],
+    [trees, trees.meshes], [detector, [yours]], [body, [body.mesh]], [landmarks, [landmarks.mesh]], [kites, [kites.mesh, kites.flat]], [stains, [stains.mesh]], [streaks, [streaks.mesh]], [strewn, [strewn.mesh]], [grass, [grass.mesh]],
     [birds, [...birds.meshes, ...birds.shadows]], [crabs, [crabs.mesh, crabs.shadow]], [seals, [seals.mesh, seals.flat], [seals.groups[0].shadows]],
-    [dog, [dog.mesh, dog.flat], [dog.casts]], [fish, [fish.mesh]], [rings, [rings.mesh]], [castle, [castle.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]],
+    [dog, [dog.mesh, dog.flat], [dog.casts]], [fish, [fish.mesh]], [rings, [rings.mesh]], [castle, [castle.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]], [lightning, lightning.meshes],
   ];
   /** Begins, or begins anew on a card that has forgotten everything. */
   async function rise() {

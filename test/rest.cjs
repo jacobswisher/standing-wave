@@ -135,7 +135,7 @@ async function sunset(browser, url) {
     }, { png, SIZE });
   };
   const [before, flash, after] = [await greenest(1336), await greenest(1341.6), await greenest(1350)];
-  check('the last light of the sun is green', flash > 12 && before < 5 && after < 5, `${before}, ${flash}, ${after}`);
+  check('the last light of the sun is green', flash > 15 && flash > 2.5 * Math.max(before, after), `${before}, ${flash}, ${after}`);
   await page.evaluate(() => { delete hours.time; hours.time = 1351; });
   await page.touchscreen.tap(150, 150);
   await until(() => shared.uEye.value[1] > eye - 0.05).then(() => check('and any tap gets you up again', true), () => check('and any tap gets you up again', false));

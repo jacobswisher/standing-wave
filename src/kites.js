@@ -184,6 +184,7 @@ export function makeKites(camera, hud, sound) {
     mesh: group, flat,
     busy: false, still: false, leads: false, // as in comb.js
     get above() { return above || risen > 0; }, // whether you look down from it, or are on the way
+    get flown() { return Boolean(mine && mine.kite.lies < 0.1); }, // whether you hold the string of one that is up there
     get ties() { return ties; },             // whether you want to tie yours down, as soon as you stand
     all: () => [...flying.values()].map(({ key, x, z, taken, kite }) => ({ key, x, z, taken, y: kite.y, lies: kite.lies, pull: kite.pull, tight: kite.tight })),
     height: 0,                               // how far up you are, 0..1

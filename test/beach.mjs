@@ -1,7 +1,9 @@
 // What lies in the sand: nearly all of it trash, now and then something good, and the detector
 // must tell the truth about it, as far as a real one could.
 import { around, collection, describe, KEEPER, listen, pouch, take, TRASH, TREASURE } from '../src/buried.js';
+import { dregsAt } from '../src/dregs.js';
 import { FORMS } from '../src/forms.js';
+import { hours } from '../src/hours.js';
 import { GLYPHS } from '../src/spectra.js';
 import { land } from '../src/world.js';
 
@@ -19,6 +21,10 @@ for (let x = -500; x < 500; x += TILE) for (let z = -200; z < 800; z += TILE) fo
 // what is left of ships and houses under the beach lies there for a reason (see marks.cjs)
 const remains = things.filter(([{ key }]) => Number(key.split(',')[2]) >= 1000);
 for (const one of remains) things.splice(things.indexOf(one), 1);
+// and some of it is only found after a storm (see storm.cjs)
+hours.time += 420;
+for (const { x, z, reach } of dregsAt(0, 300, 700)) remains.push(...around({ x, z }, reach).filter(({ key }) => Number(key.split(',')[2]) >= 1e6).map((thing) => [thing, listen(thing, 0)]));
+hours.time -= 420;
 const share = (kind) => 100 * things.filter(([thing]) => thing.kind === kind).length / things.length;
 const [trash, kept, treasure] = [TRASH, KEEPER, TREASURE].map(share);
 check('most of it is trash', trash > 80 && trash < 90, `${trash.toFixed(1)} % of ${things.length}`);

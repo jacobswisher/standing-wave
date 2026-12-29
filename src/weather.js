@@ -11,7 +11,8 @@ const AHEAD = 20, BEHIND = 40;                            // s by which cloud le
 const DRY = 170;                                          // s for sun and wind to dry the sand
 export const SOAK = 1.6;                                  // so many times as wet as it rains is the sand at once
 
-const front = (time) => WAVES.reduce((sum, [share, period]) => sum + share * Math.cos(TAU * (time - MEET) / period), 0);
+/** How far all three crest at some time, at most 1. */
+export const front = (time) => WAVES.reduce((sum, [share, period]) => sum + share * Math.cos(TAU * (time - MEET) / period), 0);
 /** From 0 to 1 as x goes from a to b, like a swell. */
 const swell = (x, a, b) => Math.sin(TAU / 4 * Math.min(1, Math.max(0, (x - a) / (b - a)))) ** 2;
 const raining = (time) => swell(front(time), 0.58, 0.86);

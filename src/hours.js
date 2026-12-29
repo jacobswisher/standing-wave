@@ -12,7 +12,7 @@ import { shared } from './world.js';
 export const DAY = 1600;                          // s
 const LINGER = 0.45;                              // 0.5 would stop the sun
 const LATITUDE = TAU / 8, SUMMER = 0.14;          // radians; the sun's height above the equator
-const EVENING = 0.677 * DAY;                      // when a first visit begins
+export const EVENING = 0.677 * DAY;               // when a first visit begins
 const MONTH = 4.7 * DAY;                          // the moon runs further ahead of being full, and falls back
 const HURRY = 45;                                 // times as fast
 const DARK = 222;                                 // s before and after midnight
