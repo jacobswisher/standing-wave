@@ -179,6 +179,26 @@ async function hands(browser, url, { GLYPHS, texts }) {
     seen.night.push(days[0].every((day) => day === 0), days.at(-1).concat(days.at(-20), days.at(-40)).every((day) => day === 1), days.slice(-60).flat().length > 5);
     before(other, 4);
     seen.night.push(strewn.about(you, 40).some(({ key }) => key === other.key));
+
+    // whatever there is, one of each, from under your nose to where it is too far off to be seen
+    const { GIFTS, typical } = await import('/src/gifts.js'), drawn = () => [...new Set(strewn.mesh.children.map(({ geometry }) => geometry))].reduce((sum, { instanceCount }) => sum + instanceCount, 0);
+    const all = [
+      ...Object.entries(KINDS).map(([shape, { large, tones }]) => ({ shape, large, tone: tones[0], clear: 0, gloss: 0, own: 1, back: false, reach: large ? 42 : 15 })),
+      ...Object.entries(GIFTS).flatMap(([name, { shapes, large }]) => shapes.map((shape) => ({ ...typical(name), shape, large, gift: true, reach: large ? 42 : 24 }))),
+    ];
+    seen.farOff = [];
+    before(other, 4);
+    for (const { reach, ...thing } of all) for (const away of [0.5, 2, 4.4, 4.6, 9, 11.9, 12.1, 14, 23, 41, 43]) {
+      strewn.gather(you, [], () => false, t);
+      const none = drawn(), own = { ...thing, size: 1, pose: [1, 0, 0, 0], here: `${thing.shape} at ${away} m` };
+      strewn.put(own, you.x, you.z - away);
+      try {
+        strewn.gather(you, [], () => false, t);
+        if (drawn() - none !== (away < reach ? 1 : 0)) seen.farOff.push(own.here);
+      } catch (error) { seen.farOff.push(`${own.here}: ${error.message}`); }
+      strewn.about(you, 60).find(({ here }) => here === own.here).gone = true;
+    }
+    seen.many = all.length;
     return { ...seen, words: Object.entries(KINDS).flatMap(([name, { says = [], flies = [] }]) => [name, ...says, ...flies.slice(1)]) };
   });
   const { gift, shell, ear, star, change } = seen;
@@ -191,6 +211,7 @@ async function hands(browser, url, { GLYPHS, texts }) {
   check('a snail\'s shell you can hold to your ear', ear[0].includes('you hear the sea') && ear[1] === 1 && ear[2] === 0 && ear[3] === false && ear[4] === false);
   check('a starfish goes back into the sea', star.gone && !star.busy && star.ring && star.depth > 0.05 && star.heard === 'whoosh,plop' && star.said.startsWith('back in the sea'), `into ${(100 * star.depth).toFixed(0)} cm of water`);
   check('what the sea takes back at night it does not take from under your eyes', seen.night.join() === 'true,true,true,true,false', seen.night.join());
+  check('whatever lies there is drawn from under your nose to as far as you see it', !seen.farOff.length, seen.farOff.length ? seen.farOff.slice(0, 4).join(', ') : `${seen.many} shapes`);
   const strange = new Set([...texts, ...seen.words].flatMap((text) => [...text]).filter((letter) => letter !== ' ' && !GLYPHS[letter]));
   check('there is a letter for all that is said', !strange.size, [...strange].join(' '));
 }

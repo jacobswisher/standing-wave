@@ -307,7 +307,7 @@ export function makeStrewn() {
         const dx = x - you.x, dz = z - you.z, away = Math.hypot(dx, dz), reach = reachOf(thing) - (large ? 0 : up);
         if (thing.gone || away > reach || !seen(dx, dz, 0.4, h)) continue;
         if (!kinds[shape]) prepare(shape);
-        const one = kinds[shape][away + up < CLOSE ? 0 : large && away + up > AFAR ? 2 : 1];
+        const ways = kinds[shape], one = ways[away + up < CLOSE ? 0 : large && away + up > AFAR ? ways.length - 1 : 1]; // of gifts there are only two
         if (one.count === one.most || covered(dx, dz)) continue;
         let height = vacuum.amplitude === 1 ? h : land.at(dx, dz)[0], under = false;
         for (const [px, pz, high, width] of packets) {
