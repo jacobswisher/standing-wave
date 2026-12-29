@@ -145,6 +145,23 @@ vec2 wrinkles(vec2 p, vec4 slow, vec2 dx, vec2 dy) {
 float damp(float slow) { return smoothstep(0., 1., 1.5 * uWeather.w - .25 - 9. * slow * (1. - uWeather.w)); }
 `;
 
+/**
+ * Sand that something keeps the light from, with all the ripples and prints it has: at p, where the land slopes by `slope`. `left`:
+ * the share of the beam that still gets there, unless something else stands in its way, too. Needs lightGLSL, uLamp, uBeam and uTide.
+ */
+export const shadedGLSL = /* glsl */ `
+${tracesGLSL}${ripples.glsl}${drift.glsl}${shedGLSL}${grainsGLSL}${wrinklesGLSL}${pastGLSL}${shadeGLSL}
+vec3 shaded(vec3 p, vec2 slope, float left, out float wet) {
+  if (left * uBeam > .0005) left *= past(p) * shade(p, .02);
+  vec2 dx = dFdx(p.xz), dy = dFdy(p.xz);
+  vec4 slow = drift(p.xz, dx, dy);
+  wet = max(packet(120., cos(clamp(uTide - p.y + ${RUN}, -1., 0.))), .72 * damp(slow.x));
+  slope += .6 * slow.yz + traces(p.xz, dx, dy, length(p.xz)).yz + (1. - .85 * wet) * wrinkles(p.xz, slow, dx, dy);
+  vec3 n = normalize(vec3(-slope.x, 1., -slope.y));
+  return grains(p, n, left * max(0., dot(n, uLamp)), 1., wet, 0.);
+}
+`;
+
 export function makeGround() {
   const uniforms = Object.assign(shared, {
     uReflection: { value: null },  // the mirrored world, encoded, alpha = something there
@@ -286,9 +303,17 @@ export function makeGround() {
         if (abs(vLand.x - ${LINE}) < .08 && fresh < .9) { // crumbs of weed and shell, where the highest waves end
           float off = abs(vLand.x - wrack(at.xz, dx, dy).x) * 95.;
           if (off < 3.14) {
-            float line = packet(1., cos(off)) * (1. - fresh), bits = crumbs(at.xz, dx, dy).x, blur = smoothstep(3., 11., dist);
-            light *= 1. - .6 * line * mix(smoothstep(.4, .56, bits), .24, blur);
-            light += film(300., .45) * (.3 * uFill + .7 * uBeam * direct) * line * mix(smoothstep(.55, .66, -bits), .012, blur);
+            // thicker here than there; slivers of weed lie one way or the other, and what is left of shells is smaller still
+            vec2 q = at.xz;
+            float line = packet(1., cos(off)) * (1. - fresh), thick = crumbs(q, dx, dy).x, blur = smoothstep(3., 11., dist), weed = 0., shell = 0.;
+            if (blur < 1.) {
+              const mat2 one = mat2(1.3, -1.7, .5, 4.6), other = mat2(4.2, -.7, 1.6, 1.4), small = mat2(2.1, 4.3, -4.7, 2.6);
+              mat2 lie = thick > 0. ? one : other;
+              weed = smoothstep(.34, .5, crumbs(lie * q, lie * dx, lie * dy).x + .5 * abs(thick));
+              shell = smoothstep(.5, .6, crumbs(small * q, small * dx, small * dy).x - .55 * thick);
+            }
+            light *= 1. - .6 * line * mix(weed, .24, blur);
+            light += film(300., .45) * (.3 * uFill + .7 * uBeam * direct) * line * mix(shell * (.75 - 1.2 * thick), .02, blur);
           }
         }
         if (near < 14. && uFill < .75) light += uSparkle * 1.6 * smoothstep(.75, .25, uFill) * wet * sparks(at.xz);

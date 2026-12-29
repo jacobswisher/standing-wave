@@ -1,14 +1,12 @@
 import { DoubleSide, Group, Mesh, ShaderMaterial } from 'three';
-import { grainsGLSL, wrinklesGLSL } from './ground.js';
+import { shadedGLSL } from './ground.js';
 import { atOnce } from './later.js';
-import { lightGLSL, shedGLSL } from './light.js';
+import { lightGLSL } from './light.js';
 import { stand } from './metal.js';
 import { psiGLSL } from './psi.js';
 import { airGLSL, hazeGLSL } from './sky.js';
-import { tracesGLSL } from './traces.js';
 import { trails } from './trails.js';
-import { pastGLSL } from './trees.js';
-import { drift, land, ripples, shared, sunlit } from './world.js';
+import { land, shared, sunlit } from './world.js';
 
 // A castle of sand, where a child has been today (see trails.js). It is lit like the sand it is made of. By night it
 // sinks back into the beach with everybody's prints. What you build yourself is told in drip.js.
@@ -44,10 +42,10 @@ export function sandMade(where, [needs, form], [uses, look], gone = 'false') {
       gl_Position = projectionMatrix * viewMatrix * vec4(mix(vPos, uEye, ${near} / max(.3, uEye.y - vPos.y)), 1.);
     }`;
   const fragment = (more, light) => /* glsl */ `
-    ${psiGLSL}${lightGLSL}${airGLSL}${tracesGLSL}${ripples.glsl}${drift.glsl}
+    ${psiGLSL}${lightGLSL}${airGLSL}
     uniform vec3 uEye, uLamp;
-    uniform float uBeam, uSunlit;
-    ${shedGLSL}${grainsGLSL}${wrinklesGLSL}${pastGLSL}
+    uniform float uBeam, uTide, uSunlit;
+    ${shadedGLSL}
     varying vec3 vPos, vNormal;
     varying vec4 vHaze, vCoat;
     varying float vUp;
@@ -70,12 +68,8 @@ export function sandMade(where, [needs, form], [uses, look], gone = 'false') {
         vNormal = there.xyz;`, '.03'),
       fragmentShader: fragment('', /* glsl */ `
         if (${gone}) discard;
-        vec2 q = vPos.xz, dx = dFdx(q), dy = dFdy(q);
-        vec4 slow = drift(q, dx, dy);
-        float wet = .72 * damp(slow.x);
-        vec2 slope = vNormal.yz + .6 * slow.yz + traces(q, dx, dy, length(vPos.xz)).yz + (1. - .85 * wet) * wrinkles(q, slow, dx, dy);
-        vec3 n = normalize(vec3(-slope.x, 1., -slope.y));
-        light = grains(vPos, n, .1 * max(0., dot(n, uLamp)) * uSunlit, 1., wet, 0.);`),
+        float wet;
+        light = shaded(vPos, vNormal.yz, .1 * uSunlit, wet);`),
     }),
     new ShaderMaterial({
       side: DoubleSide, uniforms,

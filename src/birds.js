@@ -31,7 +31,8 @@ const around = (a) => ((a % TAU) + 1.5 * TAU) % TAU - TAU / 2;
 
 /**
  * The plane that the shadow of something falls on, which is over an offset from you, and how dark the
- * middle of it gets if the thing is `thick` metres across: the sun is a disc, not a point. `here`: land.at() there.
+ * middle of it gets if the thing is `thick` metres across: the sun is a disc, not a point. And whether that plane is rock.
+ * `here`: land.at() there.
  */
 export function fall(x, y, z, thick, here = land.at(x, z)) {
   const [lx, ly, lz] = shared.uLamp.value, most = 114 * thick; // m along the light, after which nothing is left of it
@@ -46,7 +47,7 @@ export function fall(x, y, z, thick, here = land.at(x, z)) {
     if (far === most && y - ly * far > h) return [0, 0, 0, 0];
   }
   const met = Math.abs(y - ly * far - h) < 0.1 + 0.02 * far && h > water.at(qx, qz, h)[0] - 0.02;
-  return [h - gx * qx - gz * qz, gx, gz, met ? soft(clamp(1.9 / (1 + (0.0093 * far / thick) ** 2) - 0.9, 0, 1)) : 0];
+  return [h - gx * qx - gz * qz, gx, gz, met ? soft(clamp(1.9 / (1 + (0.0093 * far / thick) ** 2) - 0.9, 0, 1)) : 0, Boolean(land.rock(qx, qz))];
 }
 
 /** Moves a flying bird to where it is next: it looks where it goes, and leans into its turns. */

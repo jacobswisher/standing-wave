@@ -3,6 +3,7 @@ import { grainsGLSL } from './ground.js';
 import { lightGLSL, shedGLSL } from './light.js';
 import { placesNear } from './places.js';
 import { Field, mode, psiGLSL, scatter, TAU, vacuum } from './psi.js';
+import { shadeGLSL } from './shade.js';
 import { airGLSL, hazeGLSL } from './sky.js';
 import { makeSlots, send } from './slots.js';
 import { pastGLSL } from './trees.js';
@@ -122,12 +123,13 @@ const shadow = new ShaderMaterial({
     ${psiGLSL}${lightGLSL}${airGLSL}
     uniform vec3 uEye, uLamp;
     uniform float uBeam;
-    ${shedGLSL}${grainsGLSL}
+    ${shedGLSL}${grainsGLSL}${pastGLSL}${shadeGLSL}
     varying vec3 vPos, vNormal;
     varying float vDark, vSunlit;
     void main() {
       vec3 n = normalize(vNormal);
       float direct = max(0., dot(n, uLamp)) * vSunlit;   // what would get there without the blade
+      if (direct * uBeam > .0005) direct *= past(vPos) * shade(vPos, .02);
       gl_FragColor = vec4(encode(grains(vPos, n, .2 * direct, 1., 0., 0.)), vDark * smoothstep(.0, .08, direct * uBeam));
     }`,
 });
