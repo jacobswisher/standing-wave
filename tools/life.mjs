@@ -8,7 +8,7 @@ const { PI, abs, cos, sin, min, max, hypot, sqrt } = Math;
  * Half of a bivalve: a fan spread from its beak, which points to −z. `round`: 1 makes it a circle, less
  * a fan. Its ribs are a single wave across it. v runs down its outside and back up its inside.
  */
-const valve = ({ long, wide, high, round = 1, ribs = 0, deep = 0, lean = 0, ...skin }) => sheet((s, v) => {
+export const valve = ({ long, wide, high, round = 1, ribs = 0, deep = 0, lean = 0, ...skin }) => sheet((s, v) => {
   const a = PI * (s - 0.5), q = (1 - cos(v)) / 2, fan = max(0, cos(a)) ** round;
   const rib = deep * cos(2 * PI * ribs * s) * q * fan ** 0.3, r = long * q * fan * (1 + rib / 60);
   const dome = high * sin(PI * min(1, q) ** 0.55) ** 0.8 * fan ** 0.45;

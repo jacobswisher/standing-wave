@@ -278,7 +278,7 @@ export function makeKites(camera, hud, sound) {
     /** Once you stand where you stand now: the wind blows, and all of them fly on. */
     step(you, dt, t) {
       now = t;
-      const near = kitesNear(you.x, you.z, SEEN);
+      const near = kitesNear(you.x, you.z, SEEN, pouch.kites);
       for (const it of [...flying.values()]) if (it !== mine && !near.some(({ key }) => key === it.key)) drop(it);
       const missing = near.find(({ key }) => !flying.has(key)); // one at a time, as it takes a moment
       if (missing) flying.set(missing.key, raise(missing));
@@ -288,7 +288,7 @@ export function makeKites(camera, hud, sound) {
         const { kite } = it, [gust] = gusts.at(kite.x - you.x, kite.z - you.z), end = pegged(it), hand = grip(you), { taken } = it;
         for (const k of ['x', 'y', 'z']) end[k] = mix(end[k], hand[k], taken);
         const ground = (x, z) => { const [h] = land.at(x - you.x, z - you.z); return Math.max(h, water.at(x - you.x, z - you.z, h)[0]); };
-        fly(kite, end, it.before, (high) => windAt(high, gust, { mist: hours.mist, gloom: weather.gloom }), ground, it === mine && lead ? goal(you, end) : null, dt, t);
+        fly(kite, end, it.before, (high) => windAt(high, gust, { ...weather, mist: hours.mist }), ground, it === mine && lead ? goal(you, end) : null, dt, t);
         it.before = end;
         if (it === mine) {
           const speed = Math.hypot(kite.vx, kite.vy, kite.vz);
@@ -367,7 +367,7 @@ export function makeKites(camera, hud, sound) {
     let loud = 0, blows = 0, side = 0, hum = 0, drawn = 1, there = 0;
     for (const it of flying.values()) {
       const { kite, sail: { middle } } = it, far = middle.distanceTo(camera.position), [gust] = gusts.at(middle.x, middle.z);
-      const [speed, heading] = windAt(30, gust, { mist: hours.mist, gloom: weather.gloom });
+      const [speed, heading] = windAt(30, gust, { ...weather, mist: hours.mist });
       const wind = Math.hypot(speed * Math.cos(heading) - kite.vx, kite.vy, speed * Math.sin(heading) - kite.vz) / BREEZE;
       const one = wind ** 2 * (1 - kite.lies) / (1 + (far / 7) ** 1.7), dx = it.before.x - you.x, dz = it.before.z - you.z, near = Math.hypot(dx, dz);
       loud += one;

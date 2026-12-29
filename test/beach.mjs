@@ -16,13 +16,16 @@ const things = [], TILE = 28;
 for (let x = -500; x < 500; x += TILE) for (let z = -200; z < 800; z += TILE) for (const thing of around({ x, z }, TILE)) {
   if (Math.max(Math.abs(thing.x - x), Math.abs(thing.z - z)) < TILE / 2) things.push([thing, listen(thing, 0)]);
 }
+// what is left of ships and houses under the beach lies there for a reason (see marks.cjs)
+const remains = things.filter(([{ key }]) => Number(key.split(',')[2]) >= 1000);
+for (const one of remains) things.splice(things.indexOf(one), 1);
 const share = (kind) => 100 * things.filter(([thing]) => thing.kind === kind).length / things.length;
 const [trash, kept, treasure] = [TRASH, KEEPER, TREASURE].map(share);
 check('most of it is trash', trash > 80 && trash < 90, `${trash.toFixed(1)} % of ${things.length}`);
 check('some of it is worth keeping, a little is treasure', kept > 8 && treasure > 2 && treasure < 6,
   `${kept.toFixed(1)} % and ${treasure.toFixed(1)} %`);
 
-const names = new Set(things.map(([thing]) => thing.name)), tools = ['coil', 'rod', 'grip', 'pod', 'trowel', 'needle', 'peg'];
+const names = new Set([...things, ...remains].map(([thing]) => thing.name)), tools = ['coil', 'rod', 'grip', 'pod', 'trowel', 'needle', 'peg'];
 const shapes = Object.keys(FORMS).filter((name) => !tools.includes(name));
 check('everything has a shape, and every shape can be found',
   names.size === shapes.length && shapes.every((name) => names.has(name)), `${names.size} things`);
@@ -100,7 +103,7 @@ check('the cloth tells the story you heard when you dug it up', told.length > 20
 const [key, lock] = ['old key', 'padlock'].map((one) => things.find(([{ name }]) => name === one)[0]);
 check('and some of them know each other', describe(lock, [['old key', '1,1']]) === lock.after[1] && lock.notes.includes(describe(lock)) && lock.notes.includes(describe(lock, [['old key', '1,1'], ['padlock', '2,2']]))
   && describe(key, [['padlock', '1,1']]) === key.after[1], describe(lock, [['old key', '1,1']]));
-const strange = new Set(things.flatMap(([{ name, notes, after = [], missed = '', lump = '', out = '' }]) => [name, ...notes, ...after, missed, lump, out]).flatMap((text) => [...text]).filter((letter) => letter !== ' ' && !GLYPHS[letter]));
+const strange = new Set([...things, ...remains].flatMap(([{ name, notes, after = [], missed = '', lump = '', out = '' }]) => [name, ...notes, ...after, missed, lump, out]).flatMap((text) => [...text]).filter((letter) => letter !== ' ' && !GLYPHS[letter]));
 check('there is a letter for everything that is said', !strange.size, [...strange].join(' '));
 
 // whoever comes back with a pouch from before each find was kept by itself loses nothing

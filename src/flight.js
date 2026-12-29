@@ -17,9 +17,9 @@ const FOOT = 1.44;               // m, from its middle to where the tail hangs
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
 const around = (a) => ((a % TAU) + 1.5 * TAU) % TAU - TAU / 2;
 
-/** The wind, `high` metres over the ground, as [speed, heading]. `gust`: −1..1, `mist` and `gloom`: 0..1. */
-export const windAt = (high, gust, { mist = 0, gloom = 0 } = {}) =>
-  [BREEZE * (0.58 + 0.42 * Math.min(1, high / 11)) * (1 + 0.24 * gust) * (1 - 0.86 * mist) * (1 + 0.2 * gloom), WIND + 0.16 * gust];
+/** The wind, `high` metres over the ground, as [speed, heading]. `gust`: −1..1, `mist`, `gloom` and `fair`: 0..1. */
+export const windAt = (high, gust, { mist = 0, gloom = 0, fair = 0 } = {}) =>
+  [BREEZE * (0.58 + 0.42 * Math.min(1, high / 11)) * (1 + 0.24 * gust) * (1 - 0.86 * mist) * (1 + 0.2 * gloom) * (1 + 0.32 * fair), WIND + 0.16 * gust];
 
 /** A kite in the air at the end of its string, which is held at `hand`, with the ground `ground(x, z)` below it. */
 export function launch(hand, own = 0) {

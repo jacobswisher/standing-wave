@@ -4,7 +4,7 @@
 import { writeFileSync } from 'node:fs';
 import { MOUTH, PIPES } from '../src/organ.js';
 import { LETTERS } from './letters.mjs';
-import { birds, seal, strewn } from './life.mjs';
+import { birds, seal, strewn, valve } from './life.mjs';
 import { arc, even } from './series.mjs';
 import { BEAM, blunt, BOARD, circle, disc, drawn, emboss, line, ramp, S, scatter, sheet, Skin, strokes, turned } from './skins.mjs';
 
@@ -249,15 +249,15 @@ const things = {
       .shift(2, 0, (s) => 0.85 * cos(2 * PI * 9 * s)),
   ],
   'gold ring': [
-    drawn(circle(9.8), { loop: true, u: 96, v: 20, thin: 0.95, wide: 2.1, metal: 'gold', coat: 'bare' }),
+    drawn(circle(9.8), { loop: true, u: 96, v: 20, thin: 0.95, wide: 2.1, metal: 'gold', coat: 'fine gold' }),
   ],
   'gold ring with a stone': [
-    drawn(circle(9.2), { loop: true, u: 96, v: 16, thin: (s) => 0.8 + 0.5 * Math.exp(-(((s - 0.25) / 0.06) ** 2)), wide: (s) => 1 + 1 * Math.exp(-(((s - 0.25) / 0.05) ** 2)), metal: 'gold', coat: 'bare' }),
+    drawn(circle(9.2), { loop: true, u: 96, v: 16, thin: (s) => 0.8 + 0.5 * Math.exp(-(((s - 0.25) / 0.06) ** 2)), wide: (s) => 1 + 1 * Math.exp(-(((s - 0.25) / 0.05) ** 2)), metal: 'gold', coat: 'fine gold' }),
     turned([[1.9, 0], [1.9, 2], [0.6, 3.7], [0, 3.7], [-3, 0]], { n: 32, u: 28, v: 48, metal: 'gem', coat: 'sapphire' }).swell(8, (s) => 0.2 * ramp(0.1, 0.4, s)).placed(2, 90, [0, 13, 0]),
-    drawn(circle(3.4), { loop: true, u: 80, v: 10, wide: (s) => 0.9 + 0.55 * cos(2 * PI * 6 * s), thin: 0.5, metal: 'gold', coat: 'bare' }).placed(0, 90, [0, 12.1, 0]),
+    drawn(circle(3.4), { loop: true, u: 80, v: 10, wide: (s) => 0.9 + 0.55 * cos(2 * PI * 6 * s), thin: 0.5, metal: 'gold', coat: 'fine gold' }).placed(0, 90, [0, 12.1, 0]),
   ],
   'gold earring': [
-    drawn(arc(0, 0, 8.6, 9, 80, 415, 80), { u: 90, v: 14, wide: blunt((s) => 1.25 - 0.65 * abs(2 * s - 1), 0.02), n: 32, metal: 'gold', coat: 'bare' }),
+    drawn(arc(0, 0, 8.6, 9, 80, 415, 80), { u: 90, v: 14, wide: blunt((s) => 1.25 - 0.65 * abs(2 * s - 1), 0.02), n: 32, metal: 'gold', coat: 'fine gold' }),
   ],
   'silver penny': [
     emboss(turned([[0.42, 0], [0.42, 8.6], [0.2, 9.1], [-0.2, 9.1], [-0.42, 8.6], [-0.42, 0]], { n: 48, u: 90, v: 120, metal: 'silver', coat: 'tarnish' })
@@ -273,7 +273,7 @@ const things = {
     }, 24),
   ],
   'gold coin': [
-    emboss(disc(12.6, 1.6, { v: 128, metal: 'gold', coat: 'bare' }), (x, y) => {
+    emboss(disc(12.6, 1.6, { v: 128, metal: 'gold', coat: 'fine gold' }), (x, y) => {
       const r = hypot(x, y), a = Math.atan2(y, x);
       const face = 0.6 * sqrt(max(0, 1 - (r / 4.1) ** 2)), rays = ramp(4.4, 5, r) * ramp(9.8, 7, r) * max(0, cos(12 * a)) * 0.5;
       const beads = ramp(10, 10.3, r) * ramp(11.2, 10.9, r) * (0.5 + 0.5 * cos(24 * a)) * 0.4;
@@ -322,6 +322,38 @@ const things = {
       .crumple('out', 1, { waves: 7, rounds: 4, seed: 23 }),
     turned([[-7.4, 0], [-7.4, 4.4], [7.4, 4.4], [7.4, 0]], { n: 12, u: 14, v: 16, metal: 'iron', coat: 'rust' }).placed(1, 90, [6, 1, 0]),
   ],
+  'clench nail': [ // driven through two planks, and hammered flat over a square plate
+    turned([[-25, 0], [-25, 3.4], [-22, 4.1], [18, 3.9], [25.5, 3.6], [25.5, 0]], { n: 18, u: 30, v: 20, metal: 'iron', coat: 'rust' })
+      .shift(1, 0, (s) => 1.4 * sin(PI * s)).crumple('out', 0.8, { waves: 7, rounds: 4, seed: 17 }),
+    turned([[-29.4, 0], [-28.6, 5.6], [-26, 10], [-23.4, 11.4], [-21.6, 9.4], [-21.6, 0]], { u: 28, v: 32, metal: 'iron', coat: 'rust' }).crumple('out', 1, { waves: 3, rounds: 4, seed: 5 }),
+    drawn(line([16.8, 0, 0], [21.2, 0.5, 0]), { up: [0, 0, 1], wide: 10.6, thin: 10.2, corner: 0.1, beam: BOARD, n: 8, u: 4, v: 40, metal: 'iron', coat: 'rusty' })
+      .shift(0, 2, 0.7, 1).shift(0, 3, 0.4, 4).crumple('out', 0.8, { waves: 1, rounds: 5, seed: 29 }),
+  ],
+  'gold buckle': (() => { // five strands, each a wave, go over and under each other all the way along its plate
+    const wide = (s) => 18 - 8.5 * s, from = 14, long = 74, gold = { metal: 'gold', coat: 'old gold' }, many = 5;
+    const bosses = [[7, 16], [7, -16], [-62, 0]];
+    return [
+      drawn(line([from, 0, 0], [from - long, 0, 0]), { up: [0, 1, 0], wide: blunt((s) => wide(s) + 3.2, 0.05, 0.12), thin: blunt(1.8, 0.02), corner: 0.05, n: 24, u: 56, v: 32, ...gold }),
+      ...Array.from({ length: many }, (_, j) => drawn(Array.from({ length: 220 }, (_, i) => {
+        const s = i / 219, a = 2 * PI * (1.5 * s + j / many), x = from - 4 - (long - 11) * s;
+        return [x, (wide(s) - 1.8) * cos(a), 2.3 + 1.1 * sin((many - 1) * a)];
+      }), { up: [0, 0, 1], wide: blunt(1.1, 0.01), thin: blunt((s) => 2.3 - 0.8 * s, 0.01), n: 32, u: 110, v: 10, ...gold })),
+      drawn(Array.from({ length: 121 }, (_, i) => { const a = 2 * PI * i / 120; return [28 + 12 * cos(a), 24 * sin(a), 0.6]; }),
+        { loop: true, up: [0, 0, 1], wide: (s) => 3 + 0.4 * cos(2 * PI * 24 * s), thin: 3.6, n: 57, u: 144, v: 14, ...gold }),
+      drawn([[10, 0, 3], [22, 0, 5.4], [34, 0, 5], [43.5, 0, 3]], { up: [0, 0, 1], wide: blunt((s) => 2.4 - 0.9 * s, 0.05), thin: blunt((s) => 4.4 - 2 * s, 0.05), n: 20, u: 32, v: 16, ...gold }),
+      ...bosses.map(([x, y]) => turned([[-1, 0], [-1, 4.8], [1.6, 4.6], [4, 3], [4.8, 0]], { n: 16, u: 18, v: 24, ...gold }).placed(1, -90, [x, y, 1])),
+      turned([[-1, 0], [-1, 8.4], [2, 8.2], [4.6, 5.4], [5.6, 0]], { n: 16, u: 20, v: 32, ...gold }).swell(8, (s) => 0.5 * ramp(0.2, 0.5, s) * ramp(1, 0.7, s)).placed(1, -90, [11, 0, 1.4]),
+    ];
+  })(),
+  'spindle whorl': [ // a thick ring, flat below, with a wave of ridges on it
+    drawn(circle(8.9), { loop: true, up: [0, 0, 1], n: 41, u: 144, v: 24, wide: 4.6, thin: 4.5, corner: 0.1, metal: 'lead', coat: 'chalky' })
+      .shift(2, 0, (s) => 0.42 * cos(2 * PI * 12 * s)).shift(2, 1, (s) => 0.42 * cos(2 * PI * 12 * s), -PI / 2).crumple(2, 0.5, { waves: 0, rounds: 3, seed: 3 }),
+  ],
+  'pilgrim badge': [ // a scallop, and an eye on each side of it to sew it on by
+    valve({ long: 34, wide: 32, high: 5.6, round: 0.45, ribs: 9, deep: 1.7, u: 90, v: 16, metal: 'lead', coat: 'dull' }).placed(0, 90).placed(1, 90),
+    drawn(line([1.4, 15.4, -9.5], [1.4, 15.4, 9.5]), { up: [0, 1, 0], wide: blunt((s) => 2.4 + 1.6 * cos(2 * PI * s) ** 2, 0.04), thin: blunt(1, 0.04), n: 16, u: 28, v: 14, metal: 'lead', coat: 'dull' }),
+    ...[-1, 1].map((side) => drawn(circle(2.2), { loop: true, wide: 0.8, n: 9, u: 24, v: 8, metal: 'lead', coat: 'dull' }).placed(1, 90, [1.2, 15.2, 11.4 * side])),
+  ],
   'seal tag': (() => { // a strap bent double, with a point through its other end, and a number
     const face = (x) => 2.5 + 0.018 * (x + 15), digits = [...'2718'], gap = 0.36, scale = 3.8;
     let at = -(digits.reduce((sum, d) => sum + LETTERS[d][0], 0) + 3 * gap) / 2;
@@ -362,9 +394,9 @@ const things = {
     drawn(Array.from({ length: 200 }, (_, i) => {
       const a = 2 * PI * i / 200, r = 21 + 5 * sin(3 * a + 1) + 3 * cos(5 * a) + 1.6 * sin(8 * a + 2);
       return [1.25 * r * cos(a), 0.86 * r * sin(a), 2 * sin(4 * a)];
-    }), { loop: true, up: [0, 0, 1], wide: (s) => 0.7 + 0.42 * cos(2 * PI * 80 * s), thin: (s) => 0.7 - 0.42 * cos(2 * PI * 80 * s), n: 165, u: 480, v: 6, metal: 'gold', coat: 'bare' }),
-    turned([[-3.2, 0], [-2.6, 1.6], [2.6, 1.6], [3.2, 0]], { u: 16, v: 14, metal: 'gold', coat: 'bare' }).placed(2, 78, [27.4, 0.4, 0]),
-    drawn(circle(2.2, 27.8, -5), { loop: true, wide: 0.5, u: 24, v: 8, metal: 'gold', coat: 'bare' }),
+    }), { loop: true, up: [0, 0, 1], wide: (s) => 0.7 + 0.42 * cos(2 * PI * 80 * s), thin: (s) => 0.7 - 0.42 * cos(2 * PI * 80 * s), n: 165, u: 480, v: 6, metal: 'gold', coat: 'fine gold' }),
+    turned([[-3.2, 0], [-2.6, 1.6], [2.6, 1.6], [3.2, 0]], { u: 16, v: 14, metal: 'gold', coat: 'fine gold' }).placed(2, 78, [27.4, 0.4, 0]),
+    drawn(circle(2.2, 27.8, -5), { loop: true, wide: 0.5, u: 24, v: 8, metal: 'gold', coat: 'fine gold' }),
   ],
   'bottle with a letter': [
     turned([[-70, 0], [-72, 14], [-79, 27], [-80, 31], [-76, 34.5], [-68, 35.5], [12, 35.5], [28, 33], [42, 24], [52, 15.6], [64, 13], [82, 12.4], [83, 14.6], [91, 14.6], [92, 12.6], [92, 9], [88, 8.4], [88, 0]],

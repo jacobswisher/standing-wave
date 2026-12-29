@@ -5,6 +5,7 @@ import { placesNear } from './places.js';
 import { Field, mode, psiGLSL, scatter, TAU, vacuum } from './psi.js';
 import { airGLSL, hazeGLSL } from './sky.js';
 import { pastGLSL } from './trees.js';
+import { weather } from './weather.js';
 import { gusts, land, shared, sunlit, view, WIND } from './world.js';
 
 // Marram grass on the dunes. A blade is a rod held at one end, and bends as its gravest standing wave
@@ -221,7 +222,7 @@ export function makeGrass() {
         const n = sort.count++, y = vacuum.amplitude === 1 ? h : land.at(dx, dz)[0];
         if (!(one.until > t)) { one.sun = sunlit(dx, y + 0.2, dz); one.until = t + 1 + pick; } // it moves slowly
         sort.root.setXYZW(n, dx, y, dz, tall * grown);
-        sort.own.setXYZW(n, own, dry, one.sun, 0.42 + 0.5 * gusts.at(dx, dz)[0]);
+        sort.own.setXYZW(n, own, dry, one.sun, 0.42 + 0.34 * weather.fair + 0.5 * gusts.at(dx, dz)[0]);
       }
       grass.heard = heard;
       for (const { root, own, meshes, count } of sorts) {

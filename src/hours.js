@@ -64,7 +64,7 @@ export const hours = {
     const fill = sky * (1 + 0.15 * day) + 0.03 + 0.02 * moonlight;
     weather.step(time);
     const clear = 1 - 0.94 * weather.gloom;                        // what heavy cloud leaves of the sun
-    hours.mist = mist(time) * (1 - weather.gloom) * (1 - weather.soaked);
+    hours.mist = mist(time) * (1 - weather.gloom) * (1 - weather.soaked) * (1 - 0.9 * weather.fair);
 
     // one of them casts the shadows; they change places while neither does
     shared.uSun.value = sun;

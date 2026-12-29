@@ -38,6 +38,7 @@ import { clouds, makeSky, rows } from './sky.js';
 import { shake } from './shake.js';
 import { makeSkimming } from './skim.js';
 import { makeSound, rehearse } from './sound.js';
+import { makeStains } from './stains.js';
 import { isFlat, KINDS, makeStrewn } from './strewn.js';
 import { makeTraces } from './traces.js';
 import { STORIES, trails } from './trails.js';
@@ -45,6 +46,7 @@ import { makeTrees, pastGLSL } from './trees.js';
 import { calm, GAZE, makeWalker } from './walker.js';
 import { drops, foam } from './water.js';
 import { weather } from './weather.js';
+import { makeWonder } from './wonder.js';
 import { clods, crumbs, drift, gusts, jag, ripples, shared, skyline, wrack } from './world.js';
 
 const MOST_PIXELS = 3.2e6;
@@ -112,7 +114,8 @@ async function main() {
     ...seals.groups.flatMap(({ bank, all }) => (bank ? all.filter(({ mode }) => mode !== 'under') : []))];
   const skim = makeSkimming(camera, hud, () => sound, strewn, rings, alive), pen = makePen(camera, hud, () => sound, strewn, traces);
   const combing = makeCombing(camera, hud, () => sound, strewn, rings, skim, pen);
-  const body = makeBody(pastGLSL), rest = makeRest(hud, () => sound, traces), kites = makeKites(camera, hud, () => sound);
+  const body = makeBody(pastGLSL), rest = makeRest(hud, () => sound, traces), kites = makeKites(camera, hud, () => sound), stains = makeStains();
+  const wonder = makeWonder(camera, hud, () => sound, stains);
   const full = () => digging.busy || cloth.busy || combing.busy || kites.busy; // your hands
   const free = () => hud.quiet && (!full() || pen.idle) && !skim.flies && !kites.above; // and nothing else is going on: you can be told something
   const yours = new Group().add(detector.mesh, digging.mesh, cloth.mesh, camera); // what you hold up hangs on the camera
@@ -400,6 +403,7 @@ async function main() {
     ground.fan(camera, high ? { yaw: 0, pitch: -1.5, lean: 0 } : you); // from up there you see all around you
     landmarks.look();
     trees.look(t);
+    if (arrival.here.has(stains)) stains.gather(you, shared.uEye.value, pouch.marks);
     castle.gather(you);
     const covered = (x, z) => cloth.covers(x, z) || castle.covers(x, z);
     if (arrival.here.has(strewn)) strewn.gather(you, packets, covered, t);
@@ -417,7 +421,7 @@ async function main() {
       shared.uReflection.value = mirrored ? null : mirror.texture;
       shared.uMist.value = [hours.mist, camera.position.y - shared.uTide.value, +mirrored];
       ground.mirrored.visible = mirrored;
-      for (const one of [ground.direct, sky, castle.mesh, strewn.mesh, grass.mesh, ...birds.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, kites.flat, yours, rain.mesh, rings.mesh]) one.visible = !mirrored; // small things have no reflection
+      for (const one of [ground.direct, sky, castle.mesh, strewn.mesh, grass.mesh, ...birds.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, kites.flat, stains.mesh, yours, rain.mesh, rings.mesh]) one.visible = !mirrored; // small things have no reflection
       body.mesh.visible = !mirrored && body.seen(you, shared.uEye.value);
       renderer.setRenderTarget(mirrored ? mirror : null);
       renderer.render(scene, camera);
@@ -428,6 +432,7 @@ async function main() {
     show(gift);
     if (free() && hint.begun !== undefined) kites.tell(you);
     arrive();
+    wonder.step(you, hint.begun !== undefined && hud.quiet && !full(), dt);
     skies();
     track(t);
     toys(t);
@@ -450,7 +455,7 @@ async function main() {
   }
 
   const parties = [
-    [trees, trees.meshes], [detector, [yours]], [body, [body.mesh]], [landmarks, [landmarks.mesh]], [kites, [kites.mesh, kites.flat]], [strewn, [strewn.mesh]], [grass, [grass.mesh]],
+    [trees, trees.meshes], [detector, [yours]], [body, [body.mesh]], [landmarks, [landmarks.mesh]], [kites, [kites.mesh, kites.flat]], [stains, [stains.mesh]], [strewn, [strewn.mesh]], [grass, [grass.mesh]],
     [birds, [...birds.meshes, ...birds.shadows]], [crabs, [crabs.mesh, crabs.shadow]], [seals, [seals.mesh, seals.flat], [seals.groups[0].shadows]],
     [fish, [fish.mesh]], [rings, [rings.mesh]], [castle, [castle.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]],
   ];
