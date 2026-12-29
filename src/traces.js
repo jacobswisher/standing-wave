@@ -219,8 +219,9 @@ export function makeTraces(renderer) {
     },
 
     /** A dog's paws come down: { x, z, way, side, deep }. */
-    tread(prints) {
+    tread(prints, you) {
       for (const { x, z, way, side: at, deep } of prints) {
+        if (land.rock(x - you.x, z - you.z)) continue;
         const mark = { x, z, way, side: at, deep, kind: PAW, size: 1 };
         add(paws, mark);
         fresh.push(mark);
@@ -236,6 +237,7 @@ export function makeTraces(renderer) {
     /** You get up from where you sat, `back` metres behind your feet. */
     seat(you, back) {
       const s = Math.sin(you.yaw), c = Math.cos(you.yaw), x = you.x + back * s, z = you.z + back * c;
+      if (land.rock(back * s, back * c)) return;
       add(feet, { x, z, ground: land.at(back * s, back * c)[0], side: 1, kind: SEAT, size: 1.35, way: [-s, -c], deep: 0.045 });
       due = 0;
     },

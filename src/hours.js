@@ -7,7 +7,7 @@ import { shared } from './world.js';
 // lasts five minutes, evening and morning, and so does the night in between.
 //
 // From noon to night the light falls to a thirtieth, and your eyes open to make up for it. That is why
-// trees and surf seem to start glowing: they always do, it only takes the dark to see it.
+// lamps and surf seem to start glowing: they always do, it only takes the dark to see it.
 
 export const DAY = 1600;                          // s
 const LINGER = 0.45;                              // 0.5 would stop the sun

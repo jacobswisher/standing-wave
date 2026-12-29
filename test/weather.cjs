@@ -90,6 +90,8 @@ const check = (name, ok, detail = '') => {
       localStorage.setItem('standing-wave', kept);
       const now = performance.now.bind(performance);
       performance.now = () => globalThis.stopped ?? now();
+      const next = requestAnimationFrame.bind(globalThis);
+      globalThis.requestAnimationFrame = (draw) => (globalThis.taken ? 0 : next(draw));
     }, JSON.stringify({ dug: [], found: {}, kept: [], at, time: time - 3 }));
     await page.goto(url);
     await page.addStyleTag({ content: 'body > canvas ~ canvas { visibility: hidden !important }' }); // no words
@@ -98,7 +100,9 @@ const check = (name, ok, detail = '') => {
     await page.evaluate(() => new Promise((done) => { let left = 16; (function next() { if (left--) requestAnimationFrame(next); else done(); })(); })); // see arrival.js
     await page.evaluate(async (time) => { globalThis.stopped = 1e5; (await import('/src/hours.js')).hours.time = time; }, time); // so that the sun stays where it is, and each picture is of the same moment
     await page.waitForTimeout(1500);
-    return { page, png: (await page.screenshot({ timeout: 150000 })).toString('base64') };
+    const png = (await page.screenshot({ timeout: 150000 })).toString('base64');
+    await page.evaluate(() => { globalThis.taken = true; }); // and leaves the computer to the next one
+    return { page, png };
   }
   const { s } = evening.find(({ gloom, beyond, s }) => s > 150 && gloom < 0.02 && beyond > 0.98);
   hours.time = begin + s;
@@ -107,7 +111,8 @@ const check = (name, ok, detail = '') => {
   hours.time = 1945;
   hours.step(0, false);
   const NORTH = { x: -92, z: 280, yaw: -2.35 }, TOP = { x: 4, z: 384, yaw: away() }; // over water; on a dune
-  const [showery, misty, ...midnights] = await Promise.all([look({ x: -16.8, z: 338, yaw }, bowtime), look(TOP, 1945), look(NORTH, 1600), look(NORTH, 3200)]);
+  const [showery, misty] = await Promise.all([look({ x: -16.8, z: 338, yaw }, bowtime), look(TOP, 1945)]);
+  const midnights = await Promise.all([look(NORTH, 1600), look(NORTH, 3200)]);
   const { page } = showery;
   /** How much red there is, and how much blue, so many degrees from there. */
   const measure = async ({ page, png }, yaw, lowest) => page.evaluate(async ({ png, yaw, lowest, SIZE }) => {

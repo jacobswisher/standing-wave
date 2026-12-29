@@ -31,6 +31,8 @@ const check = (name, ok, detail = '') => {
     localStorage.setItem('standing-wave', JSON.stringify({ dug: [], found: {}, kept: [], at: { x: 47, z: 328, yaw: 2.54 }, time: 1090 })); // ripples in the evening light
     const now = performance.now.bind(performance);
     performance.now = () => globalThis.stopped ?? now();
+    const { linkProgram } = WebGL2RenderingContext.prototype, programs = globalThis.programs = [];
+    WebGL2RenderingContext.prototype.linkProgram = function (program) { programs.push([this, program]); return linkProgram.call(this, program); };
     const { get, set } = Object.getOwnPropertyDescriptor(ConvolverNode.prototype, 'buffer');
     Object.defineProperty(ConvolverNode.prototype, 'buffer', { get, set(echo) { globalThis.echo = echo.duration; set.call(this, echo); } });
   });
@@ -66,6 +68,11 @@ const check = (name, ok, detail = '') => {
   const echo = await page.waitForFunction(() => globalThis.echo, null, { timeout: 20000 }).then((it) => it.jsonValue(), () => 0);
   check('whoever begins late has an echo, too', echo > 1, `${echo.toFixed(1)} s`);
   const before = await look();
+  const [made, twice] = await page.evaluate(() => {
+    const all = globalThis.programs.filter(([gl, one]) => gl.isProgram(one)).map(([gl, one]) => gl.getAttachedShaders(one).map((shader) => gl.getShaderSource(shader).replace(/^#define .*$/gm, '')).sort().join());
+    return [all.length, all.filter((text, n) => all.indexOf(text) < n).map((text) => [...new Set(text.match(/\bu[A-Z]\w+/g))].join(' '))];
+  });
+  check('nothing is compiled twice, before you see it and when you do', made > 40 && !twice.length, twice.join(' | ') || `${made} programs`);
   await page.evaluate(() => {
     globalThis.card = document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context');
     globalThis.card.loseContext();

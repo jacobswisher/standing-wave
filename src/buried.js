@@ -1,7 +1,8 @@
 import { banksNear } from './banks.js';
-import { buriedAgain, dark, dregsAt, holds, taken } from './dregs.js';
+import { buriedAgain, dark, dregsAt, HEAVY, holds, taken } from './dregs.js';
 import { bygone, chances, GIFTS } from './gifts.js';
 import { hours } from './hours.js';
+import { rockAt } from './ledges.js';
 import { MARKS, marksNear, placed } from './marks.js';
 import { PLACES, placesNear } from './places.js';
 import { re, scatter, TAU } from './psi.js';
@@ -170,6 +171,7 @@ function pick(chance, names, weigh) {
 }
 
 const CELL = 3.5;    // metres. At most one thing per cell
+const BED = 0.05;    // m of sand over rock, at least, that something can be lost in
 const SHUFFLE = 255; // another number, another beach
 const drawing = (key) => { const [i, j, k = 0] = key.split(',').map(Number); return (n) => scatter(i * 5.17 + j * 8.39 + k * 2.63 + n * 77.7 + SHUFFLE); };
 const WIDEST = Math.max(...Object.values(PLACES).map(({ reach }) => reach));
@@ -219,11 +221,14 @@ function lost(i, j) {
   // people lose things where they sit and swim: just above the water's edge, less and less inland,
   // and wherever there is something to see
   const place = placesNear(at.x, at.z, WIDEST).map(({ kind, away }) => ({ ...PLACES[kind], away })).find(({ away, reach }) => away < reach);
-  const often = Math.max(0.9 * Math.exp(-(((height - 0.4) / 1.5) ** 2)), place ? 0.65 : 0);
-  if (draw(3) > often || height < -0.7 || place?.away < place?.core) return null;
+  const rock = rockAt(at.x, at.z);  // between rocks the surf leaves what is heavy: most of all what anglers lose there
+  const often = rock === null ? Math.max(0.9 * Math.exp(-(((height - 0.4) / 1.5) ** 2)), place ? 0.65 : 0) : 1;
+  if (draw(3) > often || height < -0.7 || place?.away < place?.core || (rock !== null && rock > -BED)) return null;
   if (draw(10) < place?.own?.[1]) return lying(place.own[0], at, key, draw);
   if (draw(11) < 0.035 && banksNear(at.x, at.z, 11).length) return lying('seal tag', at, key, draw);
-  const thing = lying(pick(draw(4), NAMES, (name) => THINGS[name].common[height < 0.12 ? 1 : 0] * (place?.more[name] ?? 1)), at, key, draw);
+  const more = (name) => (rock === null ? place?.more[name] ?? 1 : name === 'fish hook' ? 3 : HEAVY[name] ? 2 : 0.35);
+  const thing = lying(pick(draw(4), NAMES, (name) => THINGS[name].common[height < 0.12 ? 1 : 0] * more(name)), at, key, draw);
+  if (rock !== null) thing.deep = Math.min(thing.deep, -rock - 0.02);
   return { ...thing, told: Boolean(place && thing.missed) }; // somebody may tell you what number it has
 }
 
@@ -290,7 +295,11 @@ export function shows(x, z) {
 export function around(place, reach = 0.8) {
   const found = [], from = (v) => Math.floor((v - reach - NEARBY) / CELL), to = (v) => Math.floor((v + reach + NEARBY) / CELL);
   const streaks = dregsAt(place.x, place.z, reach);
-  const see = (thing) => { if (thing && !pouch.dug.has(thing.key) && Math.hypot(thing.x - place.x, thing.z - place.z) < reach && !(streaks.length && taken(thing))) found.push(thing); };
+  const see = (thing) => {
+    if (!thing || pouch.dug.has(thing.key) || Math.hypot(thing.x - place.x, thing.z - place.z) > reach || (streaks.length && taken(thing))) return;
+    const rock = rockAt(thing.x, thing.z);       // some of it is laid where nobody asked for rocks
+    if (rock === null || rock < -0.02) found.push(thing);
+  };
   for (let i = from(place.x); i <= to(place.x); i++) for (let j = from(place.z); j <= to(place.z); j++) inCell(i, j).forEach(see);
   for (const spot of trails.spots(place, reach + ASIDE)) see(dropped(spot));
   for (const mark of marksNear(place.x, place.z, reach + FARTHEST)) remains(mark).forEach(see);
@@ -383,12 +392,13 @@ export function describe({ name, notes, turns, years, after: [mate, words] = [],
 // kites: where you have left those that you took along, each as [x, z] (see pegs.js). marks: the keys of what you have seen
 // from above that lies under the beach (see marks.js). dog: how much the dog trusts you, 0..1, whether you have met, how often it
 // has brought you a stick, whether you have ever called it, and where it has shown you a whistle, [x, z, cell] (see dog.js). cards: how many postcards you have kept.
+// met: who of those that live in rock pools you know (see pools.js).
 const KEY = 'standing-wave';
-export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], best: 0, written: [], kites: {}, marks: new Set(), dog: { trust: 0, met: 0, fetched: 0, called: 0, shows: null }, cards: 0, at: null };
+export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], best: 0, written: [], kites: {}, marks: new Set(), dog: { trust: 0, met: 0, fetched: 0, called: 0, shows: null }, cards: 0, met: [], at: null };
 try {
-  const { dug, found, kept, places, missed, best, written, kites, marks, dog, cards, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
+  const { dug, found, kept, places, missed, best, written, kites, marks, dog, cards, met, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
   hours.time = time ?? hours.time;
-  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], missed: missed ?? [], best: best ?? 0, written: unpack(written ?? []), kites: kites ?? {}, marks: new Set(marks), dog: { ...pouch.dog, ...dog }, cards: cards ?? 0, at: at ?? null });
+  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], missed: missed ?? [], best: best ?? 0, written: unpack(written ?? []), kites: kites ?? {}, marks: new Set(marks), dog: { ...pouch.dog, ...dog }, cards: cards ?? 0, met: met ?? [], at: at ?? null });
   pouch.kept = kept ?? remember();
 } catch { /* a new pouch, then */ }
 
@@ -425,8 +435,8 @@ export const collection = () => Object.keys(KEPT).filter((name) => KEPT[name].ki
     : [describe({ ...KEPT[name], name, draw: (GIFTS[name] ? chances : drawing)(cell) }, pouch.kept.slice(0, n))])),
 }));
 
-export function keep({ x, z, yaw }) {
-  pouch.at = { x, z, yaw };
+export function keep({ x, z, yaw, stood }) {
+  pouch.at = { x, z, ...stood, yaw };
   try {
     localStorage.setItem(KEY, JSON.stringify({ ...pouch, dug: [...pouch.dug].filter((key) => !bygone(key) && !buriedAgain(key)), marks: [...pouch.marks], written: pack(pouch.written), time: Math.round(hours.time) }));
   } catch { /* it lasts until you leave */ }
@@ -436,10 +446,10 @@ const several = (name) => name.replace(/(tooth|ny|ty|ch|ss|x|s|)(?= with| of|$)/
 
 /** Where you have been, in at most `most` letters. */
 function travels(most) {
-  const all = { ...PLACES, ...MARKS }, kinds = [...new Set(pouch.places.map(([, kind]) => kind))].filter((kind) => all[kind]);
+  const all = { ...PLACES, ...MARKS, pools: { words: ['rock pools'] } }, kinds = [...new Set(pouch.places.map(([, kind]) => kind))].filter((kind) => all[kind]);
   const words = kinds.map((kind) => {
     const [name] = all[kind].words, n = pouch.places.filter(([, one]) => one === kind).length;
-    return n > 1 ? `${n} ${several(name.replace(/^an? /, ''))}` : name;
+    return n > 1 && !name.endsWith('s') ? `${n} ${several(name.replace(/^an? /, ''))}` : name;
   });
   const been = `been to ${words.join(', ').replace(/, ([^,]*)$/, ' and $1')}`;
   return !words.length ? '' : been.length > most ? `been to ${pouch.places.length} places` : been;

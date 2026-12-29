@@ -6,11 +6,11 @@ import { land } from './world.js';
 // through its trunk, its tail and its legs; for how they are clothed see pelt.js, for what it is up to dog.js.
 
 export const TRUNK = 9, TAIL = 6, LEG = 7, POINTS = TRUNK + TAIL + 4 * LEG; // points of each of its lines
-export const REAR = -0.33, STEP = 0.09625, TAILSTEP = 0.068; // m: where on its trunk the first of them is, and from one to the next
-export const BONES = { fore: [0.123, 0.175, 0.079, 0.052], hind: [0.173, 0.191, 0.112, 0.053] }; // m, as in life.mjs
+export const REAR = -0.3, STEP = 0.0825, TAILSTEP = 0.06; // m: where on its trunk the first of them is, and from one to the next
+export const BONES = { fore: [0.123, 0.175, 0.079, 0.052], hind: [0.168, 0.178, 0.112, 0.05] }; // m, as in life.mjs
 
 // Where on the trunk hips and shoulders are, how far below its line and how far out; how far out and ahead of them the feet stand
-const HIP = { at: -0.24, low: 0.04, out: 0.05 }, SHOULDER = { at: 0.165, low: 0.09, out: 0.052 }, BETWEEN = SHOULDER.at - HIP.at;
+const HIP = { at: -0.215, low: 0.04, out: 0.05 }, SHOULDER = { at: 0.165, low: 0.09, out: 0.052 }, BETWEEN = SHOULDER.at - HIP.at;
 const MIDDLE = 3;                  // the point of its trunk that is above where it stands
 const HIGH = 0.475;                // m, how high the line through its trunk is when it stands
 const SOLE = 0.02;                 // m, how high the middle of a foot is over the ground
@@ -18,9 +18,9 @@ const SOLE = 0.02;                 // m, how high the middle of a foot is over t
 // What it can do besides standing. How high over the ground the line is at its hips and at its shoulders; where its hind feet
 // and its forefeet are, ahead of hip and shoulder; how far their heels are down; how its back is bent, its neck and its tail raised
 const POSES = {
-  stand: { hips: HIGH, shoulders: HIGH, hind: -0.05, fore: -0.02, heel: 0.12, wrist: 0.2, bent: 0, neck: 0.72, tail: -0.5 },
-  sit: { hips: 0.155, shoulders: 0.455, hind: 0.25, fore: 0.005, heel: 1.42, wrist: 0.12, bent: 0.5, neck: 0.55, tail: -0.05 },
-  lie: { hips: 0.15, shoulders: 0.215, hind: 0.16, fore: 0.24, heel: 1.5, wrist: 1.5, bent: 0.1, neck: 0.75, tail: 0 },
+  stand: { hips: HIGH, shoulders: HIGH, hind: -0.05, fore: -0.02, heel: 0.12, wrist: 0.2, bent: 0, neck: 0.98, tail: -0.5 },
+  sit: { hips: 0.155, shoulders: 0.455, hind: 0.25, fore: 0.005, heel: 1.42, wrist: 0.12, bent: 0.5, neck: 0.8, tail: -0.05 },
+  lie: { hips: 0.15, shoulders: 0.215, hind: 0.16, fore: 0.24, heel: 1.5, wrist: 1.5, bent: 0.1, neck: 0.95, tail: 0 },
   bow: { hips: HIGH, shoulders: 0.23, hind: -0.06, fore: 0.24, heel: 0.12, wrist: 1.45, bent: -0.35, neck: 0.95, tail: 0.9 },
 };
 const DOINGS = Object.keys(POSES).slice(1);
@@ -124,7 +124,7 @@ export function makeGait() {
       now.high = begun ? ease(now.high + (dog.astern ? -1 : 1) * speed * grade * dt, (front + back) / 2, 14, dt) : (front + back) / 2; // it does not lag behind uphill
       now.pitch = begun ? ease(now.pitch, front - back, 10, dt) : front - back;
       const bob = re(0.011 * trots * brisk, 2 * wave - 0.9) + re(0.032 * runs, wave - 2.4) + re(0.004 * brisk * (1 - trots) * (1 - runs), 2 * wave), rock = re(0.055 * runs, wave + 0.35);
-      const crouch = 0.018 * trots + 0.045 * runs, idle = re(0.002, 1.7 * t);
+      const crouch = 0.018 * trots + 0.06 * runs, idle = re(0.002, 1.7 * t);
       let hips = now.high - now.pitch / 2 + want.hips - crouch + bob - rock + idle, shoulders = now.high + now.pitch / 2 + want.shoulders - crouch + bob + rock + idle - 0.09 * (dog.sniffs ?? 0) - 0.13 * digs;
       const level = dog.level - 0.045 + re(0.012, TAU * 1.9 * t), dive = ground + 0.2;
       hips = mix(hips, Math.max(dive, level - 0.05), swims);
@@ -137,11 +137,11 @@ export function makeGait() {
       now.aside = ease(now.aside, clamp(around(gaze.yaw - way), -2.1, 2.1), 9, dt);
       const shiver = (k) => re(0.62 * shakes, 27 * t + 0.62 * k) * (0.35 + 0.65 * Math.sin(Math.PI * clamp((TRUNK - k) / TRUNK, 0.1, 1)));
       const pieces = Array.from({ length: TRUNK - 1 }, (_, k) => {
-        const n = clamp((k - 4.4) / 2, 0, 1), bend = k < 5 ? arch * (k - 2) * -0.16 : 0;
+        const n = clamp((k - 4.8) / 1.5, 0, 1), bend = k < 5 ? arch * (k - 2) * -0.16 : 0;
         const tilt = pitch + bend + n * (neck - 0.6 * pitch * Math.min(1, posed)) * (k === 5 ? 0.9 : 1), yaw = way + 0.075 * turn * (k - 3) * (1 - 0.6 * runs) + now.aside * [0, 0, 0, 0.02, 0.05, 0.22, 0.5, 0.62][k];
         return { tilt, yaw };
       });
-      const spine = [[...at(HIP.at + BETWEEN / 2 - 0.0037, 0), 0]].map(([a, b]) => [a, (hips + shoulders) / 2 + 0.012 * Math.abs(arch), b]), step = STEP;
+      const off = REAR + MIDDLE * STEP - HIP.at - BETWEEN / 2, spine = [at(HIP.at + BETWEEN / 2 + off, 0)].map(([a, b]) => [a, (hips + shoulders) / 2 + off * Math.sin(pitch) + 0.012 * Math.abs(arch), b]), step = STEP;
       const go = ([a, h, b], { tilt, yaw }, d) => [a + d * Math.cos(tilt) * Math.cos(yaw), h + d * Math.sin(tilt), b + d * Math.cos(tilt) * Math.sin(yaw)];
       for (let k = MIDDLE; k < TRUNK - 1; k++) spine.push(go(spine.at(-1), pieces[k], step));
       for (let k = MIDDLE - 1; k >= 0; k--) spine.unshift(go(spine[0], pieces[k], -step));
@@ -158,7 +158,7 @@ export function makeGait() {
       // Its tail is a wave that runs from the root to the tip.
       const { up = 0, wags = 0, beats = 2.2 } = tail ?? {}, root = pieces[0];
       let end = go(spine[0], root, 0.012), lift = root.tilt * (0.4 + 0.6 * Math.min(1, posed));
-      end[1] += 0.016;
+      end[1] += 0.004;
       for (let k = 0; k < TAIL; k++) {
         // seen from its root the tail goes back: up is a rise against that
         const curl = want.tail + up + 0.2 * runs, slope = -lift * 0.5 + curl * (0.55 + 0.17 * k) - 0.25 * (1 - soft(curl + 0.6)) * (k < 2 ? 1 : -0.6);
@@ -217,7 +217,7 @@ export function makeGait() {
       const origin = nape.map((v, m) => v + 0.004 * X[m] + 0.012 * Y[m]);
       skull.set([...X, 0, ...Y, 0, ...Z, 0, ...origin, 1]);
       const point = (a, b) => origin.map((v, m) => v + a * X[m] + b * Y[m]);
-      Object.assign(gait, { nose: point(0.21, 0), mouth: point(0.155, -0.02), ahead: X, across: Z, up: Y });
+      Object.assign(gait, { nose: point(0.188, 0), mouth: point(0.137, -0.022), ahead: X, across: Z, up: Y });
       begun = true;
       return gait;
     },

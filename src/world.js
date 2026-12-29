@@ -19,18 +19,38 @@ export const landWaves = new Field('landWaves', [
 ]);
 
 // Wind ripples in the sand, and the slower undulation that pushes their phase about so that
-// crests wander, split and rejoin.
+// crests wander, split and rejoin. Its own waves do the same to each other, the longer to the shorter:
+// or else they would all stand in rank and file, and from the air the beach would look like wickerwork.
 export const ripples = new Field('ripples', [
   mode(0.0042, 0.170, 1.25, { skew: 0.8 }),
   mode(0.0024, 0.142, 1.41, { phase: 1.3, skew: 0.8 }),
   mode(0.0011, 0.215, 0.98, { phase: 3.1, skew: 0.8 }),
 ]);
-export const drift = new Field('drift', [
-  mode(0.0100, 1.70, 0.65, { phase: 4.0, skew: 0.4 }),
-  mode(0.0180, 2.90, 1.90, { phase: 2.2, skew: 0.4 }),
-  mode(0.0300, 6.10, 1.15, { phase: 0.4, skew: 0.4 }),
+const BENDS = [0, 30, 24, 40], PATCHES = [0, 0, 8, 8]; // rad to a metre that the longer ones are high there; and how much more there is of it
+const undulation = new Field('drift', [
   mode(0.0450, 11.0, 2.60, { phase: 5.0, skew: 0.4 }),
+  mode(0.0300, 6.10, 1.15, { phase: 0.4, skew: 0.4 }),
+  mode(0.0180, 2.90, 1.90, { phase: 2.2, skew: 0.4 }),
+  mode(0.0100, 1.70, 0.65, { phase: 4.0, skew: 0.4 }),
 ]);
+/** For shaders only: only they have to know it. */
+export const drift = {
+  observe: (x, z, t) => undulation.observe(x, z, t),
+  uniforms: undulation.uniforms,
+  glsl: /* glsl */ `
+uniform float driftPhase[${BENDS.length}];
+vec4 drift(vec2 p, vec2 dx, vec2 dy) {
+  vec4 s = vec4(0.), w;
+  vec2 bent;
+  float more;
+${undulation.modes.map(({ a, kx, kz, skew }, n) => `
+  bent = ${BENDS[n].toFixed(1)} * s.yz;
+  more = 1. + ${PATCHES[n].toFixed(1)} * s.x;
+  w = wave(p, dx, dy, vec2(${kx.toFixed(7)}, ${kz.toFixed(7)}) + bent, ${a.toFixed(4)}, driftPhase[${n}] + ${BENDS[n].toFixed(1)} * s.x - dot(bent, p), ${skew.toFixed(2)});
+  s += vec4(w.x * more, w.yz * more + ${PATCHES[n].toFixed(1)} * w.x * s.yz, w.w);`).join('')}
+  return s;
+}`,
+};
 
 // The line where the highest waves end and leave what they carry: how high it runs, m above the still
 // sea, in scallops along the shore. And the crumbs of weed and shell in it.
@@ -63,8 +83,19 @@ const folded = ([h, gx, gz]) => {
 const LONG = landWaves.modes.map((m, i) => ({ m, i })).filter(({ m }) => Math.hypot(m.kx, m.kz) < TAU / 50); // m
 
 export const land = {
+  /**
+   * What rock.js knows of an offset from the observer, once there is any rock: null where there is only sand, or `high` with `gx` and `gz`,
+   * how high the rock stands there, or what lies on it, and how it rises about there; `tread`, how high your foot comes to stand;
+   * `stone`, whether it is bare; and `level`, how high the water of a pool stands over it, if there is one.
+   */
+  rock: () => null,
   /** [height, ∂/∂x, ∂/∂z] at an offset from the observer. */
-  at: (x, z) => folded(landWaves.at(x, z)),
+  at(x, z) {
+    const rock = land.rock(x, z);
+    return rock ? [rock.high, rock.gx, rock.gz] : land.sand(x, z);
+  },
+  /** The same of the sand alone, even where it is under rock. */
+  sand: (x, z) => folded(landWaves.at(x, z)),
   /** The same at a place in the world, whoever observes it. */
   survey: (x, z) => folded(landWaves.survey(x, z)),
   glsl: /* glsl */ `
@@ -163,7 +194,7 @@ export const shared = {
   uTorchWay: { value: [0, -1, 0] },
   uStorm: { value: [0, 0] },      // northern lights: how much there is of them, and how wild they are
   uAurora: { value: [0, 0, 0] },  // the light they shed
-  uCrown: { value: new Float32Array(LIGHTS * 4) }, // what shines at night: centre and radius
+  uLight: { value: new Float32Array(LIGHTS * 4) }, // what shines at night: centre and radius
   uShine: { value: new Float32Array(LIGHTS * 3) }, // and the light it gives off
   uRay: { value: [0, 0, 0, 0] },   // the lamp of a lighthouse: place, strength
   uRayWay: { value: [1, 0, 0] },   // where it points; it shines backwards too

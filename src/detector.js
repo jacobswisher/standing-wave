@@ -3,6 +3,7 @@ import { listen } from './buried.js';
 import { cast } from './metal.js';
 import { water } from './water.js';
 import { weather } from './weather.js';
+import { WADES } from './walker.js';
 import { land, shared } from './world.js';
 
 // The metal detector in your right hand. Walking, you sweep it in time with your steps. Standing
@@ -18,6 +19,7 @@ const SCREEN = [0.047, 0.0295]; // m, half the size of its display
 // it is lifted, and where the hand is (to the right, below the eye, behind).
 const SEARCH = { aside: 0, reach: FAR, lift: 0, hand: [0.24, 0.7, -0.3] };
 const CARRY = { aside: 0.62, reach: 1.35, lift: 0.5, hand: [0.36, 0.74, 0.05] }; // running, or on boards
+const DRY = { aside: 0.55, reach: 1.45, lift: 0.5, hand: [0.4, 0.6, -0.26] };    // over water that is too deep to search
 const REST = { aside: 0.55, reach: 1.75, lift: 0, hand: [0.85, 0.9, 0.25] };     // digging
 const ASIDE = { aside: 0.6, reach: 1.75, lift: 0, hand: [0.34, 0.72, -0.16] };   // out of the way of something you see
 const OTHER = { aside: -0.5, reach: 1.35, lift: 0.5, hand: [-0.36, 0.74, 0.05] }; // in your left hand, a stone in the right
@@ -31,7 +33,7 @@ const SILENCE = { x: 0, y: 0, level: 0, id: 0, deep: 0 };
 export function makeDetector() {
   const [coil, rod, grip, pod] = ['coil', 'rod', 'grip', 'pod'].map((name) => cast(name));
   const along = new Vector3(), up = new Vector3(), foot = new Vector3(), hand = new Vector3();
-  const pose = { ...structuredClone(AWAY), laid: 0 }, lamp = { from: new Vector3(), onto: new Vector3() };
+  const pose = { ...structuredClone(AWAY), laid: 0, dry: 0 }, lamp = { from: new Vector3(), onto: new Vector3() };
   let swing = 0, x = 0, z = -FAR; // the coil, from where you stand
 
   const detector = {
@@ -48,7 +50,7 @@ export function makeDetector() {
      * hand: that tells how far to the side you see, m, of what is a metre away. Or puts it `away`. `builds`: whether you do so while you sit.
      */
     step(you, wish, { busy, sits, builds, way, other, away, clear }, dt, t) {
-      const goal = !detector.out || away || (sits && you.aloft) ? AWAY : sits ? (builds ? PUSHED : LAID) : other ? OTHER : busy ? REST : you.aloft || (wish.run && you.pace > 1) ? CARRY : way ? ASIDE : SEARCH;
+      const goal = !detector.out || away || (sits && you.aloft) ? AWAY : sits ? (builds ? PUSHED : LAID) : other ? OTHER : busy ? REST : you.aloft || (wish.run && you.pace > 1 && you.depth < WADES) ? CARRY : you.depth > WADES ? DRY : way ? ASIDE : SEARCH;
       const ease = 1 - Math.exp(-7 * dt), quick = 1 - Math.exp(-14 * dt);
       const walking = Math.min(1, you.pace / 1.2);
       swing += (walking - swing) * ease;
@@ -76,12 +78,15 @@ export function makeDetector() {
       detector.side = Math.sin(you.yaw - heading);
       const [height, ...slope] = land.at(x, z), level = Math.exp(-6 * Math.max(0, pose.lift));
       const [gx, gz] = slope.map((g) => g * level);
-      const least = you.eye - (you.aloft ? 1.25 : 2.4);
+      const least = you.eye - (you.aloft ? 1.25 : 2.4), over = water.at(x, z, height)[0];
+      pose.dry += ((goal === DRY || goal === CARRY || goal === OTHER ? 1 : 0) - pose.dry) * ease; // it is not dragged through the water
       coil.position.set(x, Math.max(height + HOVER * (1 - 0.6 * pose.laid) + pose.lift, least), z);
+      coil.position.y += pose.dry * Math.max(0, over + 0.17 - coil.position.y);
       coil.face(along.set(c, gx * c - gz * s, -s), up.set(-gx, 1, -gz));
 
       // the rod: from there to your hand, stretched to fit; the grip carries on from it
-      const [right, below, back] = pose.hand, gait = 0.012 * swing * Math.cos(you.stride);
+      const [right, low, back] = pose.hand, gait = 0.012 * swing * Math.cos(you.stride);
+      const below = you.depth > 0 ? Math.min(low, Math.max(0.17, you.eye - you.kneel - water.at(0, 0)[0] - 0.16)) : low; // nor do you let go of it there
       const sin = Math.sin(you.yaw), cos = Math.cos(you.yaw);
       hand.set(right * cos + back * sin, you.eye - 0.75 * you.kneel - below + gait, back * cos - right * sin);
       if (pose.laid > 0.001) hand.y += pose.laid * (land.at(hand.x, hand.z)[0] + LIES - hand.y);
@@ -99,8 +104,8 @@ export function makeDetector() {
       along.set(cos, 0, -sin);
       pod.face(along.addScaledVector(foot, -along.dot(foot) / foot.lengthSq()), up.crossVectors(foot, along));
 
-      const wet = Math.min(1, Math.max(0, 8 * (water.at(x, z, height)[0] - height)));
-      detector.reading = detector.out && !busy && !sits
+      const wet = Math.min(1, Math.max(0, 8 * (over - height)));
+      detector.reading = detector.out && !busy && !sits && !land.rock(x, z)
         ? listen(detector.at, t, { clear, wet, damp: weather.soaked, above: coil.position.y - height - HOVER }) : SILENCE;
       shared.uRod.value.set([...rod.position, ...hand]);
       shared.uCoil.value = [x, coil.position.y, z, COIL];

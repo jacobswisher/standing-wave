@@ -54,7 +54,7 @@ export function makeCrabs() {
       const key = i * 1e6 + j;
       if (!squares.has(key)) squares.set(key, dig(i, j));
       const hole = squares.get(key), away = hole && Math.hypot(hole.x - you.x, hole.z - you.z);
-      if (hole && away < REACH + 2) holes.push({ ...hole, away });
+      if (hole && away < REACH + 2 && !land.rock(hole.x - you.x, hole.z - you.z)) holes.push({ ...hole, away });
     }
     holes.sort((a, b) => a.away - b.away).length = Math.min(holes.length, MANY);
     for (const hole of holes) hole.crab = were.get(hole.key) ?? settle(hole);
@@ -76,7 +76,7 @@ export function makeCrabs() {
     for (let k = 0; k < 6; k++) {
       const a = hole.way + TAU * (chance() - 0.5) * (k < 3 ? 0.6 : 1), r = 0.25 + (ROAM - 0.25) * chance(), x = hole.x + r * Math.cos(a), z = hole.z + r * Math.sin(a), dx = x - you.x, dz = z - you.z;
       const ground = land.at(dx, dz)[0];
-      if (Math.hypot(dx, dz) < least || ground < shared.uTide.value + 0.2 || holes.some(({ crab: other }) => other !== crab && Math.hypot(other.x - x, other.z - z) < 0.35)) continue;
+      if (Math.hypot(dx, dz) < least || ground < shared.uTide.value + 0.2 || land.rock(dx, dz) || holes.some(({ crab: other }) => other !== crab && Math.hypot(other.x - x, other.z - z) < 0.35)) continue;
       return { x, z };
     }
     return null;

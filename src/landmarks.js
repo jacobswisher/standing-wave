@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, ShaderMaterial, Vector3 } from 'three';
 import { hours } from './hours.js';
 import { atOnce, later } from './later.js';
-import { emission, film, lightGLSL, LIGHTS, SHADOWS } from './light.js';
+import { emission, film, lightGLSL, LIGHTS } from './light.js';
 import { face, stand, standing } from './metal.js';
 import { breathe, PIPES } from './organ.js';
 import { placesNear } from './places.js';
@@ -227,9 +227,9 @@ export function makeLandmarks() {
         }
         return { ...it, away, dx, dz, height, tilt: upright };
       });
-      for (; SHADOWS + lamps < LIGHTS; lamps++) {
-        shared.uCrown.value.set([0, -1e4, 0, 0], (SHADOWS + lamps) * 4);
-        shared.uShine.value.fill(0, (SHADOWS + lamps) * 3, (SHADOWS + lamps) * 3 + 3);
+      for (; lamps < LIGHTS; lamps++) {
+        shared.uLight.value.set([0, -1e4, 0, 0], lamps * 4);
+        shared.uShine.value.fill(0, lamps * 3, lamps * 3 + 3);
       }
 
       landmarks.horn = null;
@@ -283,10 +283,10 @@ export function makeLandmarks() {
   /** Lights the next free lamp: where on the thing it is, how large, its colour, and how bright. */
   function lit({ mesh, uAlight }, at, radius, hue, power, own) {
     uAlight.value = hue.map((v) => v * own);
-    if (SHADOWS + lamps >= LIGHTS) return;
+    if (lamps >= LIGHTS) return;
     middle.set(...at).applyMatrix4(mesh.matrixWorld);
-    shared.uCrown.value.set([...middle, radius], (SHADOWS + lamps) * 4);
-    shared.uShine.value.set(hue.map((v) => v * power), (SHADOWS + lamps) * 3);
+    shared.uLight.value.set([...middle, radius], lamps * 4);
+    shared.uShine.value.set(hue.map((v) => v * power), lamps * 3);
     lamps++;
   }
   const SHINING = {

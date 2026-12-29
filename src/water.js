@@ -51,11 +51,16 @@ function surf(still, lag) {
 
 export const water = {
   /** The surface at an offset from the observer: [height, how much is breaking there]. */
-  at(x, z, ground = land.at(x, z)[0]) {
-    const still = shared.uTide.value - ground;
-    if (still < -2 * RUN) return [shared.uTide.value, 0]; // no wave gets there
-    const [high, breaking] = surf(still, late.at(x, z)[0]);
-    return [shared.uTide.value + high + (still > 0 ? sea.at(x, z)[0] * still / (still + STILL) : 0), breaking];
+  at(x, z, ground) {
+    const rock = land.rock(x, z), still = shared.uTide.value - (rock || ground === undefined ? land.sand(x, z)[0] : ground); // (rock does not hold it up)
+    let level = shared.uTide.value, breaking = 0;
+    if (still > -2 * RUN) {                             // farther up no wave gets
+      const [high, breaks] = surf(still, late.at(x, z)[0]);
+      level += high + (still > 0 ? sea.at(x, z)[0] * still / (still + STILL) : 0);
+      breaking = breaks;
+    }
+    if (!rock) return [level, breaking];
+    return rock.level > level ? [rock.level, 0] : [level, level > rock.high ? breaking : 0];
   },
 
   /** `tide` is the clock of the tides, in seconds. */

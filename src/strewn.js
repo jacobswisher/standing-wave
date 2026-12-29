@@ -2,7 +2,7 @@ import { BufferAttribute, DoubleSide, Group, InstancedBufferAttribute, Instanced
 import { pouch } from './buried.js';
 import { STREWN } from './forms.js';
 import { giftsAbout } from './gifts.js';
-import { grainsGLSL } from './ground.js';
+import { shadedGLSL } from './ground.js';
 import { lightGLSL, shedGLSL } from './light.js';
 import { heldTo, mould, turnGLSL } from './metal.js';
 import { placesNear } from './places.js';
@@ -185,28 +185,27 @@ const shadow = new ShaderMaterial({
   vertexShader: /* glsl */ `
     ${psiGLSL}${hazeGLSL}${lieGLSL}
     uniform vec3 uEye, uLamp;
-    varying vec3 vPos, vNormal, vTone;
+    varying vec3 vPos, vTone;
     varying vec4 vHaze;
-    varying vec2 vState;
+    varying vec2 vSlope, vState;
     void main() {
       vec4 p = lie(position);
-      vState = vec2(state.x, abs(state.y) * (1. - paint.w)); vTone = tone.xyz;
-      vNormal = normalize(vec3(-pose.z, 1., -pose.w));
-      vPos = p.xyz - uLamp * max(0., p.w) * vNormal.y / max(.13, dot(uLamp, vNormal)) + vec3(0., .0015 + .0008 * paint.w, 0.);
+      vState = vec2(state.x, abs(state.y) * (1. - paint.w)); vTone = tone.xyz; vSlope = pose.zw;
+      vPos = p.xyz - uLamp * max(0., p.w) / max(.13, uLamp.y - dot(uLamp.xz, pose.zw)) + vec3(0., .0015 + .0008 * paint.w, 0.);
       vHaze = haze(vPos - uEye, state.x);
       gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.);
     }`,
   fragmentShader: /* glsl */ `
     ${psiGLSL}${lightGLSL}${airGLSL}
     uniform vec3 uLamp;
-    uniform float uBeam;
-    ${shedGLSL}${grainsGLSL}
-    varying vec3 vPos, vNormal, vTone;
+    uniform float uBeam, uTide;
+    ${shadedGLSL}
+    varying vec3 vPos, vTone;
     varying vec4 vHaze;
-    varying vec2 vState;
+    varying vec2 vSlope, vState;
     void main() {
-      vec3 n = normalize(vNormal);
-      vec3 light = grains(vPos, n, mix(.25, .8, vState.y) * max(0., dot(n, uLamp)) * vState.x, 1., 0., 0.);
+      float wet;
+      vec3 light = shaded(vPos, vSlope, mix(.25, .8, vState.y) * vState.x, wet);
       if (vState.y > 0.) light *= mix(vec3(1.), 1.5 * film(vTone.x, .85 * vTone.y) * vTone.z, .8 * vState.y);
       gl_FragColor = vec4(encode(mix(vHaze.rgb, light, vHaze.a)) + dither(gl_FragCoord.xy), 1.);
     }`,
@@ -277,11 +276,13 @@ export function makeStrewn() {
     }
   }
   const reachOf = ({ large, gift }) => (large ? FAR : gift ? GLINTS : REACH);
+  /** Bare rock is swept clean by every tide; and what lies in a pool, nobody sees. */
+  const swept = (rock) => rock && (rock.stone || rock.level > rock.high);
 
   return {
     mesh,
     /** All that lies within so many metres of you. */
-    about: (you, reach) => near.filter((thing) => !thing.gone && Math.hypot(thing.x - you.x, thing.z - you.z) < reach),
+    about: (you, reach) => near.filter(({ gone, x, z }) => !gone && Math.hypot(x - you.x, z - you.z) < reach && !swept(land.rock(x - you.x, z - you.z))),
 
     /** Something small has come to lie elsewhere. Returns it as it lies there. */
     put(thing, x, z) {
@@ -306,7 +307,9 @@ export function makeStrewn() {
         if (!kinds[shape]) prepare(shape);
         const ways = kinds[shape], one = ways[away + up < CLOSE ? 0 : large && away + up > AFAR ? ways.length - 1 : 1]; // of gifts there are only two
         if (one.count === one.most || covered(dx, dz)) continue;
-        let height = vacuum.amplitude === 1 ? h : land.at(dx, dz)[0], under = false;
+        const rock = land.rock(dx, dz);
+        if (swept(rock)) continue;
+        let height = rock ? rock.high : vacuum.amplitude === 1 ? h : land.at(dx, dz)[0], under = false;
         for (const [px, pz, high, width] of packets) {
           const r = ((px - x) ** 2 + (pz - z) ** 2) / width ** 2;
           if (r < (high < 0 ? 2 : 1) && Math.abs(high) > 0.03) under = true; // dug out, or buried under what was

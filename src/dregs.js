@@ -16,7 +16,8 @@ const APART = 6;                 // m, at least, from one to another
 const LEVEL = [0.32, 0.47];      // m above the still sea that they lie: no other wave comes up here
 const SLOPE = [0.012, 0.11];     // of the beach there
 const LONG = [6, 17];            // m, how far each runs to either side of where it began
-const BAND = 0.045, WIDE = [0.65, 2.1]; // m up and down the slope that it covers, and half as wide it is for that, m
+const BAND = 0.055, WIDE = [0.8, 2.6]; // m up and down the slope that it covers, and half as wide it is for that, m
+const STRAIGHT = 5;              // m to either side over which its course is evened out: a wave that runs up so far does not turn aside for every bump
 const COMES = [25, 95], GOES = [1000, 1240]; // s after the storm was nearest, in which they come and go
 const SHUFFLE = 41;              // another number, other streaks
 
@@ -56,7 +57,10 @@ function streak(i, j, n) {
     if (!at) continue;
     const bent = [...follow(at, height, mix(...LONG, draw(k + 4)), -1).reverse(), ...follow(at, height, mix(...LONG, draw(k + 5)), 1).slice(1)];
     if (bent.length < 12) continue;
-    const points = bent.map((_, m) => { const some = bent.slice(Math.max(0, m - 2), m + 3); return [0, 1, 2].map((v) => some.reduce((sum, p) => sum + p[v], 0) / some.length); }); // and no sharp bends
+    const points = bent.map((_, m) => {
+      const far = Math.min(STRAIGHT, m, bent.length - 1 - m), some = bent.slice(m - far, m + far + 1).map((p, k) => [p, Math.cos(Math.PI / 2 * (k - far) / (far + 1)) ** 2]), all = some.reduce((sum, [, share]) => sum + share, 0);
+      return [0, 1, 2].map((v) => some.reduce((sum, [p, share]) => sum + p[v] * share, 0) / all);
+    });
     const mid = points[points.length >> 1], [x, z] = mid, reach = Math.max(...points.map((p) => Math.hypot(p[0] - x, p[1] - z)));
     if (placesNear(x, z, reach + 24).some(({ kind, away }) => away < reach + (PLACES[kind].core ?? 0) + PLACES[kind].room)) continue;
     // it is narrow at either end

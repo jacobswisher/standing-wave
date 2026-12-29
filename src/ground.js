@@ -73,18 +73,64 @@ vec4 dug(vec2 p) {
  * (just dug): 0..1. Needs lightGLSL, shedGLSL, uLamp and uBeam.
  */
 export const grainsGLSL = /* glsl */ `
+// Its colour, where so much of the light is the sun's: the path difference runs from none to full of it, in nm.
+vec3 grainCoat(float hue, float none, float full, float deep) {
+  float fair = 1. - uWeather.x, day = uHour.x * fair, blue = day * (1. - hue); // the rest by day is a blue sky's
+  vec3 coat = film(mix(none, full, hue) + 150. * blue, deep * (1. - .82 * blue));
+  if (hue > .78) return coat;
+  // what catches half of it gets half of either light. (At dusk only more or less so: it is a sunset)
+  vec3 sunny = film(mix(none, full, .78) + 33. * day, deep * (1. - .136 * day)), sky = film(none + 150. * day, deep * mix(.69, .18, day));
+  return mix(coat, mix(sky, sunny, hue / .78), fair * mix(.4, 1., uHour.x));
+}
 vec3 grains(vec3 p, vec3 n, float direct, float open, float wet, float fresh) {
-  float lit = direct * mix(1., 1.75, uHour.x) / (direct + mix(.13, .75, uHour.x));
   float fill = dot(n, uLamp);
+  vec2 lit = vec2(direct, max(direct, fill));     // what of the sun's light it gets, and would get if nothing stood in between
+  lit *= mix(1., 1.75, uHour.x) / (lit + mix(.13, .75, uHour.x));
   fill = .5 + .5 * mix(fill, .5 * (fill + n.y), uWeather.x); // |1 + e^{iα}|² / 4: light from all around, from above if it is overcast,
-  float hue = mix(lit, .78, uWeather.x);          // and then there is no other light, nor any shade
-  float blue = uHour.x * (1. - hue) * (1. - uWeather.x); // which by day is lit by a blue sky
-  float nm = 625. - 100. * mix(.38, fill, .3 + .7 * uHour.w) - 215. * hue + 45. * wet + fresh * (55. * hue - 45.) + 150. * blue - 14. * uHour.x * hue;
-  float deep = mix(mix(.3, .58 - .11 * uHour.x, uHour.w) * (1. - .62 * blue), .2, uWeather.x);
-  vec3 light = film(nm, deep) * (uFill * (.12 + .42 * fill) + uBeam * lit);
+  vec2 hue = mix(vec2(0., lit.y), vec2(.78), uWeather.x); // and then there is no other light, nor any shade
+  float none = 625. - 100. * mix(.38, fill, .3 + .7 * uHour.w) + 45. * wet - 45. * fresh, full = none - 215. + 55. * fresh - 14. * uHour.x;
+  float deep = mix(mix(.3, .58 - .11 * uHour.x, uHour.w), .2, uWeather.x);
+  vec3 coat = grainCoat(hue.y, none, full, deep);
+  if (lit.x < .99 * lit.y) coat = mix(grainCoat(hue.x, none, full, deep), coat, lit.x / lit.y); // half in the shade, it is half of either
+  vec3 light = coat * (uFill * (.12 + .42 * fill) + uBeam * lit.x);
   float dusk = smoothstep(.75, .25, uFill);       // what shines by itself shows as the sky darkens
   if (dusk > 0.) light += film(372., .55) * (8. * dusk * shed(p, n) + 2.2 * open * torch(p, n));
   return light * (1. - .45 * max(wet, fresh));
+}
+`;
+
+/** Slope of the rings your feet send out: packets that widen as they run. */
+export const wakeGLSL = /* glsl */ `
+uniform vec4 uFootfall[${RINGS_ALIVE}];
+uniform int uFeet;
+vec2 wake(vec2 p, float speed, float life) {
+  vec2 slope = vec2(0.);
+  for (int i = 0; i < uFeet; i++) {
+    vec2 away = p - uFootfall[i].xy;
+    float r = length(away) + 1e-3, age = uFootfall[i].z;
+    if (age > 4. * life) break;
+    float front = r - speed * age, wide = .07 + .16 * speed * age;
+    float a = uFootfall[i].w * exp(-front * front / (wide * wide) - age / life) / (1. + 1.5 * r);
+    slope += away / r * psi(a, 26. * front / (1. + .8 * age)).y;
+  }
+  return slope;
+}
+`;
+
+/** Share of the lamp's light that gets past your detector to p. Needs uLamp and uAcross. */
+export const coilGLSL = /* glsl */ `
+uniform vec3 uRod[2];
+uniform vec4 uCoil;
+float pastCoil(vec3 p) {
+  if (uCoil.y < -5. || abs(dot(p.xz - uCoil.xz, uAcross)) > 2.) return 1.;
+  vec3 a = uRod[0] - p, u = uRod[1] - uRod[0];     // where beam and rod come closest
+  float open = 1., b = dot(u, uLamp), s = clamp((b * dot(uLamp, a) - dot(u, a)) / (dot(u, u) - b * b + 1e-5), 0., 1.);
+  vec3 q = a + s * u;
+  float along = dot(q, uLamp);
+  if (along > 0.) open *= smoothstep(.008, .016 + .008 * along, length(q - along * uLamp));
+  float t = (uCoil.y - p.y) / uLamp.y;             // where it passes the coil's height
+  if (t > 0.) open *= smoothstep(.008, .018, abs(length(uCoil.xz - p.xz - t * uLamp.xz) - uCoil.w));
+  return open;
 }
 `;
 
@@ -97,6 +143,23 @@ vec2 wrinkles(vec2 p, vec4 slow, vec2 dx, vec2 dy) {
 }
 // How much of the rain is left in it, 0..1: the hollows stay damp the longest.
 float damp(float slow) { return smoothstep(0., 1., 1.5 * uWeather.w - .25 - 9. * slow * (1. - uWeather.w)); }
+`;
+
+/**
+ * Sand that something keeps the light from, with all the ripples and prints it has: at p, where the land slopes by `slope`. `left`:
+ * the share of the beam that still gets there, unless something else stands in its way, too. Needs lightGLSL, uLamp, uBeam and uTide.
+ */
+export const shadedGLSL = /* glsl */ `
+${tracesGLSL}${ripples.glsl}${drift.glsl}${shedGLSL}${grainsGLSL}${wrinklesGLSL}${pastGLSL}${shadeGLSL}
+vec3 shaded(vec3 p, vec2 slope, float left, out float wet) {
+  if (left * uBeam > .0005) left *= past(p) * shade(p, .02);
+  vec2 dx = dFdx(p.xz), dy = dFdy(p.xz);
+  vec4 slow = drift(p.xz, dx, dy);
+  wet = max(packet(120., cos(clamp(uTide - p.y + ${RUN}, -1., 0.))), .72 * damp(slow.x));
+  slope += .6 * slow.yz + traces(p.xz, dx, dy, length(p.xz)).yz + (1. - .85 * wet) * wrinkles(p.xz, slow, dx, dy);
+  vec3 n = normalize(vec3(-slope.x, 1., -slope.y));
+  return grains(p, n, left * max(0., dot(n, uLamp)), 1., wet, 0.);
+}
 `;
 
 export function makeGround() {
@@ -160,11 +223,7 @@ export function makeGround() {
       uniform float uBeam, uTide, uTime;
       uniform vec2 uStorm;
       ${nets.glsl}${shedGLSL}${pastGLSL}${grainsGLSL}${wrinklesGLSL}
-      uniform vec4 uFootfall[${RINGS_ALIVE}];
-      uniform int uFeet;
-      uniform vec3 uRod[2];
-      uniform vec4 uCoil;
-      ${shadeGLSL}
+      ${wakeGLSL}${coilGLSL}${shadeGLSL}
       uniform sampler2D uReflection;
       uniform vec2 uScreen;
       varying vec3 vPos;
@@ -172,39 +231,16 @@ export function makeGround() {
       varying vec2 vShore;
       varying float vDepth, vSunlit;
 
-      // Slope of the rings your feet send out: packets that widen as they run.
-      vec2 wake(vec2 p, float speed, float life) {
-        vec2 slope = vec2(0.);
-        for (int i = 0; i < uFeet; i++) {
-          vec2 away = p - uFootfall[i].xy;
-          float r = length(away) + 1e-3, age = uFootfall[i].z;
-          if (age > 4. * life) break;
-          float front = r - speed * age, wide = .07 + .16 * speed * age;
-          float a = uFootfall[i].w * exp(-front * front / (wide * wide) - age / life) / (1. + 1.5 * r);
-          slope += away / r * psi(a, 26. * front / (1. + .8 * age)).y;
-        }
-        return slope;
-      }
-
       // Share of the lamp's light that gets past what lies about your feet: the detector, and heaps of
       // dug sand, on which p may lie 'own' metres high.
       float pastNear(vec3 p, float own) {
-        float open = 1., low = length(uLamp.xz), rise = uLamp.y / low;
-        if (uCoil.y > -5. && abs(dot(p.xz - uCoil.xz, uAcross)) < 2.) {
-          vec3 a = uRod[0] - p, u = uRod[1] - uRod[0];  // where beam and rod come closest
-          float b = dot(u, uLamp), s = clamp((b * dot(uLamp, a) - dot(u, a)) / (dot(u, u) - b * b + 1e-5), 0., 1.);
-          vec3 q = a + s * u;
-          float along = dot(q, uLamp);
-          if (along > 0.) open *= 1. - .8 * smoothstep(.016 + .008 * along, .008, length(q - along * uLamp));
-          float t = (uCoil.y - p.y) / uLamp.y;          // where it passes the coil's height
-          if (t > 0.) open *= 1. - .8 * smoothstep(.018, .008, abs(length(uCoil.xz - p.xz - t * uLamp.xz) - uCoil.w));
-        }
+        float open = pastCoil(p), low = length(uLamp.xz), rise = uLamp.y / low;
         for (int i = 0; i < uDugs; i++) {
           vec2 d = uDug[i].xy - p.xz;
           float ahead = dot(d, uLamp.xz) / low, aside = dot(d, d) - ahead * ahead, w = uDug[i].w;
           if (uDug[i].z < 0. || aside > w * w || ahead < .3 * w) continue;
           float top = uDug[i].z * (1. - sqrt(max(0., aside)) / w);
-          open *= 1. - .85 * smoothstep(0., .04, top - max(0., own) - rise * ahead - .01);
+          open *= smoothstep(.04, 0., top - max(0., own) - rise * ahead - .01);
         }
         return open;
       }
@@ -220,13 +256,14 @@ export function makeGround() {
         return sum;
       }
 
-      // (A phone has few registers. What needs many of them, the shadows, comes first.)
-      vec3 sand(vec3 at, vec2 dx, vec2 dy, float wet, float dist, vec3 net) {
+      // (A phone has few registers. What needs many of them, the shadows, comes first. open: the share of the sun's that nothing keeps off.)
+      vec3 sand(vec3 at, vec2 dx, vec2 dy, float wet, float dist, vec3 net, out float open) {
         vec3 from = at + vec3(net.x, 0., net.y);
         float direct = vSunlit, fresh = 0., crease = 0., near = length(at.xz); // from you, wherever your eyes are
-        if (direct * uBeam > .0005) direct *= past(from) * shade(from);
+        if (direct * uBeam > .0005) direct *= past(from) * shade(from, .02);
         vec4 pit = near < 16. ? dug(at.xz) : vec4(0.);
         if (near < 16. && direct * uBeam > .0005) direct *= pastNear(from, pit.x);
+        open = direct;
         float deep = smoothstep(.01, .12, -pit.x);
         if (pit.w > .0004) {
           vec4 c = clods(at.xz, dx, dy);                // |ψ| is a clod, and creased where ψ is 0
@@ -244,11 +281,11 @@ export function makeGround() {
         vec3 n = normalize(vec3(-slope.x, 1., -slope.y));
         // while the sun is low it only reaches the rim of a hole
         direct *= max(0., dot(n, uLamp)) * (1. - .95 * (1. - uLamp.y) * smoothstep(.005, .045, -pit.x));
-        float open = 1., sheen = 0.;
+        float lamplit = 1., sheen = 0.;
         if (uTorch.w > 0. && near < 14.) {
           vec3 way = uTorch.xyz - at;                   // the coil stands in the light of its lamp
           float off = abs(length(at.xz + way.xz * (uCoil.y - at.y) / way.y - uCoil.xz) - uCoil.w);
-          open = 1. - .8 * smoothstep(.018, .008, off) * step(0., uCoil.y - at.y);
+          lamplit = 1. - smoothstep(.018, .008, off) * step(0., uCoil.y - at.y);
         }
         if (uWeather.w > 0.) {
           // the first drops of rain make dark spots, which soon run together
@@ -262,14 +299,22 @@ export function makeGround() {
           sheen = soaked * (1. - fresh);
         }
         // sand from below is damp and dark, and little light finds its way into a hole
-        vec3 light = grains(at, n, direct, open, wet, fresh);
+        vec3 light = grains(at, n, direct, lamplit, wet, fresh);
         if (net.z != 1.) light *= 1. + (net.z - 1.) * uBeam * direct / (uBeam * direct + .6 * uFill + .001);
         if (abs(vLand.x - ${LINE}) < .08 && fresh < .9) { // crumbs of weed and shell, where the highest waves end
           float off = abs(vLand.x - wrack(at.xz, dx, dy).x) * 95.;
           if (off < 3.14) {
-            float line = packet(1., cos(off)) * (1. - fresh), bits = crumbs(at.xz, dx, dy).x, blur = smoothstep(3., 11., dist);
-            light *= 1. - .6 * line * mix(smoothstep(.4, .56, bits), .24, blur);
-            light += film(300., .45) * (.3 * uFill + .7 * uBeam * direct) * line * mix(smoothstep(.55, .66, -bits), .012, blur);
+            // thicker here than there; slivers of weed lie one way or the other, and what is left of shells is smaller still
+            vec2 q = at.xz;
+            float line = packet(1., cos(off)) * (1. - fresh), thick = crumbs(q, dx, dy).x, blur = smoothstep(3., 11., dist), weed = 0., shell = 0.;
+            if (blur < 1.) {
+              const mat2 one = mat2(1.3, -1.7, .5, 4.6), other = mat2(4.2, -.7, 1.6, 1.4), small = mat2(2.1, 4.3, -4.7, 2.6);
+              mat2 lie = thick > 0. ? one : other;
+              weed = smoothstep(.34, .5, crumbs(lie * q, lie * dx, lie * dy).x + .5 * abs(thick));
+              shell = smoothstep(.5, .6, crumbs(small * q, small * dx, small * dy).x - .55 * thick);
+            }
+            light *= 1. - .6 * line * mix(weed, .24, blur);
+            light += film(300., .45) * (.3 * uFill + .7 * uBeam * direct) * line * mix(shell * (.75 - 1.2 * thick), .02, blur);
           }
         }
         if (near < 14. && uFill < .75) light += uSparkle * 1.6 * smoothstep(.75, .25, uFill) * wet * sparks(at.xz);
@@ -321,9 +366,10 @@ export function makeGround() {
           s.yz += .15 * clear * slope;
         }
         vec3 light = vec3(0.), clear = vec3(0.);
+        float open = vSunlit;
         if ((1. - step(0., depth) * fresnel(v.y, 1.33)) * exp(-.34 * path) > .02) {
           float wet = packet(120., cos(clamp(vShore.x + RUN, -1., 0.)));
-          light = sand(vPos + .7 * path * vec3(v.x, 0., v.z), dx, dy, wet, dist, net);
+          light = sand(vPos + .7 * path * vec3(v.x, 0., v.z), dx, dy, wet, dist, net, open);
           clear = exp(-path * vec3(.9, .42, .34));
         }
         light = mix(film(640., .7) * .22 * uFill, light, clear);
@@ -343,7 +389,7 @@ export function makeGround() {
           vec2 uphill = vLand.yz / (length(vLand.yz) + .01);  // foam rides up and down with the wave
           vec3 white = foam(p - .7 * uphill * swash.x / RUN, swash.z, length(dx) + length(dy));
           vec3 n = normalize(vec3(-.0022 * white.y, 1., -.0022 * white.z));
-          float lit = vSunlit * (1. + (dot(n, uLamp) - uLamp.y) / (uLamp.y + .3)), dusk = smoothstep(.75, .25, uFill);
+          float lit = open * (1. + (dot(n, uLamp) - uLamp.y) / (uLamp.y + .3)), dusk = smoothstep(.75, .25, uFill);
           vec3 shine = film(300., .46) * (.5 * uFill + .85 * uBeam * lit);
           if (dusk > 0.) shine += film(300., .46) * (5. * dusk * shed(vPos, n) + 1.4 * torch(vPos, n));
           light = mix(light, shine, white.x);

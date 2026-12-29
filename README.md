@@ -5,42 +5,46 @@ of what you find is trash. Now and then it is not. Or keep your eyes open, and p
 sea has polished, a flat stone to skip over the water, or a long stick to write with in the sand. Or take the string of
 a kite that somebody has left there, and see from up there what lies under the beach. And if you give it time, there is a
 dog that comes along. There is no clock, no score and no way to lose.
-Evening comes after a few minutes, by night the trees and the surf glow, some nights bring northern lights
+Evening comes after a few minutes, by night the surf glows, some nights bring northern lights
 and some mornings mist. Showers pass over and leave rainbows. Now and then a thunderstorm goes by in the distance, and
 leaves black sand on the beach, where heavy things lie. Along the way there are places worth walking
-to, birds, fish in the shallows, seals on the beach, and the footprints of whoever was here before you. Or
+to, birds, fish in the shallows, seals on the beach, and the footprints of whoever was here before you. At low tide there are
+pools on the rocks, and somebody lives in them. Or
 sit down in the sand and see who comes, or build a castle there. And whatever you see, you can take with you as a postcard.
 
 <p>
-  <img src="docs/kite.jpg" width="99%" alt="Sunrise. An orange kite with a long tail flies over a lagoon, between a purple sky and the golden glow around the sun. Its string runs down to where you stand at the edge of the foam. Trees with petals like soap bubbles stand in the water, and it shows them all again.">
-  <img src="docs/dog.jpg" width="99%" alt="Sunset. A black and white dog with tan cheeks runs along the edge of the foam with a stick in its mouth, one ear up and the other flapping. Behind it a lagoon lies golden under the low sun, its own prints in the wet sand, and its legs throw long shadows.">
-  <img src="docs/above.jpg" width="99%" alt="The beach by night, seen from a kite thirty metres up. A small figure in a hat walks over the grey sand in the light of a lamp, with a long shadow behind it. Not far off a fire burns between two logs. The surf glows blue along two lagoons, and so do a few trees, in pink and white.">
-  <img src="docs/postcards.jpg" width="99%" alt="Four postcards on a table, each with a white rim, a line of writing, a stamp and a postmark. Northern lights over a wreck: they came right over my head. Pepper in the evening, a dog on the beach: the best company there is. My shadow in the evening: taller than i have ever been. Written in the sand, hello from here: the tide will read it, too.">
-  <img src="docs/labyrinth.jpg" width="99%" alt="Noon, seen from a kite. In the pale sand lies a labyrinth of seven rings, drawn by rows of small stones and the dark line that feet have worn between them. Somebody small in a hat walks in it. Trees throw their shadows on the dunes behind.">
-  <img src="docs/ship.jpg" width="99%" alt="Night, seen from a kite. Under the grey sand shows the dark shape of a buried ship, its planks and ribs drawn like a skeleton. Beside it somebody small with a lamp. Behind it two lagoons with glowing surf, pink and blue trees, and a driftwood fire.">
+  <img src="docs/kite.jpg" width="99%" alt="Sunrise. An orange kite with a long tail flies over a lagoon, between a purple sky and the golden glow around the sun. Its string runs down to where you stand at the edge of the foam. Pines lean on the dunes, bare trees stand in the shallows, and the water shows them all again.">
+  <img src="docs/grove.jpg" width="99%" alt="Among three pines on the shore. Their bark is broken into plates, the limbs above end in tufts of long needles. Between the trunks rippled sand runs down to a lagoon under a violet sky with streaks of cloud.">
+  <img src="docs/dog.jpg" width="99%" alt="Sunset. A black and white dog with tan cheeks trots over dark rocks beside a pool, a stick in its mouth, one ear up and the other flapping. Behind it a lagoon lies golden under the low sun, and a bare tree stands in it.">
+  <img src="docs/above.jpg" width="99%" alt="The beach by night, seen from a kite thirty metres up. A small figure in a hat walks over the grey sand in the light of a lamp, with a long shadow behind it. Under the sand beside it shows the dark outline of a ship, and wisps of black sand lie across its bow. Not far off a fire burns between two logs. The surf glows blue along two lagoons, with a bare tree in either.">
+  <img src="docs/postcards.jpg" width="99%" alt="Four postcards on a table, each with a white rim, a line of writing, a stamp and a postmark. Northern lights by moonlight: they came right over my head. Pepper in the evening, a dog on the beach: the best company there is. Pines in the afternoon: they lean the way the wind goes. Written in the sand, hello from here: the tide will read it, too.">
+  <img src="docs/pool.jpg" width="99%" alt="On your knees at a rock pool. A hand in a blue and white striped sleeve holds a finger into the clear water, at a tuft of green weed. Around it sit a red and a green anemone, a hermit crab with orange claws in a pale shell, and two prawns. Barnacles and yellow-green weed grow on the rock.">
+  <img src="docs/pines.jpg" width="99%" alt="Noon. A handful of pines, bent by the wind, stand in a dip of the dunes before a lagoon. Beach grass grows about them, and long streaks of cloud fan out over the sky.">
+  <img src="docs/labyrinth.jpg" width="99%" alt="Noon, seen from a kite. In the pale sand lies a labyrinth of seven rings, drawn by rows of small stones and the dark line that feet have worn between them. Somebody small in a hat walks in it. Pines throw their shadows on the dunes behind, and beyond them lies a lagoon.">
+  <img src="docs/ship.jpg" width="99%" alt="Night, seen from a kite. Under the grey sand shows the dark shape of a buried ship, its planks and ribs drawn like a skeleton. Beside it somebody small with a lamp. Behind it two lagoons with glowing surf, wisps of black sand, and a driftwood fire.">
   <img src="docs/storm.jpg" width="99%" alt="The end of a storm, on the first evening. A lightning strikes behind a lagoon, in the middle of a double rainbow, and the water mirrors it. The cloud above it glows violet, a pale moon hangs beside it, and a few last drops of rain fall.">
   <img src="docs/thunder.jpg" width="99%" alt="Before sunrise. On one side the sky is gold and purple over the dunes, on the other a storm cloud still hangs, and a lightning runs down from its rim. Water, trees and lightning are all there twice, once in the mirror of the lagoon.">
   <img src="docs/rainbow.jpg" width="99%" alt="A double rainbow over the water, mirrored in it, with trees on the shore and grey cloud behind.">
   <img src="docs/crust.jpg" width="99%" alt="A lump of sand held up before the setting sun, a lagoon and a lighthouse. Its upper half has been rubbed off, and out of it looks the dial of a silver watch. The words say: something round and heavy, rub it with the mouse.">
-  <img src="docs/company.jpg" width="99%" alt="Sitting on the beach before sunset. The sun is gold and the sky orange to violet. A gull stands on the rippled sand a few steps away and looks round, a pale crab feeds nearer by, and the coil of the detector lies in front of you.">
+  <img src="docs/company.jpg" width="99%" alt="Sitting on the beach before sunset. The sun is gold and the sky orange to violet. A gull stands on the rippled sand a few steps away and throws a long shadow, a pale crab feeds nearer by, a bare tree stands in the shallows, and the coil of the detector lies in front of you.">
   <img src="docs/glass.jpg" width="99%" alt="A smooth piece of green glass held up before the setting sun over a lagoon. Its rim is pale where the light has little way to go through it. The words say: green glass, somebody had a good summer, and this is left of it.">
-  <img src="docs/skip.jpg" width="99%" alt="Night at the edge of a lagoon. Where a stone has skipped over the water, rings of blue light run out one behind the other, the last with a small spray above it. Behind them glowing trees, a lighthouse, the moon and northern lights.">
-  <img src="docs/castle.jpg" width="99%" alt="Evening. On the beach stands a castle of dripped sand: a dozen pointed, warty towers inside a round wall with turrets. The low sun lights them from the left, and their shadows reach far across the ripples. Behind it the foam of a lagoon, trees with petals, dunes, and the footprints of somebody who came this way.">
+  <img src="docs/skip.jpg" width="99%" alt="Night at the edge of a lagoon. Where a stone has skipped over the water, rings of blue light run out one behind the other, the last with a small spray above it. Behind them a lighthouse sends out its beam under the moon and northern lights.">
+  <img src="docs/castle.jpg" width="99%" alt="Evening. On the beach stands a castle of dripped sand: a dozen pointed, warty towers inside a round wall with turrets. The low sun lights them from the left, and their shadows reach far across the ripples. Behind it the foam of a lagoon, a bare tree in the shallows, pines on the dunes, and the footprints of somebody who came this way.">
   <img src="docs/write.jpg" width="99%" alt="Noon on the beach. Written in the rippled sand with a long stick, whose tip is in view: a wave packet, and below it the words 'it is all waves'. Behind them a line of weed and shells, the surf, a lagoon with trees in it, a wreck and a lighthouse.">
   <img src="docs/seals.jpg" width="99%" alt="Evening. Five spotted seals, one of them a pup, lie in a row along the edge of a lagoon with their heads and tails held up, and look at you. Their shadows reach across rippled sand to the foam.">
-  <img src="docs/aurora.jpg" width="99%" alt="Midnight. Green and violet curtains of northern lights over a lagoon, a glowing blue tree in the shallows, and the reflections of both between lines of glowing foam.">
+  <img src="docs/aurora.jpg" width="99%" alt="Midnight. Green and violet curtains of northern lights over a lagoon, a bare, bleached tree in the shallows before them, and their reflections between lines of glowing foam.">
   <img src="docs/mist.jpg" width="99%" alt="Sunrise in pink mist. A lighthouse on a dune, its lamp still lit. A long shadow falls across foam and sand towards it, with small rings of colour, a glory, about its head. On both sides stand the feet of a broad white bow.">
   <img src="docs/flash.jpg" width="99%" alt="The same beach twenty seconds later. Where the sun has just gone down, a thin green light stands on the horizon and lies on the water below it.">
   <img src="docs/trail.jpg" width="99%" alt="Evening. The bare footprints of a grown-up and a child come over the rippled sand from a lighthouse. Where the child stopped stands a sand castle with five crowned towers, a moat and a red flag. Its long shadow falls to the right, and in front of it is the hole the sand came out of.">
-  <img src="docs/organ.jpg" width="99%" alt="Evening. Ten copper pipes, each longer than the one before, stand in a wooden frame in the surf. The sun is just above the longest, and their shadows lie side by side on the water.">
+  <img src="docs/organ.jpg" width="99%" alt="Evening. Ten pipes of weathered copper, each longer than the one before, stand in a wooden frame in the surf. The sun is just above the longest, and their shadows lie side by side on the water.">
   <img src="docs/whale.jpg" width="99%" alt="The skeleton of a whale on the beach in the evening sun. Its ribs stand up out of the sand and throw a fan of long shadows. The vertebrae run on, ever smaller, towards the right.">
   <img src="docs/swimmer.jpg" width="99%" alt="Night. A seal swims past under water, drawn in blue light by the water it stirs. A glowing wake winds away behind its tail. On the surface lie the green reflections of northern lights.">
-  <img src="docs/shallows.jpg" width="99%" alt="Noon, up to the knees in clear water. Nets of sunlight on the sandy bed, the shadow of a tree with four lobes, lacy foam, and a school of little fish.">
+  <img src="docs/shallows.jpg" width="99%" alt="Noon, up to the knees in clear water. Nets of sunlight on the sandy bed, lacy foam, and a school of little fish. On the far shore stand a pine, a bare tree and a lighthouse.">
   <img src="docs/sweeping.jpg" width="49%" alt="A wreck in front of the setting sun. The coil hangs over the sand in its long shadow, and the display reads 17.">
-  <img src="docs/find.jpg" width="49%" alt="A gold ring with a sapphire held up in front of the wreck. The words say: the very one that was lost here.">
+  <img src="docs/find.jpg" width="49%" alt="A gold ring held up in front of a wreck, before the setting sun. The words say: engraved inside: always, 1957. The very one that was lost here.">
   <img src="docs/cloth.jpg" width="49%" alt="Three dozen finds laid out on a cloth beside the detector, among them a compass, a padlock, a toy car, a green bottle, sea glass in six colours and a rubber duck. Stitched rings show where some are still missing.">
-  <img src="docs/night.jpg" width="49%" alt="The same wreck by night. Trees and surf glow.">
-  <img src="docs/shadow.jpg" width="99%" alt="Evening. The long shadow of somebody in a hat, in mid-step, a metal detector in their right hand, falls over rippled sand towards a lagoon.">
+  <img src="docs/night.jpg" width="49%" alt="The same wreck by night. The surf glows, northern lights hang over it, a lighthouse sends out its beam, and a kite with a lamp stands high up.">
+  <img src="docs/shadow.jpg" width="99%" alt="Evening. The long shadow of somebody in a hat, a metal detector in their right hand, falls over rippled sand towards a lagoon. Beside it stands a bare, bleached tree with a shadow of its own.">
 </p>
 
 One hard rule: **everything you can see or hear is the result of a wave function**,
@@ -75,6 +79,8 @@ No build step, nothing to install: three.js 0.185.1 (MIT) is in `vendor/`, unmod
 | sit down, get up again | C, or walk on | the little figure in the corner | down on the cross |
 | build a castle of sand, once you sit where it is damp | click there, then hold the button down; the other button presses it flat | tap there, then hold a finger on it; two of them press it flat | A, then the right stick with A held down |
 | be done with it | look up from it, or click beside it | tap beside it | look up from it |
+| kneel down at a rock pool, and dip in a finger | look at the water and click, then click where it is to go | tap the water, then tap where it is to go | look at the water, A, then the same again |
+| get up from there | walk on, or C | walk on | walk on |
 | lay out what you kept, roll it up again | F | the pouch in the corner | X |
 | make a postcard of what you see | P | the little picture in the corner | right on the cross |
 | keep it, or let it go | click it, or walk on | tap it, or walk on | A, or walk on |
@@ -176,6 +182,25 @@ the next ones eat into the side they come from, and soon there is a beach again.
 you, if you walk over it. A castle is a height every four millimetres (`src/towers.js`), a drop is a packet of waves, and so is
 every wart on it (`src/drip.js`).
 
+## Rock pools
+
+Here and there a ledge of rock comes out of the sand, right where the tide comes and goes; the nearest is 76 m from where you
+begin. At high water there is nothing to see of it. When the sea goes it leaves some of itself behind, in some thirty basins
+on every ledge, and whoever lives there has about five minutes to themselves.
+
+Press the water, and you kneel down at it. Everybody has seen you coming and is gone. Keep still, and they forget that you are
+there. The hermit crab puts out its legs and walks off with its house, gobies dart from one spot to the next, a prawn comes out
+on tiptoe, clear as glass. Dip in a finger and hold it still, and the prawns will come and clean it. An anemone holds on to you for
+a moment, with harpoons too small to hurt, and then it shuts. A limpet does not give way by a hair's breadth. There are twelve
+of them to get to know, animals and weeds, and each has one thing to know about it, which is true. None can be taken or hurt.
+By night you put your lamp down beside the pool. And at some point the sea comes back for it.
+
+The rock is layers of an old sea bed that have been tilted and worn away, a wave with a steep side. Where water stays on it nobody
+has drawn: a flood that comes in from the rim by the lowest way there is finds all of the basins, and how high each can fill
+(`src/ledges.js`). Light bends as it leaves the water, so whatever lies in it stands higher than it is, and all of it trembles
+when you stir (`src/rock.js`). Those who live there are tubes and skins that waves have bent, and every point of them has two places,
+one for when they are out and one for when they have drawn themselves in (`src/dwellers.js`).
+
 ## A kite
 
 Here and there somebody has tied a kite to a peg in the sand and gone home. It flies for whoever comes, and you see it
@@ -258,8 +283,17 @@ and that is the one they went (`src/trails.js`).
 
 ## Life
 
-The highest waves leave a line along the beach: shells, weed, sticks, now and then a starfish. Marram
-grows on the dunes, and the gusts that run through it are the ones you hear.
+The highest waves leave a line along the beach: shells, weed, sticks, now and then a starfish.
+
+Marram grows on the dunes in tussocks, with dead leaves among the green ones and an ear on some of its stalks. Each leaf
+bends as a quarter of a wave does. The gusts that run through it are the ones you hear, and where they turn the leaves
+over, these show their pale side. A leaf far off is thinner than a pixel, and then it covers no more than its share of it.
+
+Pines grow on the dunes, one by one or a few together, and lean the way the wind has pushed them. Some took root when the
+sea was lower: where it has reached them, only bleached wood is left standing. A trunk, its boughs and its twigs are lines
+that waves have bent. The furrows in the bark run where eight waves around the trunk cancel out. A hundred and fifty needles
+make a shoot, a thousand shoots a tree, and when a gust comes through, you hear it sigh: behind every needle the air breaks
+into eddies, the faster the harder it blows.
 
 Six gulls circle over the shore and settle on masts, posts and sand until you come too close. A flock of
 sanderlings runs down after each wave to peck, and up again before the next. Follow them and they run
@@ -274,7 +308,8 @@ two metres from your feet. A gull lands to see whether you have brought somethin
 sanderlings pass by. And your ears open to what is quieter. Move, and they are gone. A wave can find you, too.
 
 Little fish swim in the shallows. Stand still in the water and they come close; wade on and they dart
-away. In the dark, the water they stir lights up.
+away. In the dark, the water they stir lights up. Farther out it gets deep. It takes hold of your legs, and once it is up to
+your shoulders you can go no farther, only back or along; for the coil and the trowel it must not be over your waist.
 
 On quiet stretches of beach lie seals, four grown ones and a pup, one such group within sight of where you begin.
 They doze, stretch, scratch themselves, and at dusk and in mist one of them sings. They keep an eye on you. Go
@@ -300,9 +335,8 @@ glowing after it is gone. The air bends short waves more than long ones, so the 
 the red one. Watch the last of it over the sea on a clear evening, and for three seconds it is green.
 
 Light falls by a factor of thirty from noon to night and the picture's exposure opens to make up for
-it, losing colour as eyes do in the dark. So nothing is switched on at nightfall: trees always give off
-the lines of hydrogen and the surf always sparkles where it breaks, and the dark shows it. Only the
-lamp on the detector is lit by the hour.
+it, losing colour as eyes do in the dark. So nothing is switched on at nightfall: the surf always sparkles where it
+breaks, and the dark shows it. Only the lamp on the detector is lit by the hour.
 
 On some nights, the first among them, there are northern lights. At first a quiet arc stands in the north.
 Around midnight it breaks up into folds and rays that come almost overhead, lie on the water, and turn the
@@ -375,13 +409,13 @@ shapes, literal colours and dice, surveys the beach, follows every hint and ever
 than people took, walks into everything solid from all sides, keeps an ear on each pipe of a dozen organs,
 chases the birds, the crabs and the seals, sits still until they come back, watches the sun set, holds a gamepad, turns round with a compass in hand, counts the seconds from a lightning to its thunder, digs in black sand, does without all that sways and turns for whoever wants less motion, measures the rainbow, the glory and the
 northern lights in the finished picture, takes postcards and reads what is on them, empties a pocket coin by coin, rubs three dozen lumps bare, picks up glass, listens to a shell, throws a starfish back, skips stones, writes in the sand, builds castles, and lets waves, rain, feet and hands
-take it all away, plays with the dog until it goes home and holds a ruler to its legs meanwhile, flies kites in gusts and in mist, looks for what lies under the beach from above and from where you stand, walks a labyrinth to its middle and tries to cheat in it, watches your shadow walk, sends a quarter of a million rays of light
-through the ripples to see where they land, takes the graphics card away and gives it back, makes sure that all files
+take it all away, plays with the dog until it goes home and holds a ruler to its legs meanwhile, kneels at rock pools, touches whoever lives there and keeps still until they come, flies kites in gusts and in mist, looks for what lies under the beach from above and from where you stand, walks a labyrinth to its middle and tries to cheat in it, watches your shadow walk, sends a quarter of a million rays of light
+through the ripples to see where they land, wades out until the sea lets it go no farther and finds back from everywhere, holds the shadow of each tree against its wood, takes the graphics card away and gives it back, makes sure that all files
 are asked for at once and that no shader is used before it is ready, looks for room
 between the words on windows of six shapes, and compares the land, water and sunlight worked out in JavaScript
-with those in the shaders. All of it takes about five minutes.
+with those in the shaders. All of it takes about a quarter of an hour.
 It cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a plain grey light
-on a tree stem, whose thickness is then zero.
+on a tree trunk, whose thickness is then zero.
 
 Letters and solid things do start as drawn curves, in `tools/`. `npm run spectra` turns those into
 wave amplitudes, and the amplitudes are all the app gets.
@@ -405,13 +439,16 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/mist.js` | mist: how dense it is where, and the light in it |
 | `src/sky.js` | air, clouds, sun, moon, stars, the Milky Way |
 | `src/aurora.js` | northern lights: curtains that hang from a curve drawn by ψ |
-| `src/forest.js`, `src/trees.js` | where trees stand; crowns are hydrogen orbitals in two states at once, glowing in the lines of hydrogen; stems are vibrating strings |
-| `src/grass.js` | marram on the dunes: each blade a quarter of a wave, bent by the gusts |
+| `src/forest.js`, `src/grove.js` | where trees stand, and what has become of them: pines, alone or in groups, and bare wood where the sea has come |
+| `src/boughs.js`, `src/shoots.js`, `src/trees.js` | how a tree is built, from its trunk to the last twig; a shoot, needle by needle; how all of that looks, sways and casts shadows |
+| `src/grass.js` | marram on the dunes, in tussocks with ears: each leaf a quarter of a wave, bent by the gusts |
 | `src/strewn.js`, `src/gifts.js` | what the sea leaves where the highest waves end, and what it leaves there once in a while; light on its way through glass |
 | `src/comb.js`, `src/skim.js` | picking up what you see, and what becomes of it; a stone in your hand, and throwing it |
 | `src/stone.js`, `src/rings.js` | how a stone flies and skips; the waves it leaves on the water |
 | `src/pen.js`, `src/strokes.js` | a long stick in your hand, and writing with it; its way through the sand as a row of wave packets |
 | `src/drip.js`, `src/towers.js` | wet sand that drips from your hand, and what becomes of a castle; how it piles up, slides and washes away |
+| `src/ledges.js`, `src/rock.js` | where rock comes out from under the sand, and where water stays on it; how that looks, dry, wet and under water |
+| `src/pools.js`, `src/dwellers.js` | who lives in the pools, what they do and make of your finger; how they look, and your hand |
 | `src/pegs.js`, `src/flight.js` | where kites are tied down; how wind, weight and a string make them fly |
 | `src/kites.js`, `src/sail.js` | what you can do with one; its cloth, its tail, and the string that sings |
 | `src/marks.js`, `src/maze.js` | what lies under the beach and where; a labyrinth, and the one way through it |
@@ -431,7 +468,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/crust.js` | the crust of sand on it, and how that comes off under your finger |
 | `src/rest.js` | sitting down, and how all that lives here gets used to you |
 | `src/cloth.js`, `src/moves.js` | the cloth with what you kept, and how your body moves |
-| `src/sound.js` | the land's chord, humming trees, wind, surf, rain, thunder, insects, birds, seals, the dog, kites, steps, echo, fire, bells, organs, the detector |
+| `src/sound.js` | the land's chord, wind, pines that sigh in it, surf, rain, thunder, insects, birds, seals, the dog, kites, steps, echo, fire, bells, organs, the detector |
 | `src/postcard.js`, `src/sights.js` | postcards: how one looks, and how you keep it; what is on it, in words |
 | `src/hud.js`, `src/letters.js`, `src/spectra.js` | words, tab title, pointer, thumb-stick, the detector's display; how a letter is drawn |
 | `src/panes.js` | the small canvases that all of that is on, each painted again only once it looks different |
@@ -449,6 +486,8 @@ wave amplitudes, and the amplitudes are all the app gets.
 - **Somewhere to walk to:** draw it in `tools/forms.mjs` and add it to `standing` there, run
   `npm run spectra`, then describe it in `PLACES` in `src/places.js` (how common, on what ground, what
   people lost there; what is not `common` only fills gaps and moves nothing else) and in `STANCE` in `src/landmarks.js` (what of it you can bump into).
+- **Another tree:** a line in `PINES` or `BARE` in `src/boughs.js`: how far the wind has bent it, how crooked it is, where its boughs
+  begin, how wide and how flat its crown is, how steep its boughs are, how thick its trunk.
 - **Something under the beach:** give it an entry in `MARKS` in `src/marks.js`: how common it is, the ground it needs, its lines
   (each with how wide and how much darker or paler), what is said there and what lies there.
 - **Something to read in the sand:** give it a line in `STORIES` in `src/trails.js` (what is said or written there,

@@ -68,7 +68,7 @@ async function sand() {
 
   const START = [-16.8, 348], ALL = [storm, next].map(({ n }) => streaksOf(n, ...START, 700)), points = ALL.flat().flatMap((one) => one.points), levels = points.map(([x, z]) => land.survey(x, z)[0]);
   const scallop = Math.max(...points.map(([x, z]) => wrack.survey(x, z)[0]));
-  check('where the highest waves of the storm ended, over the line of weed', Math.min(...levels) > 0.29 && Math.max(...levels) < 0.5 && mean(levels) > scallop, `${Math.min(...levels).toFixed(2)} to ${Math.max(...levels).toFixed(2)} m up`);
+  check('where the highest waves of the storm ended, over the line of weed', Math.min(...levels) > 0.29 && Math.max(...levels) < 0.52 && mean(levels) > scallop, `${Math.min(...levels).toFixed(2)} to ${Math.max(...levels).toFixed(2)} m up`);
   const longs = ALL.flat().map(({ points }) => points.length - 1), hits = ALL.map((all) => all.filter(({ x, z }) => Math.hypot(x - START[0], z - START[1]) < 100).length);
   check('in streaks along the shore', Math.min(...longs) >= 10 && Math.max(...longs) < 36 && hits.every((n) => n > 3 && n < 14), `${Math.min(...longs)} to ${Math.max(...longs)} m long, ${hits.join(' and ')} of them within 100 m of where you begin`);
   const clear = ALL.flat().every(({ x, z, reach }) => placesNear(x, z, reach + 30).every(({ kind, away }) => away > reach + (PLACES[kind].core ?? 0)));

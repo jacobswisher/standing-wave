@@ -80,7 +80,7 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
       return px.reduce((most, v, i) => (i % 4 === 3 ? most : Math.max(most, v)), 0);
     }, png);
     const brightest = async () => peak(`data:,${(await page.screenshot({ timeout: 150000 })).toString('base64')}`);
-    const until = async (probe, good, seconds = 150) => {
+    const until = async (probe, good, seconds = 280) => { // there are four pages at once
       let value;
       for (const end = Date.now() + seconds * 1000; Date.now() < end;) {
         if (good(value = await probe())) break;
@@ -131,8 +131,8 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     check('walking: without ψ every pixel is black', light === 0, `brightest pixel ${light}/255`);
     check('walking: without ψ every sample is silent', sound < 1e-5, `peak ${sound.toExponential(1)}`);
     await page.keyboard.up('Digit0');
-    light = await until(brightest, (v) => v > 200);
-    check('let go, and the world returns', light > 200, `brightest pixel ${light}/255`);
+    light = await until(brightest, (v) => v > 120); // it is night
+    check('let go, and the world returns', light > 120, `brightest pixel ${light}/255`);
     await page.close();
   }
 
@@ -237,10 +237,10 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     const { x, z } = slide([-16.8, 340], 0.33, [0.005, 0.5], 40), [, gx, gz] = land.survey(x, z), yaw = Math.atan2(gx, gz), towers = new Towers();
     for (let n = 0; n < 900; n++) towers.drop(0.2 * Math.cos(n % 3 * 2.1), 0.2 * Math.sin(n % 3 * 2.1), 0.013);
     await weathering('at a castle of wet sand', { x, z, yaw }, NOON, async () => {
-      const [{ hud }, { shared }] = await Promise.all(['hud', 'world'].map((name) => import(`/src/${name}.js`))), [, eye] = shared.uEye.value;
+      const [{ hud }, { shared }] = await Promise.all(['hud', 'world'].map((name) => import(`/src/${name}.js`))), now = shared.uTime.value;
       const finger = (...types) => { for (const type of types) dispatchEvent(new PointerEvent(type, { pointerType: 'touch', pointerId: 7, clientX: innerWidth / 2, clientY: 0.7 * innerHeight })); };
-      if (!hud.seated) { globalThis.standing = eye; for (const type of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(type, { code: 'KeyC' })); }
-      else if (eye < standing - 0.83 && !hud.writes) finger('pointerdown', 'pointerup');
+      if (!hud.seated) { globalThis.down = undefined; for (const type of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(type, { code: 'KeyC' })); }
+      else if (!hud.writes) { if (now > (globalThis.down ??= now) + 2) { finger('pointerdown', 'pointerup'); globalThis.down = now; } } // once you sit
       else if (hud.writes && !globalThis.drips) { finger('pointerdown'); globalThis.drips = performance.now(); }
       return globalThis.drips && performance.now() > drips + 4000;
     }, { all: [{ x: x - Math.sin(yaw), z: z - Math.cos(yaw), sand: pack(towers), late: 0 }], high: towers.most });

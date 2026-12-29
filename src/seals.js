@@ -98,11 +98,14 @@ export function makeSeals() {
     }
     dx += shy * ox;
     dz += shy * oz;
-    for (const other of group.all) { // side by side, not through each other
-      const px = seal.x - other.x, pz = seal.z - other.z, gap = Math.hypot(px, pz);
-      if (other === seal || gap > 1.5) continue;
-      dx += (1.5 - gap) * px / (gap + 0.01);
-      dz += (1.5 - gap) * pz / (gap + 0.01);
+    const fx = seal.x + 0.55 * seal.size * Math.cos(seal.way), fz = seal.z + 0.55 * seal.size * Math.sin(seal.way);
+    for (const other of group.all) { // its nose finds a way around the others, all along them
+      if (other === seal) continue;
+      const c = Math.cos(other.way), s = Math.sin(other.way), along = clamp((fx - other.x) * c + (fz - other.z) * s, -0.74 * other.size, 0.66 * other.size);
+      const px = fx - other.x - along * c, pz = fz - other.z - along * s, gap = Math.hypot(px, pz);
+      if (gap > 1.3) continue;
+      dx += 1.6 * (1.3 - gap) * px / (gap + 0.01);
+      dz += 1.6 * (1.3 - gap) * pz / (gap + 0.01);
     }
     move(seal, Math.atan2(dz, dx), most * Math.min(1, 0.3 + left), wade, dt);
     return left;
@@ -132,8 +135,9 @@ export function makeSeals() {
       for (const [x, z] of ends(other)) for (const [ax, az] of own) push(ax - x, az - z, 0.3 * (seal.size + other.size));
     }
     for (const tree of trees) for (const [ax, az] of own) push(ax - you.x - tree.dx, az - you.z - tree.dz, 0.4 + 0.3 * seal.size);
-    seal.x += Math.min(1, 9 * dt) * dx;
-    seal.z += Math.min(1, 9 * dt) * dz;
+    const gives = Math.min(14, 1.1 / (Math.hypot(dx, dz) + 1e-6)) * dt; // no faster than anybody can
+    seal.x += gives * dx;
+    seal.z += gives * dz;
   }
 
   function act(group, seal, t, dt) {

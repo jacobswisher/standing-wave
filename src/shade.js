@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Camera, DoubleSide, HalfFloatType, Lin
 import { shared } from './world.js';
 
 // The shadows of the things near you that are too intricate to be worked out per pixel: maps of them as seen from the sun
-// or the moon, telling how much of each beam they stop, and where. One is for a landmark or a group of seals, one for a dog.
+// or the moon, telling how much of each beam they stop, and where. One is for a landmark, a group of seals or a ledge, one for a dog.
 const SIZES = [512, 256];
 
 Object.assign(shared, {
@@ -24,21 +24,34 @@ ${frameGLSL}
 uniform vec4 uShadeAt[2]; // the middle of what casts each of them
 uniform vec4 uShadeSize;  // half the width and the height of each map; none: 0
 uniform sampler2D uShade, uShadeToo;
-// Share of the lamp's light that gets past it to what is d from its middle; so many samples: to its edge, and to each of a coarse map of it.
-float shadeOf(sampler2D one, vec3 d, vec2 size, float samples, float coarse) {
+// What a map tells about q, without the steps between its samples: of the four that are nearest each way, every one counts
+// for as much as is left of a hump of a wave two of them off.
+vec2 evenly(sampler2D one, vec2 q, float samples, float level) {
+  float wide = exp2(floor(level)) / samples;
+  vec2 at = q / wide - .5, f = fract(at), c = cos(.25 * TAU * f), s = sin(.25 * TAU * f), share = .25 * (2. + c - s);
+  vec2 a = (at - f - .5 + (1. + c) / (2. + c - s)) * wide, b = (at - f + 1.5 + (1. - c) / (2. - c + s)) * wide;
+  return mix(mix(textureLod(one, b, level).xy, textureLod(one, vec2(a.x, b.y), level).xy, share.x),
+    mix(textureLod(one, vec2(b.x, a.y), level).xy, textureLod(one, a, level).xy, share.x), share.y);
+}
+// Share of the lamp's light that gets past it to what is d from its middle, and at least so far behind it, m; so many
+// samples: to its edge, and to each of a coarse map of it.
+float shadeOf(sampler2D one, vec3 d, vec2 size, float samples, float coarse, float behind) {
   vec3 at = fromLamp(d);
   if (any(greaterThan(abs(at.xy), size))) return 1.;
   vec2 q = .5 + .5 * at.xy / size, near = textureLod(one, q, coarse).xy;
   if (near.x < .001) return 1.;
   // sun and moon are discs: the farther a shadow falls, the softer it is
   float soft = log2(1. + .009 * max(0., at.z - near.y / near.x) * samples / sqrt(size.x * size.y));
-  vec2 s = textureLod(one, q, soft).xy;
-  return 1. - .87 * s.x * smoothstep(.02, .1, at.z - s.y / max(s.x, .001));
+  vec2 s = textureLod(one, q, soft + 1.).xy;       // all or nothing, unless an edge is near
+  if (s.x > .002 && s.x < .998) s = evenly(one, q, 2. * samples, soft);
+  return 1. - s.x * smoothstep(.2 * behind, behind, at.z - s.y / max(s.x, .001));
 }
-// And past all of them to p.
-float shade(vec3 p) {
-  return shadeOf(uShade, p - uShadeAt[0].xyz, uShadeSize.xy, ${SIZES[0] / 2}., 5.) * shadeOf(uShadeToo, p - uShadeAt[1].xyz, uShadeSize.zw, ${SIZES[1] / 2}., 4.);
-}
+// And past all of them to p, or past all but the first. (What casts one must not shade itself where the light grazes it;
+// the sand never does, and lies right behind whatever stands in it.)
+float shadeToo(vec3 p, float behind) { return shadeOf(uShadeToo, p - uShadeAt[1].xyz, uShadeSize.zw, ${SIZES[1] / 2}., 4., behind); }
+float shadeToo(vec3 p) { return shadeToo(p, .1); }
+float shade(vec3 p, float behind) { return shadeOf(uShade, p - uShadeAt[0].xyz, uShadeSize.xy, ${SIZES[0] / 2}., 5., behind) * shadeToo(p, behind); }
+float shade(vec3 p) { return shade(p, .1); }
 `;
 
 /** What draws a thing into such a map. `where`: the place of a point of it, in GLSL, which may turn its `n`, and what that needs. */
@@ -64,9 +77,10 @@ export const casting = (where = '(modelMatrix * vec4(position * uPsi, 1.)).xyz',
  * Stands in for things that come later, so that what draws them is compiled before you set out. Three makes another
  * program of it for shapes that have other attributes than these.
  */
-export function standIn(material) {
+export function standIn(material, normals = true) {
   const nothing = () => new BufferAttribute(new Float32Array(3), 3), mesh = new Mesh(new BufferGeometry(), material);
-  mesh.geometry.setAttribute('position', nothing()).setAttribute('normal', nothing());
+  mesh.geometry.setAttribute('position', nothing());
+  if (normals) mesh.geometry.setAttribute('normal', nothing());
   mesh.visible = false;
   return mesh;
 }

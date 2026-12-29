@@ -1,14 +1,13 @@
 import { BufferAttribute, DoubleSide, Group, InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
 import { BIRDS } from './forms.js';
-import { grainsGLSL } from './ground.js';
+import { shadedGLSL } from './ground.js';
 import { film, lightGLSL, shedGLSL } from './light.js';
 import { psiGLSL, TAU } from './psi.js';
 import { triangles, weave } from './sheets.js';
 import { airGLSL, hazeGLSL } from './sky.js';
 import { makeSlots, send } from './slots.js';
 import { pastGLSL } from './trees.js';
-import { RUN } from './water.js';
-import { shared } from './world.js';
+import { land, shared } from './world.js';
 
 // How birds look, in the air and on their feet, and crabs. What they do is told in birds.js and crabs.js.
 
@@ -88,7 +87,7 @@ const moveGLSL = /* glsl */ `
 attribute vec4 place;   // where it is, and how large
 attribute vec4 pose;    // which way it looks (cosine, sine), how far up, and how far it leans over
 attribute vec4 beat;    // of its wings or legs: phase, how far; how high it holds the wings, or the phase of its claws; how much sun it gets
-attribute vec4 fall;    // the plane its shadow falls on, y = x + y·X + z·Z, and how dark that is
+attribute vec4 fall;    // the plane its shadow falls on, y = x + y·X + z·Z, and how dark that is: below 0 on rock
 attribute float limb;   // 0: body, 1: wing, 2 and 3: a leg, 4 to 11: a crab's, 12 and 13: a claw
 uniform vec3 uHinge;    // how high its hips are if it stands, how far out its shoulders, how long its wings
 vec2 turned(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
@@ -172,36 +171,43 @@ const feathers = (kind, rest) => new ShaderMaterial({
     }`,
 });
 
-// The shadow of a bird is the bird, moved along the beam until it meets the sand.
+// The shadow of a bird is the bird, moved along the beam until it meets the plane, and then on to where the land really is.
 const shadow = (kind, rest) => new ShaderMaterial({
   uniforms: { ...shared, uHinge: hinge(kind, rest) },
   side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
   vertexShader: /* glsl */ `
-    ${psiGLSL}${hazeGLSL}${moveGLSL}
+    ${psiGLSL}${hazeGLSL}${land.glsl}${moveGLSL}
     uniform vec3 uEye, uLamp;
-    varying vec3 vPos, vNormal;
+    varying vec3 vPos;
+    varying vec2 vSlope, vDark;
     varying vec4 vHaze;
-    varying vec2 vDark;
     void main() {
-      vec3 p = move(vNormal);
-      float s = (p.y - fall.x - dot(fall.yz, p.xz)) / max(.03, uLamp.y - dot(fall.yz, uLamp.xz));
-      vPos = p - uLamp * max(0., s) + vec3(0., .003, 0.);
-      vNormal = normalize(vec3(-fall.y, 1., -fall.z));
-      vDark = vec2(.82 * fall.w, beat.w); vHaze = haze(vPos - uEye, 1.);
-      gl_Position = fall.w > .01 ? projectionMatrix * viewMatrix * vec4(vPos, 1.) : vec4(0., 0., -9., 1.);
+      vec3 n, p = move(n), ground = fall.xyz;   // how high it is under you, and its slope
+      vec2 q = p.xz, was;
+      float s = max(0., p.y - ground.x - dot(ground.yz, q)) / max(.03, uLamp.y - dot(ground.yz, uLamp.xz));
+      q -= s * uLamp.xz;
+      if (fall.w > .01 && dot(q, q) < 900.) for (int i = 0; i < 2; i++) {
+        ground = land(q, vec2(0.), vec2(0.)).xyz; was = q;
+        s = max(0., s + (p.y - s * uLamp.y - ground.x) / max(.03, uLamp.y - dot(ground.yz, uLamp.xz)));
+        q = p.xz - s * uLamp.xz; ground.x -= dot(ground.yz, was);
+      }
+      vPos = vec3(q.x, ground.x + dot(ground.yz, q) + .003, q.y);
+      vSlope = ground.yz;
+      vDark = vec2(.82 * abs(fall.w), beat.w); vHaze = haze(vPos - uEye, 1.);
+      gl_Position = abs(fall.w) > .01 ? projectionMatrix * viewMatrix * vec4(vPos, 1.) : vec4(0., 0., -9., 1.);
     }`,
   fragmentShader: /* glsl */ `
     ${psiGLSL}${lightGLSL}${airGLSL}
     uniform vec3 uEye, uLamp;
     uniform float uBeam, uTide;
-    ${shedGLSL}${grainsGLSL}
-    varying vec3 vPos, vNormal;
+    ${shadedGLSL}
+    varying vec3 vPos;
+    varying vec2 vSlope, vDark;
     varying vec4 vHaze;
-    varying vec2 vDark;
     void main() {
-      vec3 v = normalize(vPos - uEye), n = normalize(vNormal);
-      float wet = packet(120., cos(clamp(uTide - vPos.y + ${RUN}, -1., 0.)));
-      vec3 light = grains(vPos, n, (1. - vDark.x) * max(0., dot(n, uLamp)) * vDark.y, 1., wet, 0.);
+      vec3 v = normalize(vPos - uEye);
+      float wet;
+      vec3 light = shaded(vPos, vSlope, (1. - vDark.x) * vDark.y, wet);
       light = mix(light, air(normalize(vec3(v.x, abs(v.y), v.z))), .5 * wet * fresnel(v.y, 1.33));  // wet sand shines
       gl_FragColor = vec4(encode(mix(vHaze.rgb, light, vHaze.a)) + dither(gl_FragCoord.xy), 1.);
     }`,
@@ -223,12 +229,12 @@ export function makeFeathers(kind, most) {
   return {
     mesh, darkness,
     clear() { for (const flock of both) flock.count = 0; },
-    put({ rest, at, size = 1, way, pitch = 0, roll = 0, phase = 0, swing = 0, hold = 0, sun = 1, fall = [0, 0, 0, 0], level = 0 }) {
+    put({ rest, at, size = 1, way, pitch = 0, roll = 0, phase = 0, swing = 0, hold = 0, sun = 1, fall: [high, gx, gz, dark, rock] = [0, 0, 0, 0], level = 0 }) {
       const flock = rest ? resting : flying, n = flock.count++, { slots } = flock;
       slots.place.setXYZW(n, ...at, size);
       slots.pose.setXYZW(n, Math.cos(way), Math.sin(way), pitch, roll);
       slots.beat.setXYZW(n, phase % TAU, swing, hold, sun);
-      slots.fall.setXYZW(n, ...fall);
+      slots.fall.setXYZW(n, high, gx, gz, rock ? -dark : dark);
       slots.level.setX(n, level);
     },
     done() {

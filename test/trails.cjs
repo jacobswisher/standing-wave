@@ -1,6 +1,8 @@
 // Who walked here before you: whether they took the ways that light would take, keep out of the sea and leave the same
 // prints from wherever you come, whether what they dropped can be found, and whether all of it can be seen.
 const { chromium } = require('playwright');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -31,6 +33,7 @@ const START = { x: -16.8, z: 348 }, EVENING = 1083, SIZE = [320, 240];
   const { server, url } = await serve(), browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: SIZE[0], height: SIZE[1] } });
   page.on('pageerror', (e) => check('no errors', false, e.message));
   page.on('console', (m) => m.type() === 'error' && check('no errors', false, m.text().slice(0, 400)));
+  await page.route('**/src/arrival.js', (route) => route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(__dirname, '../src/arrival.js'), 'utf8').replace('return over && !before;', 'globalThis.all = over; $&') })); // whether everybody is there
   await page.addInitScript((kept) => localStorage.setItem('standing-wave', kept), JSON.stringify({ dug: ['0,0'], found: {}, kept: [], at: { x, z: z + 2.6, yaw: 0 }, time }));
   await page.goto(url);
   await page.addStyleTag({ content: 'body > canvas ~ canvas { visibility: hidden !important }' }); // without the words
@@ -127,6 +130,7 @@ const START = { x: -16.8, z: 348 }, EVENING = 1083, SIZE = [320, 240];
   await until(peak, (v) => v > 150);
   const words = await until(() => page.evaluate(() => said.join(' | ')), (all) => all.includes(STORIES.castle.words));
   check('whoever comes there is told what there is to read', words.includes(STORIES.castle.words), words);
+  await until(() => page.evaluate(() => globalThis.all), Boolean, 90);
   const without = (gone) => page.evaluate(async (gone) => {
     const { trails } = await import('/src/trails.js');
     globalThis.near ??= trails.near;

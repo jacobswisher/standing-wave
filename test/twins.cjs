@@ -51,83 +51,63 @@ const { chromium } = require('playwright');
       }
     }
 
-    // The shadows of crowns. They have soft edges, all round: 2 mm farther on it is never much brighter. Looked
-    // for where the lobes of a crown end while its two states agree.
-    const { makeTrees, pastGLSL, sway } = await import('/src/trees.js'), { makeBody } = await import('/src/body.js');
-    const LONG = 1024, LINES = 64, trees = makeTrees(), lamp = [0.36, 0.8, -0.48], middle = { value: [0, 0, 0, 0] };
+    // The shadows of trees, which are drawn as the lamp sees them: dark where the light through the middle of a trunk
+    // meets the ground, darker than not where it comes through a shoot, and bright where it passes both by. No wind blows.
+    const { makeTrees, pastGLSL } = await import('/src/trees.js'), { makeBody } = await import('/src/body.js'), { addUp } = await import('/src/later.js');
+    const { AT, KINDS, RINGS, SHOOTS, timber, WIDE } = await import('/src/boughs.js');
+    const trees = makeTrees(), MANY = 64, places = { value: new Float32Array(4 * MANY) }, light = new Float32Array(4 * MANY), strip = new three.WebGLRenderTarget(MANY, 1, { type: three.FloatType });
     makeBody();
-    shared.uLamp.value = lamp;
-    shared.uAcross.value = [lamp[2] / 0.6, -lamp[0] / 0.6];
-    const strip = new three.WebGLRenderTarget(LONG, LINES, { type: three.FloatType }), light = new Float32Array(LONG * LINES * 4);
-    scene.children[0].material = new three.ShaderMaterial({
-      uniforms: { ...shared, uMiddle: middle },
-      vertexShader: 'void main() { gl_Position = vec4(position, 1.); }',
-      fragmentShader: `uniform vec3 uLamp; uniform vec4 uMiddle;
-        ${psiGLSL}${pastGLSL}
-        void main() {
-          vec2 at = floor(gl_FragCoord.xy), way = normalize(uLamp.xz);
-          float side = (mod(at.y, 2.) * 2. - 1.) * (.9 * uMiddle.w + .002 * at.x), on = (at.y / ${LINES}. - .5) * 2.8 * uMiddle.w;
-          vec2 p = uMiddle.xz - uLamp.xz * (uMiddle.y - 1.) / uLamp.y + side * uAcross + on * way;
-          gl_FragColor = vec4(past(vec3(p.x, 1., p.y)), 0., 0., 1.);
-        }`,
-    });
-    Object.assign(off, { jump: 0, crowns: 0, reached: 0 });
-    for (const [x, z] of [[-16.8, 340], [300, 700]]) for (let t = 0; t < 18; t += 3) {
-      landWaves.observe(x, z, 0);
-      trees.gather(x, z, t);
-      trees.look(t);
-      for (let n = 0; n < Math.min(4, shared.uCasters.value); n++) {
-        middle.value = [...shared.uCaster.value.slice(4 * n, 4 * n + 4)];
-        renderer.setRenderTarget(strip);
-        renderer.render(scene, new three.Camera());
-        renderer.readRenderTargetPixels(strip, 0, 0, LONG, LINES, light);
-        off.crowns++;
-        for (let line = 0; line < LINES; line++) for (let i = 1; i < LONG; i++) {
-          const here = light[4 * (line * LONG + i)];
-          off.jump = Math.max(off.jump, Math.abs(here - light[4 * (line * LONG + i - 1)]));
-          if (0.9 * middle.value[3] + 0.002 * i > middle.value[3]) off.reached += here < 0.5;
-        }
-      }
-    }
-
-    // And those of stems, wherever the wind bends them: dark where the light through the middle of the stem meets the
-    // ground, and bright a hand's breadth beside that. Below the crown, that is, whose shadow is wider.
-    const MANY = 48, places = { value: new Float32Array(4 * MANY) }, seenAt = new Float32Array(MANY * 3 * 4), small = new three.WebGLRenderTarget(MANY, 3, { type: three.FloatType });
+    while (!shared.uTimber.value) addUp(0.05);
     scene.children[0].material = new three.ShaderMaterial({
       uniforms: { ...shared, uAt: places },
       vertexShader: 'void main() { gl_Position = vec4(position, 1.); }',
       fragmentShader: `uniform vec3 uLamp; uniform vec4 uAt[${MANY}];
         ${psiGLSL}${pastGLSL}
-        void main() {
-          vec4 at = uAt[int(gl_FragCoord.x)];
-          vec2 p = at.xz + (floor(gl_FragCoord.y) - 1.) * at.w * uAcross;
-          gl_FragColor = vec4(past(vec3(p.x, at.y, p.y)), 0., 0., 1.);
-        }`,
+        void main() { gl_FragColor = vec4(past(uAt[int(gl_FragCoord.x)].xyz), 0., 0., 1.); }`,
     });
-    Object.assign(off, { stems: 0, pale: 0, dim: 1 });
-    for (const lamp of [[0.36, 0.8, -0.48], [-0.9, 0.3, 0.3162]]) for (let t = 0.7; t < 12; t += 2.3) {
-      const level = Math.hypot(lamp[0], lamp[2]);
-      shared.uLamp.value = lamp;
-      shared.uAcross.value = [lamp[2] / level, -lamp[0] / level];
-      landWaves.observe(-16.8, 340, 0);
-      trees.gather(-16.8, 340, t);
-      for (const tree of trees.near.slice(0, 3)) {
-        const { dx, dz, height, rise, reach } = tree, alone = (rise - (reach + 0.4) / level) / rise;
-        if (alone < 0.2) continue;
-        trees.near = [tree]; // or others might stand in its light
-        trees.look(t);
-        for (let n = 0; n < MANY; n++) {
-          const u = 0.08 + (alone - 0.08) * n / MANY, [x, z] = sway(tree, t, u), up = u * (rise + 0.5) - 0.5, long = up / lamp[1]; // how high, and how far from there to its shadow
-          places.value.set([dx + x - lamp[0] * long, height, dz + z - lamp[2] * long, 0.14 + 0.0047 * long], 4 * n);
-        }
-        renderer.setRenderTarget(small);
+    /** How much light gets to each of these places. */
+    const arrives = (list) => {
+      const out = [];
+      for (let from = 0; from < list.length; from += MANY) {
+        list.slice(from, from + MANY).forEach((at, n) => places.value.set(at, 4 * n));
+        renderer.setRenderTarget(strip);
         renderer.render(scene, new three.Camera());
-        renderer.readRenderTargetPixels(small, 0, 0, MANY, 3, seenAt);
-        off.stems++;
-        for (let n = 0; n < MANY; n++) {
-          off.pale = Math.max(off.pale, seenAt[4 * (MANY + n)]);
-          off.dim = Math.min(off.dim, seenAt[4 * n], seenAt[4 * (2 * MANY + n)]);
-        }
+        renderer.readRenderTargetPixels(strip, 0, 0, MANY, 1, light);
+        list.slice(from, from + MANY).forEach((_, n) => out.push(light[4 * n]));
+      }
+      return out;
+    };
+    const { data, height: rows } = timber.texture.image, apart = rows / KINDS * WIDE;
+    Object.assign(off, { trees: 0, trunks: 0, pale: 0, through: 0, shoots: 0, free: 0, dim: 1 });
+    trees.shade(renderer); // now it has its map
+    for (const lamp of [[0.36, 0.8, -0.48], [-0.76, 0.5, 0.415]]) for (const [x, z] of [[-16.8, 340], [4, 430]]) {
+      const flat = Math.hypot(lamp[0], lamp[2]), long = Math.hypot(...lamp), way = lamp.map((v) => v / long);
+      shared.uLamp.value = way;
+      shared.uAcross.value = [lamp[2] / flat, -lamp[0] / flat];
+      landWaves.observe(x, z, 0);
+      trees.gather(x, z, 0);
+      for (const tree of trees.near.filter(({ away }) => away < 74).slice(0, 5)) {
+        const c = Math.cos(tree.turned), s = Math.sin(tree.turned), at = (n) => { const k = 4 * (tree.kind * apart + n); return [data[k], data[k + 1], data[k + 2], data[k + 3]]; };
+        const turned = ([a, b, d]) => [a * c - d * tree.flips * s, b, a * s + d * tree.flips * c], stands = (p) => { const [a, b, d] = turned(p); return [tree.dx + a * tree.tall, tree.height + b * tree.tall, tree.dz + d * tree.tall]; };
+        const falls = ([a, b, d]) => { const far = (b - tree.height) / way[1]; return [a - way[0] * far, tree.height, d - way[2] * far]; };
+        tree.wind = 0;
+        trees.near = [tree]; // or others might stand in its light
+        trees.look(0);
+        trees.shade(renderer);
+        off.trees++;
+        const line = Array.from({ length: RINGS.trunk }, (_, n) => stands(at(AT.trunk + n))), bare = Math.min(...Array.from({ length: 16 }, (_, n) => at(AT.boughs + n * RINGS.bough)[1]));
+        const trunk = line.filter((_, n) => at(AT.trunk + n)[1] > 0.02 && at(AT.trunk + n)[1] < bare);
+        for (const v of arrives(trunk.map(falls))) { off.trunks++; off.pale = Math.max(off.pale, v); }
+        // where shoots begin and end; and all that is wood
+        const shoots = Array.from({ length: SHOOTS }, (_, n) => { const [a, b, d, reach] = at(AT.shoots + 3 * n), [e, f, g] = at(AT.shoots + 3 * n + 1); return [a, b, d, e, f, g].map((v, k) => (k < 3 ? v + 0.4 * reach * [e, f, g][k] : v)); });
+        const wood = Array.from({ length: AT.crown }, (_, n) => stands(at(n))), tufts = shoots.map(stands);
+        const beside = (p, q) => { const d = p.map((v, k) => v - q[k]), on = d.reduce((sum, v, k) => sum + v * way[k], 0); return Math.hypot(...d.map((v, k) => v - on * way[k])); }; // how far the ray through p passes by q
+        const under = arrives(tufts.filter((_, n) => n % 5 === 0).map(falls));
+        off.shoots += under.length;
+        off.through += under.reduce((sum, v) => sum + v, 0);
+        const [mx, , mz] = falls(stands([0.1, 0.7, 0])), field = Array.from({ length: 256 }, (_, n) => [mx + (n % 16 - 7.5) * 0.11 * tree.tall, tree.height, mz + (Math.floor(n / 16) - 7.5) * 0.11 * tree.tall]);
+        const clear = field.filter((p) => tufts.every((q) => beside(p, q) > 0.07 * tree.tall + 0.1) && wood.every((q, n) => beside(p, q) > (n < RINGS.trunk ? 0.09 : 0.05) * tree.tall));
+        for (const v of arrives(clear)) { off.free++; off.dim = Math.min(off.dim, v); }
       }
     }
     return off;
@@ -139,8 +119,8 @@ const { chromium } = require('playwright');
   say('the land is where you see it', worst.ground < 0.002, `${(worst.ground * 1000).toFixed(2)} mm off at most, any place or time`);
   say('the water is where you see it', worst.level < 0.002, `${(worst.level * 1000).toFixed(2)} mm off at most, ${worst.wet} places under water`);
   say('the sun gets where you see it get', worst.sun < 0.01 && worst.shaded > 500, `${(worst.sun * 100).toFixed(1)} % off at most, ${worst.shaded} places in the shade`);
-  say('shadows of crowns are whole', worst.jump < 0.3 && worst.reached > 20, `${(100 * worst.jump).toFixed(0)} % brighter 2 mm farther on at most, ${worst.reached} places in the shade of lobes at their longest`);
-  say('and those of stems bend with them', worst.stems > 10 && worst.pale < 0.4 && worst.dim > 0.95, `${(100 * worst.pale).toFixed(0)} % of the light in the middle of ${worst.stems} of them at most, ${(100 * worst.dim).toFixed(0)} % beside them at least`);
+  say('shadows of trees lie where their trunks stop the light', worst.trees > 10 && worst.trunks > 60 && worst.pale < 0.4, `${(100 * worst.pale).toFixed(0)} % of it at most gets to ${worst.trunks} places behind ${worst.trees} of them`);
+  say('and where their shoots do, and nowhere else', worst.through / worst.shoots < 0.6 && worst.free > 300 && worst.dim > 0.93, `${(100 * worst.through / worst.shoots).toFixed(0)} % of it gets through ${worst.shoots} shoots, at least ${(100 * worst.dim).toFixed(0)} % to ${worst.free} places that it reaches past them`);
   await browser.close();
   server.close();
 })();

@@ -63,7 +63,7 @@ export function makePen(camera, hud, sound, strewn, traces) {
     const dry = strokes.filter((one) => {
       const dx = one.x - you.x, dz = one.z - you.z;
       one.ground = land.at(dx, dz)[0];
-      return water.at(dx, dz, one.ground)[0] < one.ground + 0.002;
+      return water.at(dx, dz, one.ground)[0] < one.ground + 0.002 && !land.rock(dx, dz);
     });
     if (dry.length) traces.scratch(dry, trailing);
     return dry.length;

@@ -42,6 +42,7 @@ const COATS = {
   grimy: [440, 0.7, 0.2, 0.5, 0.2],
   brown: [455, 0.8, 0.3, 0.62, 0.2],
   verdigris: [1285, 0.36, 0.42, 0.42, 0.2],
+  weathered: [1240, 0.3, 0.4, 0.78, 0.45, 12],
   chalky: [300, 0.35, 0.8, 0.62, 0.4],
   crust: [470, 0.5, 0.07, 0.72, 0.22],
   enamel: [280, 0.6, 1.3, 1, 0.1],
@@ -74,7 +75,7 @@ const COATS = {
   bone: [318, 0.3, 0.66, 1, 0.45],
 };
 // Of some of them: how much the grain of the wood shows, or the streaks left by rain.
-const GRAIN = { oak: 1, driftwood: 1, charred: 0.8, 'faded blue': 0.45, whitewash: 0.22, 'red paint': 0.22, 'buoy red': 0.3, bone: 0.3 };
+const GRAIN = { oak: 1, driftwood: 1, charred: 0.8, weathered: 0.4, 'faded blue': 0.45, whitewash: 0.22, 'red paint': 0.22, 'buoy red': 0.3, bone: 0.3 };
 // What shines by itself: 1 evenly, 2 in glowing spots.
 const ALIGHT = { lamp: 1, embers: 2 };
 

@@ -127,6 +127,8 @@ function compose(picture, { line, more }, now) {
   ink.lineCap = ink.lineJoin = 'round';
   ink.fillStyle = paper();
   ink.fillRect(0, 0, w, h);
+  ink.fillStyle = css([0, 0, 0]); // needles of a tree let something through, but not the paper
+  ink.fillRect(RIM, RIM, picture.width, picture.height);
   ink.drawImage(picture, RIM, RIM);
   ink.lineWidth = 1.5;
   ink.strokeStyle = inked(1, 0.35);

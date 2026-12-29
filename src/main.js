@@ -32,11 +32,13 @@ import { banks } from './mist.js';
 import { makePace } from './pace.js';
 import { makePen } from './pen.js';
 import { PLACES } from './places.js';
+import { makePools } from './pools.js';
 import { makePostcards } from './postcard.js';
 import { TAU, vacuum } from './psi.js';
 import { makeRain } from './rain.js';
 import { makeRest } from './rest.js';
 import { makeRings } from './rings.js';
+import { makeRock } from './rock.js';
 import { makeSeals } from './seals.js';
 import { makeShade } from './shade.js';
 import { clouds, makeSky, rows } from './sky.js';
@@ -52,7 +54,7 @@ import { isToy } from './toy.js';
 import { makeTraces } from './traces.js';
 import { STORIES, trails } from './trails.js';
 import { makeTrees, pastGLSL } from './trees.js';
-import { calm, GAZE, makeWalker } from './walker.js';
+import { ashore, calm, GAZE, makeWalker, WADES } from './walker.js';
 import { drops, foam } from './water.js';
 import { weather } from './weather.js';
 import { makeWonder } from './wonder.js';
@@ -120,7 +122,7 @@ async function main() {
   first.forEach(compile);
   rehearse();
 
-  const trees = makeTrees(), landmarks = makeLandmarks(), strewn = makeStrewn(), grass = makeGrass(), birds = makeBirds();
+  const trees = makeTrees(), landmarks = makeLandmarks(), rock = makeRock(), strewn = makeStrewn(), grass = makeGrass(), birds = makeBirds();
   const crabs = makeCrabs(), seals = makeSeals(), fish = makeFish(), castle = makeCastle(), rain = makeRain(), aurora = makeAurora(), lightning = makeLightning(), rings = makeRings(), dog = makeDog(hud);
   let sound = null, nod = 0, unroll = false;
   const detector = makeDetector(), digging = makeDigging(camera, hud, () => sound), cloth = makeCloth(camera, hud, () => sound);
@@ -130,6 +132,7 @@ async function main() {
   const skim = makeSkimming(camera, hud, () => sound, strewn, rings, alive), pen = makePen(camera, hud, () => sound, strewn, traces);
   const combing = makeCombing(camera, hud, () => sound, strewn, rings, skim, pen);
   const body = makeBody(pastGLSL), rest = makeRest(hud, () => sound, traces), kites = makeKites(camera, hud, () => sound), stains = makeStains(), streaks = makeStreaks();
+  const pools = makePools(camera, hud, () => sound, rock);
   const wonder = makeWonder(camera, hud, () => sound, stains), drip = makeDrip(camera, hud, () => sound, digging), cards = makePostcards(hud, () => sound);
   renderer.domElement.after(cards.canvas); // over the world, and under all words
   /** You blow the whistle that you have dug up. */
@@ -146,19 +149,19 @@ async function main() {
     return {
       solid: [...solid, ...landmarks.low(0.9), ...drip.solid], gulls: birds.gulls.filter(({ mode, perch }) => mode === 'sat' && !perch?.key), shy: bank?.away < 60 ? bank : null,
       toy, holds: stick, stone: Boolean(flying || (what && !stick)), flying, hand: hand && { x: you.x + hand.x, y: hand.y, z: you.z + hand.z },
-      pit: digging.pit, held: digging.held && placeOf(digging.held), busy: rest.still || cloth.busy, aloft: you.aloft || kites.above,
+      pit: digging.pit, held: digging.held && placeOf(digging.held), busy: rest.still || cloth.busy || pools.still, aloft: you.aloft || kites.above,
       thunder: squall.thunder, seeks: detector.out, begun: hint.begun, fine: Math.min(1, 0.4 + 0.6 * pace.quality), calm,
     };
   }
   const held = new Vector3(), placeOf = (mesh) => { camera.localToWorld(held.copy(mesh.position)); return { x: you.x + held.x, y: held.y, z: you.z + held.z }; };
-  const full = () => digging.busy || cloth.busy || combing.busy || kites.busy; // your hands
+  const full = () => digging.busy || cloth.busy || combing.busy || kites.busy || pools.busy; // your hands
   const free = () => hud.quiet && (!full() || pen.idle) && !skim.flies && !kites.above && !drip.busy && !cards.shown; // and nothing else is going on: you can be told something
   const yours = new Group().add(detector.mesh, digging.mesh, cloth.mesh, camera); // what you hold up hangs on the camera
 
   /** A phone leaves its screen on as long as you walk here, if it can be asked to. */
   const stayAwake = () => navigator.wakeLock?.request('screen').catch(() => {});
 
-  const { you, footfalls, step } = makeWalker(pouch.at ?? { x: -16.8, z: 348, yaw: 0.4 });
+  const { you, footfalls, step } = makeWalker(ashore(pouch.at ?? { x: -16.8, z: 348, yaw: 0.4 }));
   const hint = makeHint();
   const input = makeInput(hud, function begin(first) {
     if (first) {
@@ -202,11 +205,11 @@ async function main() {
   function motifs() {
     const from = ({ x, z }, more) => ({ x: x - you.x, z: z - you.z, ...more });
     return {
-      camera, you, above: kites.above, still: rest.still, holds: digging.tells, finds: cloth.busy, places: landmarks.near, marks: stains.near, lights: Boolean(aurora.mesh.parent),
+      camera, you, above: kites.above, still: rest.still, holds: digging.tells, finds: cloth.busy, places: landmarks.near, marks: stains.near, trees: trees.near, lights: Boolean(aurora.mesh.parent),
       seals: seals.groups.flatMap(({ bank, all }) => (bank ? all.filter(({ mode }) => mode !== 'under') : [])).map((one) => from(one, { y: (one.y ?? 0) + 0.2, size: one.size })),
       dog: dog.here ? from(dog, { y: Math.max(dog.level, land.survey(dog.x, dog.z)[0]) + 0.35, digs: dog.digs > 0.5, swims: dog.swims > 0.5 }) : null,
       gulls: birds.gulls.filter(({ mode }) => mode === 'sat').map((one) => from(one, { y: one.y + 0.15 })), flock: birds.flock.mode === 'feeding' ? birds.flock.birds.map((one) => from(one, { y: one.y + 0.06 })) : [],
-      crabs: crabs.out, castles: drip.solid, played: castle.at, kites: kites.sails(you),
+      crabs: crabs.out, pools: pools.seen, castles: drip.solid, played: castle.at, kites: kites.sails(you),
     };
   }
   /** What you see, or as much of it as fits, becomes a postcard. `paint` paints it; `mine`: whether your right hand holds something. */
@@ -359,9 +362,17 @@ async function main() {
       else if (!told.sand && you.sat === 1 && !drip.built) say('sand', !drip.fits(you) ? 'nearer to the water the sand is damp enough for castles' : `the sand here is damp    ${hud.touch ? 'tap' : 'click on'} it to build a castle`);
       else if (!told.crab && crabs.out && close(crabs.out, 6)) say('crab', 'a ghost crab    it takes you for a rock');
       else if (!told.gull && gull) say('gull', 'a gull    it wonders whether you have brought something to eat');
-    } else if (!told.sit && idle > 14 && t > hint.begun + 45) {
+    } else if (!told.sit && idle > 14 && t > hint.begun + 45 && you.depth < 0.03) {
       say('sit', hud.touch ? 'to sit down for a while    tap the little figure' : 'to sit down for a while    press c');
     }
+  }
+
+  /** Tells you why you get no farther, where the water is too deep. */
+  let halted = -Infinity;
+  function halt(t) {
+    if (you.held < 0.7 || t < halted + 120 || !free()) return;
+    halted = t;
+    hud.say([{ text: you.aloft ? 'it is deep down there' : 'up to your shoulders    it is too deep to go on', y: 0.7, size: 10 }], 5);
   }
 
   /** Tells you once that you can take a picture, when you stand and look at something that is worth one. */
@@ -426,12 +437,14 @@ async function main() {
     shared.uPsi.value = vacuum.amplitude;
     shared.uTime.value = t;
     hours.step(dt, wish.hurry);
+    if (pools.busy) shared.uPupil.value *= 1 + (1 - hours.night) * Math.min(1, you.kneel); // it is dark rock you look at from your knees, and your eyes open wider
     aurora.step();
     squall.step(hours.time, dt);
     arrival.has(lightning, lightning.step);
 
     if (arrival.step(passed)) pace.look(); // it may have taken all that for slowness
     if (pen.holds && (wish.sit || wish.stow)) { pen.back(); wish.stow = undefined; }
+    else if (wish.sit && pools.busy) pools.rise();
     else if (wish.sit && !full()) rest.toggle(you, digging);
     if (wish.finds && hud.rubs) digging.press(you);                 // first see what it is
     else unroll ||= Boolean(wish.finds && !(digging.busy && hud.quiet)); // and hear its name
@@ -439,33 +452,38 @@ async function main() {
     else if (unroll && digging.busy) digging.press(you);            // put it away
     else if (unroll && combing.busy) combing.press(you);
     else if (unroll && rest.busy) rest.rise();
-    else if (unroll) { cloth.toggle(you, digging, (x, z) => castle.covers(x, z) || drip.covers(x, z)); unroll = false; }
+    else if (unroll && pools.busy) pools.rise();
+    else if (unroll) { cloth.toggle(you, digging, (x, z) => (rock.covers(x, z) ? 'there is rock' : castle.covers(x, z) || drip.covers(x, z) ? 'there stands a castle' : null)); unroll = false; }
     if (wish.blow && !kites.above) blow(t);
     if (wish.dig && cards.press(wish.dig)) wish.dig = undefined;
     else if (wish.sit || wish.finds || wish.stow || wish.blow || wish.kite) cards.drop();
     if (cloth.busy) { if (wish.dig) cloth.press(wish.dig); }
+    else if (pools.busy) { if (wish.dig) pools.press(you, wish.dig); }
     else if (wish.dig && !digging.busy && !kites.above && dog.press(wish.dig, camera, skim.holds || pen.holds || (detector.reading.level > 0.25 && !hud.touch))) ;
     else if (wish.dig && !digging.busy && !combing.busy && kites.press(you, wish.dig, detector.reading.level > 0.25)) ;
     else if (rest.still && wish.dig && drip.press(you, wish.dig)) ;   // you build a castle there
     else if (rest.busy && (wish.dig || kites.ties)) rest.rise();
     else if (wish.dig && !digging.busy && combing.press(you, wish.dig, detector.reading.level > 0.25)) ; // it was for something you see
+    else if (wish.dig && !digging.busy && pools.press(you, wish.dig, detector.reading.level > 0.25)) ;
     else if (wish.dig && (digging.busy || detector.steady)) {
       digging.press(you, detector.at);
       drip.tread(detector.at.x, detector.at.z, 0.22);
     }
+    else if (wish.dig && detector.out && you.depth > WADES) hud.say([{ text: 'too deep to dig here', y: 0.7, size: 10 }], 4);
     else if (wish.stow || (wish.dig && !detector.out)) detector.out = !detector.out;
     if (wish.mute && sound) hud.say([{ text: sound.mute() ? 'sound off    m turns it on again' : 'sound on', y: 0.7, size: 10 }], 3);
     const packets = digging.step(you, wish, dt);
-    combing.step(you, wish, digging.busy || cloth.busy || rest.busy || kites.busy, dt, t);
-    kites.wish(you, wish, digging.busy || cloth.busy || (combing.busy && !pen.idle), rest.busy, dt);
+    combing.step(you, wish, digging.busy || cloth.busy || rest.busy || kites.busy || pools.busy, dt, t);
+    pools.step(you, wish, digging.busy || cloth.busy || rest.busy || kites.busy || combing.busy || combing.leads, dt, t);
+    kites.wish(you, wish, digging.busy || cloth.busy || pools.busy || (combing.busy && !pen.idle), rest.busy, dt);
     const tilt = nod * (calm ? 1 : 1 - Math.exp(-2.2 * dt));
     you.pitch += tilt;
     nod -= tilt;
 
-    wish.stroll = detector.out && !combing.leads && !kites.leads && !skim.holds && !pen.holds;
+    wish.stroll = detector.out && you.depth < WADES && !combing.leads && !pools.leads && !kites.leads && !skim.holds && !pen.holds;
     const { ahead, aside } = wish;
     cards.step(Boolean(ahead || aside), dt);
-    if (digging.still || cloth.busy || rest.still || combing.still || kites.still || skim.throws) wish.ahead = wish.aside = 0;
+    if (digging.still || cloth.busy || rest.still || combing.still || pools.still || kites.still || skim.throws) wish.ahead = wish.aside = 0;
     const solid = trees.near.concat(landmarks.solid, seals.solid), landed = step(wish, dt, t, hours.tide, solid.concat(dog.solid), landmarks.floor);
     skim.step(you, solid, dt, t);
     for (const { x, z } of skim.noises) for (const life of [birds, seals, fish]) life.startle(x, z);
@@ -475,9 +493,9 @@ async function main() {
     hud.seated = rest.still;
     hud.whistles = Boolean(pouch.found.whistle) && !kites.above;
     const gift = kites.above ? null : combing.glint(you, 5), near = gift ?? (kites.above ? null : kites.glint(you, 3.4)), way = near && near.far < 3.6 && Math.abs(near.x) < 0.45;
-    detector.step(you, wish, { busy: full(), sits: rest.still, builds: drip.builds, way: way || combing.leads || kites.leads, other: skim.holds && skim.wide, away: pen.holds, clear: digging.clear }, dt, t);
+    detector.step(you, wish, { busy: full(), sits: rest.still, builds: drip.builds, way: way || combing.leads || pools.leads || kites.leads, other: skim.holds && skim.wide, away: pen.holds, clear: digging.clear }, dt, t);
     pen.step(you, dt);
-    const mine = skim.hand ?? pen.hand ?? drip.hand ?? (dog.hand && held.set(...dog.hand)), hands = mine ? [detector.hands[0], mine] : detector.hands;
+    const mine = skim.hand ?? pen.hand ?? drip.hand ?? (dog.hand && held.set(...dog.hand)), hands = pools.hands ?? (mine ? [detector.hands[0], mine] : detector.hands);
     body.step(you, kites.hand ? [kites.hand, hands[1]] : hands, dt);
     trails.step(you, dt);
     packets.push(...dog.dug, ...trails.dug(you));
@@ -492,23 +510,26 @@ async function main() {
     if (kites.swoops) birds.startle(kites.swoops.x, kites.swoops.z);
     trees.gather(you.x, you.z, t);
     landmarks.gather(you, t);
+    arrival.has(rock, () => rock.gather(you));
     arrival.has(seals, () => seals.step(you, trees.near, t, dt));
     const [standing, lying] = [landmarks.shaded, seals.shaded], nearer = lying && !(standing?.away < 2 * lying.away && lying.away > 26) ? lying : standing;
-    cast(0, nearer ?? undefined);
+    const nearest = rock.shaded && rock.shaded.away < 0.7 * Math.min(standing?.away ?? 99, lying?.away ?? 99) ? rock.shaded : nearer;
+    cast(0, nearest ?? undefined);
+    rock.casts(Boolean(nearest) && nearest === rock.shaded);
     cast(1, dog.shaded);
     arrival.has(birds, () => birds.step(you, landmarks.near, trees.near, t, dt));
     arrival.has(crabs, () => crabs.step(you, t, dt, dog.here ? dog : null));
     arrival.has(fish, () => fish.step(you, landmarks.near, t, dt));
-    ground.ring(footfalls, you, t);
+    ground.ring(pools.touches.length ? [...pools.touches, ...footfalls].sort((one, other) => other.at - one.at) : footfalls, you, t);
     for (const force of dog.rings) rings.touch(dog.x, dog.z, t, force);
     rings.step(you, seals.rings, t);
-    if (landed && !you.aloft) {
+    if (landed && !you.aloft && !land.rock(footfalls[0].x - you.x, footfalls[0].z - you.z)) {
       traces.print(footfalls[0], you);
       const [{ x, z }] = footfalls;
       for (const along of [-0.09, 0, 0.09]) drip.tread(x - along * Math.sin(you.yaw), z - along * Math.cos(you.yaw), 0.065); // from heel to toe
     }
     for (const mark of seals.marks) traces.drag(mark, you);
-    traces.tread(dog.marks);
+    traces.tread(dog.marks, you);
     traces.step(you, dt * (1 + 12 * weather.rain), trails, () => crabs.prints);
 
     // whichever way you face, light falls on what you hold, or look down on
@@ -525,21 +546,23 @@ async function main() {
     ground.fan(camera, high ? { yaw: 0, pitch: -1.5, lean: 0 } : you); // from up there you see all around you
     landmarks.look();
     trees.look(t);
+    arrival.has(trees, () => trees.shade(renderer));
     arrival.has(stains, () => stains.gather(you, shared.uEye.value, pouch.marks));
     arrival.has(streaks, () => streaks.gather(you));
     castle.gather(you);
     arrival.has(drip, () => drip.gather(you));
-    const covered = (x, z) => cloth.covers(x, z) || castle.covers(x, z) || drip.covers(x, z);
+    const covered = (x, z) => cloth.covers(x, z) || castle.covers(x, z) || drip.covers(x, z) || rock.covers(x, z);
     arrival.has(strewn, () => strewn.gather(you, packets, covered, t));
     arrival.has(grass, () => grass.gather(you, covered, t));
     rain.fall(you, weather.rain);
     camera.updateMatrixWorld();
+    arrival.has(pools, () => pools.gather(you, t, dt));
     kites.show(you, t);
     const busy = full();
-    detector.shine(camera, (detector.out || busy || drip.busy) && (you.sat < 0.5 || drip.busy) ? hours.night : 0, busy, pen.lamp ?? drip.lamp, dt); // you sit in the dark, unless you build
+    detector.shine(camera, (detector.out || busy || drip.busy) && (you.sat < 0.5 || drip.busy) ? hours.night : 0, busy, pen.lamp ?? drip.lamp ?? pools.lamp, dt); // you sit in the dark, unless you build
 
     const rods = shared.uRods.value;
-    const small = [ground.direct, sky, castle.mesh, drip.mesh, strewn.mesh, grass.mesh, ...birds.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, dog.flat, kites.flat, stains.mesh, streaks.mesh, yours, rain.mesh, rings.mesh]
+    const small = [ground.direct, sky, rock.mesh, pools.mesh, castle.mesh, drip.mesh, strewn.mesh, grass.mesh, ...birds.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, dog.flat, kites.flat, stains.mesh, streaks.mesh, yours, rain.mesh, rings.mesh]
       .filter(({ visible }) => visible); // they have no reflection
     scene.updateMatrixWorld(); // once for all passes
     const paint = () => {
@@ -552,8 +575,10 @@ async function main() {
         for (const one of small) one.visible = !mirrored;
         body.mesh.visible = !mirrored && body.seen(you, shared.uEye.value);
         renderer.setRenderTarget(mirrored ? mirror : null);
+        renderer.setClearAlpha(mirrored ? 0 : 1); // where the mirror shows nothing there is sky, which the water knows better
         renderer.render(scene, camera);
       }
+      renderer.setClearAlpha(0);
     };
     if (wish.card && vacuum.amplitude > 0.5) photograph(paint, mine);
     paint();
@@ -562,6 +587,7 @@ async function main() {
     hint(detector.reading.level, you.pace, { open: digging.open, busy: full() || kites.above || drip.busy }, t);
     show(gift);
     if (free() && hint.begun !== undefined) kites.tell(you);
+    if (free() && hint.begun !== undefined) pools.tell(you);
     arrive();
     wonder.step(you, hint.begun !== undefined && hud.quiet && !full() && !drip.busy, dt);
     skies();
@@ -571,10 +597,11 @@ async function main() {
     meet(t);
     if (hint.begun !== undefined && free()) dog.tell();
     linger(t, dt);
+    halt(t);
     admire(t);
     const singing = detector.reading.level > 0.25;
-    hud.mark((busy && !pen.idle) || rest.busy || combing.leads || kites.leads || kites.above ? null : hud.touch ? near && near.far < 3.2 && near
-      : combing.aim(you, hud.aim, pen.idle || singing) || kites.aim(you, hud.aim, singing));
+    hud.mark((busy && !pen.idle) || rest.busy || combing.leads || pools.leads || kites.leads || kites.above ? null : hud.touch ? near && near.far < 3.2 && near
+      : combing.aim(you, hud.aim, pen.idle || singing) || kites.aim(you, hud.aim, singing) || (!rest.busy && pools.aim(you, hud.aim, singing)));
     const ears = kites.above ? { ...you, yaw: camera.rotation.y } : you;
     if (landed && kites.height < 0.5) sound?.step(footfalls[0]);
     sound?.sweep(detector.reading, detector.side);
@@ -583,6 +610,7 @@ async function main() {
     if (squall.begins) sound?.thunder(squall.flash);
     for (const bell of landmarks.tolls) sound?.toll(bell, ears);
     if (landmarks.horn) sound?.horn(landmarks.horn, ears);
+    if (!kites.above) for (const tick of pools.ticks) sound?.tick(tick, you);
     for (const bird of birds.calls) sound?.call(bird, ears);
     if (!kites.above) for (const crab of crabs.calls) sound?.scuttle(crab, you);
     for (const seal of seals.calls) sound?.seal(seal, ears);
@@ -592,9 +620,9 @@ async function main() {
   }
 
   const parties = [
-    [trees, trees.meshes], [detector, [yours]], [body, [body.mesh]], [landmarks, [landmarks.mesh]], [kites, [kites.mesh, kites.flat]], [stains, [stains.mesh]], [streaks, [streaks.mesh]], [strewn, [strewn.mesh]], [grass, [grass.mesh]],
+    [trees, trees.meshes, trees.casts], [detector, [yours]], [body, [body.mesh]], [landmarks, [landmarks.mesh]], [kites, [kites.mesh, kites.flat]], [stains, [stains.mesh]], [streaks, [streaks.mesh]], [strewn, [strewn.mesh]], [grass, [grass.mesh]],
     [birds, [...birds.meshes, ...birds.shadows]], [crabs, [crabs.mesh, crabs.shadow]], [seals, [seals.mesh, seals.flat], [seals.groups[0].shadows]],
-    [dog, [dog.mesh, dog.flat], [dog.casts]], [fish, [fish.mesh]], [rings, [rings.mesh]], [castle, [castle.mesh]], [drip, [drip.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]], [lightning, lightning.meshes],
+    [dog, [dog.mesh, dog.flat], [dog.casts]], [fish, [fish.mesh]], [rings, [rings.mesh]], [rock, [rock.mesh]], [pools, [pools.mesh]], [castle, [castle.mesh]], [drip, [drip.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]], [lightning, lightning.meshes],
   ];
   /** Begins, or begins anew on a card that has forgotten everything. */
   async function rise() {
@@ -602,7 +630,7 @@ async function main() {
     renderer.setClearColor(0, 0);
     for (const [, meshes] of parties) scene.remove(...meshes);
     arrival = makeArrival(renderer, scene, camera, compile, parties);
-    await until(Promise.all(first.map(compile)));
+    await until(Promise.all([...first.map(compile), trees.built]));
     dawn = 0;
     last = performance.now() / 1000;
     let drawn = 0;
