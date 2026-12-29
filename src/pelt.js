@@ -346,7 +346,7 @@ export function makePelt() {
     skin: new Mesh(near.skin, above(uniforms, false)), coat: new Mesh(near.coat, above(uniforms, true)), sunk: new Mesh(near.skin, below(uniforms)),
     contact: new Mesh(patch(), contact(uniforms)), shadow: new Mesh(far.skin, casting('dense(position, n)', psiGLSL + bentGLSL, uniforms)),
   };
-  for (const mesh of Object.values(meshes)) mesh.frustumCulled = false;
+  for (const mesh of Object.values(meshes)) mesh.frustumCulled = mesh.matrixAutoUpdate = false;
   meshes.contact.renderOrder = 1;
   meshes.sunk.renderOrder = 1.6;   // as the fish
   const pelt = {

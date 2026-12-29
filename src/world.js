@@ -86,7 +86,7 @@ ${LONG.map(({ m, i }) =>
 }`,
 };
 
-const TOP = 17.15; // m, above every dune
+export const TOP = 17.15; // m, above every dune
 
 /** Is a dune between the lamp and a point at an offset from the observer? 1: no, 0: yes. As the shader below. */
 export function sunlit(x, y, z) {

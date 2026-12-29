@@ -1,10 +1,10 @@
 import {
-  AddEquation, BufferAttribute, Camera, CustomBlending, DynamicDrawUsage, HalfFloatType, InstancedBufferAttribute,
-  InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, Scene, ShaderMaterial,
+  AddEquation, BufferAttribute, Camera, CustomBlending, HalfFloatType, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, Scene, ShaderMaterial,
   UnsignedByteType, WebGLRenderTarget,
 } from 'three';
 import { pouch } from './buried.js';
 import { psiGLSL } from './psi.js';
+import { makeSlots, send } from './slots.js';
 import { FURROW, POKE } from './strokes.js';
 import { PAW, SHOE, STROKE } from './trails.js';
 import { water } from './water.js';
@@ -50,12 +50,8 @@ export function makeTraces(renderer) {
   });
   shared.uTraces.value = map.texture;
 
-  const place = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(DynamicDrawUsage);
-  const foot = new InstancedBufferAttribute(new Float32Array(MOST * 3), 3).setUsage(DynamicDrawUsage);
-  const geometry = new InstancedBufferGeometry();
+  const geometry = new InstancedBufferGeometry(), slots = makeSlots(geometry, MOST, { place: 4, foot: 3 }), { place, foot } = slots;
   geometry.setAttribute('corner', new BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2));
-  geometry.setAttribute('place', place);
-  geometry.setAttribute('foot', foot);
   geometry.setIndex([0, 1, 2, 0, 2, 3]);
   const mesh = new Mesh(geometry, new ShaderMaterial({
     depthTest: false, depthWrite: false, uniforms: { uPsi: shared.uPsi },
@@ -181,7 +177,7 @@ export function makeTraces(renderer) {
   }
   /** Draws what was put there, on top of what there is, or on nothing. */
   function draw(onTop) {
-    place.needsUpdate = foot.needsUpdate = true;
+    send(slots, count);
     geometry.instanceCount = count;
     count = 0;
     renderer.autoClear = !onTop;

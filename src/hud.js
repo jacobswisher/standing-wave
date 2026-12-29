@@ -1,7 +1,8 @@
 import { pouch, tally } from './buried.js';
 import { hours } from './hours.js';
 import { css, film } from './light.js';
-import { re, TAU } from './psi.js';
+import { makePane } from './panes.js';
+import { re, TAU, vacuum } from './psi.js';
 import { GLYPHS, TITLE } from './spectra.js';
 
 // Words, pointer, thumb-stick and the detector's display, drawn on canvases above the world.
@@ -15,8 +16,8 @@ const POINTS = 30;
 const boxWaves = GLYPHS.o[1][0].map((_, n) =>
   Float32Array.from({ length: POINTS + 1 }, (_, i) => Math.cos(n * Math.PI * i / POINTS)));
 
-const canvas = document.createElement('canvas'), dial = document.createElement('canvas');
-const ink = canvas.getContext('2d'), etch = dial.getContext('2d');
+const dial = document.createElement('canvas'), etch = dial.getContext('2d');
+const panes = Object.fromEntries(['words', 'sun', 'seat', 'kite', 'whistle', 'pouch', 'ring', 'pointer', 'stick', 'thumb'].map((name) => [name, makePane()]));
 const touch = matchMedia('(pointer: coarse)').matches;
 
 let words = [];           // [{ text, y, size }], y in screen heights, size = x-height in px
@@ -74,37 +75,59 @@ function trace(pen, text, x, y, size, clock) {
   }
 }
 
-/** A bright line on any sky: a soft dark halo keeps it readable. */
-function write(text, x, y, size, clock, light, dpr) {
-  ink.beginPath();
-  trace(ink, text, x, y, size, clock);
+/** How far a line of `size` reaches beyond its place, with the dark about it: it is never quite in step. */
+const about = (size) => 12 + 0.55 * size;
+
+/** Strokes what has been drawn: a bright line, readable on any sky for the soft dark halo around it. */
+function glowing(ink, dpr, light, wide, blur, bright = light) {
   ink.shadowColor = css(film(545, 0.8).map((c) => c * 0.2), 0.75 * light);
-  ink.shadowBlur = (8 + size * 0.35) * dpr;
-  ink.lineWidth = 1.3 + size * 0.03;
-  ink.strokeStyle = css(film(262), light);
+  ink.shadowBlur = blur * dpr;
+  ink.lineWidth = wide;
+  ink.strokeStyle = css(film(262), bright);
   ink.stroke();
   ink.stroke();
 }
 
+function write(ink, dpr, text, x, y, size, clock, light) {
+  ink.beginPath();
+  trace(ink, text, x, y, size, clock);
+  glowing(ink, dpr, light, 1.3 + size * 0.03, 8 + size * 0.35);
+}
+
+/** Shows letters as a sign, if there is any light on it: `x`, `y` is where they begin. */
+function letters(pane, text, x, y, size, clock, light) {
+  if (light < 0.01) { pane.hide(); return; }
+  const edge = about(size);
+  pane.show(x, y, [0.32 * size + edge, 1.64 * size + edge, (width(text) + 0.32) * size + edge, 0.66 * size + edge].map(Math.ceil), `${text} ${clock.toFixed(4)} ${light.toFixed(2)}`,
+    (ink, dpr) => write(ink, dpr, text, 0, 0, size, clock, light));
+}
+
+/** The lines of words. */
+function speak(w, h) {
+  if (shown < 0.01) { panes.words.hide(); return; }
+  const rows = layout(w, h), top = Math.floor(Math.min(...rows.map(({ y, size }) => y - 1.64 * size - about(size)))), low = Math.ceil(Math.max(...rows.map(({ y, size }) => y + 0.66 * size + about(size))));
+  panes.words.show(0, top, [0, 0, w, low - top], `${rows.map(({ line, y, size }) => `${line} ${y} ${size}`)} ${clock.toFixed(4)} ${shown.toFixed(3)}`, (ink, dpr) => {
+    for (const { line, y, size } of rows) write(ink, dpr, line, (w - width(line) * size) / 2, y - top, size, clock, shown);
+  });
+}
+
 /** In the other corner, on a phone: the sun, or the moon. Hold it, and time runs faster. */
 const SUN = [34, 34, 9], sunLight = () => (touch ? 0.6 : 0);
-function sunSign(light, t, dpr) {
-  const [x, y, r] = SUN, moon = hours.night, hurry = (hours.rate - 1) / 44;
-  ink.beginPath();
-  for (let i = 0; i <= 96; i++) { // the sun's rays are a wave around it; they sink in as it gets dark
-    const angle = TAU * i / 96, far = r * (1 + 0.2 * (1 - moon) * Math.cos(9 * angle - (0.4 + 5 * hurry) * t));
-    ink[i ? 'lineTo' : 'moveTo'](x + far * Math.cos(angle), y + far * Math.sin(angle));
-  }
-  for (let i = 0; i <= 40; i++) { // and the shadow on the moon comes in from one side
-    const angle = TAU * (i / 40 - 0.5) / 2, wide = r * (1 - 0.45 * moon);
-    ink[i ? 'lineTo' : 'moveTo'](x - (moon < 0.5 ? r * 5 : r * 0.1 + wide * Math.cos(angle) * 0.6), y + r * Math.sin(angle));
-  }
-  ink.shadowColor = css(film(545, 0.8).map((c) => c * 0.2), 0.75 * light);
-  ink.shadowBlur = 12 * dpr;
-  ink.lineWidth = 1.7;
-  ink.strokeStyle = css(film(262), Math.min(1, light + 0.4 * hurry));
-  ink.stroke();
-  ink.stroke();
+function sunSign(light, t) {
+  if (!light) { panes.sun.hide(); return; }
+  const [x, y, r] = SUN, moon = hours.night, hurry = (hours.rate - 1) / 44, often = hurry > 0.01 ? 60 : 6; // looks a second
+  panes.sun.show(x, y, [32, 32, 32, 32], `${moon.toFixed(2)} ${hurry.toFixed(2)} ${light} ${moon < 1 ? Math.floor(t * often) : 0}`, (ink, dpr) => {
+    ink.beginPath();
+    for (let i = 0; i <= 96; i++) { // the sun's rays are a wave around it; they sink in as it gets dark
+      const angle = TAU * i / 96, far = r * (1 + 0.2 * (1 - moon) * Math.cos(9 * angle - (0.4 + 5 * hurry) * t));
+      ink[i ? 'lineTo' : 'moveTo'](far * Math.cos(angle), far * Math.sin(angle));
+    }
+    for (let i = 0; i <= 40; i++) { // and the shadow on the moon comes in from one side
+      const angle = TAU * (i / 40 - 0.5) / 2, wide = r * (1 - 0.45 * moon);
+      ink[i ? 'lineTo' : 'moveTo'](-(moon < 0.5 ? r * 5 : r * 0.1 + wide * Math.cos(angle) * 0.6), r * Math.sin(angle));
+    }
+    glowing(ink, dpr, light, 1.7, 12, Math.min(1, light + 0.4 * hurry));
+  });
 }
 
 /**
@@ -115,28 +138,26 @@ const SEAT = [27, 96, 13], seatLight = () => (touch ? (hud.seated || hud.writes 
 
 /** And if you hold the string of a kite, there is one below that. Tap it to see what yours sees, and again to come down; hold it to tie yours down. */
 const KITE = [34, 144, 12], kiteLight = () => (touch && hud.flies ? (hud.flies > 1 ? 1 : 0.6) : 0);
-function kiteSign(light, t, dpr) {
+function kiteSign(light, t) {
+  if (!light) { panes.kite.hide(); return; }
   const [x, y, r] = KITE;
-  ink.beginPath();
-  for (let i = 0; i <= 96; i++) { // waves of odd order make straight edges
-    let across = 0, up = 0;
-    for (let n = 1; n < 16; n += 2) {
-      const wave = 0.8106 / (n * n) * r;
-      across += wave * Math.sin(n * TAU * i / 96) * (n % 4 === 1 ? 1 : -1);
-      up += wave * Math.cos(n * TAU * i / 96);
+  panes.kite.show(x, y, [28, 34, 28, 50], `${light} ${Math.floor(20 * t)}`, (ink, dpr) => {
+    ink.beginPath();
+    for (let i = 0; i <= 96; i++) { // waves of odd order make straight edges
+      let across = 0, up = 0;
+      for (let n = 1; n < 16; n += 2) {
+        const wave = 0.8106 / (n * n) * r;
+        across += wave * Math.sin(n * TAU * i / 96) * (n % 4 === 1 ? 1 : -1);
+        up += wave * Math.cos(n * TAU * i / 96);
+      }
+      ink[i ? 'lineTo' : 'moveTo'](0.8 * across, -(up > 0 ? 0.75 : 1.15) * up);
     }
-    ink[i ? 'lineTo' : 'moveTo'](x + 0.8 * across, y - (up > 0 ? 0.75 : 1.15) * up);
-  }
-  for (let i = 0; i <= 24; i++) { // and its tail is one, too
-    const s = i / 24;
-    ink[i ? 'lineTo' : 'moveTo'](x + 4.5 * s * Math.sin(9 * s - 4 * t), y + 1.15 * r + 15 * s);
-  }
-  ink.shadowColor = css(film(545, 0.8).map((c) => c * 0.2), 0.75 * light);
-  ink.shadowBlur = 12 * dpr;
-  ink.lineWidth = 1.6;
-  ink.strokeStyle = css(film(262), light);
-  ink.stroke();
-  ink.stroke();
+    for (let i = 0; i <= 24; i++) { // and its tail is one, too
+      const s = i / 24;
+      ink[i ? 'lineTo' : 'moveTo'](4.5 * s * Math.sin(9 * s - 4 * t), 1.15 * r + 15 * s);
+    }
+    glowing(ink, dpr, light, 1.6, 12);
+  });
 }
 
 /** And once you have a whistle, there is that: tap it to blow it. */
@@ -145,80 +166,73 @@ const whistleAt = () => (kiteLight() ? 200 : 152), whistleLight = () => (touch &
 /** How bright the pouch in the corner is: there to be tapped, or lit up when something goes in. */
 const pouchLight = () => (carried ? Math.min(1, Math.max(touch ? 0.6 : 0, 4 * glow)) : 0);
 
-function rings(x, y, reach, t) {
-  for (let n = 0; n < 4; n++) {
-    const r = ((n + t * 0.9) % 4) / 4;
-    ink.beginPath();
-    ink.arc(x, y, 2 + r * reach, 0, TAU);
-    ink.lineWidth = 1.5;
-    ink.strokeStyle = css(film(265), 0.9 * Math.sin(Math.PI * Math.min(1, r + 0.18)) ** 2);
-    ink.stroke();
-  }
+const SMOOTH = 30; // looks a second for what swings about a finger
+function rings(pane, at, reach, t) {
+  if (!at) { pane.hide(); return; }
+  const edge = reach + 4;
+  pane.show(at.x, at.y, [edge, edge, edge, edge], Math.floor(SMOOTH * t), (ink) => {
+    for (let n = 0; n < 4; n++) {
+      const r = ((n + t * 0.9) % 4) / 4;
+      ink.beginPath();
+      ink.arc(0, 0, 2 + r * reach, 0, TAU);
+      ink.lineWidth = 1.5;
+      ink.strokeStyle = css(film(265), 0.9 * Math.sin(Math.PI * Math.min(1, r + 0.18)) ** 2);
+      ink.stroke();
+    }
+  });
 }
 
 /** Around something you can pick up: a string without ends, swinging in six parts. */
 function halo({ x, y }, light, t) {
-  const swing = 1.7 * Math.cos(2.6 * t);
-  ink.beginPath();
-  for (let i = 0; i <= 72; i++) {
-    const angle = TAU * i / 72, r = 21 + swing * Math.cos(6 * angle);
-    ink[i ? 'lineTo' : 'moveTo'](x + r * Math.cos(angle), y + r * Math.sin(angle));
-  }
-  ink.lineWidth = 1.5;
-  ink.strokeStyle = css(film(265), 0.75 * light);
-  ink.stroke();
+  panes.ring.show(x, y, [26, 26, 26, 26], `${light.toFixed(2)} ${Math.floor(SMOOTH * t)}`, (ink) => {
+    const swing = 1.7 * Math.cos(2.6 * t);
+    ink.beginPath();
+    for (let i = 0; i <= 72; i++) {
+      const angle = TAU * i / 72, r = 21 + swing * Math.cos(6 * angle);
+      ink[i ? 'lineTo' : 'moveTo'](r * Math.cos(angle), r * Math.sin(angle));
+    }
+    ink.lineWidth = 1.5;
+    ink.strokeStyle = css(film(265), 0.75 * light);
+    ink.stroke();
+  });
 }
+
+const toward = (from, to, ease) => (Math.abs(to - from) < 4e-4 ? to : from + (to - from) * ease); // and there at last
 
 function draw(ms) {
   requestAnimationFrame(draw);
   const t = ms / 1000, dt = Math.min(0.1, t - last);
   last = t;
-  shown += (wanted - shown) * (1 - Math.exp(-dt * (wanted ? 2.2 : 3.5)));
-  clock += ((wanted ? 0 : 0.5) - clock) * (1 - Math.exp(-dt * (wanted ? 2.6 : 0.9)));
+  shown = toward(shown, wanted, 1 - Math.exp(-dt * (wanted ? 2.2 : 3.5)));
+  clock = toward(clock, wanted ? 0 : 0.5, 1 - Math.exp(-dt * (wanted ? 2.6 : 0.9)));
   if (pouch.kept.length > carried) glow = 1;
   carried = pouch.kept.length;
   glow = Math.max(0, glow - dt / 8);
   blown = Math.max(0, blown - dt / 1.2);
-  mark += ((marked ? 1 : 0) - mark) * (1 - Math.exp(-6 * dt));
-  const sign = pouchLight(), sun = sunLight(), busy = shown > 0.01 || pointer || stick || sign || sun || mark > 0.02;
-  canvas.style.display = busy ? '' : 'none';
-  if (!busy) return;
+  mark = toward(mark, marked ? 1 : 0, 1 - Math.exp(-6 * dt));
 
-  const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio, 2);
-  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-  }
-  ink.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ink.clearRect(0, 0, w, h);
-  ink.lineCap = ink.lineJoin = 'round';
-
-  for (const { line, y, size } of layout(w, h)) write(line, (w - width(line) * size) / 2, y, size, clock, shown, dpr);
-  if (sign) {
-    const text = `@ ${carried}`;
-    write(text, w - 18 - width(text) * 13, 42, 13, 0.3 * Math.max(0, glow - 0.8), sign, dpr);
-  }
-  if (sun) sunSign(sun, t, dpr);
-  if (sun) write(hud.holds ? '/' : '_', ...SEAT, 0, seatLight(), dpr);
-  if (kiteLight()) kiteSign(kiteLight(), t, dpr);
-  if (whistleLight()) write('~', 26, whistleAt(), 14, 0.02 * blown, whistleLight(), dpr);
-  ink.shadowBlur = 0;
+  const w = innerWidth, purse = `@ ${carried}`;
+  speak(w, innerHeight);
+  sunSign(sunLight(), t);
+  letters(panes.seat, hud.holds ? '/' : '_', ...SEAT, 0, seatLight());
+  kiteSign(kiteLight(), t);
+  letters(panes.whistle, '~', 26, whistleAt(), 14, 0.02 * blown, whistleLight());
+  letters(panes.pouch, purse, w - 18 - width(purse) * 13, 42, 13, 0.3 * Math.max(0, glow - 0.8), pouchLight());
   if (mark > 0.02) halo(halo.at = marked ?? halo.at, mark, t);
-  if (pointer) rings(pointer.x, pointer.y, 20, t);
-  if (stick) {
-    rings(stick.x0, stick.y0, 58, t * 0.5);
-    rings(stick.x, stick.y, 20, t);
-  }
+  else panes.ring.hide();
+  rings(panes.pointer, pointer, 20, t);
+  rings(panes.stick, stick && { x: stick.x0, y: stick.y0 }, 58, t * 0.5);
+  rings(panes.thumb, stick, 20, t);
 }
 
 // The display: what the coil receives, ψ, as a point in the complex plane. How far out it is
 // tells how strong, its angle tells the metal; the number is that angle in words. The scale beside
 // it tells how deep, in steps of 10 cm.
 const DIAL = [204, 128], DOT = 60, REACH = 50, SCALE = [192, 16, 24]; // px: where it is, its top, 10 cm
-let path = [], answer = { id: 0, level: 0, deep: 0 }, alight = 0, docked = 1;
+let path = [], answer = { id: 0, level: 0, deep: 0 }, alight = 0, docked = 1, etched = null;
 dial.width = DIAL[0] * 2;
 dial.height = DIAL[1] * 2;
-dial.style.cssText = `display: none; width: ${DIAL[0]}px; height: ${DIAL[1]}px; transform-origin: 0 0`;
+dial.style.cssText = `display: none; width: ${DIAL[0]}px; height: ${DIAL[1]}px; transform-origin: 0 0; will-change: transform`;
 
 function drawDial({ x, y, level, id, deep }, dt) {
   const size = Math.hypot(x, y) || 1;
@@ -226,6 +240,10 @@ function drawDial({ x, y, level, id, deep }, dt) {
   path.length = Math.min(path.length, 40);
   if (level > 0.12 && level > answer.level) answer = { id, level, deep };
   else answer.level *= Math.exp(-(size === 1 ? 9 : 1.3) * dt); // sooner if it is switched off
+  if (alight < 0.02) { etched = null; return; } // nobody sees it
+  const still = answer.level < 1e-3 && !path.some(([a, b]) => Math.abs(a - DOT) + Math.abs(b - DIAL[1] / 2) > 0.05) && vacuum.amplitude; // nothing there, as nearly always
+  if (still && still === etched) return;
+  etched = still;
 
   etch.setTransform(2, 0, 0, 2, 0, 0);
   etch.clearRect(0, 0, ...DIAL);
@@ -243,11 +261,11 @@ function drawDial({ x, y, level, id, deep }, dt) {
     etch.arc(DOT, DIAL[1] / 2, REACH + 5, -TAU / 4, (level - 0.25) * TAU);
     stroke(3.5, 0.95);
   }
-  for (let i = path.length - 1; i > 0; i--) {
+  for (let i = path.length - 1; i > 0; i -= 4) { // where it was, fading in steps of four
     etch.beginPath();
     etch.moveTo(...path[i]);
-    etch.lineTo(...path[i - 1]);
-    stroke(2.6, 1 - i / path.length);
+    for (let n = i - 1; n >= Math.max(0, i - 4); n--) etch.lineTo(...path[n]);
+    stroke(2.6, 1 - (i - 1.5) / path.length);
   }
   etch.beginPath();
   etch.arc(...path[0], 1.5, 0, TAU);
@@ -284,7 +302,7 @@ export const hud = {
     document.title = Array.from({ length: TITLE.length }, (_, j) =>
       String.fromCharCode(Math.round(TITLE.waves.reduce((sum, [a, phase], k) =>
         sum + re(a, TAU * k * j / TITLE.length + phase), 0)))).join('');
-    document.body.append(dial, canvas);
+    document.body.append(dial, ...Object.values(panes).map((pane) => pane.canvas));
     this.greet();
     requestAnimationFrame(draw);
   },
@@ -324,7 +342,8 @@ export const hud = {
     if (alight < 0.02 && !seen) docked = 1;
     drawDial(reading, dt);
     dial.style.display = alight < 0.02 ? 'none' : '';
-    dial.style.opacity = alight;
+    if (alight < 0.02) return;
+    dial.style.opacity = alight.toFixed(2);
     const [w, h] = DIAL, slim = Math.min(0.75, Math.max(0.5, innerWidth / 1250));
     const place = (there, here) => there + (here - there) * docked;
     const r = [place(right[0], w / 2 * slim), place(right[1], 0)], u = [place(up[0], 0), place(up[1], -h / 2 * slim)];

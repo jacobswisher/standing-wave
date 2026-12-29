@@ -1,10 +1,10 @@
 import {
-  BufferAttribute, CustomBlending, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry,
-  Mesh, OneFactor, ShaderMaterial, SrcAlphaFactor,
+  BufferAttribute, CustomBlending, DoubleSide, InstancedBufferGeometry, Mesh, OneFactor, ShaderMaterial, SrcAlphaFactor,
 } from 'three';
 import { lightGLSL } from './light.js';
 import { slide } from './places.js';
 import { psiGLSL, re, scatter, TAU } from './psi.js';
+import { makeSlots, send } from './slots.js';
 import { water } from './water.js';
 import { land, shared } from './world.js';
 
@@ -79,12 +79,7 @@ const material = () => new ShaderMaterial({
 });
 
 export function makeFish() {
-  const geometry = shape(), slots = Object.fromEntries(['place', 'pose', 'state'].map((key) => {
-    const slot = new InstancedBufferAttribute(new Float32Array(4 * MANY), 4).setUsage(DynamicDrawUsage);
-    geometry.setAttribute(key, slot);
-    return [key, slot];
-  }));
-  const mesh = new Mesh(geometry, material());
+  const geometry = shape(), slots = makeSlots(geometry, MANY, { place: 4, pose: 4, state: 4 }), mesh = new Mesh(geometry, material());
   mesh.frustumCulled = false;
   mesh.renderOrder = 1.5;          // on the ground, under everything else that lets light through
   geometry.instanceCount = 0;
@@ -116,10 +111,10 @@ export function makeFish() {
     fright: 0, dash: [0, 0],
     shown: 0, look: 0,
 
-    /** `near`: the places around you. */
     /** Something falls into the water at a place. */
     startle(x, z) { if (school.there && Math.hypot(school.x - x, school.z - z) < 4) splash = { x, z }; },
 
+    /** `near`: the places around you. */
     step(you, near, t, dt) {
       let dx = school.x - you.x, dz = school.z - you.z, away = Math.hypot(dx, dz);
       if ((!school.there || away > 26) && t > school.look) {
@@ -133,6 +128,7 @@ export function makeFish() {
         }
       }
       geometry.instanceCount = school.there ? MANY : 0;
+      mesh.visible = school.there;
       if (!school.there) return;
       school.shown += (1 - school.shown) * (1 - Math.exp(-0.7 * dt));
 
@@ -190,7 +186,7 @@ export function makeFish() {
         slots.pose.setXYZW(n, Math.cos(one.way), Math.sin(one.way), one.phase, one.swing);
         slots.state.setXYZW(n, Math.max(0.02, depth * (0.5 + 0.2 * Math.cos(3 * one.own))), Math.max(0.02, depth), re(school.shown * (1 - breaking) * clamp((depth - 0.03) / 0.05, 0, 1), 0), flash);
       });
-      for (const slot of Object.values(slots)) slot.needsUpdate = true;
+      send(slots, MANY);
     },
   };
   return school;

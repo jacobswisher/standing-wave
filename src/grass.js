@@ -1,9 +1,10 @@
-import { BufferAttribute, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
+import { BufferAttribute, DoubleSide, Group, InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
 import { grainsGLSL } from './ground.js';
 import { lightGLSL, shedGLSL } from './light.js';
 import { placesNear } from './places.js';
 import { Field, mode, psiGLSL, scatter, TAU, vacuum } from './psi.js';
 import { airGLSL, hazeGLSL } from './sky.js';
+import { makeSlots, send } from './slots.js';
 import { pastGLSL } from './trees.js';
 import { weather } from './weather.js';
 import { gusts, land, shared, sunlit, view, WIND } from './world.js';
@@ -168,13 +169,10 @@ function sprout(i, j) {
 export function makeGrass() {
   const mesh = new Group();
   const sorts = SORTS.map(({ most, far, ...sort }) => {
-    const geometry = tuft(sort), root = new InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(DynamicDrawUsage);
-    const own = new InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(DynamicDrawUsage);
-    const shapes = [geometry, ...(sort.shadow ? [tuft(sort.shadow)] : [])];
-    for (const shape of shapes) { shape.setAttribute('root', root); shape.setAttribute('own', own); }
+    const shapes = [tuft(sort), ...(sort.shadow ? [tuft(sort.shadow)] : [])], slots = makeSlots(shapes, most, { root: 4, own: 4 });
     const meshes = shapes.map((shape, n) => new Mesh(shape, n ? shadow : material));
-    for (const one of meshes) { one.frustumCulled = false; mesh.add(one); }
-    return { root, own, most, far, meshes, count: 0 };
+    for (const one of meshes) { one.frustumCulled = one.matrixAutoUpdate = false; mesh.add(one); }
+    return { slots, most, far, meshes, count: 0 };
   });
 
   const patches = new Map(), wide = PATCH * SPACING;
@@ -221,13 +219,13 @@ export function makeGrass() {
         if (!sort) continue;
         const n = sort.count++, y = vacuum.amplitude === 1 ? h : land.at(dx, dz)[0];
         if (!(one.until > t)) { one.sun = sunlit(dx, y + 0.2, dz); one.until = t + 1 + pick; } // it moves slowly
-        sort.root.setXYZW(n, dx, y, dz, tall * grown);
-        sort.own.setXYZW(n, own, dry, one.sun, 0.42 + 0.34 * weather.fair + 0.5 * gusts.at(dx, dz)[0]);
+        sort.slots.root.setXYZW(n, dx, y, dz, tall * grown);
+        sort.slots.own.setXYZW(n, own, dry, one.sun, 0.42 + 0.34 * weather.fair + 0.5 * gusts.at(dx, dz)[0]);
       }
       grass.heard = heard;
-      for (const { root, own, meshes, count } of sorts) {
+      for (const { slots, meshes, count } of sorts) {
         for (const one of meshes) { one.geometry.instanceCount = count; one.visible = count > 0; }
-        if (count) root.needsUpdate = own.needsUpdate = true;
+        if (count) send(slots, count);
       }
     },
   };

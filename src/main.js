@@ -107,6 +107,7 @@ async function main() {
   const sky = makeSky(), ground = makeGround(), traces = makeTraces(renderer), cast = makeShade(renderer);
   sky.renderOrder = 1; // last: it only fills what is still empty
   const scene = new Scene().add(ground.direct, ground.mirrored, sky), compile = (one) => renderer.compileAsync(one, camera);
+  scene.matrixWorldAutoUpdate = false; // see frame()
   const first = [...scene.children, cast.apart, traces.apart];
   first.forEach(compile);
   rehearse();
@@ -449,13 +450,16 @@ async function main() {
     detector.shine(camera, (detector.out || busy) && you.sat < 0.5 ? hours.night : 0, busy, pen.lamp, dt); // you sit in the dark
 
     const rods = shared.uRods.value;
+    const small = [ground.direct, sky, castle.mesh, strewn.mesh, grass.mesh, ...birds.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, dog.flat, kites.flat, stains.mesh, yours, rain.mesh, rings.mesh]
+      .filter(({ visible }) => visible); // they have no reflection
+    scene.updateMatrixWorld(); // once for both passes
     for (const mirrored of [true, false]) {
       shared.uMirror.value = mirrored ? -1 : 1;
       shared.uRods.value = mirrored ? [0, 0, 0, 0] : rods; // eyes come after the water
       shared.uReflection.value = mirrored ? null : mirror.texture;
       shared.uMist.value = [hours.mist, camera.position.y - shared.uTide.value, +mirrored];
       ground.mirrored.visible = mirrored;
-      for (const one of [ground.direct, sky, castle.mesh, strewn.mesh, grass.mesh, ...birds.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, dog.flat, kites.flat, stains.mesh, yours, rain.mesh, rings.mesh]) one.visible = !mirrored; // small things have no reflection
+      for (const one of small) one.visible = !mirrored;
       body.mesh.visible = !mirrored && body.seen(you, shared.uEye.value);
       renderer.setRenderTarget(mirrored ? mirror : null);
       renderer.render(scene, camera);

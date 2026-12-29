@@ -325,7 +325,7 @@ take it away, plays with the dog until it goes home and holds a ruler to its leg
 through the ripples to see where they land, takes the graphics card away and gives it back, makes sure that all files
 are asked for at once and that no shader is used before it is ready, looks for room
 between the words on windows of six shapes, and compares the land, water and sunlight worked out in JavaScript
-with those in the shaders. All of it takes a minute or two.
+with those in the shaders. All of it takes about five minutes.
 It cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a plain grey light
 on a tree stem, whose thickness is then zero.
 
@@ -376,8 +376,10 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/cloth.js`, `src/moves.js` | the cloth with what you kept, and how your body moves |
 | `src/sound.js` | the land's chord, humming trees, wind, surf, rain, insects, birds, seals, the dog, kites, steps, echo, fire, bells, organs, the detector |
 | `src/hud.js`, `src/spectra.js` | words, tab title, pointer, thumb-stick, the detector's display |
+| `src/panes.js` | the small canvases that all of that is on, each painted again only once it looks different |
 | `src/walker.js`, `src/input.js`, `src/shake.js` | walking, controls, and what your hand feels |
 | `src/pace.js` | resolution to match the device |
+| `src/slots.js` | what tells copies of one thing apart, birds or grains or blades, of which only those that are there go to the graphics card |
 | `src/main.js`, `src/arrival.js`, `src/later.js` | start-up and the frame loop; what comes in after the first picture, and sums that can wait |
 
 ## Adding something
@@ -403,6 +405,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 - **Chance:** `scatter(n)`, never dice.
 - **For phones:** `haze()` belongs in the vertex shader, and `view()` tells what need not be drawn. In
   `src/ground.js` every pixel counts: put what is rare behind an `if`. Whatever is not needed for the first picture
-  goes into `parties` in `src/main.js`, and long sums into `later()`.
+  goes into `parties` in `src/main.js`, and long sums into `later()`. Many of a kind get `makeSlots()`, what lies over
+  the picture gets a `makePane()`, and a mesh that is not turned or moved has `matrixAutoUpdate = false`.
 - **Another file in `src/`:** give it a `modulepreload` line in `index.html`, so that nobody waits for it.
 - Then `npm test`.

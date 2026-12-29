@@ -328,7 +328,7 @@ export function makeFur() {
   const meshes = { dry: above(uniforms), sunk: below(uniforms), glow: stirred(uniforms), shadow: casting('bent(position, n)', psiGLSL + bentGLSL, uniforms), contact: contact(uniforms) };
   for (const part in meshes) {
     meshes[part] = new Mesh({ contact: around, glow: long }[part] ?? near, meshes[part]);
-    meshes[part].frustumCulled = false;
+    meshes[part].frustumCulled = meshes[part].matrixAutoUpdate = false;
   }
   meshes.contact.renderOrder = 1;
   meshes.sunk.renderOrder = 1.6;   // as the fish

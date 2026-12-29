@@ -30,17 +30,19 @@ const around = (a) => ((a % TAU) + 1.5 * TAU) % TAU - TAU / 2;
 
 /**
  * The plane that the shadow of something falls on, which is over an offset from you, and how dark the
- * middle of it gets if the thing is `thick` metres across: the sun is a disc, not a point.
+ * middle of it gets if the thing is `thick` metres across: the sun is a disc, not a point. `here`: land.at() there.
  */
-export function fall(x, y, z, thick) {
-  const [lx, ly, lz] = shared.uLamp.value;
-  let h = land.at(x, z)[0], gx, gz, qx, qz, far = 0;
-  for (let n = 0, last = -1; n < 5 && Math.abs(far - last) > 0.002; n++) {
-    last = far;
-    far = Math.max(0, y - h) / Math.max(0.05, ly);
+export function fall(x, y, z, thick, here = land.at(x, z)) {
+  const [lx, ly, lz] = shared.uLamp.value, most = 114 * thick; // m along the light, after which nothing is left of it
+  let [h, gx, gz] = here, qx = x, qz = z, far = 0;
+  for (let n = 0; n < 6; n++) { // it goes on to where the light would meet the ground if that went on as it is here
+    const next = Math.min(most, Math.max(0, y - h + gx * (qx - x) + gz * (qz - z)) / Math.max(0.05, ly - gx * lx - gz * lz));
+    if (n && Math.abs(next - far) < 0.02 + 0.01 * far) break;
+    far = next;
     qx = x - lx * far;
     qz = z - lz * far;
     [h, gx, gz] = land.at(qx, qz);
+    if (far === most && y - ly * far > h) return [0, 0, 0, 0];
   }
   const met = Math.abs(y - ly * far - h) < 0.1 + 0.02 * far && h > water.at(qx, qz, h)[0] - 0.02;
   return [h - gx * qx - gz * qz, gx, gz, met ? soft(clamp(1.9 / (1 + (0.0093 * far / thick) ** 2) - 0.9, 0, 1)) : 0];
@@ -426,10 +428,10 @@ export function makeBirds() {
   function show(flocks, one, rest, thick, hold) {
     const dx = one.x - you.x, dz = one.z - you.z;
     if (!(one.seen > now)) { one.sun = sunlit(dx, one.y + 0.1, dz); one.seen = now + 0.4 + 0.2 * chance(); }
-    const h = land.at(dx, dz)[0], [level] = water.at(dx, dz, h), low = one.y < Math.max(h, level) + 0.05;
+    const here = land.at(dx, dz), [h] = here, [level] = water.at(dx, dz, h), low = one.y < Math.max(h, level) + 0.05;
     flocks.put({
       ...one, rest, at: [dx, one.y, dz], hold, size: 1 + 0.06 * Math.cos(9 * one.own),
-      fall: one.sun * shared.uBeam.value > 0.01 ? fall(dx, one.y + (rest ? thick : 0), dz, thick) : [0, 0, 0, 0],
+      fall: one.sun * shared.uBeam.value > 0.01 ? fall(dx, one.y + (rest ? thick : 0), dz, thick, here) : [0, 0, 0, 0],
       level: low ? Math.max(h, level) : shared.uTide.value,
     });
   }

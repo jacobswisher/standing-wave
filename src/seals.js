@@ -3,7 +3,7 @@ import { banksNear } from './banks.js';
 import { wooded } from './forest.js';
 import { makeFur, POINTS, SINCE, STEP, WAKE } from './fur.js';
 import { hours } from './hours.js';
-import { re, scatter, TAU } from './psi.js';
+import { re, scatter, TAU, vacuum } from './psi.js';
 import { water } from './water.js';
 import { land, shared, sunlit, view } from './world.js';
 
@@ -223,8 +223,20 @@ export function makeSeals() {
         seals.marks.push({ x: seal.x, z: seal.z, way: [Math.cos(seal.way), Math.sin(seal.way)], size: seal.size });
       }
     }
+    Object.assign(seal, { ground, level });
     pose(seal, { dx, dz, ground, gx, gz, level, wade, depth }, t);
     drag(seal, dt);
+  }
+
+  /** How high the sand is under a piece of it. As long as it lies still, that needs no asking again. */
+  function under(seal, k, x, z) {
+    const { beds } = seal, n = 3 * k, wx = x + you.x, wz = z + you.z;
+    if (Math.abs(beds[n] - wx) + Math.abs(beds[n + 1] - wz) > 0.003 || vacuum.amplitude < 1) {
+      beds[n] = wx;
+      beds[n + 1] = wz;
+      [beds[n + 2]] = land.at(x, z);
+    }
+    return beds[n + 2];
   }
 
   /** Bends the line through its middle to what it does. */
@@ -255,8 +267,7 @@ export function makeSeals() {
     at = [dx, y, dz];
     for (let k = MIDDLE; k < POINTS - 1; k++) {
       at = at.map((v, n) => v - step * pieces[k][n]);
-      const [bed] = land.at(at[0], at[2]);
-      at[1] = Math.max(at[1], bed + size * re(k > 9 ? 0.05 : 0.03, 0)); // not into the sand
+      at[1] = Math.max(at[1], under(seal, k, at[0], at[2]) + size * re(k > 9 ? 0.05 : 0.03, 0)); // not into the sand
       put(k + 1, at);
     }
     // the fore flippers hang down until they lie on the sand
@@ -286,7 +297,7 @@ export function makeSeals() {
   /** Hands one to what draws it. */
   function show(seal, fur, seen, t) {
     const { uniforms, dry, sunk, glow, shadow, contact } = fur, dx = seal.x - you.x, dz = seal.z - you.z, away = Math.hypot(dx, dz), inside = seen(dx, dz, 1.6);
-    const { spine, wade = seal.deep } = seal, ground = land.at(dx, dz)[0], [level] = water.at(dx, dz, ground);
+    const { spine, level, wade = seal.deep } = seal;
     if (!(seal.lit > now)) { seal.sun = sunlit(dx, seal.y + 0.3, dz); seal.lit = now + 0.7 + 0.5 * chance(); }
     let top = -Infinity;
     for (let k = 0; k < POINTS; k++) top = Math.max(top, spine[4 * k + 1]);
@@ -331,7 +342,7 @@ export function makeSeals() {
       for (const bank of banks) {
         if (groups.some((group) => group.bank?.key === bank.key)) continue;
         const free = groups.find((group) => !group.bank);
-        Object.assign(free, { bank, calm: 0, all: bank.slots.map((_, n) => ({ ...one(bank, n), spine: new Float32Array(4 * POINTS) })), next: t + 5 + 20 * chance() });
+        Object.assign(free, { bank, calm: 0, all: bank.slots.map((_, n) => ({ ...one(bank, n), spine: new Float32Array(4 * POINTS), beds: new Float64Array(3 * POINTS) })), next: t + 5 + 20 * chance() });
       }
       const seen = view();
       for (const group of groups) {
