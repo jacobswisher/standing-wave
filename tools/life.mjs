@@ -304,3 +304,54 @@ export const seal = [
     blunt(course([[0, 34], [0.35, 42], [0.7, 74], [1, 112]]), 0.04, 0.1), blunt(course([[0, 22], [0.5, 13], [1, 7]]), 0.05, 0.08), 'hind'),
   ...both((side) => sheet((s, v) => [770 + 19 * cos(PI * s), 37 + 19 * sin(PI * s) * cos(v), side * 54 + 19 * sin(PI * s) * sin(v)], { rounds: 2, n: 8, u: 10, v: 12, coat: 'eye' })),
 ];
+
+// A dog, every part of it drawn out straight along its own line, which gait.js bends: its trunk with the neck, from the
+// rump to where the head begins, the tail from its root on, and each leg from the shoulder or the hip down to the
+// toes, the way it goes towards +y. The head with all that is on it is drawn as it is, from where the neck ends.
+const round_ = (s, a, b) => sqrt(max(0, 1 - max(0, 1 - s / a, 1 - (1 - s) / b) ** 2)); // closes both ends
+/** A part whose half-widths are given at places along x: over the line, under it, and to either side. `keel`: how much narrower it is below. */
+const trunk = (station, over, under, beside, { keel = 0, ends = [0.04, 0.04], ...skin }) => {
+  const [at, o, u, b] = [station, over, under, beside].map(smooth);
+  return sheet((s, v) => {
+    const x = at(s), close = round_(s, ...ends), c = cos(v);
+    return [x, close * (c > 0 ? o(x) * c ** 0.95 : -u(x) * (-c) ** 0.85), close * b(x) * sin(v) * (1 - keel * max(0, -c) ** 1.5)];
+  }, skin);
+};
+/** A leg: [how far down it, half as wide from front to back, and from side to side]…, mm. */
+const limb = (coat, long, girths) => both(() => {
+  const [deep, broad] = [1, 2].map((n) => smooth(girths.map((one) => [one[0], one[n]])));
+  return sheet((s, v) => {
+    const x = long * s, close = round_(s, 0.05, 0.045), c = cos(v), d = sin(v), square = 1 + 0.1 * smooth([[0, 0], [0.8 * long, 0], [0.9 * long, 1], [long, 1]])(x) * sin(2 * v) ** 2; // paws are squarer
+    return [x, close * deep(x) * c * square, close * broad(x) * d * square];
+  }, { rounds: 6, n: 26, u: 26, v: 12, coat, faint: 0.03 });
+});
+
+export const DOG_LEGS = { fore: [123, 175, 79, 52], hind: [173, 191, 112, 53] }; // mm, its bones
+
+export const dog = [
+  trunk([[0, -330], [0.12, -290], [0.3, -190], [0.5, -20], [0.66, 120], [0.8, 235], [0.92, 360], [1, 440]],
+    [[-330, 24], [-300, 40], [-250, 50], [-180, 51], [-100, 47], [0, 47], [100, 50], [170, 53], [230, 55], [290, 52], [350, 48], [440, 42]],
+    [[-330, 36], [-300, 66], [-250, 92], [-180, 98], [-100, 92], [0, 116], [100, 146], [160, 146], [215, 124], [270, 90], [330, 64], [440, 44]],
+    [[-330, 34], [-300, 50], [-250, 66], [-180, 67], [-100, 64], [0, 75], [100, 84], [170, 80], [230, 66], [290, 54], [350, 47], [440, 42]],
+    { keel: 0.22, ends: [0.1, 0.05], rounds: 6, n: 30, u: 34, v: 22, coat: 'body', faint: 0.04 }),
+  drawn([[0, 0, 0], [340, 0, 0]], { up: [0, 0, 1], wide: blunt(course([[0, 17], [0.3, 16], [0.7, 12], [1, 6]]), 0.05, 0.05), thin: blunt(course([[0, 18], [0.3, 17], [0.7, 12], [1, 6]]), 0.05, 0.05), n: 14, u: 18, v: 8, coat: 'tail' }),
+  ...limb('fore', 429, [[0, 44, 10], [50, 46, 20], [123, 33, 23], [165, 23, 17], [230, 17, 14.5], [298, 16, 15], [335, 13, 14], [372, 16, 19], [400, 15, 23], [429, 10, 21]]),
+  ...limb('hind', 529, [[0, 60, 8], [40, 70, 20], [100, 66, 31], [173, 42, 25], [230, 27, 18], [310, 17, 13.5], [364, 17, 13], [420, 13, 13], [470, 15, 18], [500, 14, 22], [529, 9, 20]]),
+  // the skull and the upper jaw, the lower jaw, ears, eyes, and the tongue
+  trunk([[0, -30], [0.1, -18], [0.35, 42], [0.52, 90], [0.62, 114], [0.8, 162], [0.92, 198], [1, 210]],
+    [[-30, 34], [-10, 45], [20, 55], [50, 57], [78, 50], [96, 37], [112, 26], [140, 20.5], [172, 19], [194, 19], [210, 13]],
+    [[-30, 28], [-10, 38], [20, 45], [50, 46], [78, 41], [98, 33], [116, 25], [146, 20], [174, 17.5], [194, 13], [210, 5]],
+    [[-30, 34], [-10, 45], [20, 55], [50, 58], [78, 52], [98, 41], [114, 32], [144, 27], [174, 24], [194, 20.5], [210, 13]],
+    { ends: [0.1, 0.05], rounds: 6, n: 30, u: 30, v: 20, coat: 'head', faint: 0.03 }),
+  drawn([[48, -29, 0], [100, -27, 0], [145, -24, 0], [184, -18.5, 0]], { up: [0, 0, 1], wide: blunt(course([[0, 34], [0.4, 24], [0.8, 17], [1, 12]]), 0.06, 0.08), thin: blunt(course([[0, 13], [0.5, 10], [1, 7]]), 0.06, 0.12), n: 14, u: 12, v: 10, coat: 'jaw' }),
+  ...both((side) => { // a cup that opens ahead and outwards, its tip folded over
+    const [px, py, pz] = [[[0, 6], [0.35, -2], [0.6, 0], [0.8, 20], [1, 40]], [[0, 32], [0.35, 66], [0.6, 87], [0.8, 95], [1, 80]], [[0, 38], [0.35, 51], [0.6, 59], [0.8, 67], [1, 75]]].map(smooth);
+    const wide = blunt(course([[0, 29], [0.25, 34], [0.55, 29], [0.8, 18], [1, 5]]), 0.04, 0.06), thick = blunt(course([[0, 7], [0.3, 4], [1, 2.4]]), 0.04, 0.05), cup = course([[0, 17], [0.4, 15], [0.7, 7], [1, 2]]);
+    return sheet((s, v) => {
+      const across = wide(s) * sin(v), out = cup(s) * (sin(v) ** 2 - 0.4) + thick(s) * cos(v), [a, b] = [0.62, 0.78]; // the way it opens, and square to that
+      return [px(s) + a * out - b * across, py(s), side * (pz(s) + b * out + a * across)];
+    }, { rounds: 4, n: 16, u: 14, v: 12, coat: 'ear' });
+  }),
+  ...both((side) => sheet((s, v) => [89 + 11.5 * cos(PI * s), 23 + 11.5 * sin(PI * s) * cos(v), side * 31 + 11.5 * sin(PI * s) * sin(v)], { rounds: 2, n: 8, u: 8, v: 10, coat: 'eye' })),
+  drawn([[88, -20, 0], [150, -19, 0], [184, -16, 0], [202, -23, 0], [209, -43, 0]], { up: [0, 0, 1], wide: blunt(course([[0, 14], [0.6, 14], [0.9, 13], [1, 8]]), 0.03, 0.1), thin: blunt(3, 0.05, 0.08), n: 16, u: 12, v: 6, coat: 'tongue' }),
+];
