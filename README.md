@@ -12,6 +12,7 @@ sit down in the sand and see who comes.
 
 <p>
   <img src="docs/kite.jpg" width="99%" alt="Sunrise. An orange kite with a long tail flies over a lagoon, between a purple sky and the golden glow around the sun. Its string runs down to where you stand at the edge of the foam. Trees with petals like soap bubbles stand in the water, and it shows them all again.">
+  <img src="docs/dog.jpg" width="99%" alt="Sunset. A black and white dog with tan cheeks runs along the edge of the foam with a stick in its mouth, one ear up and the other flapping. Behind it a lagoon lies golden under the low sun, its own prints in the wet sand, and its legs throw long shadows.">
   <img src="docs/above.jpg" width="99%" alt="The beach by night, seen from a kite thirty metres up. A small figure in a hat walks over the grey sand in the light of a lamp, with a long shadow behind it. Not far off a fire burns between two logs. The surf glows blue along two lagoons, and so do a few trees, in pink and white.">
   <img src="docs/labyrinth.jpg" width="99%" alt="Noon, seen from a kite. In the pale sand lies a labyrinth of seven rings, drawn by rows of small stones and the dark line that feet have worn between them. Somebody small in a hat walks in it. Trees throw their shadows on the dunes behind.">
   <img src="docs/ship.jpg" width="99%" alt="Night, seen from a kite. Under the grey sand shows the dark shape of a buried ship, its planks and ribs drawn like a skeleton. Beside it somebody small with a lamp. Behind it two lagoons with glowing surf, pink and blue trees, and a driftwood fire.">
