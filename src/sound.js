@@ -152,6 +152,7 @@ const LOOPS = { // what you hear first comes first
   splash: () => superpose(15, band(1300, 1.2), 4),
   fizz: () => superpose(16, band(4600, 0.9), 7),
   blades: () => superpose(16, band(3300, 0.7), 10),
+  needles: () => superpose(17, band(1050, 0.95), 11),
   cricket: () => chirp(17, 4150, 29, 1.35),
   katydid: () => chirp(17, 5200, 46, 0.67),
   fire: () => crackle(18),
@@ -169,8 +170,8 @@ export const rehearse = () => later(function* () {
   }
 });
 
-// The note each species of tree hums.
-const SONG = [3, 15 / 4, 4, 9 / 2, 5, 6, 15 / 2, 9].map((ratio) => 2 * A * ratio);
+// The notes of bubbles about your legs: the smaller, the higher.
+const BUBBLES = [3, 15 / 4, 4, 9 / 2, 5, 6, 15 / 2, 9].map((ratio) => 4 * A * ratio);
 
 // What the detector sings, from foil to silver: the land's chord again.
 const TONES = [4, 9 / 2, 5, 6, 15 / 2, 9, 10, 12, 15, 18, 20, 24].map((ratio) => A * ratio);
@@ -249,8 +250,7 @@ export function makeSound(ctx) {
   };
 
   const chord = CHORD.map((ratio) => hum(A * ratio, 0.8));
-  const song = SONG.map((frequency) => hum(frequency, 1));
-  const wind = loop('wind'), wash = loop('wash'), surf = loop('surf'), fizz = loop('fizz'), blades = loop('blades');
+  const wind = loop('wind'), wash = loop('wash'), surf = loop('surf'), fizz = loop('fizz'), blades = loop('blades'), needles = loop('needles');
   const insects = [loop('cricket'), loop('katydid')], fire = loop('fire'), furrow = loop('sand', 0.86), grit = loop('sand', 1.62);
   const showers = [loop('rain'), loop('rain', 0.79)]; // which are never in step again
   const flap = loop('flap');
@@ -393,19 +393,22 @@ export function makeSound(ctx) {
         note.set(level, 0.8 * (m.kx * rx + m.kz * rz) / Math.hypot(m.kx, m.kz));
       });
 
-      // Trees hum in time with the breathing of their crowns, as 1/r.
-      const heard = SONG.map(() => [0, 0]);
-      for (const tree of trees) {
-        if (tree.away > 45) continue;
-        const near = 1 / (1 + (tree.away / 5) ** 2), breath = 0.55 + re(0.45, tree.beat * t + tree.own);
-        const slot = heard[Math.floor(tree.pick * SONG.length)];
-        slot[0] += near * breath;
-        slot[1] += near * breath * (tree.dx * rx + tree.dz * rz) / Math.max(2, tree.away);
+      // Pines sigh: behind every needle the wind sheds eddies, the faster the harder it blows. Bare wood hardly does.
+      let sighs = 0, itsSighs = 0, strong = 0;
+      for (const { away, alive, tall, wind: force, dx, dz } of trees) {
+        if (away > 70) break; // they are sorted
+        const loud = (alive ? 1 : 0.12) * (tall / 8) * force ** 1.6 / (1 + (away / 8) ** 1.7);
+        sighs += loud;
+        itsSighs += loud * (dx * rx + dz * rz) / Math.max(2, away);
+        strong += loud * force;
       }
+      needles.set(0.1 * keen * Math.min(1.6, sighs), sighs > 1e-4 ? 0.9 * itsSighs / sighs : 0);
+      if (needles.rate && sighs > 1e-4) glide(needles.rate, 0.62 + 0.38 * Math.min(2.2, strong / sighs));
       // By night there are insects in some of them, which fall silent when you come near.
       const chirps = [[0, 0], [0, 0]];
-      if (night) for (const { away, own, pick, dx, dz } of trees) {
-        if (away > 70 || own % 1 > 0.7) continue;
+      if (night) for (const { away, alive, own, pick, dx, dz } of trees) {
+        if (away > 70) break;
+        if (!alive || own % 1 > 0.7) continue;
         const loud = Math.sin(TAU / 4 * Math.min(1, Math.max(0, (away - 5) / 7))) ** 2 / (1 + (away / 16) ** 2);
         const slot = chirps[pick < 0.6 ? 0 : 1];
         slot[0] += loud;
@@ -432,11 +435,6 @@ export function makeSound(ctx) {
         itsWay += near ** 1.5 * breath * side;
       });
       hiss.set(0.05 * low * Math.min(1.5, air), air > 1e-4 ? itsWay / air : 0);
-
-      song.forEach((note, n) => {
-        const [level, side] = heard[n];
-        note.set(0.05 * keen * Math.min(1, level), level > 1e-4 ? 0.9 * side / level : 0);
-      });
 
       // Water, as you see it: how much of it lies around you, and where waves are breaking.
       const heardAt = [0, 0, 0, 0]; // lying, its side; breaking, its side
@@ -795,7 +793,7 @@ export function makeSound(ctx) {
         strike({ name: 'splash', length: 0.26 + 0.2 * deep, level: 0.5 * force, skew: 0.4, side });
         strike({ from: 210, to: 90 - 20 * deep, length: 0.2, level: 0.16 * force, side });
         for (let n = 0; n < 3; n++) {
-          const pitch = SONG[Math.floor(scatter(steps * 3 + n) * SONG.length)] * 2;
+          const pitch = BUBBLES[Math.floor(scatter(steps * 3 + n) * BUBBLES.length)];
           strike({ from: pitch * 0.8, to: pitch * 1.25, delay: 0.06 + 0.09 * n + 0.05 * chance, length: 0.06,
             level: 0.05 * force, side: 3 * side * scatter(n + steps) });
         }

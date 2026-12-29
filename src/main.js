@@ -205,7 +205,7 @@ async function main() {
   function motifs() {
     const from = ({ x, z }, more) => ({ x: x - you.x, z: z - you.z, ...more });
     return {
-      camera, you, above: kites.above, still: rest.still, holds: digging.tells, finds: cloth.busy, places: landmarks.near, marks: stains.near, lights: Boolean(aurora.mesh.parent),
+      camera, you, above: kites.above, still: rest.still, holds: digging.tells, finds: cloth.busy, places: landmarks.near, marks: stains.near, trees: trees.near, lights: Boolean(aurora.mesh.parent),
       seals: seals.groups.flatMap(({ bank, all }) => (bank ? all.filter(({ mode }) => mode !== 'under') : [])).map((one) => from(one, { y: (one.y ?? 0) + 0.2, size: one.size })),
       dog: dog.here ? from(dog, { y: Math.max(dog.level, land.survey(dog.x, dog.z)[0]) + 0.35, digs: dog.digs > 0.5, swims: dog.swims > 0.5 }) : null,
       gulls: birds.gulls.filter(({ mode }) => mode === 'sat').map((one) => from(one, { y: one.y + 0.15 })), flock: birds.flock.mode === 'feeding' ? birds.flock.birds.map((one) => from(one, { y: one.y + 0.06 })) : [],
@@ -545,6 +545,7 @@ async function main() {
     ground.fan(camera, high ? { yaw: 0, pitch: -1.5, lean: 0 } : you); // from up there you see all around you
     landmarks.look();
     trees.look(t);
+    arrival.has(trees, () => trees.shade(renderer));
     arrival.has(stains, () => stains.gather(you, shared.uEye.value, pouch.marks));
     arrival.has(streaks, () => streaks.gather(you));
     castle.gather(you);
@@ -616,7 +617,7 @@ async function main() {
   }
 
   const parties = [
-    [trees, trees.meshes], [detector, [yours]], [body, [body.mesh]], [landmarks, [landmarks.mesh]], [kites, [kites.mesh, kites.flat]], [stains, [stains.mesh]], [streaks, [streaks.mesh]], [strewn, [strewn.mesh]], [grass, [grass.mesh]],
+    [trees, trees.meshes, trees.casts], [detector, [yours]], [body, [body.mesh]], [landmarks, [landmarks.mesh]], [kites, [kites.mesh, kites.flat]], [stains, [stains.mesh]], [streaks, [streaks.mesh]], [strewn, [strewn.mesh]], [grass, [grass.mesh]],
     [birds, [...birds.meshes, ...birds.shadows]], [crabs, [crabs.mesh, crabs.shadow]], [seals, [seals.mesh, seals.flat], [seals.groups[0].shadows]],
     [dog, [dog.mesh, dog.flat], [dog.casts]], [fish, [fish.mesh]], [rings, [rings.mesh]], [rock, [rock.mesh]], [pools, [pools.mesh]], [castle, [castle.mesh]], [drip, [drip.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]], [lightning, lightning.meshes],
   ];
@@ -626,7 +627,7 @@ async function main() {
     renderer.setClearColor(0, 0);
     for (const [, meshes] of parties) scene.remove(...meshes);
     arrival = makeArrival(renderer, scene, camera, compile, parties);
-    await until(Promise.all(first.map(compile)));
+    await until(Promise.all([...first.map(compile), trees.built]));
     dawn = 0;
     last = performance.now() / 1000;
     let drawn = 0;

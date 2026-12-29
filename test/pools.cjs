@@ -204,17 +204,20 @@ async function folk(browser, url) {
     live(2);
     out.sign.push(pools.busy, you.kneel);
 
-    // and then the sea comes for it
-    stand(pool, 1.5);
-    pools.press(you, at(pool));
-    live(4);
+    // and then the sea comes for one that lies low
+    const low = homes.filter(({ area }) => area > 0.8).toSorted((p, q) => p.level - q.level)[0];
+    hours.time = LOW;
+    live(8);
+    stand(low, 1.5);
+    pools.press(you, at(low));
+    live(5);
     said.length = 0;
     out.flood = [pools.still];
-    for (let k = 0; k < 90 && pools.busy; k++) { hours.time += 4; live(0.5); }
-    out.flood.push(pools.busy, pool.now - pool.level, said.join(' | '), you.kneel);
+    for (let k = 0; k < 500 && pools.busy; k++) { if (low.high < low.level + 0.02) hours.time += 4; live(0.5); } // and then the tide takes its time
+    out.flood.push(pools.busy, low.high - low.level, said.join(' | '), you.kneel);
     hours.time = EVENING - 160;    // high water
     live(20);
-    out.high = [pool.high > pool.level + 0.05, pools.press(you, at(pool)), Boolean(pools.aim(you, at(pool), false))];
+    out.high = [low.high > low.level + 0.05, pools.press(you, at(low)), Boolean(pools.aim(you, at(low), false))];
 
     const lines = Object.values(LIVES).flatMap(({ words, feels, card: [line] }) => [...words, feels, line]).concat(out.told, said, out.words);
     out.spelled = lines.filter((line) => ![...line].every((letter) => letter === ' ' || letter === '~' || GLYPHS[letter]));

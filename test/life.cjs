@@ -111,7 +111,7 @@ const check = (name, ok, detail = '') => {
           const dx = gull.x - you.x, dz = gull.z - you.z;
           if (gull.mode === 'sat') { seen.landed++; seen.sat = Math.min(seen.sat, Math.hypot(dx, gull.y - you.eye, dz)); continue; }
           if (gull.mode === 'air') seen.lowest = Math.min(seen.lowest, gull.y - land.at(dx, dz)[0]);
-          for (const tree of trees.near) seen.crowns += Math.hypot(tree.dx - dx, tree.height + tree.rise - gull.y, tree.dz - dz) < 0.8 * tree.radius;
+          for (const tree of trees.near) seen.crowns += Math.hypot(tree.dx - dx, tree.height + tree.rise - gull.y, tree.dz - dz) < 0.8 * tree.reach;
         }
         if (flock.mode !== 'away') for (const one of flock.birds) if (!one.air) {
           const dx = one.x - you.x, dz = one.z - you.z, [level] = water.at(dx, dz), ground = land.at(dx, dz)[0];

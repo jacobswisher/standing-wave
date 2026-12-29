@@ -131,8 +131,8 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     check('walking: without ψ every pixel is black', light === 0, `brightest pixel ${light}/255`);
     check('walking: without ψ every sample is silent', sound < 1e-5, `peak ${sound.toExponential(1)}`);
     await page.keyboard.up('Digit0');
-    light = await until(brightest, (v) => v > 200);
-    check('let go, and the world returns', light > 200, `brightest pixel ${light}/255`);
+    light = await until(brightest, (v) => v > 120); // it is night
+    check('let go, and the world returns', light > 120, `brightest pixel ${light}/255`);
     await page.close();
   }
 

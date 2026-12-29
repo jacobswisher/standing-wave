@@ -145,7 +145,7 @@ const nightGLSL = /* glsl */ `${banks.glsl}
 uniform float uTime;
 uniform mat3 uStars;
 uniform vec3 uEye, uShine[${LIGHTS}];
-uniform vec4 uCrown[${LIGHTS}];
+uniform vec4 uLight[${LIGHTS}];
 
 vec3 stars(vec3 d) {
   vec2 z = vec2(0.);
@@ -179,12 +179,12 @@ vec3 milkyWay(vec3 d) {
   return max(0., light) * film(mix(640., 400., .35 + .4 * bulge), .3);
 }
 
-// Salt in the air scatters the light of crowns and lamps.
+// Salt in the air scatters the light of lamps.
 vec3 halo(vec3 d) {
   vec3 sum = vec3(0.);
   for (int i = 0; i < ${LIGHTS}; i++) {
-    vec3 way = uCrown[i].xyz - uEye;
-    float far = length(way), wide = uCrown[i].w / far + 1e-4;
+    vec3 way = uLight[i].xyz - uEye;
+    float far = length(way), wide = uLight[i].w / far + 1e-4;
     sum += uShine[i] * packet(1. / (wide * wide), dot(d, way) / far);
   }
   return sum;

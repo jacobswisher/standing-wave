@@ -174,7 +174,7 @@ export const shared = {
   uTorchWay: { value: [0, -1, 0] },
   uStorm: { value: [0, 0] },      // northern lights: how much there is of them, and how wild they are
   uAurora: { value: [0, 0, 0] },  // the light they shed
-  uCrown: { value: new Float32Array(LIGHTS * 4) }, // what shines at night: centre and radius
+  uLight: { value: new Float32Array(LIGHTS * 4) }, // what shines at night: centre and radius
   uShine: { value: new Float32Array(LIGHTS * 3) }, // and the light it gives off
   uRay: { value: [0, 0, 0, 0] },   // the lamp of a lighthouse: place, strength
   uRayWay: { value: [1, 0, 0] },   // where it points; it shines backwards too

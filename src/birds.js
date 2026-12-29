@@ -3,6 +3,7 @@ import { makeFeathers } from './feathers.js';
 import { hours } from './hours.js';
 import { slide } from './places.js';
 import { scatter, TAU } from './psi.js';
+import { topOf } from './trees.js';
 import { water } from './water.js';
 import { weather } from './weather.js';
 import { land, shared, sunlit, WIND } from './world.js';
@@ -145,7 +146,7 @@ export function makeBirds() {
     for (let later = dt; later < 2 * trip.lasts && trip.s !== (trip.mode === 'down' ? 1 : 0); later += dt) {
       onward(trip, dt);
       const [x, y, z] = between(trip, spot, later), dx = x - you.x, dz = z - you.z;
-      for (const tree of trees) least = Math.min(least, Math.hypot(tree.dx - dx, tree.height + tree.rise - y, tree.dz - dz) - tree.reach);
+      for (const tree of trees) if (tree !== gull.perch.tree) least = Math.min(least, Math.hypot(tree.dx - dx, tree.height + tree.rise - y, tree.dz - dz) - tree.reach);
       for (const tower of towers) if (y < tower.height + 16 && Math.hypot(x - spot[0], z - spot[2]) > 1.6) least = Math.min(least, Math.hypot(tower.dx - dx, tower.dz - dz) - 1.5);
     }
     return least;
@@ -167,7 +168,11 @@ export function makeBirds() {
   }
 
   /** Where it sits, or would: in the world; null if that is not there any more. */
-  function seat({ key, point, x, z }) {
+  function seat({ key, point, x, z, tree }) {
+    if (tree) {
+      const top = trees.includes(tree) && topOf(tree, now);
+      return top && [top[0] + you.x, top[1], top[2] + you.z];
+    }
     if (!key) return [x, land.at(x - you.x, z - you.z)[0], z];
     const place = near.find((one) => one.key === key);
     if (!place) return null;
@@ -179,6 +184,7 @@ export function makeBirds() {
   function choose(least) {
     const free = [];
     for (const { kind, key } of near) (PERCHES[kind] ?? []).forEach((point) => free.push({ key, point }));
+    for (const tree of trees) if (tree.away < 95 && topOf(tree, now)) free.push({ key: 'tree', tree });
     for (let k = 0; k < 5; k++) {      // or on the sand, just above the reach of the waves
       const a = TAU * chance(), r = least + 4 + 34 * chance();
       const spot = slide([you.x + r * Math.cos(a), you.z + r * Math.sin(a)], 0.36 + 0.3 * chance(), [0.01, 0.3], 14);

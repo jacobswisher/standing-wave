@@ -35,7 +35,7 @@ function when() {
  * The line for what `camera` sees, `more`, for a smaller one below it, and how much it is `worth`: 0 if there is nothing special.
  * What else it wants is whatever could be in the picture: see main.js. Lengths in m, and places are offsets from you.
  */
-export function sights({ camera, you, above, still, holds, finds, places, marks, seals, dog, gulls, flock, crabs, pools, castles, played, kites, lights }) {
+export function sights({ camera, you, above, still, holds, finds, places, marks, trees = [], seals, dog, gulls, flock, crabs, pools, castles, played, kites, lights }) {
   const { elements } = camera.projectionMatrix, all = [];
   const inside = () => spot.z < 1 && Math.abs(spot.x) < EDGE && Math.abs(spot.y) < EDGE;
   /** How much of what is so large and has its middle there lies within the picture, along one of its sides. */
@@ -108,6 +108,12 @@ export function sights({ camera, you, above, still, holds, finds, places, marks,
     add(kind === 'bones' ? "a whale's bones" : name, more, 8, 0.045, shows(dx, Math.max(height, 0) + 0.6 * high, dz, Math.max(0.7 * high, Math.sqrt(0.5 * high * wide)), high), 'place'); // (a long jetty is flat)
   }
   if (above) for (const { kind, dx, dz, ground } of marks) add(MARKS[kind].words[0], MARKS[kind].words[1].split('    ')[0], 12, 0.12, shows(dx, ground + 0.1, dz, MARKS[kind].size[0]), 'place');
+
+  // trees: the nearest that show, and what the sea has left of others
+  const grown = trees.filter(({ away }) => away < 90).map((tree) => ({ ...tree, share: shows(tree.dx, tree.height + 0.5 * tree.tall, tree.dz, tree.tall, 0.9 * tree.tall) })).filter(({ share }) => share > 0.12);
+  const [green, bare] = [true, false].map((alive) => grown.filter((tree) => tree.alive === alive)), most = (some) => Math.max(0, ...some.map(({ share }) => share));
+  add(green.length > 1 ? 'pines' : 'a pine', green.length > 1 ? 'they lean the way the wind goes' : 'it leans the way the wind goes', 4, 0.12, most(green), 'place');
+  add(bare.length > 1 ? 'bare trees' : bare[0]?.ground < shared.uTide.value ? 'a drowned tree' : 'a bare tree', 'the sea has come closer since', 5, 0.12, most(bare), 'place');
 
   // whoever is about
   const lying = seals.map(({ x, y, z, size }) => [shows(x, y, z, 1.4 * size), Math.hypot(x, z)]).filter(([share]) => share > 0.02);
