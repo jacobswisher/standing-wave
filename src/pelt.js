@@ -29,12 +29,12 @@ const knot = (at, x) => { let k = 0; while (k < at.length - 2 && at[k + 1] < x) 
 
 /** How long the hair is at a point of the drawing, m. */
 const HAIR = {
-  body: (x, y, z) => 0.017 + 0.012 * rise(-y, 0.02, 0.1) + 0.017 * rise(x, 0.15, 0.27) * (0.7 + 0.5 * rise(-y, -0.02, 0.05)) - 0.02 * rise(x, 0.37, 0.44) + 0.014 * rise(-x, 0.2, 0.31),
-  tail: (x, y) => (0.022 + 0.03 * rise(y, -0.01, 0.012)) * (0.5 + 0.5 * rise(x, 0, 0.08)) + 0.012 * rise(x, 0.2, 0.33),
+  body: (x, y, z) => 0.017 + 0.012 * rise(-y, 0.02, 0.1) + 0.017 * rise(x, 0.14, 0.23) * (0.7 + 0.5 * rise(-y, -0.02, 0.05)) - 0.02 * rise(x, 0.3, 0.36) + 0.014 * rise(-x, 0.18, 0.28),
+  tail: (x, y) => (0.022 + 0.03 * rise(y, -0.01, 0.012)) * (0.5 + 0.5 * rise(x, 0, 0.08)) + 0.012 * rise(x, 0.17, 0.29),
   fore: (x, y) => 0.016 - 0.0105 * rise(x, 0.05, 0.2) + 0.024 * rise(-y, 0.002, 0.018) * rise(x, 0.05, 0.13) * (1 - rise(x, 0.2, 0.31)) - 0.002 * rise(x, 0.35, 0.4),
   hind: (x, y) => 0.018 - 0.0115 * rise(x, 0.12, 0.26) + 0.034 * rise(-y, 0.004, 0.03) * (1 - rise(x, 0.16, 0.33)) - 0.002 * rise(x, 0.45, 0.5),
-  head: (x, y, z) => 0.0085 + 0.016 * rise(-x, -0.05, 0.02) * rise(-y, -0.03, 0.02) - 0.0062 * rise(x, 0.05, 0.12) - 0.0023 * rise(x, 0.19, 0.2),
-  jaw: (x) => 0.004 - 0.002 * rise(x, 0.12, 0.17), ear: () => 0.008, eye: () => 0, tongue: () => 0,
+  head: (x, y, z) => 0.0085 + 0.016 * rise(-x, -0.05, 0.02) * rise(-y, -0.03, 0.02) - 0.0062 * rise(x, 0.05, 0.12) - 0.0023 * rise(x, 0.169, 0.178),
+  jaw: (x) => 0.004 - 0.002 * rise(x, 0.11, 0.15), ear: () => 0.008, eye: () => 0, tongue: () => 0,
 };
 
 function shape(coarse) {
@@ -113,7 +113,7 @@ vec3 bent(vec3 p, float out_, inout vec3 n, out vec3 lay) {
     vec3 hinge;
     lay = vec3(-.92, -.25, 0.);
     if (limb > 6.5 && limb < 7.5 || limb > 11.5) { // the lower jaw, and the tongue on it
-      if (limb > 11.5) { p.x -= .09 * (1. - uFace.y); p.y = mix(-.022, p.y, uFace.y); p.z *= .4 + .6 * uFace.y; }
+      if (limb > 11.5) { p.x -= .08 * (1. - uFace.y); p.y = mix(-.022, p.y, uFace.y); p.z *= .4 + .6 * uFace.y; }
       hinge = vec3(.05, -.022, 0.);
       p.xy = hinge.xy + turned(p.xy - hinge.xy, -.55 * uFace.x); n.xy = turned(n.xy, -.55 * uFace.x);
     } else if (limb > 7.5 && limb < 9.5) {        // ears
@@ -152,22 +152,22 @@ float edge(vec3 p) {
 vec3 coat(vec3 p, float limb, float inside) {
   float e = edge(p), side = abs(p.z), white = 0., tan_ = 0.;
   if (limb < .5) {
-    float under = -p.y - .066 - .034 * smoothstep(.1, -.15, p.x) - .62 * side * smoothstep(-.12, .02, p.x) + e, ring = min(p.x - .262 - .42 * max(0., p.y) + e, .4 - .25 * max(0., p.y) - p.x + e);
-    white = max(max(smoothstep(-.006, .006, ring), smoothstep(-.005, .008, under)), smoothstep(-.006, .006, p.x - .2 - .3 * side + e) * smoothstep(-.006, .006, -p.y - .01 + e));
-  } else if (limb < 1.5) white = smoothstep(-.008, .008, p.x - .262 + 1.6 * e);
+    float under = -p.y - .084 - .02 * smoothstep(.1, -.15, p.x) - .62 * side * smoothstep(-.12, .02, p.x) + e, ring = min(p.x - .222 - .42 * max(0., p.y) + e, .333 - .25 * max(0., p.y) - p.x + e);
+    white = max(max(smoothstep(-.006, .006, ring), smoothstep(-.005, .008, under)), smoothstep(-.006, .006, p.x - .18 - .3 * side + e) * smoothstep(-.006, .006, -p.y - .01 + e));
+  } else if (limb < 1.5) white = smoothstep(-.008, .008, p.x - .232 + 1.6 * e);
   else if (limb < 3.5) { white = smoothstep(-.006, .006, p.x - .15 + 1.4 * e); tan_ = smoothstep(-.006, .006, p.x - .118 + e); }
-  else if (limb < 5.5) { white = smoothstep(-.006, .006, p.x - .345 + 1.4 * e + .5 * p.y); tan_ = smoothstep(-.006, .006, p.x - .295 + e + .6 * p.y); }
+  else if (limb < 5.5) { white = smoothstep(-.006, .006, p.x - .33 + 1.4 * e + .5 * p.y); tan_ = smoothstep(-.006, .006, p.x - .282 + e + .6 * p.y); }
   else if (limb < 6.5) {
-    float blaze = .0045 + .017 * smoothstep(.1, .15, p.x) + .012 * smoothstep(.03, -.03, p.x) + .35 * e;
-    white = max(smoothstep(.0035, -.0035, side - blaze) * step(0., p.y + .02), smoothstep(-.004, .004, p.x - .118 - .9 * max(0., p.y - .0) + .5 * e - .0 * side));
+    float blaze = .0045 + .017 * smoothstep(.098, .135, p.x) + .012 * smoothstep(.03, -.03, p.x) + .35 * e;
+    white = max(smoothstep(.0035, -.0035, side - blaze) * step(0., p.y + .02), smoothstep(-.004, .004, p.x - .114 - .9 * max(0., p.y - .0) + .5 * e - .0 * side));
     white = max(white, smoothstep(-.004, .006, -p.y - .034 + e) * smoothstep(.075, .1, p.x + .02));
     white = max(white, smoothstep(.0, -.012, p.x + .004 + e) * smoothstep(-.0, -.02, p.y));
-    float brow = distance(vec3(p.xy, side), vec3(.09, .041, .022)), cheek = distance(vec3(p.x, 1.3 * p.y, side), vec3(.072, -.024, .046));
+    float brow = distance(vec3(p.xy, side), vec3(.087, .044, .024)), cheek = distance(vec3(p.x, 1.3 * p.y, side), vec3(.07, -.025, .048));
     tan_ = max(smoothstep(.0085, .005, brow + .1 * e), smoothstep(.028, .017, cheek + 1.3 * e));
   } else if (limb < 7.5) white = 1. - .97 * smoothstep(-.0035, -.001, p.y + .0238 - .06 * max(0., p.x - .09)) * smoothstep(.055, .07, p.x); // black lips
   vec3 c = mix(mix(BLACK, TAN, tan_), WHITE, white);
   if (limb > 7.5 && limb < 9.5) c = mix(BLACK, INNER, inside);
-  if (limb > 5.5 && limb < 6.5) c = mix(c, NOSE, smoothstep(.191, .1935, p.x - .3 * max(0., -p.y - .001)));
+  if (limb > 5.5 && limb < 6.5) c = mix(c, NOSE, smoothstep(.1735, .176, p.x - .75 * max(0., -p.y - .001) - .22 * max(0., side - .009)));
   if (limb > 1.5 && limb < 5.5) {                    // between its toes, and its claws
     float tip = p.x - (limb < 3.5 ? ${KNOTS.fore[5].toFixed(3)} : ${KNOTS.hind[5].toFixed(3)});
     float gaps = min(min(side, abs(side - .0105)), 1.);
@@ -233,7 +233,7 @@ const above = (uniforms, hairy) => new ShaderMaterial({
       vec3 c = eye ? ${tint(424, 0.8, 0.075)} : limb > 11.5 ? TONGUE : coat(vAt, limb, vInner);
       float lid = 0.;
       if (eye) {                   // where it looks, and what of it the lids leave free
-        vec3 q = (vAt - vec3(.089, .023, .031 * sign(vAt.z))) / .0115;
+        vec3 q = (vAt - vec3(.086, .025, .033 * sign(vAt.z))) / .0115;
         float at = dot(q, normalize(vec3(.72, .06, .69 * sign(vAt.z))));
         c *= smoothstep(.93, .89, at);
         c = mix(c, .3 * BLACK, smoothstep(.62, .55, at));
@@ -254,7 +254,7 @@ const above = (uniforms, hairy) => new ShaderMaterial({
       float grazing = 1. + min(0., dot(v, n));
       light += (c * .5 + .002) * grazing * grazing * grazing * uFill * (1. - under) * vPart.y;
       vec3 r = reflect(v, n);
-      float shine = eye ? 2.4 * (1. - .9 * lid) : limb > 11.5 ? .7 : limb == 6. && vAt.x > .192 ? .4 : .35 * wet;
+      float shine = eye ? 2.4 * (1. - .9 * lid) : limb > 11.5 ? .7 : limb == 6. && vAt.x > .175 ? .4 : .35 * wet;
       light += shine * fresnel(dot(v, n), 1.4) * (air(normalize(vec3(r.x, abs(r.y) + .02, r.z))) * smoothstep(-.35, .15, r.y) + open * sunlight(r, eye ? .0008 : .02));
       float dusk = smoothstep(.75, .25, uFill);
       if (dusk > 0.) light += c * (8. * dusk * shed(vPos, n) + 1.6 * torch(vPos, n));

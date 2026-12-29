@@ -1,10 +1,12 @@
-import { re } from './psi.js';
+import { re, TAU } from './psi.js';
 import { water } from './water.js';
-import { land, landWaves } from './world.js';
+import { land, landWaves, shared } from './world.js';
 
 const STROLL = 1.5, WALK = 3.0, RUN = 7.0; // m/s; you stroll with the detector out
 export const EYE = 1.68;                   // m
-const WADE = 0.95;                         // m; deeper than this you float
+export const DEEP = 1.35;                  // m; water up to your armpits: into any deeper you do not get
+const HEAVY = 0.45;                        // m, over so much depth it stops you
+export const WADES = 0.85;                 // m; so deep you can still search and dig
 const STEP = 0.45;                         // m, up
 export const GAZE = -0.35;                 // radians: eyes on the sand a few steps ahead
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -19,8 +21,44 @@ export function makeWalker(start) {
     eye: null, bob: [0, 0],
     kneel: 0, lean: 0,           // m, how far down to the sand, and forward
     sat: 0, quiet: 0,            // how far you have sat down, and how used to you all that lives here is, 0..1
+    held: 0,                     // for how long you have been trying to go where it is too deep, s
+    stood: null,                 // where you last stood on the ground, and not in deep water
   };
   const footfalls = [];          // [{ x, z, at, depth, force }], newest first
+  const under = (height) => shared.uTide.value - height; // how deep still water is over it
+
+  /**
+   * What becomes of a way (dx, dz) through deep water: the nearer it reaches to your shoulders, the less of what leads deeper
+   * into it remains, while along its edge and back you may go. And it lifts you, and carries you back, if it rises around you.
+   */
+  function waded(dx, dz, height, gx, gz, floor, dt) {
+    const was = under(height), far = Math.hypot(dx, dz);
+    let held = false;
+    if (you.aloft) {                      // from a jetty you do not step into it either, but along its edge
+      const dry = (x, z) => floor(x, z) > -Infinity || under(land.at(x, z)[0]) < DEEP;
+      if (far < 1e-6 || dry(dx, dz)) return [dx, dz, held];
+      for (const turn of [0.3, -0.3, 0.7, -0.7, 1.2, -1.2]) {
+        const c = Math.cos(turn), s = Math.sin(turn), x = c * (dx * c - dz * s), z = c * (dx * s + dz * c);
+        if (dry(x, z)) return [x, z, Math.abs(turn) > 1];
+      }
+      return [0, 0, true];
+    }
+    if (was > DEEP) {
+      const steep = Math.hypot(gx, gz) || 1, back = 0.5 * Math.min(1, (was - DEEP) / 0.08) * dt / steep;
+      dx += gx * back;
+      dz += gz * back;
+    }
+    const [to, ...slope] = land.at(dx, dz), deep = under(to);
+    if (deep > DEEP - HEAVY && deep > was) {
+      const steep = Math.hypot(...slope) || 1, [nx, nz] = slope.map((g) => -g / steep), into = Math.max(0, dx * nx + dz * nz);
+      const s = Math.min(1, (deep - DEEP + HEAVY) / HEAVY), stops = s * s * (3 - 2 * s) * into;
+      held = s > 0.7 && into > 0.5 * far;
+      dx -= stops * nx;
+      dz -= stops * nz;
+      if (s === 1 && under(land.at(dx, dz)[0]) > Math.max(DEEP + 0.01, was)) dx = dz = 0;
+    }
+    return [dx, dz, held];
+  }
 
   /**
    * Advances by dt, observing the land at the new place. `solid` is what stands in the way,
@@ -35,7 +73,8 @@ export function makeWalker(start) {
     let dx = wish.aside * c - wish.ahead * s, dz = -wish.aside * s - wish.ahead * c;
     const [height, gx, gz] = land.at(0, 0);
     const grade = gx * dx + gz * dz;
-    const speed = (wish.run ? RUN : wish.stroll ? STROLL : WALK) / (1 + 1.4 * Math.max(0, grade)) * (1 - 0.45 * Math.min(1, you.depth));
+    const wet = Math.min(1, you.depth / 0.7), run = RUN + (WALK - RUN) * wet * wet * (3 - 2 * wet); // nobody runs through deep water
+    const speed = (wish.run ? run : wish.stroll ? STROLL : WALK) / (1 + 1.4 * Math.max(0, grade)) / (1 + 1.6 * Math.min(DEEP, you.depth) ** 2);
     const ease = 1 - Math.exp(-9 * dt);
     you.vx += (dx * speed - you.vx) * ease;
     you.vz += (dz * speed - you.vz) * ease;
@@ -57,16 +96,21 @@ export function makeWalker(start) {
       if (floor(0, 0) === -Infinity) dx = dz = you.vx = you.vz = 0;
       boards = -Infinity;
     }
+    let held;
+    [dx, dz, held] = waded(dx, dz, height, gx, gz, floor, dt);
+    you.held = held && (wish.ahead || wish.aside) ? you.held + dt : 0;
+    if (you.aloft && boards === -Infinity) boards = floor(dx, dz);
     you.x += dx;
     you.z += dz;
     landWaves.observe(you.x, you.z, t);
     water.observe(you.x, you.z, t, tide);
 
     const [ground] = land.at(0, 0), [level] = water.at(0, 0, ground), rock = land.rock(0, 0);
-    const stand = Math.max(rock?.tread ?? ground, level - WADE, boards) + EYE;
+    const stand = Math.max(rock?.tread ?? ground, level - DEEP, boards) + EYE;
     you.aloft = boards > ground;
     you.stone = Boolean(rock?.stone) && !you.aloft;
     you.depth = you.aloft ? 0 : Math.max(0, level - ground);
+    if (!you.aloft && you.depth < 1) you.stood = { x: you.x, z: you.z };
     you.eye = you.eye === null ? stand : you.eye + (stand - you.eye) * (1 - Math.exp(-14 * dt));
 
     // Gait: the stride is a wave along your path, the head rides on it and its double.
@@ -85,4 +129,15 @@ export function makeWalker(start) {
     return landed;
   }
   return { you, footfalls, step };
+}
+
+/** Where you begin: there, or, if the sea has it by now, on the nearest sand. */
+export function ashore(at) {
+  const high = ({ x, z }) => land.survey(x, z)[0];
+  if (high(at) > 0.3 - DEEP) return at;
+  for (let r = 2; r < 160; r += 2) for (let n = 0; n < 24; n++) {
+    const there = { ...at, x: at.x + r * Math.cos(TAU * n / 24), z: at.z + r * Math.sin(TAU * n / 24) };
+    if (high(there) > -0.1) return there;
+  }
+  return at;
 }

@@ -435,8 +435,8 @@ export const collection = () => Object.keys(KEPT).filter((name) => KEPT[name].ki
     : [describe({ ...KEPT[name], name, draw: (GIFTS[name] ? chances : drawing)(cell) }, pouch.kept.slice(0, n))])),
 }));
 
-export function keep({ x, z, yaw }) {
-  pouch.at = { x, z, yaw };
+export function keep({ x, z, yaw, stood }) {
+  pouch.at = { x, z, ...stood, yaw };
   try {
     localStorage.setItem(KEY, JSON.stringify({ ...pouch, dug: [...pouch.dug].filter((key) => !bygone(key) && !buriedAgain(key)), marks: [...pouch.marks], written: pack(pouch.written), time: Math.round(hours.time) }));
   } catch { /* it lasts until you leave */ }

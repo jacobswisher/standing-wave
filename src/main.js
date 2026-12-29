@@ -54,7 +54,7 @@ import { isToy } from './toy.js';
 import { makeTraces } from './traces.js';
 import { STORIES, trails } from './trails.js';
 import { makeTrees, pastGLSL } from './trees.js';
-import { calm, GAZE, makeWalker } from './walker.js';
+import { ashore, calm, GAZE, makeWalker, WADES } from './walker.js';
 import { drops, foam } from './water.js';
 import { weather } from './weather.js';
 import { makeWonder } from './wonder.js';
@@ -161,7 +161,7 @@ async function main() {
   /** A phone leaves its screen on as long as you walk here, if it can be asked to. */
   const stayAwake = () => navigator.wakeLock?.request('screen').catch(() => {});
 
-  const { you, footfalls, step } = makeWalker(pouch.at ?? { x: -16.8, z: 348, yaw: 0.4 });
+  const { you, footfalls, step } = makeWalker(ashore(pouch.at ?? { x: -16.8, z: 348, yaw: 0.4 }));
   const hint = makeHint();
   const input = makeInput(hud, function begin(first) {
     if (first) {
@@ -362,9 +362,17 @@ async function main() {
       else if (!told.sand && you.sat === 1 && !drip.built) say('sand', !drip.fits(you) ? 'nearer to the water the sand is damp enough for castles' : `the sand here is damp    ${hud.touch ? 'tap' : 'click on'} it to build a castle`);
       else if (!told.crab && crabs.out && close(crabs.out, 6)) say('crab', 'a ghost crab    it takes you for a rock');
       else if (!told.gull && gull) say('gull', 'a gull    it wonders whether you have brought something to eat');
-    } else if (!told.sit && idle > 14 && t > hint.begun + 45) {
+    } else if (!told.sit && idle > 14 && t > hint.begun + 45 && you.depth < 0.03) {
       say('sit', hud.touch ? 'to sit down for a while    tap the little figure' : 'to sit down for a while    press c');
     }
+  }
+
+  /** Tells you why you get no farther, where the water is too deep. */
+  let halted = -Infinity;
+  function halt(t) {
+    if (you.held < 0.7 || t < halted + 120 || !free()) return;
+    halted = t;
+    hud.say([{ text: you.aloft ? 'it is deep down there' : 'up to your shoulders    it is too deep to go on', y: 0.7, size: 10 }], 5);
   }
 
   /** Tells you once that you can take a picture, when you stand and look at something that is worth one. */
@@ -460,6 +468,7 @@ async function main() {
       digging.press(you, detector.at);
       drip.tread(detector.at.x, detector.at.z, 0.22);
     }
+    else if (wish.dig && detector.out && you.depth > WADES) hud.say([{ text: 'too deep to dig here', y: 0.7, size: 10 }], 4);
     else if (wish.stow || (wish.dig && !detector.out)) detector.out = !detector.out;
     if (wish.mute && sound) hud.say([{ text: sound.mute() ? 'sound off    m turns it on again' : 'sound on', y: 0.7, size: 10 }], 3);
     const packets = digging.step(you, wish, dt);
@@ -470,7 +479,7 @@ async function main() {
     you.pitch += tilt;
     nod -= tilt;
 
-    wish.stroll = detector.out && !combing.leads && !pools.leads && !kites.leads && !skim.holds && !pen.holds;
+    wish.stroll = detector.out && you.depth < WADES && !combing.leads && !pools.leads && !kites.leads && !skim.holds && !pen.holds;
     const { ahead, aside } = wish;
     cards.step(Boolean(ahead || aside), dt);
     if (digging.still || cloth.busy || rest.still || combing.still || pools.still || kites.still || skim.throws) wish.ahead = wish.aside = 0;
@@ -584,6 +593,7 @@ async function main() {
     meet(t);
     if (hint.begun !== undefined && free()) dog.tell();
     linger(t, dt);
+    halt(t);
     admire(t);
     const singing = detector.reading.level > 0.25;
     hud.mark((busy && !pen.idle) || rest.busy || combing.leads || pools.leads || kites.leads || kites.above ? null : hud.touch ? near && near.far < 3.2 && near
