@@ -310,7 +310,7 @@ async function main() {
     if (spot && !seen.has(spot.key)) {
       seen.add(spot.key);
       say(words ?? `written in the sand    ${says[0]}`);
-    } else if (!followed && trails.near.some(({ prints }) => prints.some(({ x, z }, n) => n % 5 === 0 && Math.hypot(x - you.x, z - you.z) < 5))) {
+    } else if (!followed && (hasDug() || t > hint.begun + 40) && trails.near.some(({ prints }) => prints.some(({ x, z }, n) => n % 5 === 0 && Math.hypot(x - you.x, z - you.z) < 5))) {
       say('footprints    somebody was here before you');
     }
   }

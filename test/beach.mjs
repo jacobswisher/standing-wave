@@ -103,6 +103,8 @@ check('the cloth tells the story you heard when you dug it up', told.length > 20
 const [key, lock] = ['old key', 'padlock'].map((one) => things.find(([{ name }]) => name === one)[0]);
 check('and some of them know each other', describe(lock, [['old key', '1,1']]) === lock.after[1] && lock.notes.includes(describe(lock)) && lock.notes.includes(describe(lock, [['old key', '1,1'], ['padlock', '2,2']]))
   && describe(key, [['padlock', '1,1']]) === key.after[1], describe(lock, [['old key', '1,1']]));
+const nails = remains.filter(([{ name }]) => name === 'clench nail').slice(0, 12).map(([nail]) => nail), row = nails.map((nail, n) => describe(nail, nails.slice(0, n).map(({ name, key }) => [name, key])));
+check('of a ship each nail has something new to say, at first', new Set(row.slice(0, 8)).size === 8 && row.every((note, n) => !n || note !== row[n - 1]), row[4]);
 const strange = new Set([...things, ...remains].flatMap(([{ name, notes, after = [], missed = '', lump = '', out = '' }]) => [name, ...notes, ...after, missed, lump, out]).flatMap((text) => [...text]).filter((letter) => letter !== ' ' && !GLYPHS[letter]));
 check('there is a letter for everything that is said', !strange.size, [...strange].join(' '));
 

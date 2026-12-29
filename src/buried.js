@@ -21,9 +21,10 @@ export const TRASH = 0, KEEPER = 1, TREASURE = 2;
 // kind; how common on dry sand and in the wet; ID and its spread; strength (a coin is 1);
 // depth in cm; how it rings when the scoop hits it (Hz, seconds). And, where it applies:
 // `edge`, the ID off centre; `broken`, how much the signal breaks up; `notes`, for trash told one after
-// the other, for the rest by where it lay, with a year; `after`, what you must have kept before to be told
-// something else; `missed`, what is said about it where it was lost; `lump`, what it looks like in the crust
-// that it may come up in (see crust.js). Gold never has one, and that is how you know it.
+// the other, for the rest by where it lay, with a year; `turns`, that they are told one after the other all the
+// same, as there are many of it in one place, and in the end the last three in turn; `after`, what you must have
+// kept before to be told something else; `missed`, what is said about it where it was lost; `lump`, what it looks
+// like in the crust that it may come up in (see crust.js). Gold never has one, and that is how you know it.
 const THINGS = {
   'ring pull': { kind: TRASH, common: [13, 8], id: [13, 2], strength: 0.8, depth: [2, 16], ring: [2600, 0.12],
     notes: ['from when they still came off the can', 'somebody wore it as a ring, for a minute', 'nobody has made these for decades'] },
@@ -108,8 +109,9 @@ const THINGS = {
   'seal tag': { kind: KEEPER, common: [0, 0], id: [11, 2], strength: 0.7, depth: [2, 11], ring: [4600, 0.12],
     notes: ['a seal wore it on its flipper. it has come 900 km', 'number 2718. somebody would like to know where you found it'] },
   'clench nail': { kind: KEEPER, common: [0, 0], id: [-5, 2], broken: 0.3, strength: 1.3, depth: [8, 26], ring: [1250, 0.16],
-    lump: 'something long', notes: ['iron, with a square plate at its end. it held two planks together', 'where there is one of these there are more, in a row',
-      'hammered flat by somebody who had a thousand more to do'] },
+    lump: 'something long', turns: true, notes: ['iron, with a square plate at its end. it held two planks together', 'where there is one of these there are more, in a row',
+      'hammered flat by somebody who had a thousand more to do', 'a good step along the row lies the next', 'the wood is gone. the row is still there',
+      'one more. she was well built', 'and another. the smith never saw the sea', 'this one was bent, and beaten straight again'] },
   'spindle whorl': { kind: KEEPER, common: [0, 0], id: [19, 2], strength: 1.6, depth: [8, 26], ring: [440, 0.05],
     lump: 'something with a hole in it', notes: ['lead. somebody spun wool with it, evening after evening', 'put it on a stick, and it still turns well'] },
   'pilgrim badge': { kind: KEEPER, common: [0, 0], id: [12, 2], strength: 0.9, depth: [6, 20], ring: [520, 0.06],
@@ -325,10 +327,11 @@ export function listen(place, t, { clear = () => 0, above = 0, wet = 0, damp = 0
 }
 
 /** What to say about something you keep: a note, with its year filled in. `before`: what you had kept by then. */
-export function describe({ name, notes, years, after: [mate, words] = [], draw }, before = []) {
+export function describe({ name, notes, turns, years, after: [mate, words] = [], draw }, before = []) {
   const have = (one) => before.filter(([kept]) => kept === one).length;
   if (have(mate) && have(name) === (mate === name ? 1 : 0)) return words;
-  const note = notes[Math.floor(draw(7) * notes.length)];
+  const n = have(name), last = notes.length - 3;
+  const note = notes[!turns ? Math.floor(draw(7) * notes.length) : n < last ? n : last + (n - last) % 3];
   return years ? note.replace('9', Math.round(years[0] + (years[1] - years[0]) * draw(8))) : note;
 }
 
