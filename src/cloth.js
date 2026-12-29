@@ -14,6 +14,7 @@ import { land, shared } from './world.js';
 // that is worth keeping. A ring is stitched around those still empty.
 
 const AHEAD = 0.95, SLANT = 0.96;             // m from your feet to its middle; radians you look down
+const AROUND = [-0.6, -0.3, 0, 0.3, 0.6].flatMap((x) => [-0.6, -0.3, 0, 0.3, 0.6].map((z) => [x, z])); // where nothing may stand
 const CELL = 0.118, HEM = 0.05;                // m: from place to place, beyond the outer ones
 const MOST = 64;                               // places the shader can take
 const NEAR = 0.085;                            // m, how near your eyes must come to a thing
@@ -267,8 +268,8 @@ export function makeCloth(camera, hud, sound) {
     mesh: group,
     busy: false,
 
-    /** Unrolls it in front of you, over any hole that is there, or rolls it up. */
-    toggle(you, digging) {
+    /** Unrolls it in front of you, over any hole that is there, or rolls it up. `stands`: whether there is a castle at an offset from you. */
+    toggle(you, digging, stands) {
       if (act) { leaving = true; return; }
       const x = -AHEAD * Math.sin(you.yaw), z = -AHEAD * Math.cos(you.yaw), ground = land.at(x, z)[0];
       if (you.aloft) {
@@ -277,6 +278,10 @@ export function makeCloth(camera, hud, sound) {
       }
       if (shared.uTide.value - ground > -0.13 || water.at(x, z, ground)[0] > ground) {
         hud.say([{ text: 'not here    the sea would take it', y: 0.7, size: 10 }], 4);
+        return;
+      }
+      if (AROUND.some(([aside, on]) => stands(x + aside, z + on))) {
+        hud.say([{ text: 'not here    there stands a castle', y: 0.7, size: 10 }], 4);
         return;
       }
       leaving = false;

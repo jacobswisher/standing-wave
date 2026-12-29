@@ -49,6 +49,12 @@ function layout(w, h) {
       line, y: y * h + 3 * size * (n - (lines.length - 1) / 2), size: size * Math.min(1, (w - 40) / (width(line) * size)),
     }));
   });
+  // what would run into the signs on the left comes below them
+  const low = signs(), hits = rows.find(({ line, y, size }) => y < 0.3 * h && y - 1.64 * size < low && (w - width(line) * size) / 2 < 62);
+  if (hits) {
+    const by = low + 1.64 * hits.size - hits.y;
+    for (const row of rows) if (row.y < 0.3 * h) row.y += by;
+  }
   const apart = (n) => (n > 0 ? 0.9 * rows[n - 1].size + 2 * rows[n].size : 0);
   for (let n = 1; n < rows.length; n++) rows[n].y = Math.max(rows[n].y, rows[n - 1].y + apart(n));
   for (let n = rows.length - 1, low = h - 12; n >= 0; low = rows[n].y - apart(n), n--) rows[n].y = Math.min(rows[n].y, low);
@@ -162,6 +168,9 @@ function kiteSign(light, t) {
 
 /** And once you have a whistle, there is that: tap it to blow it. */
 const whistleAt = () => (kiteLight() ? 200 : 152), whistleLight = () => (touch && hud.whistles ? Math.min(1, 0.6 + blown) : 0);
+
+/** How far down there are signs, px. */
+const signs = () => (whistleLight() ? whistleAt() + 12 : kiteLight() ? 190 : touch ? 108 : 0);
 
 /** How bright the pouch in the corner is: there to be tapped, or lit up when something goes in. */
 const pouchLight = () => (carried ? Math.min(1, Math.max(touch ? 0.6 : 0, 4 * glow)) : 0);

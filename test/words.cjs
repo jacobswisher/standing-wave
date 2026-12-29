@@ -12,12 +12,16 @@ const MESSAGES = {
     { text: 'a wedding ring was lost here', y: 0.79, size: 10 },
     { text: 'some 15 steps along the shore, the sea on your left    it should read about 12', y: 0.855, size: 10 },
   ],
+  high: [
+    { text: 'hold a finger on it    wet sand drips from your hand', y: 0.1, size: 10 },
+    { text: 'tap beside it when you are done', y: 0.16, size: 10 },
+  ],
   crowd: Array.from({ length: 5 }, (_, n) => ({ text: 'a gold ring with a stone, by the jetty', y: 0.5 + 0.01 * n, size: 10 })),
 };
 
 (async () => {
   const { serve } = await import('../tools/serve.mjs');
-  const { server, url } = await serve(), browser = await chromium.launch(), wrong = [], small = [];
+  const { server, url } = await serve(), browser = await chromium.launch(), wrong = [], small = [], hidden = [];
   let lines = 0;
   await Promise.all([[320, 480], [360, 640], [412, 915], [640, 360], [640, 440], [1280, 720]].map(async ([width, height]) => {
     const page = await (await browser.newContext({ viewport: { width, height }, hasTouch: width < 600 })).newPage();
@@ -50,9 +54,16 @@ const MESSAGES = {
       if (tall.length || texts.length < (message?.length ?? 6) || texts[0][0] < 2 || texts.at(-1)[1] > height - 2) wrong.push(`${name} at ${width}×${height}: ${JSON.stringify(texts.map((b) => b.map(Math.round)))}`);
       if (texts.some(([from, to]) => to - from < 7)) small.push(`${name} at ${width}×${height}`);
       lines += texts.length;
+      const corner = await page.evaluate(() => { // is there any ink where the signs are?
+        const sheet = [...document.querySelectorAll('canvas')].find((c) => c.width >= innerWidth && getComputedStyle(c).display !== 'none' && c.getContext('2d')), { top, height } = sheet.getBoundingClientRect(), scale = sheet.height / height;
+        const low = Math.round((102 - top) * scale);
+        return low > 0 && sheet.getContext('2d').getImageData(0, 0, Math.round(56 * scale), low).data.some((v, i) => i % 4 === 3 && v > 150);
+      });
+      if (width < 600 && corner) hidden.push(`${name} at ${width}×${height}`);
     }
   }));
   check('lines of words never touch each other, nor the edge of the window', !wrong.length, wrong.join('; ') || `${lines} lines in 6 windows`);
+  check('nor the signs on a phone', !hidden.length, hidden.join('; '));
   check('and are large enough to read', !small.length, small.join('; '));
   await browser.close();
   server.close();

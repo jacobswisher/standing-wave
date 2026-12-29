@@ -13,6 +13,7 @@ import { makeCrabs } from './crabs.js';
 import { makeDetector } from './detector.js';
 import { makeDigging } from './dig.js';
 import { makeDog } from './dog.js';
+import { makeDrip } from './drip.js';
 import { dark, out } from './dregs.js';
 import { makeFish } from './fish.js';
 import { GIFTS } from './gifts.js';
@@ -127,7 +128,7 @@ async function main() {
   const skim = makeSkimming(camera, hud, () => sound, strewn, rings, alive), pen = makePen(camera, hud, () => sound, strewn, traces);
   const combing = makeCombing(camera, hud, () => sound, strewn, rings, skim, pen);
   const body = makeBody(pastGLSL), rest = makeRest(hud, () => sound, traces), kites = makeKites(camera, hud, () => sound), stains = makeStains(), streaks = makeStreaks();
-  const wonder = makeWonder(camera, hud, () => sound, stains);
+  const wonder = makeWonder(camera, hud, () => sound, stains), drip = makeDrip(camera, hud, () => sound, digging);
   /** You blow the whistle that you have dug up. */
   function blow(t) {
     if (!pouch.found.whistle) return;
@@ -140,7 +141,7 @@ async function main() {
   function goings(solid) {
     const { toy, what, hand, flying } = skim, stick = Boolean(what && isToy(what)), bank = seals.near;
     return {
-      solid: [...solid, ...landmarks.low(0.9)], gulls: birds.gulls.filter(({ mode, perch }) => mode === 'sat' && !perch?.key), shy: bank?.away < 60 ? bank : null,
+      solid: [...solid, ...landmarks.low(0.9), ...drip.solid], gulls: birds.gulls.filter(({ mode, perch }) => mode === 'sat' && !perch?.key), shy: bank?.away < 60 ? bank : null,
       toy, holds: stick, stone: Boolean(flying || (what && !stick)), flying, hand: hand && { x: you.x + hand.x, y: hand.y, z: you.z + hand.z },
       pit: digging.pit, held: digging.held && placeOf(digging.held), busy: rest.still || cloth.busy, aloft: you.aloft || kites.above,
       thunder: squall.thunder, seeks: detector.out, begun: hint.begun, fine: Math.min(1, 0.4 + 0.6 * pace.quality), calm,
@@ -148,7 +149,7 @@ async function main() {
   }
   const held = new Vector3(), placeOf = (mesh) => { camera.localToWorld(held.copy(mesh.position)); return { x: you.x + held.x, y: held.y, z: you.z + held.z }; };
   const full = () => digging.busy || cloth.busy || combing.busy || kites.busy; // your hands
-  const free = () => hud.quiet && (!full() || pen.idle) && !skim.flies && !kites.above; // and nothing else is going on: you can be told something
+  const free = () => hud.quiet && (!full() || pen.idle) && !skim.flies && !kites.above && !drip.busy; // and nothing else is going on: you can be told something
   const yours = new Group().add(detector.mesh, digging.mesh, cloth.mesh, camera); // what you hold up hangs on the camera
 
   /** A phone leaves its screen on as long as you walk here, if it can be asked to. */
@@ -170,7 +171,7 @@ async function main() {
   });
   document.addEventListener('visibilitychange', () => {
     sound?.ctx[document.hidden ? 'suspend' : 'resume']();
-    if (document.hidden) keep(you);
+    if (document.hidden) { keep(you); drip.keep(); }
     else if (hint.begun !== undefined) stayAwake(); // it forgets when you go elsewhere
   });
 
@@ -312,7 +313,7 @@ async function main() {
 
   /** Tells you once that you can sit down, if you stand about for a while, and who comes to see you then. */
   let idle = 0;
-  const told = { sit: false, still: false, crab: false, gull: false };
+  const told = { sit: false, still: false, sand: false, crab: false, gull: false };
   function linger(t, dt) {
     idle = you.pace < 0.1 && !full() ? idle + dt : 0;
     if (!free() || hint.begun === undefined) return;
@@ -322,6 +323,7 @@ async function main() {
       told.sit = true;
       const gull = birds.gulls.filter(({ mode }) => mode === 'sat').map(({ x, z }) => ({ dx: x - you.x, dz: z - you.z, away: Math.hypot(x - you.x, z - you.z) })).find((one) => close(one, 5));
       if (!told.still && you.sat === 1) say('still', 'whoever keeps still has visitors');
+      else if (!told.sand && you.sat === 1 && !drip.built) say('sand', !drip.fits(you) ? 'nearer to the water the sand is damp enough for castles' : `the sand here is damp    ${hud.touch ? 'tap' : 'click on'} it to build a castle`);
       else if (!told.crab && crabs.out && close(crabs.out, 6)) say('crab', 'a ghost crab    it takes you for a rock');
       else if (!told.gull && gull) say('gull', 'a gull    it wonders whether you have brought something to eat');
     } else if (!told.sit && idle > 14 && t > hint.begun + 45) {
@@ -394,14 +396,18 @@ async function main() {
     else if (unroll && digging.busy) digging.press(you);            // put it away
     else if (unroll && combing.busy) combing.press(you);
     else if (unroll && rest.busy) rest.rise();
-    else if (unroll) { cloth.toggle(you, digging); unroll = false; }
+    else if (unroll) { cloth.toggle(you, digging, (x, z) => castle.covers(x, z) || drip.covers(x, z)); unroll = false; }
     if (wish.blow && !kites.above) blow(t);
     if (cloth.busy) { if (wish.dig) cloth.press(wish.dig); }
     else if (wish.dig && !digging.busy && !kites.above && dog.press(wish.dig, camera, skim.holds || pen.holds || (detector.reading.level > 0.25 && !hud.touch))) ;
     else if (wish.dig && !digging.busy && !combing.busy && kites.press(you, wish.dig, detector.reading.level > 0.25)) ;
+    else if (rest.still && wish.dig && drip.press(you, wish.dig)) ;   // you build a castle there
     else if (rest.busy && (wish.dig || kites.ties)) rest.rise();
     else if (wish.dig && !digging.busy && combing.press(you, wish.dig, detector.reading.level > 0.25)) ; // it was for something you see
-    else if (wish.dig && (digging.busy || detector.steady)) digging.press(you, detector.at);
+    else if (wish.dig && (digging.busy || detector.steady)) {
+      digging.press(you, detector.at);
+      drip.tread(detector.at.x, detector.at.z, 0.22);
+    }
     else if (wish.stow || (wish.dig && !detector.out)) detector.out = !detector.out;
     if (wish.mute && sound) hud.say([{ text: sound.mute() ? 'sound off    m turns it on again' : 'sound on', y: 0.7, size: 10 }], 3);
     const packets = digging.step(you, wish, dt);
@@ -419,12 +425,13 @@ async function main() {
     for (const { x, z } of skim.noises) for (const life of [birds, seals, fish]) life.startle(x, z);
     cloth.step(you, { ahead, aside }, dt);
     rest.step(you, { ahead, aside }, full(), dt, t);
+    drip.step(you, wish, rest.still, dt, weather.rain);
     hud.seated = rest.still;
     hud.whistles = Boolean(pouch.found.whistle) && !kites.above;
     const gift = kites.above ? null : combing.glint(you, 5), near = gift ?? (kites.above ? null : kites.glint(you, 3.4)), way = near && near.far < 3.6 && Math.abs(near.x) < 0.45;
-    detector.step(you, wish, { busy: full(), sits: rest.still, way: way || combing.leads || kites.leads, other: skim.holds && skim.wide, away: pen.holds, clear: digging.clear }, dt, t);
+    detector.step(you, wish, { busy: full(), sits: rest.still, builds: drip.builds, way: way || combing.leads || kites.leads, other: skim.holds && skim.wide, away: pen.holds, clear: digging.clear }, dt, t);
     pen.step(you, dt);
-    const mine = skim.hand ?? pen.hand ?? (dog.hand && held.set(...dog.hand)), hands = mine ? [detector.hands[0], mine] : detector.hands;
+    const mine = skim.hand ?? pen.hand ?? drip.hand ?? (dog.hand && held.set(...dog.hand)), hands = mine ? [detector.hands[0], mine] : detector.hands;
     body.step(you, kites.hand ? [kites.hand, hands[1]] : hands, dt);
     trails.step(you, dt);
     packets.push(...dog.dug, ...trails.dug(you));
@@ -449,7 +456,11 @@ async function main() {
     ground.ring(footfalls, you, t);
     for (const force of dog.rings) rings.touch(dog.x, dog.z, t, force);
     rings.step(you, seals.rings, t);
-    if (landed && !you.aloft) traces.print(footfalls[0], you);
+    if (landed && !you.aloft) {
+      traces.print(footfalls[0], you);
+      const [{ x, z }] = footfalls;
+      for (const along of [-0.09, 0, 0.09]) drip.tread(x - along * Math.sin(you.yaw), z - along * Math.cos(you.yaw), 0.065); // from heel to toe
+    }
     for (const mark of seals.marks) traces.drag(mark, you);
     traces.tread(dog.marks);
     traces.step(you, dt * (1 + 12 * weather.rain), trails, () => crabs.prints);
@@ -460,7 +471,8 @@ async function main() {
 
     const [sway, bob] = you.bob;
     const sin = Math.sin(you.yaw), cos = Math.cos(you.yaw);
-    camera.position.set(sway * cos - you.lean * sin, you.eye + bob - you.kneel, -sway * sin - you.lean * cos);
+    const lean = you.lean + drip.bow;
+    camera.position.set(sway * cos - lean * sin, you.eye + bob - you.kneel - 0.12 * drip.bow, -sway * sin - lean * cos);
     camera.rotation.set(you.pitch, you.yaw, 0, 'YXZ');
     const high = kites.rise(you, dt);
     shared.uEye.value = camera.position.toArray();
@@ -470,17 +482,18 @@ async function main() {
     arrival.has(stains, () => stains.gather(you, shared.uEye.value, pouch.marks));
     arrival.has(streaks, () => streaks.gather(you));
     castle.gather(you);
-    const covered = (x, z) => cloth.covers(x, z) || castle.covers(x, z);
+    arrival.has(drip, () => drip.gather(you));
+    const covered = (x, z) => cloth.covers(x, z) || castle.covers(x, z) || drip.covers(x, z);
     arrival.has(strewn, () => strewn.gather(you, packets, covered, t));
     arrival.has(grass, () => grass.gather(you, covered, t));
     rain.fall(you, weather.rain);
     camera.updateMatrixWorld();
     kites.show(you, t);
     const busy = full();
-    detector.shine(camera, (detector.out || busy) && you.sat < 0.5 ? hours.night : 0, busy, pen.lamp, dt); // you sit in the dark
+    detector.shine(camera, (detector.out || busy || drip.busy) && (you.sat < 0.5 || drip.busy) ? hours.night : 0, busy, pen.lamp ?? drip.lamp, dt); // you sit in the dark, unless you build
 
     const rods = shared.uRods.value;
-    const small = [ground.direct, sky, castle.mesh, strewn.mesh, grass.mesh, ...birds.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, dog.flat, kites.flat, stains.mesh, streaks.mesh, yours, rain.mesh, rings.mesh]
+    const small = [ground.direct, sky, castle.mesh, drip.mesh, strewn.mesh, grass.mesh, ...birds.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, dog.flat, kites.flat, stains.mesh, streaks.mesh, yours, rain.mesh, rings.mesh]
       .filter(({ visible }) => visible); // they have no reflection
     scene.updateMatrixWorld(); // once for both passes
     for (const mirrored of [true, false]) {
@@ -496,11 +509,11 @@ async function main() {
     }
 
     hud.meter(detector.reading, detector.screen(camera, innerWidth, innerHeight), dt);
-    hint(detector.reading.level, you.pace, { open: digging.open, busy: full() || kites.above }, t);
+    hint(detector.reading.level, you.pace, { open: digging.open, busy: full() || kites.above || drip.busy }, t);
     show(gift);
     if (free() && hint.begun !== undefined) kites.tell(you);
     arrive();
-    wonder.step(you, hint.begun !== undefined && hud.quiet && !full(), dt);
+    wonder.step(you, hint.begun !== undefined && hud.quiet && !full() && !drip.busy, dt);
     skies();
     storms();
     track(t);
@@ -530,7 +543,7 @@ async function main() {
   const parties = [
     [trees, trees.meshes], [detector, [yours]], [body, [body.mesh]], [landmarks, [landmarks.mesh]], [kites, [kites.mesh, kites.flat]], [stains, [stains.mesh]], [streaks, [streaks.mesh]], [strewn, [strewn.mesh]], [grass, [grass.mesh]],
     [birds, [...birds.meshes, ...birds.shadows]], [crabs, [crabs.mesh, crabs.shadow]], [seals, [seals.mesh, seals.flat], [seals.groups[0].shadows]],
-    [dog, [dog.mesh, dog.flat], [dog.casts]], [fish, [fish.mesh]], [rings, [rings.mesh]], [castle, [castle.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]], [lightning, lightning.meshes],
+    [dog, [dog.mesh, dog.flat], [dog.casts]], [fish, [fish.mesh]], [rings, [rings.mesh]], [castle, [castle.mesh]], [drip, [drip.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]], [lightning, lightning.meshes],
   ];
   /** Begins, or begins anew on a card that has forgotten everything. */
   async function rise() {

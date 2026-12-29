@@ -23,6 +23,7 @@ const ASIDE = { aside: 0.6, reach: 1.75, lift: 0, hand: [0.34, 0.72, -0.16] };  
 const OTHER = { aside: -0.5, reach: 1.35, lift: 0.5, hand: [-0.36, 0.74, 0.05] }; // in your left hand, a stone in the right
 const AWAY = { aside: 0.9, reach: 0.9, lift: -0.5, hand: [0.5, 1.9, 0.5] };
 const LAID = { aside: 0.5, reach: 1.5, lift: 0, hand: [0.56, 0.9, -0.02], laid: 1 }; // beside you in the sand, while you sit
+const PUSHED = { aside: 1.3, reach: 1.3, lift: 0, hand: [0.8, 0.9, -0.12], laid: 1 }; // and out of the way of what you build there
 const LIES = 0.075;            // m, how high the grip is over the sand then
 
 const SILENCE = { x: 0, y: 0, level: 0, id: 0, deep: 0 };
@@ -44,10 +45,10 @@ export function makeDetector() {
 
     /**
      * Moves it with you, or lays it down while you dig, or `sit`, or out of the `way` of something, or into your `other`
-     * hand: that tells how far to the side you see, m, of what is a metre away. Or puts it `away`.
+     * hand: that tells how far to the side you see, m, of what is a metre away. Or puts it `away`. `builds`: whether you do so while you sit.
      */
-    step(you, wish, { busy, sits, way, other, away, clear }, dt, t) {
-      const goal = !detector.out || away || (sits && you.aloft) ? AWAY : sits ? LAID : other ? OTHER : busy ? REST : you.aloft || (wish.run && you.pace > 1) ? CARRY : way ? ASIDE : SEARCH;
+    step(you, wish, { busy, sits, builds, way, other, away, clear }, dt, t) {
+      const goal = !detector.out || away || (sits && you.aloft) ? AWAY : sits ? (builds ? PUSHED : LAID) : other ? OTHER : busy ? REST : you.aloft || (wish.run && you.pace > 1) ? CARRY : way ? ASIDE : SEARCH;
       const ease = 1 - Math.exp(-7 * dt), quick = 1 - Math.exp(-14 * dt);
       const walking = Math.min(1, you.pace / 1.2);
       swing += (walking - swing) * ease;
