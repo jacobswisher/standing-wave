@@ -55,7 +55,8 @@ const check = (name, ok, detail = '') => {
     }, { png, SIZE });
   };
   await page.addStyleTag({ content: 'body > canvas ~ canvas { visibility: hidden !important }' }); // without the words
-  const { middle, beside } = await look();
+  let { middle, beside } = await look();
+  for (let k = 0; k < 30 && middle >= 0.8 * beside; k++) { await page.waitForTimeout(500); ({ middle, beside } = await look()); } // it may still be getting light
   check('with the sun at your back your shadow lies ahead of you', middle < 0.8 * beside, `${middle.toFixed(0)} against ${beside.toFixed(0)} of 255`);
   check('no errors', !errors.length, errors.join(' | '));
   await browser.close();

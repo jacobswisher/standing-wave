@@ -59,9 +59,9 @@ async function folk(browser, url) {
   const seen = await page.evaluate(async (load) => {
     const [{ PerspectiveCamera, Vector3 }, { LIVES, makePools, settle }, { makeRock }, { makeWalker }, { hours, EVENING }, { shared, land }, { water }, { makeGround }, { GLYPHS }, { ledgesNear, NONE }, { addUp, atOnce }, { pouch }, { sights }] = await eval(load);
     makeGround();                  // it knows of the light
-    const said = [], heard = [], sound = new Proxy({}, { get: (_, name) => () => { heard.push(name); } });
+    const said = [], ever = [], heard = [], sound = new Proxy({}, { get: (_, name) => () => { heard.push(name); } });
     let quiet = 0;
-    const hud = { touch: true, get quiet() { return quiet <= 0; }, say: (lines, seconds) => { said.push(lines.map(({ text }) => text).join(' / ')); quiet = seconds; }, hush() { quiet = 0; } };
+    const hud = { touch: true, get quiet() { return quiet <= 0; }, say: (lines, seconds) => { const line = lines.map(({ text }) => text).join(' / '); said.push(line); ever.push(line); quiet = seconds; }, hush() { quiet = 0; } };
     const camera = new PerspectiveCamera(66, innerWidth / innerHeight, 0.05, 900), DT = 1 / 30, LOW = EVENING - 480;
     const rock = makeRock(), pools = makePools(camera, hud, () => sound, rock), [ledge] = ledgesNear(-16.8, 340, 200), c = Math.cos(ledge.way), s = Math.sin(ledge.way);
     const put = (a, b) => ({ x: ledge.x + a * c - b * s, z: ledge.z + a * s + b * c }), { you, step } = makeWalker({ ...put(-6, 0), yaw: 0 });
@@ -185,7 +185,8 @@ async function folk(browser, url) {
       live(1.5);
     }
     // and nobody has left the water
-    out.stranded = all().filter((life) => life.pool && life.y > life.pool.now + 0.01).map(({ kind }) => kind);
+    // (but a winkle, which breathes air and grazes along the edge, too)
+    out.stranded = all().filter((life) => life.pool && life.y > life.pool.now + (life.kind === 'winkle' ? 0.06 : 0.01)).map(({ kind }) => kind);
 
     // on the way there, somebody changes their mind
     stand(pool, 2.4);
@@ -214,7 +215,7 @@ async function folk(browser, url) {
     said.length = 0;
     out.flood = [pools.still];
     for (let k = 0; k < 500 && pools.busy; k++) { if (low.high < low.level + 0.02) hours.time += 4; live(0.5); } // and then the tide takes its time
-    out.flood.push(pools.busy, low.high - low.level, said.join(' | '), you.kneel);
+    out.flood.push(pools.busy, low.high - low.level, ever.filter((line) => /the sea/.test(line)).join(' | '), you.kneel); // it says so once
     hours.time = EVENING - 160;    // high water
     live(20);
     out.high = [low.high > low.level + 0.05, pools.press(you, at(low)), Boolean(pools.aim(you, at(low), false))];
