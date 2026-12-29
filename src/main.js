@@ -32,6 +32,7 @@ import { banks } from './mist.js';
 import { makePace } from './pace.js';
 import { makePen } from './pen.js';
 import { PLACES } from './places.js';
+import { makePostcards } from './postcard.js';
 import { TAU, vacuum } from './psi.js';
 import { makeRain } from './rain.js';
 import { makeRest } from './rest.js';
@@ -40,6 +41,7 @@ import { makeSeals } from './seals.js';
 import { makeShade } from './shade.js';
 import { clouds, makeSky, rows } from './sky.js';
 import { shake } from './shake.js';
+import { sights } from './sights.js';
 import { makeSkimming } from './skim.js';
 import { makeSound, rehearse } from './sound.js';
 import { squall } from './squall.js';
@@ -54,7 +56,7 @@ import { calm, GAZE, makeWalker } from './walker.js';
 import { drops, foam } from './water.js';
 import { weather } from './weather.js';
 import { makeWonder } from './wonder.js';
-import { clods, crumbs, drift, gusts, jag, ripples, shared, skyline, wrack } from './world.js';
+import { clods, crumbs, drift, gusts, jag, land, ripples, shared, skyline, wrack } from './world.js';
 
 const MOST_PIXELS = 3.2e6;
 
@@ -128,7 +130,8 @@ async function main() {
   const skim = makeSkimming(camera, hud, () => sound, strewn, rings, alive), pen = makePen(camera, hud, () => sound, strewn, traces);
   const combing = makeCombing(camera, hud, () => sound, strewn, rings, skim, pen);
   const body = makeBody(pastGLSL), rest = makeRest(hud, () => sound, traces), kites = makeKites(camera, hud, () => sound), stains = makeStains(), streaks = makeStreaks();
-  const wonder = makeWonder(camera, hud, () => sound, stains), drip = makeDrip(camera, hud, () => sound, digging);
+  const wonder = makeWonder(camera, hud, () => sound, stains), drip = makeDrip(camera, hud, () => sound, digging), cards = makePostcards(hud, () => sound);
+  renderer.domElement.after(cards.canvas); // over the world, and under all words
   /** You blow the whistle that you have dug up. */
   function blow(t) {
     if (!pouch.found.whistle) return;
@@ -149,7 +152,7 @@ async function main() {
   }
   const held = new Vector3(), placeOf = (mesh) => { camera.localToWorld(held.copy(mesh.position)); return { x: you.x + held.x, y: held.y, z: you.z + held.z }; };
   const full = () => digging.busy || cloth.busy || combing.busy || kites.busy; // your hands
-  const free = () => hud.quiet && (!full() || pen.idle) && !skim.flies && !kites.above && !drip.busy; // and nothing else is going on: you can be told something
+  const free = () => hud.quiet && (!full() || pen.idle) && !skim.flies && !kites.above && !drip.busy && !cards.shown; // and nothing else is going on: you can be told something
   const yours = new Group().add(detector.mesh, digging.mesh, cloth.mesh, camera); // what you hold up hangs on the camera
 
   /** A phone leaves its screen on as long as you walk here, if it can be asked to. */
@@ -183,14 +186,44 @@ async function main() {
     const ratio = Math.min(devicePixelRatio, 2, most) * pace.quality;
     const [w, h] = [innerWidth, innerHeight].map((size) => Math.max(2, Math.round(size * ratio)));
     if (shared.uScreen.value[0] === w && shared.uScreen.value[1] === h) return;
+    stage(w, h, Math.min(80, Math.max(60, 2 * Math.atan(0.5 * h / w) * 360 / TAU))); // tall windows get a taller view, so it never narrows to a slit
+  }
+  /** Sets how large the picture is, px, and how much of the world it shows from top to bottom, degrees. */
+  function stage(w, h, fov) {
     renderer.setSize(w, h, false);
     mirror.setSize(w >> 1, h >> 1);
     shared.uScreen.value = [w, h];
-    camera.aspect = w / h;
-    // tall windows get a taller view, so it never narrows to a slit
-    camera.fov = Math.min(80, Math.max(60, 2 * Math.atan(0.5 / camera.aspect) * 360 / TAU));
+    Object.assign(camera, { fov, aspect: w / h });
     camera.updateProjectionMatrix();
-    shared.uPixel.value = camera.fov * TAU / 360 / h;
+    shared.uPixel.value = fov * TAU / 360 / h;
+  }
+
+  /** What there is about you that one could take a picture of: see sights.js. */
+  function motifs() {
+    const from = ({ x, z }, more) => ({ x: x - you.x, z: z - you.z, ...more });
+    return {
+      camera, you, above: kites.above, still: rest.still, holds: digging.tells, finds: cloth.busy, places: landmarks.near, marks: stains.near, lights: Boolean(aurora.mesh.parent),
+      seals: seals.groups.flatMap(({ bank, all }) => (bank ? all.filter(({ mode }) => mode !== 'under') : [])).map((one) => from(one, { y: (one.y ?? 0) + 0.2, size: one.size })),
+      dog: dog.here ? from(dog, { y: Math.max(dog.level, land.survey(dog.x, dog.z)[0]) + 0.35, digs: dog.digs > 0.5, swims: dog.swims > 0.5 }) : null,
+      gulls: birds.gulls.filter(({ mode }) => mode === 'sat').map((one) => from(one, { y: one.y + 0.15 })), flock: birds.flock.mode === 'feeding' ? birds.flock.birds.map((one) => from(one, { y: one.y + 0.06 })) : [],
+      crabs: crabs.out, castles: drip.solid, played: castle.at, kites: kites.sails(you),
+    };
+  }
+  /** What you see, or as much of it as fits, becomes a postcard. `paint` paints it; `mine`: whether your right hand holds something. */
+  function photograph(paint, mine) {
+    const [w, h] = cards.size, { fov, aspect } = camera, idle = !full() && !rest.still, out = detector.mesh.visible;
+    stage(w, h, aspect > w / h ? fov : 2 * Math.atan(Math.tan(fov * TAU / 720) * aspect * h / w) * 360 / TAU);
+    if (idle) { // your detector would only be in the way
+      detector.mesh.visible = false;
+      shared.uCoil.value[1] = shared.uRod.value[1] = shared.uRod.value[4] = -99;
+    }
+    if (!kites.above) body.aim(you, [idle && !kites.hand, idle && !mine]);
+    paint();
+    cards.take(renderer.domElement, sights(motifs()));
+    admired = true;
+    resize();
+    detector.mesh.visible = out;
+    body.pose(you);
   }
 
   // Two swells. `all` falls to nothing while the vacuum is asked for. `dawn` lifts the world
@@ -331,6 +364,16 @@ async function main() {
     }
   }
 
+  /** Tells you once that you can take a picture, when you stand and look at something that is worth one. */
+  let admired = pouch.cards > 0, gazed = 0;
+  function admire(t) {
+    if (admired || idle < 2.5 || !free() || hint.begun === undefined || t < Math.max(gazed, hint.begun + 75)) return;
+    gazed = t + 1;
+    if (sights(motifs()).worth < 4.4) return;
+    hud.say([{ text: `worth a postcard    ${hud.touch ? 'tap the little picture up there' : 'press p'}`, y: 0.7, size: 10 }], 7);
+    admired = true;
+  }
+
   /** Tells you once that there is something for the eye, too. */
   let shown = pouch.kept.some(([name]) => GIFTS[name]);
   function show(gift) {
@@ -398,6 +441,8 @@ async function main() {
     else if (unroll && rest.busy) rest.rise();
     else if (unroll) { cloth.toggle(you, digging, (x, z) => castle.covers(x, z) || drip.covers(x, z)); unroll = false; }
     if (wish.blow && !kites.above) blow(t);
+    if (wish.dig && cards.press(wish.dig)) wish.dig = undefined;
+    else if (wish.sit || wish.finds || wish.stow || wish.blow || wish.kite) cards.drop();
     if (cloth.busy) { if (wish.dig) cloth.press(wish.dig); }
     else if (wish.dig && !digging.busy && !kites.above && dog.press(wish.dig, camera, skim.holds || pen.holds || (detector.reading.level > 0.25 && !hud.touch))) ;
     else if (wish.dig && !digging.busy && !combing.busy && kites.press(you, wish.dig, detector.reading.level > 0.25)) ;
@@ -419,6 +464,7 @@ async function main() {
 
     wish.stroll = detector.out && !combing.leads && !kites.leads && !skim.holds && !pen.holds;
     const { ahead, aside } = wish;
+    cards.step(Boolean(ahead || aside), dt);
     if (digging.still || cloth.busy || rest.still || combing.still || kites.still || skim.throws) wish.ahead = wish.aside = 0;
     const solid = trees.near.concat(landmarks.solid, seals.solid), landed = step(wish, dt, t, hours.tide, solid.concat(dog.solid), landmarks.floor);
     skim.step(you, solid, dt, t);
@@ -495,18 +541,22 @@ async function main() {
     const rods = shared.uRods.value;
     const small = [ground.direct, sky, castle.mesh, drip.mesh, strewn.mesh, grass.mesh, ...birds.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, dog.flat, kites.flat, stains.mesh, streaks.mesh, yours, rain.mesh, rings.mesh]
       .filter(({ visible }) => visible); // they have no reflection
-    scene.updateMatrixWorld(); // once for both passes
-    for (const mirrored of [true, false]) {
-      shared.uMirror.value = mirrored ? -1 : 1;
-      shared.uRods.value = mirrored ? [0, 0, 0, 0] : rods; // eyes come after the water
-      shared.uReflection.value = mirrored ? null : mirror.texture;
-      shared.uMist.value = [hours.mist, camera.position.y - shared.uTide.value, +mirrored];
-      ground.mirrored.visible = mirrored;
-      for (const one of small) one.visible = !mirrored;
-      body.mesh.visible = !mirrored && body.seen(you, shared.uEye.value);
-      renderer.setRenderTarget(mirrored ? mirror : null);
-      renderer.render(scene, camera);
-    }
+    scene.updateMatrixWorld(); // once for all passes
+    const paint = () => {
+      for (const mirrored of [true, false]) {
+        shared.uMirror.value = mirrored ? -1 : 1;
+        shared.uRods.value = mirrored ? [0, 0, 0, 0] : rods; // eyes come after the water
+        shared.uReflection.value = mirrored ? null : mirror.texture;
+        shared.uMist.value = [hours.mist, camera.position.y - shared.uTide.value, +mirrored];
+        ground.mirrored.visible = mirrored;
+        for (const one of small) one.visible = !mirrored;
+        body.mesh.visible = !mirrored && body.seen(you, shared.uEye.value);
+        renderer.setRenderTarget(mirrored ? mirror : null);
+        renderer.render(scene, camera);
+      }
+    };
+    if (wish.card && vacuum.amplitude > 0.5) photograph(paint, mine);
+    paint();
 
     hud.meter(detector.reading, detector.screen(camera, innerWidth, innerHeight), dt);
     hint(detector.reading.level, you.pace, { open: digging.open, busy: full() || kites.above || drip.busy }, t);
@@ -521,6 +571,7 @@ async function main() {
     meet(t);
     if (hint.begun !== undefined && free()) dog.tell();
     linger(t, dt);
+    admire(t);
     const singing = detector.reading.level > 0.25;
     hud.mark((busy && !pen.idle) || rest.busy || combing.leads || kites.leads || kites.above ? null : hud.touch ? near && near.far < 3.2 && near
       : combing.aim(you, hud.aim, pen.idle || singing) || kites.aim(you, hud.aim, singing));

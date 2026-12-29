@@ -38,12 +38,15 @@ float orbital(vec3 n, vec4 state, vec3 blend) {
 }
 `;
 
+const THICK = '(.035 + .07 * packet(1.5, cos(.5 * TAU * up)))'; // a stem, m, so far `up`
+const PACK = 0.9, SWAYS = 1.2;     // so much of what is behind the point is used; and m, wider than any wave of a stem is
+
 /** Needs psiGLSL and uLamp. */
 export const pastGLSL = /* glsl */ `
 ${orbitalGLSL}
 uniform int uCasters;              // trees whose shadows fall on what you see
 uniform vec4 uCaster[${SHADOWS}];  // centre and radius of a crown
-uniform vec4 uState[${SHADOWS}];   // its quantum numbers
+uniform vec4 uState[${SHADOWS}];   // its quantum numbers; and behind the points of these, how its stem is bent: see packed()
 uniform vec4 uBlend[${SHADOWS}];   // the amplitudes of both; how far it reaches
 uniform vec2 uAcross;
 ${bodyGLSL}
@@ -52,18 +55,27 @@ float past(vec3 p) {
   float open = pastYou(p);
   for (int i = 0; i < uCasters; i++) {
     vec3 centre = uCaster[i].xyz - p;
-    float reach = uBlend[i].w, aside = abs(dot(centre.xz, uAcross));
-    if (aside > reach) continue;
-    float along = dot(centre, uLamp), t = dot(centre.xz, uLamp.xz) / dot(uLamp.xz, uLamp.xz);
+    float reach = uBlend[i].w;
+    if (abs(dot(centre.xz, uAcross)) > reach) continue;
+    float along = dot(centre, uLamp), level = dot(uLamp.xz, uLamp.xz);
     vec3 miss = uLamp * along - centre;           // where the beam passes the crown
     float d = max(length(miss), 1e-4);
     if (along > 0. && d < reach) {
       vec3 n = miss / d;
-      float edge = uCaster[i].w * orbital(n, uState[i], uBlend[i].xyz) - d;
+      float edge = uCaster[i].w * orbital(n, floor(uState[i]), uBlend[i].xyz) - d;
       open *= 1. - .8 * clamp(edge / (.04 + .012 * along) + .5, 0., 1.);
     }
-    float off = aside / (.09 + .004 * t);
-    if (t > 0. && off < 3.14 && uLamp.y * t < centre.y) open *= 1. - .8 * packet(1., cos(off)) / (1. + .03 * t);
+    // the stem, bent as in stemGLSL: how far up it, 0 to 1, does the beam pass? Its root is half a metre down
+    vec4 bent = (fract(uState[i]) / ${PACK.toFixed(2)} - .5) * ${SWAYS.toFixed(2)};
+    vec2 root = centre.xz - bent.xy + bent.zw, stem = centre.xz;
+    float up, t;
+    for (int n = 0; n < 3; n++) {
+      t = dot(stem, uLamp.xz) / level;
+      up = clamp((uLamp.y * t + .5) / (centre.y + .5), 0., 1.);
+      stem = root + bent.xy * sin(.25 * TAU * up) + bent.zw * sin(.75 * TAU * up);
+    }
+    float thick = ${THICK}, soft = .004 + .0047 * t; // the sun is no point
+    if (t > 0. && uLamp.y * t < centre.y) open *= 1. - .8 * min(1., 4. * thick / (thick + soft)) * smoothstep(thick + soft, thick - soft, abs(dot(stem, uAcross)));
   }
   return open;
 }
@@ -94,10 +106,16 @@ function parameters(nu, nv) {
   return geometry;
 }
 
-const sway = ({ own }, t) => { // sway(1, own) of the shader
+/** The two waves of a stem: how far they bend it at most just now, m, each to the north and to the east. */
+function waves(own, t) {
   const a = 0.7 * t + own, b = 2.1 * t + 1.7 * own;
-  return [re(0.42, a) - im(0.13, b), im(0.252, a) - re(0.13, b)];
-};
+  return [re(0.42, a), im(0.252, a), im(0.13, b), re(0.13, b)];
+}
+/** sway(u, own) of the shader. */
+export function sway({ own }, t, u = 1) {
+  const [ax, az, bx, bz] = waves(own, t), a = Math.sin(TAU / 4 * u), b = Math.sin(3 * TAU / 4 * u);
+  return [a * ax + b * bx, a * az + b * bz];
+}
 
 /** The amplitudes of a tree's two states: the second turns against the first. */
 const blend = ({ mix: [a, b], beat, own }, t) => [a, b * Math.cos(beat * t + own), -b * Math.sin(beat * t + own)];
@@ -170,7 +188,7 @@ export function makeTrees() {
       void main() {
         float u = grid.x, a = TAU * grid.y;
         vec2 round = vec2(cos(a), sin(a));
-        float thick = .035 + .07 * packet(1.5, cos(.5 * TAU * u));
+        float up = u, thick = ${THICK};
         vec2 at = sway(u, form.z) + thick * uPsi * round;
         place(root + vec3(at.x, (u * (form.y + .5) - .5) * uPsi, at.y), vec3(round.x, 0., round.y));
       }`,
@@ -237,6 +255,8 @@ export function makeTrees() {
     trees.near = found;
   }
 
+  /** The quantum numbers of a crown, and the two waves its stem is bent by, in one: the ground's shader has no room for more. */
+  const packed = ({ state, own }, t) => waves(own, t).map((w, n) => state[n] + PACK * (w / SWAYS + 0.5));
   const crownOf = (tree, t) => {
     const [sx, sz] = sway(tree, t), fade = Math.min(1, Math.max(0, (SHADY - tree.away) / 20));
     return [tree.dx + sx, tree.height + tree.rise, tree.dz + sz, tree.radius * fade];
@@ -253,13 +273,13 @@ export function makeTrees() {
     for (const tree of trees.near) {
       if (tree.away > SHADY || count === SHADOWS) break;
       // look along its shadow, in lengthening steps
-      const { dx, dz, radius, reach, rise, state } = tree, long = (rise + 2 * reach) / Math.max(0.02, ly);
+      const { dx, dz, radius, reach, rise } = tree, long = (rise + 2 * reach) / Math.max(0.02, ly);
       for (let s = 0, next; s < long; s = next) {
         next = 1.4 * s + 6;
         if (!seen(dx - lx * (s + next) / 2, dz - lz * (s + next) / 2, reach + (next - s) / 2)) continue;
         const crown = crownOf(tree, t);
         shared.uCaster.value.set(crown, count * 4);
-        shared.uState.value.set(state, count * 4);
+        shared.uState.value.set(packed(tree, t), count * 4);
         shared.uBlend.value.set([...blend(tree, t), reach * crown[3] / radius], count++ * 4);
         break;
       }

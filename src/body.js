@@ -125,15 +125,21 @@ export function makeBody(past) {
   mesh.frustumCulled = false;
   const holds = [-1, 1].map(() => ({ held: 0, grip: null })); // whether each of your hands holds something, 0..1, and where
 
-  /** Puts every joint where it is now. All of them are [right, up, ahead] of you; `hands`, left and right, are offsets in the world. */
+  /** Moves you on. `hands`: where your left and your right one are, as offsets in the world, if they hold something. */
   function step(you, hands, dt) {
-    const sin = Math.sin(you.yaw), cos = Math.cos(you.yaw), brisk = Math.min(1, you.pace / 1.2);
-    const { sat } = you, ground = you.eye - EYE, down = Math.min(1, you.kneel / KNEELING) * (1 - sat), [sway, bob] = you.bob;
+    const sin = Math.sin(you.yaw), cos = Math.cos(you.yaw);
     holds.forEach((one, n) => {
       const hand = hands[n];
       one.held += (Number(Boolean(hand)) - one.held) * (1 - Math.exp(-7 * dt));
       if (hand) one.grip = [hand.x * cos - hand.z * sin, hand.y, -hand.x * sin - hand.z * cos];
     });
+    pose(you);
+  }
+
+  /** Puts every joint where it is now. All of them are [right, up, ahead] of you. `holding`: as `holds`. */
+  function pose(you, holding = holds) {
+    const sin = Math.sin(you.yaw), cos = Math.cos(you.yaw), brisk = Math.min(1, you.pace / 1.2);
+    const { sat } = you, ground = you.eye - EYE, down = Math.min(1, you.kneel / KNEELING) * (1 - sat), [sway, bob] = you.bob;
 
     // the back keeps its length, so whoever kneels leans
     const head = [sway, you.eye + bob - you.kneel, you.lean], low = ground + HIP + bob - 0.47 * down - (HIP - SEATED) * sat;
@@ -148,7 +154,7 @@ export function makeBody(past) {
       return [[...foot, 0.05], [...bend(hip, foot, LEG, [0, 0.25 + 0.75 * sat, 0.97 * (1 - sat)]), 0.058], [...hip, 0.088]];
     };
     const arm = (side) => {
-      const [right, up, ahead] = spine(0.7), shoulder = [right + 0.17 * side, up, ahead], { held, grip } = holds[+(side > 0)];
+      const [right, up, ahead] = spine(0.7), shoulder = [right + 0.17 * side, up, ahead], { held, grip } = holding[+(side > 0)];
       let end = [shoulder[0] + 0.05 * side, up - 0.52, ahead + 0.06 - re(0.24 * brisk, you.stride) * side];
       end = mix(end, [0.1 * side, ground + 0.12, you.lean + 0.42], down);
       end = mix(end, [0.05 * side, ground + 0.27, you.lean + 0.26], sat); // about your knees
@@ -206,7 +212,12 @@ export function makeBody(past) {
   }
 
   return {
-    mesh, step,
+    mesh, step, pose,
+    /** As you stand when you take a picture, with whatever hands are free to hold a camera. So does your shadow in it. */
+    aim(you, free) {
+      const up = (side) => ({ held: 1, grip: [0.09 * side, you.eye - you.kneel - 0.03, you.lean + 0.05] });
+      pose(you, holds.map((one, n) => (free[n] ? up(2 * n - 1) : one)));
+    },
     /** Whether you see it from there. From inside your head you do not. */
     seen: (you, [x, y, z]) => Math.hypot(x + you.lean * Math.sin(you.yaw), y - you.eye + you.kneel, z + you.lean * Math.cos(you.yaw)) > NIGH,
   };

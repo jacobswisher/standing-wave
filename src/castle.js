@@ -124,6 +124,8 @@ export function makeCastle() {
       place.uHigh.value = grown;
       place.uSunlit.value = sunlit(at[0], height + 0.15, at[1]);
     },
+    /** Where that is, from you, or null. */
+    get at() { return at; },
     /** Whether it stands over an offset from you. */
     covers: (x, z) => Boolean(at) && Math.hypot(x - at[0], z - at[1]) < 0.45,
   };

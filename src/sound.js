@@ -502,6 +502,20 @@ export function makeSound(ctx) {
       glide(outside.gain, 1 - 0.55 * ear);
     },
 
+    /** A shutter opens and closes; or somebody takes a card with them. */
+    card(what) {
+      if (what === 'taken') {
+        for (const [delay, level] of [[0, 1], [0.085, 0.7]]) {
+          strike({ name: 'sand', delay, length: 0.026, level: 0.3 * level, skew: 0.2, side: 0.1 });
+          strike({ from: 2300, to: 900, delay, length: 0.022, level: 0.06 * level, skew: 0.15, side: 0.1 });
+        }
+        strike({ name: 'wash', delay: 0.16, length: 0.3, level: 0.09, skew: 0.6, side: 0.1 });
+        return;
+      }
+      strike({ name: 'wash', length: 0.4, level: 0.16, skew: 0.7, side: 0.3 });
+      for (const [n, delay] of [[5, 0.16], [8, 0.3]]) strike({ from: TONES[n], to: TONES[n], delay, length: 1.3, level: 0.04, skew: 0.2, side: 0.2 });
+    },
+
     /** You throw something. */
     whoosh() { strike({ name: 'wash', length: 0.34, level: 0.42, skew: 0.8 }); },
 

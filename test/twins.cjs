@@ -53,7 +53,7 @@ const { chromium } = require('playwright');
 
     // The shadows of crowns. They have soft edges, all round: 2 mm farther on it is never much brighter. Looked
     // for where the lobes of a crown end while its two states agree.
-    const { makeTrees, pastGLSL } = await import('/src/trees.js'), { makeBody } = await import('/src/body.js');
+    const { makeTrees, pastGLSL, sway } = await import('/src/trees.js'), { makeBody } = await import('/src/body.js');
     const LONG = 1024, LINES = 64, trees = makeTrees(), lamp = [0.36, 0.8, -0.48], middle = { value: [0, 0, 0, 0] };
     makeBody();
     shared.uLamp.value = lamp;
@@ -89,6 +89,47 @@ const { chromium } = require('playwright');
         }
       }
     }
+
+    // And those of stems, wherever the wind bends them: dark where the light through the middle of the stem meets the
+    // ground, and bright a hand's breadth beside that. Below the crown, that is, whose shadow is wider.
+    const MANY = 48, places = { value: new Float32Array(4 * MANY) }, seenAt = new Float32Array(MANY * 3 * 4), small = new three.WebGLRenderTarget(MANY, 3, { type: three.FloatType });
+    scene.children[0].material = new three.ShaderMaterial({
+      uniforms: { ...shared, uAt: places },
+      vertexShader: 'void main() { gl_Position = vec4(position, 1.); }',
+      fragmentShader: `uniform vec3 uLamp; uniform vec4 uAt[${MANY}];
+        ${psiGLSL}${pastGLSL}
+        void main() {
+          vec4 at = uAt[int(gl_FragCoord.x)];
+          vec2 p = at.xz + (floor(gl_FragCoord.y) - 1.) * at.w * uAcross;
+          gl_FragColor = vec4(past(vec3(p.x, at.y, p.y)), 0., 0., 1.);
+        }`,
+    });
+    Object.assign(off, { stems: 0, pale: 0, dim: 1 });
+    for (const lamp of [[0.36, 0.8, -0.48], [-0.9, 0.3, 0.3162]]) for (let t = 0.7; t < 12; t += 2.3) {
+      const level = Math.hypot(lamp[0], lamp[2]);
+      shared.uLamp.value = lamp;
+      shared.uAcross.value = [lamp[2] / level, -lamp[0] / level];
+      landWaves.observe(-16.8, 340, 0);
+      trees.gather(-16.8, 340, t);
+      for (const tree of trees.near.slice(0, 3)) {
+        const { dx, dz, height, rise, reach } = tree, alone = (rise - (reach + 0.4) / level) / rise;
+        if (alone < 0.2) continue;
+        trees.near = [tree]; // or others might stand in its light
+        trees.look(t);
+        for (let n = 0; n < MANY; n++) {
+          const u = 0.08 + (alone - 0.08) * n / MANY, [x, z] = sway(tree, t, u), up = u * (rise + 0.5) - 0.5, long = up / lamp[1]; // how high, and how far from there to its shadow
+          places.value.set([dx + x - lamp[0] * long, height, dz + z - lamp[2] * long, 0.14 + 0.0047 * long], 4 * n);
+        }
+        renderer.setRenderTarget(small);
+        renderer.render(scene, new three.Camera());
+        renderer.readRenderTargetPixels(small, 0, 0, MANY, 3, seenAt);
+        off.stems++;
+        for (let n = 0; n < MANY; n++) {
+          off.pale = Math.max(off.pale, seenAt[4 * (MANY + n)]);
+          off.dim = Math.min(off.dim, seenAt[4 * n], seenAt[4 * (2 * MANY + n)]);
+        }
+      }
+    }
     return off;
   });
   const say = (name, ok, detail) => {
@@ -99,6 +140,7 @@ const { chromium } = require('playwright');
   say('the water is where you see it', worst.level < 0.002, `${(worst.level * 1000).toFixed(2)} mm off at most, ${worst.wet} places under water`);
   say('the sun gets where you see it get', worst.sun < 0.01 && worst.shaded > 500, `${(worst.sun * 100).toFixed(1)} % off at most, ${worst.shaded} places in the shade`);
   say('shadows of crowns are whole', worst.jump < 0.3 && worst.reached > 20, `${(100 * worst.jump).toFixed(0)} % brighter 2 mm farther on at most, ${worst.reached} places in the shade of lobes at their longest`);
+  say('and those of stems bend with them', worst.stems > 10 && worst.pale < 0.4 && worst.dim > 0.95, `${(100 * worst.pale).toFixed(0)} % of the light in the middle of ${worst.stems} of them at most, ${(100 * worst.dim).toFixed(0)} % beside them at least`);
   await browser.close();
   server.close();
 })();

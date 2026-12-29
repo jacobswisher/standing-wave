@@ -187,6 +187,8 @@ export function makeKites(camera, hud, sound) {
     get flown() { return Boolean(mine && mine.kite.lies < 0.1); }, // whether you hold the string of one that is up there
     get ties() { return ties; },             // whether you want to tie yours down, as soon as you stand
     all: () => [...flying.values()].map(({ key, x, z, taken, kite }) => ({ key, x, z, taken, y: kite.y, lies: kite.lies, pull: kite.pull, tight: kite.tight })),
+    /** Where they are, from where you stand: [{ x, y, z, mine }]. */
+    sails: (you) => [...flying.values()].filter(({ kite }) => kite.lies < 0.1).map((one) => ({ x: one.kite.x - you.x, y: one.kite.y, z: one.kite.z - you.z, mine: one === mine })),
     height: 0,                               // how far up you are, 0..1
     hand: null,                              // where your left hand is, from where you stand, while you lead it
     heard: { flap: [0, 1, 0], hum: [0, 1, 0] }, // how loud a sail and a string are, how the wind blows there, as a share of a good one, and from which side

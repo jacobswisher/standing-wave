@@ -59,6 +59,29 @@ const check = (name, ok, detail = '') => {
   check('what the sea leaves lies on the sand', shore.near > 25 && shore.off < 0.001, `${shore.near} things within 14 m`);
   check('and is gone where you dig, or spread your cloth', shore.dug > 0 && shore.covered === 0);
 
+  // for each place where gulls like to sit: how far that is from the highest surface there, m
+  const perches = await page.evaluate(async () => {
+    const { PERCHES } = await import('/src/birds.js'), { stand } = await import('/src/metal.js'), off = {};
+    for (const [kind, points] of Object.entries(PERCHES)) {
+      let work = stand(kind), step;
+      do step = work.next(); while (!step.done);
+      const { position } = step.value.attributes, index = step.value.index.array, corner = (n) => [position.getX(index[n]), position.getY(index[n]), position.getZ(index[n])];
+      points.forEach(([x, y, z], k) => {
+        let top = -Infinity;
+        for (let n = 0; n < index.length; n += 3) {
+          const [a, b, c] = [corner(n), corner(n + 1), corner(n + 2)];
+          if (Math.min(a[0], b[0], c[0]) > x + 0.03 || Math.max(a[0], b[0], c[0]) < x - 0.03 || Math.min(a[2], b[2], c[2]) > z + 0.03 || Math.max(a[2], b[2], c[2]) < z - 0.03) continue;
+          const all = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
+          const u = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / all, v = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / all;
+          top = Math.max(top, u >= 0 && v >= 0 && u + v <= 1 ? a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]) : -Infinity, ...[a, b, c].filter(([p, , q]) => Math.hypot(p - x, q - z) < 0.03).map(([, h]) => h));
+        }
+        off[`${kind} ${k + 1}`] = y - top;
+      });
+    }
+    return Object.entries(off).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+  });
+  check('gulls sit on top of what stands about, not in it', perches.length > 14 && Math.abs(perches[0][1]) < 0.03, `${perches[0][0]} is the worst, ${(100 * perches[0][1]).toFixed(1)} cm off`);
+
   const seen = await page.evaluate(async () => {
     const { makeBirds } = await import('/src/birds.js'), { makeLandmarks } = await import('/src/landmarks.js'), { makeTrees } = await import('/src/trees.js');
     const { makeWalker } = await import('/src/walker.js'), { water } = await import('/src/water.js'), { hours } = await import('/src/hours.js'), { land } = await import('/src/world.js');
