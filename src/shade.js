@@ -42,7 +42,8 @@ float shadeOf(sampler2D one, vec3 d, vec2 size, float samples, float coarse, flo
   if (near.x < .001) return 1.;
   // sun and moon are discs: the farther a shadow falls, the softer it is
   float soft = log2(1. + .009 * max(0., at.z - near.y / near.x) * samples / sqrt(size.x * size.y));
-  vec2 s = evenly(one, q, 2. * samples, soft);
+  vec2 s = textureLod(one, q, soft + 1.).xy;       // all or nothing, unless an edge is near
+  if (s.x > .002 && s.x < .998) s = evenly(one, q, 2. * samples, soft);
   return 1. - s.x * smoothstep(.2 * behind, behind, at.z - s.y / max(s.x, .001));
 }
 // And past all of them to p, or past all but the first. (What casts one must not shade itself where the light grazes it;
