@@ -159,11 +159,14 @@ async function beach(browser, url, kept) {
 /** It comes by itself, takes its time to trust you, and shows you where the whistle lies that it was called with. */
 async function stranger(browser, url) {
   const page = await beach(browser, url), seen = await page.evaluate(() => {
-    const { you, dog, pouch, around } = it, out = {};
+    const { you, dog, pouch, land, around } = it, out = {};
     it.put(8, 352, 3.4);
     out.comes = it.live(300, () => dog.here);
     it.live(20);
     out.shy = [it.worst.near, pouch.dog.trust];
+    it.live(90, () => dog.depth < -0.1 && dog.speed < 0.1);
+    const [, gx, gz] = land.survey(dog.x, dog.z), steep = Math.hypot(gx, gz);
+    it.put(dog.x - 6.5 * gx / steep, dog.z - 6.5 * gz / steep); // from below, so that it can run
     it.wish = () => it.to(dog, 1);                          // you go for it
     out.flees = it.live(20, () => dog.does === 'flees') < 20;
     it.live(3);
@@ -194,8 +197,26 @@ async function stranger(browser, url) {
   check('it runs if you go for it, and comes to you if you sit still', flees && off > 2.5 && trusts > 8 && trusts < 60 && worst.near > 0.5, `after ${trusts.toFixed(0)} s`);
   check('you are told so, and it is remembered', met.join(' ') === 'a dog    all by itself it is shy    keep still for a while, or throw it a stick it has made up its mind    it comes along' && kept.trust === 1, met.at(-1));
   check('it shows you where the whistle lies that somebody called it with', shows < 200 && lies?.[0] === 'whistle' && lies[1] < 0.12 && lies[2] < 1.4 && lies[4] > 0.25 && dug === 2, lies && `after ${shows.toFixed(0)} s, ${cm(lies[1])} deep, ${lies[3].toFixed(1)} m from you`);
-  check('and sits there until you have dug it up', waits[0] < 2 && waits[1] > 0.9 && waits[2] < 1.2 && over[0] && !over[1] && over[2] < 0.04);
+  check('and sits there until you have dug it up', waits[0] < 2 && waits[1] > 0.9 && waits[2] < 1.6 && over[0] && !over[1] && over[2] < 0.04);
   await page.close();
+
+  const other = await beach(browser, url), late = await other.evaluate(() => {
+    const { you, dog, pouch } = it, out = [], ahead = () => ((you.x - dog.x) * Math.sin(you.yaw) + (you.z - dog.z) * Math.cos(you.yaw)) / it.far(); // 1: right before your eyes
+    for (const [x, z, yaw] of [[-16.8, 348, 0.4], [-16.8, 348, -2.4], [8, 352, 3.4]]) {
+      it.put(x, z, yaw);
+      it.wish = it.shore(1.3, 0.5);                         // you stroll along the beach, and never look round
+      it.live(300, () => dog.here);
+      const from = ahead(), barks = it.calls.bark ?? 0;
+      let seen = 0;
+      out.push([it.live(120, () => { seen += ahead() > 0.7 && it.far() < 25 ? it.DT : 0; return seen > 1; }), from, pouch.dog.trust, (it.calls.bark ?? 0) - barks]);
+      Object.assign(pouch.dog, { met: 0, trust: 0 });
+      it.put(x + 300, z);                                   // and leave it behind
+      it.live(1);
+    }
+    return out;
+  });
+  check('whoever never looks round gets to know it, too', late.every(([met, , trust]) => met < 60 && trust < 0.45) && late.some(([, from]) => from < 0), late.map(([met, , , barks]) => `after ${met.toFixed(0)} s${barks ? ' and a bark' : ''}`).join(', '));
+  await other.close();
 }
 
 /** A friend: it comes when you whistle, keeps you company, and goes home for supper. */

@@ -32,7 +32,7 @@ const check = (name, ok, detail = '') => {
     Object.assign(pad, { rest: hold([0.08, -0.1, 0.05, 0]), dig: hold([0, 0, 0, 0], 0), still: hold([0, 0, 0, 0], 0) });
     pad.go = hold([0, -1, 1, 0], 6);
     pad.vacuum = hold([0, 0, 0, 0], 8);
-    Object.assign(pad, { sit: hold([0, 0, 0, 0], 13), sits: hold([0, 0, 0, 0], 13) });
+    Object.assign(pad, { sit: hold([0, 0, 0, 0], 13), sits: hold([0, 0, 0, 0], 13), blow: hold([0, 0, 0, 0], 14), blows: hold([0, 0, 0, 0], 14) });
     globalThis.pad = null;
     pad.gone = read(0.1);
 
@@ -53,6 +53,7 @@ const check = (name, ok, detail = '') => {
   check('its first button only starts the walk', pad.begun === 1 && !pad.first.dig);
   check('later ones dig, once per press', Boolean(pad.dig.dig) && !pad.still.dig);
   check('its cross sits you down, once per press', Boolean(pad.sit.sit) && !pad.sits.sit && !pad.sit.dig);
+  check('and blows your whistle', Boolean(pad.blow.blow) && !pad.blows.blow && !pad.sit.blow && !pad.blow.sit);
   check('its sticks walk and look', pad.go.ahead === 1 && pad.go.turn < -0.1 && pad.go.run && pad.vacuum.vacuum);
   const [short, packet, weak, ...none] = felt;
   check('a shake is a wave packet', `${short}` === '30,50' && packet.length === 1 && packet[0][0] < packet[0][2] && packet[0][2] < packet[0][4] && packet[0][4] === 40,
