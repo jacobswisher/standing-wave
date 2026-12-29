@@ -30,8 +30,9 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
   const NOON = 800, DUSK = 1385, MIDNIGHT = 1600; // hours.time, in seconds
 
   /** A page of the app. `pouch` is what an earlier visit would have left in the browser. */
-  async function open(pouch) {
+  async function open(pouch, dogs = false) {
     const page = await browser.newPage({ viewport: { width: 320, height: 200 } });
+    if (dogs) await page.route('**/src/dog.js', (route) => route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(src, 'dog.js'), 'utf8').replace(/\n {4}step\(walker, .*\{/, (all) => `${all} Object.assign(globalThis, { you: walker, dog });`) })); // where it is, for whoever asks
     if (pouch) await page.addInitScript((kept) => localStorage.setItem('standing-wave', kept), JSON.stringify(pouch));
     page.on('request', (r) => requests.push(r.url()));
     page.on('pageerror', (e) => errors.push(e.message));
@@ -185,17 +186,20 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     await page.close();
   }
 
-  // At night, beside a fire, with a lighthouse or a buoy not far away.
+  // At night, beside a fire, with a lighthouse or a buoy not far away, and a dog that comes when you whistle.
   async function visiting() {
     const { placesNear } = await import('../src/places.js');
     const fire = placesNear(-16.8, 348, 3000).find(({ kind, x, z }) => kind === 'fire' && placesNear(x, z, 320).some((other) => other.kind === 'lighthouse'));
-    const { page, loudest, brightest, until } = await open({ at: { x: fire.x + 3, z: fire.z + 3, yaw: Math.PI / 4 }, time: MIDNIGHT });
+    const { page, loudest, brightest, until } = await open({ at: { x: fire.x + 3, z: fire.z + 3, yaw: Math.PI / 4 }, time: MIDNIGHT, dug: ['0,0'], found: { whistle: 1 }, kept: [['whistle', '3,4']], dog: { trust: 1, met: 1, fetched: 0 } }, true);
     await until(brightest, (v) => v > 200);
     await page.keyboard.press('KeyW');
     const been = await until(() => page.evaluate(async () => (await import('/src/buried.js')).pouch.places.map(([, kind]) => kind).join()), Boolean);
     check('whoever comes to a place is told what it is', been === 'fire', been);
     const sound = await until(loudest, (v) => v > 0.02);
     check('beside a fire: with ψ there is sound', sound > 0.02, `peak ${sound.toFixed(3)}`);
+    await page.keyboard.press('KeyB');
+    const far = await until(() => page.evaluate(() => (globalThis.dog?.here ? Math.hypot(dog.x - you.x, dog.z - you.z) : 99)), (v) => v < 2.6);
+    check('whistle, and there is a dog', far < 2.6, `${far.toFixed(1)} m from you`);
     await page.keyboard.down('Digit0');
     const light = await until(brightest, (v) => v === 0), hush = await until(loudest, (v) => v < 1e-5);
     check('beside a fire: without ψ every pixel is black', light === 0, `brightest pixel ${light}/255`);

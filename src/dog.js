@@ -36,11 +36,11 @@ export function makeDog(hud) {
   mesh.add(pelt.skin);
   flat.add(pelt.coat, pelt.sunk, pelt.contact);
   const life = pouch.dog;        // what of it is remembered: see buried.js
-  const told = {};               // what you have been told about it
+  const told = {}, smelled = new Set(); // what you have been told about it, and what it has shown you
   let you, about = {}, now = 0, will = {}, act = null;
   let ahead = [1, 0], still = 0; // the way you go, or look; for how long you have stood
   let next = null, until = 0;    // when it comes, and how long it means to stay
-  let called = -Infinity, fond = false, nosed = 0, chased = 0, played = 0; // when you whistled; whether it is to be stroked; until when it leaves noses and gulls alone; when you last threw something
+  let called = -Infinity, answered = -Infinity, fond = false, nosed = 0, chased = 0, played = 0; // when you whistled, and when it last let you know that it heard; whether it is to be stroked; until when it leaves noses and gulls alone; when you last threw something
   let barks = [], snap = 0, heat = 0, sun = 1, lit = 0, strokes = 0, mouthful = null, words = null, wades = 0, brave = 0, splashed = -99, met = 0, stoned = -9, stroked = -9, bent = 0;
 
   const far = ({ x, z }) => Math.hypot(x - dog.x, z - dog.z), away = () => Math.hypot(you.x - dog.x, you.z - dog.z);
@@ -53,10 +53,12 @@ export function makeDog(hud) {
   const call = (kind, more) => dog.calls.push({ kind, dx: dog.x - you.x, dz: dog.z - you.z, away: away(), ...more });
   const bark = (times = 1) => { for (let n = 0; n < times; n++) barks.push(now + 0.08 + n * (0.36 + 0.12 * chance())); };
 
+  /** Whether a place is among seals. */
+  const herded = ({ x, z }, more = 0) => Boolean(about.shy) && Math.hypot(x - about.shy.x, z - about.shy.z) < SEALS + more;
   /** Whether it would like to be there: not in deep water, up a steep slope, inside a tree, or among seals. */
   function fine(x, z, deep = 0.12) {
-    const [h, gx, gz] = land.survey(x, z), { shy } = about;
-    return shared.uTide.value - h < deep && Math.hypot(gx, gz) < 0.62 && !wooded(x, z, 0.9) && !(shy && Math.hypot(x - shy.x, z - shy.z) < SEALS)
+    const [h, gx, gz] = land.survey(x, z);
+    return shared.uTide.value - h < deep && Math.hypot(gx, gz) < 0.62 && !wooded(x, z, 0.9) && !herded({ x, z })
       && !about.solid.some(({ dx, dz, girth = 0.45 }) => Math.hypot(you.x + dx - x, you.z + dz - z) < girth + 0.4);
   }
   /** The first of some places that is, or none. */
@@ -281,13 +283,15 @@ export function makeDog(hud) {
         yield;
       }
     },
-    /** You go where it does not: up on a jetty, or among seals. */
+    /** You go where it does not: up on a jetty, or among seals. It stays as near as it may. */
     *waits() {
-      for (;;) {
-        if (away() > 34) { const to = find(() => by(-6 - 8 * chance(), 10 * (chance() - 0.5))); if (to) yield* go(() => to, LOPE, 1, 14); }
-        yield* stay(12, (t) => {
-          Object.assign(will, { face: towards(you), look: eyes(), pose: t < 1 ? null : still > 12 || t > 9 ? 'lie' : 'sit', wag: 0.15 });
-          return away() < 36;
+      for (const since = now; ;) {
+        const from = { ...you }, to = find((n) => ({ x: you.x + (2 + 0.55 * n) * Math.cos(2.4 * n), z: you.z + (2 + 0.55 * n) * Math.sin(2.4 * n) }), 0.05, 70);
+        if (to && far(to) > 6) yield* go(() => to, (left) => clamp(1.1 * left, WALK, away() > 30 ? HASTE : LOPE), 1, 20, () => { will.look = eyes(); });
+        yield* stay(20, (t) => {
+          if (called > answered && now > called + 0.4) { answered = called; bark(2); }
+          Object.assign(will, { face: towards(you), look: eyes(), pose: t < 1 ? null : now - since > 40 ? 'lie' : 'sit', wag: 0.15 });
+          return Math.hypot(you.x - from.x, you.z - from.z) < 5;
         });
         yield;
       }
@@ -338,7 +342,7 @@ export function makeDog(hud) {
       const a = Math.atan2(-ahead[1], -ahead[0]), to = find((n) => { const b = a + (chance() - 0.5) * (0.6 + 0.3 * n); return { x: you.x + 95 * Math.cos(b), z: you.z + 95 * Math.sin(b) }; }, 0.1, 24) ?? { x: you.x + 95 * Math.cos(a), z: you.z + 95 * Math.sin(a) };
       act.firm = false;
       yield* go(() => to, 0.8 * LOPE, 4, 45, () => { will.tail = 0.3; });
-      vanish(GONE[0] + GONE[1] * chance());
+      vanish();
     },
   };
 
@@ -386,11 +390,12 @@ export function makeDog(hud) {
     nosed = now + 25;
     if (!about.seeks) return false;
     if (friend() && !pouch.found.whistle && !(life.shows && Math.hypot(life.shows[0] - you.x, life.shows[1] - you.z) < 25)) {
-      const there = find(() => by(4 + 4 * chance(), 5 * (chance() - 0.5)), -0.25);
-      if (there && !buried(there, 1).length) shows(there.x, there.z);
+      const there = Array.from({ length: 20 }, () => by(4 + 5 * chance(), 9 * (chance() - 0.5))).find((one) => fine(one.x, one.z, -0.2) && !buried(one, 0.9).length);
+      if (there) shows(there.x, there.z);
     }
-    const [thing] = buried(by(5, 0), 8).filter(({ kind, x, z }) => kind >= KEEPER && fine(x, z, 0)).sort((a, b) => (b.name === 'whistle') - (a.name === 'whistle') || far(a) - far(b));
+    const [thing] = buried(by(5, 0), 8).filter(({ kind, key, x, z }) => kind >= KEEPER && !smelled.has(key) && fine(x, z, 0)).sort((a, b) => (b.name === 'whistle') - (a.name === 'whistle') || far(a) - far(b));
     if (!thing) return false;
+    if (thing.name !== 'whistle') smelled.add(thing.key);
     nosed = now + 210 + 170 * chance();
     act.open = false;
     if (!(yield* go(() => thing, TROT, 0.55, 9, () => { will.sniffs = 0.4; }))) return true;
@@ -420,12 +425,13 @@ export function makeDog(hud) {
 
   /** What it ought to do now, how important that is, and by what it can be told from something else of the same kind. */
   function mind() {
-    const { toy, holds, stone, pit, busy, aloft, shy } = about, trusts = friend();
+    const { toy, holds, stone, pit, busy, aloft } = about, trusts = friend();
     const closing = (dog.x - you.x) * ahead[0] + (dog.z - you.z) * ahead[1] > 0.6 * away();
     if (!trusts && closing && away() < 3.2 + 3.4 * (1 - life.trust) && you.pace > 1.2 + 1.6 * life.trust && !mouthful) return ['flees', 6];
+    if (trusts && (aloft || herded(you, 7))) return ['waits', 6];
     if (trusts && now - called < 60 && called > 0) return ['comes', 6];
     if (trusts && fond) return ['cuddles', 6];
-    if (toy && !toy.dull && toy.state !== 'yours' && toy.state !== 'lost' && (far(toy) < 45 || mouthful)) return ['fetches', 5, toy];
+    if (toy && !toy.dull && toy.state !== 'yours' && toy.state !== 'lost' && (mouthful || (far(toy) < 45 && !herded(toy)))) return ['fetches', 5, toy];
     if (holds) return ['begs', 4];
     if (now > until && now - played > 60 && !busy && !pit) return ['leaves', 4];
     if (!trusts) return [life.trust > 0.93 ? 'befriends' : 'wary', 1];
@@ -433,7 +439,6 @@ export function makeDog(hud) {
     if (now - stoned < 2.6) return ['heels', 4];
     if (pit) return ['watches', 3, `${pit.x.toFixed(0)} ${pit.z.toFixed(0)}`];
     if (busy) return ['lies', 3];
-    if (aloft || (shy && Math.hypot(shy.x - you.x, shy.z - you.z) < SEALS + 7)) return ['waits', 3];
     return still > 5 ? ['stays', 2] : ['along', 1];
   }
 
@@ -452,7 +457,14 @@ export function makeDog(hud) {
 
   /** Bends the way it goes around whatever stands there, and along the shore, if that gets it anywhere. */
   function avoid(hx, hz, left, dt) {
-    const reach = Math.min(left, 0.9 + 0.75 * dog.speed), { x, z } = will.to, tide = shared.uTide.value;
+    const reach = Math.min(left, 0.9 + 0.75 * dog.speed), { x, z } = will.to, tide = shared.uTide.value, { shy } = about;
+    if (shy) {                     // in a wide bow around seals
+      const ox = shy.x - dog.x, oz = shy.z - dog.z, off = Math.hypot(ox, oz), aside = hx * oz - hz * ox, room = SEALS - 2;
+      if (ox * hx + oz * hz > 0 && Math.abs(aside) < room && left > off - room) {
+        const bow = off > room ? Math.asin(room / off) : TAU / 4 + 0.5 * (1 - off / room), [c, s] = [Math.cos(bow), Math.sin(aside > 0 ? -bow : bow)];
+        [hx, hz] = [(ox * c - oz * s) / off, (ox * s + oz * c) / off];
+      }
+    }
     let bx = hx, bz = hz;
     if (you.depth < 0.3 && now > brave && (left > 5 || dog.swims < 0.5) && tide - land.at(x - you.x, z - you.z)[0] < 0.3) {
       const on = Math.min(left, 0.8 + 0.4 * dog.speed), out = mix(0.35, 1.5, dog.swims), [h, gx, gz] = land.at(dog.x + on * hx - you.x, dog.z + on * hz - you.z), deep = soft((tide - h - 0.1) / 0.22), steep = Math.hypot(gx, gz) + 1e-3;
@@ -614,7 +626,9 @@ export function makeDog(hud) {
     if (friend() && called < now - 60) called = now - 3.5; // it comes to say hello
     return true;
   }
-  function vanish(seconds) {
+  /** It is out of sight. If it did not mean to go, it is soon back. */
+  function vanish() {
+    const seconds = act?.what === 'leaves' ? GONE[0] + GONE[1] * chance() : friend() ? 25 : 90;
     drop();
     Object.assign(dog, { here: false, solid: [] });
     act = null;
@@ -664,7 +678,7 @@ export function makeDog(hud) {
           return;
         }
       }
-      if (away() > LOST && !mouthful) { vanish(friend() ? 25 : 90); return; }
+      if (away() > LOST && !mouthful) { vanish(); return; }
       // it gets used to whoever keeps still
       if (!friend() && away() < 26) life.trust = clamp(life.trust + dt * (you.sat === 1 ? 1 / 24 : still > 1 ? 1 / 65 : you.pace < 1.8 ? 1 / 160 : you.pace > 4.5 ? -1 / 25 : 0), 0, SHY - 0.005);
       think(dt);
@@ -718,7 +732,7 @@ export function makeDog(hud) {
       const hit = [[...gait.nose, 0.1], ...[1, 3, 5, 7].map((k) => [...gait.lines.slice(4 * k, 4 * k + 3), 0.15])].some(([x, y, z, r]) => {
         const distance = spot.set(x, y, z).distanceTo(camera.position);
         spot.project(camera);
-        return Math.abs(spot.z) < 1 && Math.hypot((spot.x - at.x) * innerWidth, (spot.y - at.y) * innerHeight) / 2 < r * px / distance + (hud.touch ? 14 : 6);
+        return Math.abs(spot.z) < 1 && Math.hypot((spot.x - at.x) * innerWidth, (spot.y - at.y) * innerHeight) / 2 < r * px / distance + (hud.touch ? 22 : 6);
       });
       if (!hit) return false;
       if (friend()) fond = true;
