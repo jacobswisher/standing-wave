@@ -1,12 +1,12 @@
 import {
-  BufferAttribute, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry,
-  Mesh, ShaderMaterial,
+  BufferAttribute, DoubleSide, InstancedBufferGeometry, Mesh, ShaderMaterial,
 } from 'three';
 import { bodyGLSL } from './body.js';
 import { SPACING, treeAt } from './forest.js';
 import { im, psiGLSL, re, TAU, vacuum } from './psi.js';
 import { emission, lightGLSL, SHADOWS } from './light.js';
 import { airGLSL, hazeGLSL } from './sky.js';
+import { makeSlots, send } from './slots.js';
 import { land, mirrorGLSL, shared, view } from './world.js';
 
 // A tree is an atom on a string. The crown is a hydrogen electron in two states at once,
@@ -191,27 +191,22 @@ export function makeTrees() {
 
   /** Up to `most` trees whose crowns are drawn as nu × nv patches. */
   function stand(most, nu, nv) {
-    const buffers = {}, crown = parameters(nu, nv), stem = parameters(20, 7);
-    for (const [name, size] of Object.entries({ root: 3, form: 4, state: 4, blend: 3, hue: 3 })) {
-      buffers[name] = new InstancedBufferAttribute(new Float32Array(most * size), size).setUsage(DynamicDrawUsage);
-      crown.setAttribute(name, buffers[name]);
-      stem.setAttribute(name, buffers[name]);
-    }
+    const crown = parameters(nu, nv), stem = parameters(20, 7), slots = makeSlots([crown, stem], most, { root: 3, form: 4, state: 4, blend: 3, hue: 3 });
     const meshes = [new Mesh(stem, stemMaterial), new Mesh(crown, crownMaterial)];
-    for (const mesh of meshes) mesh.frustumCulled = false;
+    for (const mesh of meshes) mesh.frustumCulled = mesh.matrixAutoUpdate = false;
     return {
       meshes,
       plant(trees, t) {
         trees.forEach((tree, n) => {
           // far trees grow out of the haze as you come closer
           const grown = Math.sin(TAU / 4 * Math.min(1, Math.max(0, (HORIZON - tree.away) / 45))) ** 2;
-          buffers.root.setXYZ(n, tree.dx, tree.height, tree.dz);
-          buffers.form.setXYZW(n, tree.radius * grown, tree.rise * grown, tree.own, 0);
-          buffers.state.setXYZW(n, ...tree.state);
-          buffers.blend.setXYZ(n, ...blend(tree, t));
-          buffers.hue.setXYZ(n, ...tree.hue);
+          slots.root.setXYZ(n, tree.dx, tree.height, tree.dz);
+          slots.form.setXYZW(n, tree.radius * grown, tree.rise * grown, tree.own, 0);
+          slots.state.setXYZW(n, ...tree.state);
+          slots.blend.setXYZ(n, ...blend(tree, t));
+          slots.hue.setXYZ(n, ...tree.hue);
         });
-        for (const buffer of Object.values(buffers)) buffer.needsUpdate = true;
+        send(slots, trees.length);
         crown.instanceCount = stem.instanceCount = trees.length;
       },
     };

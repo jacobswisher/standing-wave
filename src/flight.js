@@ -1,5 +1,5 @@
 import { re, scatter, TAU } from './psi.js';
-import { WIND } from './world.js';
+import { TOP, WIND } from './world.js';
 
 // How a kite flies: wind pushes it and lifts it the way its nose points, its weight pulls it down, and a string only ever
 // pulls. Out of these three it finds its place in the sky by itself, climbs in a gust and sinks in a lull. Led by hand it
@@ -121,7 +121,9 @@ function trail({ x, y, z, nose, tail, lies }, [wx, wz], ground, dt) {
     one[0] = px + dx * apart / far;
     one[1] = py + dy * apart / far;
     one[2] = pz + dz * apart / far;
-    if (one[1] < y - 40 || one[1] < ground(one[0], one[2]) + 0.02) one[1] = ground(one[0], one[2]) + 0.02;
+    if (one[1] > TOP && one[1] > y - 40) continue;
+    const low = ground(one[0], one[2]) + 0.02;
+    if (one[1] < y - 40 || one[1] < low) one[1] = low;
   }
 }
 

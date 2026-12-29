@@ -1,10 +1,10 @@
 import {
-  BufferAttribute, CustomBlending, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry,
-  Mesh, OneFactor, ShaderMaterial, SrcAlphaFactor,
+  BufferAttribute, CustomBlending, DoubleSide, Group, InstancedBufferGeometry, Mesh, OneFactor, ShaderMaterial, SrcAlphaFactor,
 } from 'three';
 import { lightGLSL } from './light.js';
 import { psiGLSL } from './psi.js';
 import { airGLSL, hazeGLSL } from './sky.js';
+import { makeSlots, send } from './slots.js';
 import { foam, late, water } from './water.js';
 import { land, shared, view } from './world.js';
 
@@ -143,17 +143,16 @@ const spray = new ShaderMaterial({
 });
 
 export function makeRings() {
-  const slot = new InstancedBufferAttribute(new Float32Array(4 * MANY), 4).setUsage(DynamicDrawUsage), mesh = new Group();
+  const mesh = new Group();
   const [flat, high] = [[rings, CELLS, -1, 1.4], [spray, 1, 0, 1.6]].map(([material, cells, low, order]) => {
     const geometry = sheet(cells, low), one = new Mesh(geometry, material);
-    geometry.setAttribute('ring', slot);
     geometry.instanceCount = 0;
-    one.frustumCulled = false;
+    one.frustumCulled = one.matrixAutoUpdate = false;
     one.renderOrder = order;       // on the ground, before and after the fish
     mesh.add(one);
     return one;
   });
-  const all = [];
+  const slots = makeSlots([flat, high].map(({ geometry }) => geometry), MANY, { ring: 4 }), all = [];
 
   return {
     mesh,
@@ -170,10 +169,10 @@ export function makeRings() {
       for (const list of [all, others]) for (const { x, z, at, force } of list) {
         const age = t - at, dx = x - you.x, dz = z - you.z;
         if (age < 0 || age > LIFE || count === MANY || !seen(dx, dz, FASTEST * age + 0.5)) continue;
-        slot.setXYZW(count++, dx, dz, age, force);
+        slots.ring.setXYZW(count++, dx, dz, age, force);
         if (list === all && age < 0.7) splashes = count;
       }
-      if (count) slot.needsUpdate = true;
+      if (count) send(slots, count);
       flat.geometry.instanceCount = count;
       flat.visible = count > 0;
       high.geometry.instanceCount = splashes;

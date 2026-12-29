@@ -1,10 +1,11 @@
-import { BufferAttribute, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
+import { BufferAttribute, DoubleSide, Group, InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
 import { BIRDS } from './forms.js';
 import { grainsGLSL } from './ground.js';
 import { film, lightGLSL, shedGLSL } from './light.js';
 import { psiGLSL, TAU } from './psi.js';
 import { triangles, weave } from './sheets.js';
 import { airGLSL, hazeGLSL } from './sky.js';
+import { makeSlots, send } from './slots.js';
 import { pastGLSL } from './trees.js';
 import { RUN } from './water.js';
 import { shared } from './world.js';
@@ -211,16 +212,12 @@ export function makeFeathers(kind, most) {
   const mesh = new Group(), darkness = new Group();
   const [flying, resting] = [false, true].map((rest) => {
     if (!known(kind, rest)) return null;
-    const geometry = shape(kind, rest), slots = Object.fromEntries(Object.entries({ place: 4, pose: 4, beat: 4, fall: 4, level: 1 }).map(([key, size]) => {
-      const slot = new InstancedBufferAttribute(new Float32Array(most * size), size).setUsage(DynamicDrawUsage);
-      geometry.setAttribute(key, slot);
-      return [key, slot];
-    }));
+    const geometry = shape(kind, rest), slots = makeSlots(geometry, most, { place: 4, pose: 4, beat: 4, fall: 4, level: 1 });
     const drawn = new Mesh(geometry, feathers(kind, rest)), dark = new Mesh(geometry, shadow(kind, rest));
-    drawn.frustumCulled = dark.frustumCulled = false;
+    drawn.frustumCulled = dark.frustumCulled = drawn.matrixAutoUpdate = dark.matrixAutoUpdate = false;
     mesh.add(drawn);
     darkness.add(dark);
-    return { geometry, slots, count: 0 };
+    return { drawn, dark, geometry, slots, count: 0 };
   });
   const both = [flying, resting].filter(Boolean);
   return {
@@ -235,9 +232,10 @@ export function makeFeathers(kind, most) {
       slots.level.setX(n, level);
     },
     done() {
-      for (const { geometry, slots, count } of both) {
+      for (const { drawn, dark, geometry, slots, count } of both) {
         geometry.instanceCount = count;
-        for (const slot of Object.values(slots)) slot.needsUpdate = true;
+        drawn.visible = dark.visible = count > 0;
+        if (count) send(slots, count);
       }
     },
   };

@@ -1,4 +1,4 @@
-import { BufferAttribute, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
+import { BufferAttribute, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
 import { pouch } from './buried.js';
 import { STREWN } from './forms.js';
 import { giftsAbout } from './gifts.js';
@@ -9,6 +9,7 @@ import { placesNear } from './places.js';
 import { psiGLSL, scatter, TAU, vacuum } from './psi.js';
 import { triangles, weave } from './sheets.js';
 import { airGLSL, hazeGLSL } from './sky.js';
+import { makeSlots, send } from './slots.js';
 import { pastGLSL } from './trees.js';
 import { land, shared, sunlit, view, wrack } from './world.js';
 
@@ -251,13 +252,9 @@ export function makeStrewn() {
   function prepare(name) {
     kinds[name] = (KINDS[name]?.large ? [0, 1, 2] : [0, 1]).map((coarse) => {
       const { geometry, high } = lay(name, coarse), most = !KINDS[name] ? 12 : coarse ? 220 : 40;
-      const slots = Object.fromEntries(Object.entries({ place: 4, pose: 4, over: 4, tone: 4, state: 3 }).map(([key, size]) => {
-        const slot = new InstancedBufferAttribute(new Float32Array(most * size), size).setUsage(DynamicDrawUsage);
-        geometry.setAttribute(key, slot);
-        return [key, slot];
-      }));
+      const slots = makeSlots(geometry, most, { place: 4, pose: 4, over: 4, tone: 4, state: 3 });
       const pair = [new Mesh(geometry, shadow), new Mesh(geometry, lying)];
-      for (const one of pair) { one.frustumCulled = false; mesh.add(one); }
+      for (const one of pair) { one.frustumCulled = one.matrixAutoUpdate = false; mesh.add(one); }
       return { geometry, high, most, slots, pair, count: 0 };
     });
   }
@@ -326,7 +323,7 @@ export function makeStrewn() {
       for (const pair of Object.values(kinds)) for (const { geometry, slots, pair: both, count } of pair) {
         geometry.instanceCount = count;
         for (const one of both) one.visible = count > 0;
-        if (count) for (const slot of Object.values(slots)) slot.needsUpdate = true;
+        if (count) send(slots, count);
       }
     },
   };

@@ -1,7 +1,8 @@
-import { BufferAttribute, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
+import { BufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
 import { lightGLSL, shedGLSL } from './light.js';
 import { psiGLSL, re, TAU } from './psi.js';
 import { airGLSL, hazeGLSL } from './sky.js';
+import { makeSlots, send } from './slots.js';
 import { EYE } from './walker.js';
 import { land, shared, sunlit } from './world.js';
 
@@ -65,9 +66,6 @@ function parts() {
   const geometry = new InstancedBufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(grid), 3));
   geometry.setIndex(index);
-  for (const [name, size] of [['from', 4], ['to', 4], ['coat', 4], ['flat_', 1]]) {
-    geometry.setAttribute(name, new InstancedBufferAttribute(new Float32Array(PARTS * size), size).setUsage(DynamicDrawUsage));
-  }
   return geometry;
 }
 
@@ -122,7 +120,8 @@ const figure = (past, own) => new ShaderMaterial({
 
 /** `past`: see above. */
 export function makeBody(past) {
-  const uLit = { value: 1 }, mesh = new Mesh(parts(), figure(past, { uLit })), { from, to, coat, flat_ } = mesh.geometry.attributes;
+  const uLit = { value: 1 }, mesh = new Mesh(parts(), figure(past, { uLit }));
+  const slots = makeSlots(mesh.geometry, PARTS, { from: 4, to: 4, coat: 4, flat_: 1 }), { from, to, coat, flat_ } = slots;
   mesh.frustumCulled = false;
   const holds = [-1, 1].map(() => ({ held: 0, grip: null })); // whether each of your hands holds something, 0..1, and where
 
@@ -202,7 +201,7 @@ export function makeBody(past) {
     part(spine(1.085), spine(1.095), BRIM, BRIM, STRAW, 0.07);
     part(spine(1.08), spine(1.17), 0.115, 0.1, CROWN, 0.55);
     mesh.geometry.instanceCount = n;
-    for (const some of [from, to, coat, flat_]) some.needsUpdate = true;
+    send(slots, n);
     uLit.value = sunlit(0, ground + 1, 0);
   }
 

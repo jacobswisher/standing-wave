@@ -34,7 +34,7 @@ const MESSAGES = {
       // From top to bottom: how many rows of pixels hold ink in the middle of the window, before the next that hold none?
       const bands = await page.evaluate(() => {
         const sheet = [...document.querySelectorAll('canvas')].find((c) => c.width >= innerWidth && getComputedStyle(c).display !== 'none' && c.getContext('2d'));
-        const from = Math.round(sheet.width * 0.3), wide = Math.round(sheet.width * 0.4), bands = [];
+        const from = Math.round(sheet.width * 0.3), wide = Math.round(sheet.width * 0.4), bands = [], { top, height } = sheet.getBoundingClientRect();
         const { data } = sheet.getContext('2d').getImageData(from, 0, wide, sheet.height);
         for (let y = 0, open = false; y < sheet.height; y++) {
           let ink = false;
@@ -43,7 +43,7 @@ const MESSAGES = {
           if (ink) bands.at(-1)[1] = y;
           open = ink;
         }
-        return bands.map((band) => band.map((y) => y * innerHeight / sheet.height));
+        return bands.map((band) => band.map((y) => top + y * height / sheet.height));
       });
       const texts = bands.filter(([from, to]) => to - from > 5); // the dot of an i may stand alone
       const tall = texts.slice(name === 'greeting' ? 1 : 0).filter(([from, to]) => to - from > 30);

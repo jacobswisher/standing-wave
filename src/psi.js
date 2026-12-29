@@ -45,17 +45,18 @@ export class Field {
 
   /** [value, ∂/∂x, ∂/∂z] at an offset from the observer. */
   at(x, z) {
-    const { modes, phases: { value } } = this;
+    const { modes, phases: { value } } = this, { amplitude } = vacuum;
     let v = 0, gx = 0, gz = 0;
     for (let i = 0; i < modes.length; i++) {
-      const { a, kx, kz, skew } = modes[i], theta = kx * x + kz * z + value[i];
-      const bent = skew ? theta + skew * Math.sin(theta) : theta;
-      const slope = -im(a, bent) * (skew ? 1 + skew * Math.cos(theta) : 1);
-      v += re(a, bent);
+      const { a, kx, kz, skew } = modes[i], theta = kx * x + kz * z + value[i], s = Math.sin(theta), c = Math.cos(theta);
+      const d = skew * s, q = d * d;   // how far its phase is bent: so little that a few terms of sine and cosine will do
+      const sd = d * (1 - q / 6 * (1 - q / 20 * (1 - q / 42 * (1 - q / 72)))), cd = 1 - q / 2 * (1 - q / 12 * (1 - q / 30 * (1 - q / 56 * (1 - q / 90))));
+      const slope = -a * (s * cd + c * sd) * (1 + skew * c);
+      v += a * (c * cd - s * sd);
       gx += slope * kx;
       gz += slope * kz;
     }
-    return [v, gx, gz];
+    return [amplitude * v, amplitude * gx, amplitude * gz];
   }
 
   /** The same at a place in the world, at time 0 and at full amplitude: for planning, not for showing. */
