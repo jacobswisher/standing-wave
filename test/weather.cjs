@@ -96,7 +96,7 @@ const check = (name, ok, detail = '') => {
     await page.evaluate(async () => { globalThis.shared = (await import('/src/world.js')).shared; });
     await page.waitForFunction(() => globalThis.shared.uBow?.value.version && globalThis.shared.uPsi.value > 0.99, null, { timeout: 150000 });
     await page.evaluate(() => new Promise((done) => { let left = 16; (function next() { if (left--) requestAnimationFrame(next); else done(); })(); })); // see arrival.js
-    await page.evaluate(async (time) => { globalThis.stopped = performance.now(); (await import('/src/hours.js')).hours.time = time; }, time); // so that the sun stays where it is
+    await page.evaluate(async (time) => { globalThis.stopped = 1e5; (await import('/src/hours.js')).hours.time = time; }, time); // so that the sun stays where it is, and each picture is of the same moment
     await page.waitForTimeout(1500);
     return { page, png: (await page.screenshot({ timeout: 150000 })).toString('base64') };
   }

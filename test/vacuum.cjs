@@ -236,13 +236,13 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     await weathering('among seals', at, MIDNIGHT, async () => !(await import('/src/hud.js')).hud.quiet); // you are told what they are
   }
 
-  // By night, up there where the kite is whose string you hold: you see yourself, with your lamp.
+  // By night, up there where the kite is whose string you hold: you see yourself, with your lamp, and the ship under the sand.
   async function aloft() {
     const { kitesNear } = await import('../src/pegs.js'), [{ x, z }] = kitesNear(-16.8, 348, 100);
     await weathering('up at the kite', { x: x - 0.7, z: z - 0.6, yaw: Math.atan2(-0.7, -0.6) }, MIDNIGHT, async () => {
-      const { hud } = await import('/src/hud.js'), { shared } = await import('/src/world.js');
+      const { hud } = await import('/src/hud.js'), { shared } = await import('/src/world.js'), { pouch } = await import('/src/buried.js');
       if (hud.flies < 2) for (const type of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(type, { code: 'KeyK' })); // take it, then look down from it
-      return shared.uEye.value[1] > 18;
+      return shared.uEye.value[1] > 18 && pouch.marks.size > 0;
     });
   }
 

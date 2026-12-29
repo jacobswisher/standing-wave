@@ -26,6 +26,7 @@ export function forecast(time) {
 
 export const weather = {
   gloom: 0, beyond: 0, rain: 0, soaked: 0,
+  fair: 0,                                                // how good a wind there is that you walked for (see wonder.js)
 
   step(time) {
     const { gloom, beyond, rain, soaked } = Object.assign(weather, forecast(time));

@@ -173,7 +173,7 @@ async function yours(browser, url) {
     const [tx, tz] = where();
     out.tied = { flies: hud.flies, busy: kites.busy, up: you.kneel, far: Math.hypot(tx - you.x, tz - you.z), taken: own().taken, ahead: -Math.sin(you.yaw) * (tx - you.x) - Math.cos(you.yaw) * (tz - you.z), stored: JSON.parse(localStorage.getItem('standing-wave')).kites[peg.key], said: said.splice(0).join() };
     live(8, { ahead: -1 });
-    out.tied.stays = [where().join() === [tx, tz].map((v) => +v.toFixed(2)).join(), own().y - you.eye, kitesNear(you.x, you.z, 60).some(({ key }) => key === peg.key), kitesNear(peg.x, peg.z, 5).length];
+    out.tied.stays = [where().join() === [tx, tz].map((v) => +v.toFixed(2)).join(), own().y - you.eye, kitesNear(you.x, you.z, 60, pouch.kites).some(({ key }) => key === peg.key), kitesNear(peg.x, peg.z, 5, pouch.kites).length];
 
     // and without wind there is nothing to see up there
     Object.assign(you, { x: tx + 0.7, z: tz + 0.5 });

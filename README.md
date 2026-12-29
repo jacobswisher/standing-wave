@@ -3,7 +3,8 @@
 A walk along an endless shore with a metal detector, in three.js. Sweep the sand, listen, dig. Most
 of what you find is trash. Now and then it is not. Or keep your eyes open, and pick up the glass that the
 sea has polished, a flat stone to skip over the water, or a long stick to write with in the sand. Or take the string of
-a kite that somebody has left there. There is no clock, no score and no way to lose.
+a kite that somebody has left there, and see from up there what lies under the beach. There is no clock, no score and no
+way to lose.
 Evening comes after a few minutes, by night the trees and the surf glow, some nights bring northern lights
 and some mornings mist. Showers pass over and leave rainbows. Along the way there are places worth walking
 to, birds, fish in the shallows, seals on the beach, and the footprints of whoever was here before you. Or
@@ -12,6 +13,8 @@ sit down in the sand and see who comes.
 <p>
   <img src="docs/kite.jpg" width="99%" alt="Sunrise. An orange kite with a long tail flies over a lagoon, between a purple sky and the golden glow around the sun. Its string runs down to where you stand at the edge of the foam. Trees with petals like soap bubbles stand in the water, and it shows them all again.">
   <img src="docs/above.jpg" width="99%" alt="The beach by night, seen from a kite thirty metres up. A small figure in a hat walks over the grey sand in the light of a lamp, with a long shadow behind it. Not far off a fire burns between two logs. The surf glows blue along two lagoons, and so do a few trees, in pink and white.">
+  <img src="docs/labyrinth.jpg" width="99%" alt="Noon, seen from a kite. In the pale sand lies a labyrinth of seven rings, drawn by rows of small stones and the dark line that feet have worn between them. Somebody small in a hat walks in it. Trees throw their shadows on the dunes behind.">
+  <img src="docs/ship.jpg" width="99%" alt="Night, seen from a kite. Under the grey sand shows the dark shape of a buried ship, its planks and ribs drawn like a skeleton. Beside it somebody small with a lamp. Behind it two lagoons with glowing surf, pink and blue trees, and a driftwood fire.">
   <img src="docs/rainbow.jpg" width="99%" alt="A double rainbow over the water, mirrored in it, with trees on the shore and grey cloud behind.">
   <img src="docs/crust.jpg" width="99%" alt="A lump of sand held up before the setting sun, a lagoon and a lighthouse. Its upper half has been rubbed off, and out of it looks the dial of a silver watch. The words say: something round and heavy, rub it with the mouse.">
   <img src="docs/company.jpg" width="99%" alt="Sitting on the beach before sunset. The sun is gold and the sky orange to violet. A gull stands on the rippled sand a few steps away and looks round, a pale crab feeds nearer by, and the coil of the detector lies in front of you.">
@@ -105,7 +108,7 @@ something shines. Most of what is worth keeping comes up like that, and one piec
 promises a little, and no more. Only gold is clean at once.
 
 Whatever is not trash goes into the pouch with its own story. Unroll the cloth on dry sand to look at
-it all: there is a place for each of the 55 kinds worth keeping, and a stitched ring around those still
+it all: there is a place for each of the 59 kinds worth keeping, and a stitched ring around those still
 empty. Pick one up again whenever you like. The compass still points north, the music box still knows its
 tune, a whistle whistles, somebody wrote the letter in the bottle, and some finds have to do with one
 another. Your pouch, and where you stood, are kept in the browser's `localStorage`.
@@ -164,6 +167,22 @@ it down wherever you like. There it stays, and shows you the way back.
 It follows no path. The wind pushes it and lifts it the way its nose points, its weight pulls it down, and the string only
 ever pulls. Out of these it finds its place in the sky by itself (`src/flight.js`). What is painted on it is what sand
 draws on a plate that sings, as Chladni showed in 1787: the lines between two waves where nothing moves.
+
+## Under the beach
+
+People have lived along this shore for a long time, and what they built lies under the sand. From where you stand there is
+nothing to see. From a kite there is. Where a ditch was dug and filled in again the ground stays damp for longer, so its line
+is dark, and above a wall it dries sooner, and is pale. That is how archaeologists find such things from the air, and like
+them you see the most while the beach dries after rain. There are ships, round houses, chapels and labyrinths, eleven
+or so on a square kilometre, and most kites have one near them. Once you have seen it from up there you know where to look, and
+see some of it from the ground, too.
+
+What lies in them was not lost by chance. Of a ship there are the nails, in the rows in which they once held her planks, so a
+patient detector can draw the whole of her. Amidships lies something of gold.
+
+A labyrinth you can walk. There is one way in it and no choice, through seven rings in an order of their own, and each ring
+has its note. Fishermen in the north walked theirs for a good wind. If you come to the middle you get one: for two minutes it
+takes the mist away, lifts the kites and lies in the grass (`src/maze.js`, `src/wonder.js`).
 
 ## Places
 
@@ -279,7 +298,7 @@ shapes, literal colours and dice, surveys the beach, follows every hint and ever
 than people took, walks into everything solid from all sides, keeps an ear on each pipe of a dozen organs,
 chases the birds, the crabs and the seals, sits still until they come back, watches the sun set, holds a gamepad, turns round with a compass in hand, measures the rainbow, the glory and the
 northern lights in the finished picture, empties a pocket coin by coin, rubs three dozen lumps bare, picks up glass, listens to a shell, throws a starfish back, skips stones, writes in the sand and lets waves, rain, feet and hands
-take it away, flies kites in gusts and in mist, watches your shadow walk, sends a quarter of a million rays of light
+take it away, flies kites in gusts and in mist, looks for what lies under the beach from above and from where you stand, walks a labyrinth to its middle and tries to cheat in it, watches your shadow walk, sends a quarter of a million rays of light
 through the ripples to see where they land, takes the graphics card away and gives it back, makes sure that all files
 are asked for at once and that no shader is used before it is ready, looks for room
 between the words on windows of six shapes, and compares the land, water and sunlight worked out in JavaScript
@@ -315,6 +334,8 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/pen.js`, `src/strokes.js` | a long stick in your hand, and writing with it; its way through the sand as a row of wave packets |
 | `src/pegs.js`, `src/flight.js` | where kites are tied down; how wind, weight and a string make them fly |
 | `src/kites.js`, `src/sail.js` | what you can do with one; its cloth, its tail, and the string that sings |
+| `src/marks.js`, `src/maze.js` | what lies under the beach and where; a labyrinth, and the one way through it |
+| `src/stains.js`, `src/wonder.js` | how that shows from above; seeing it, coming to it, and walking for a good wind |
 | `src/birds.js`, `src/feathers.js` | what gulls and sanderlings do, and how they look: a wave runs out along each wing |
 | `src/crabs.js` | ghost crabs: where they dig, when they dare come out, and how they run |
 | `src/fish.js` | little fish: a wave runs down each body, and pushes it along |
@@ -342,6 +363,8 @@ wave amplitudes, and the amplitudes are all the app gets.
 - **Somewhere to walk to:** draw it in `tools/forms.mjs` and add it to `standing` there, run
   `npm run spectra`, then describe it in `PLACES` in `src/places.js` (how common, on what ground, what
   people lost there; what is not `common` only fills gaps and moves nothing else) and in `STANCE` in `src/landmarks.js` (what of it you can bump into).
+- **Something under the beach:** give it an entry in `MARKS` in `src/marks.js`: how common it is, the ground it needs, its lines
+  (each with how wide and how much darker or paler), what is said there and what lies there.
 - **Something to read in the sand:** give it a line in `STORIES` in `src/trails.js` (what is said or written there,
   what lies there) and one in the `stops` of whoever leaves it. What they do there goes into `DEEDS`.
 - **Something the sea leaves:** draw it in `tools/life.mjs`, run `npm run spectra`, then give it a line in

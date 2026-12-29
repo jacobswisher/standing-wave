@@ -151,6 +151,9 @@ const SONG = [3, 15 / 4, 4, 9 / 2, 5, 6, 15 / 2, 9].map((ratio) => 2 * A * ratio
 // What the detector sings, from foil to silver: the land's chord again.
 const TONES = [4, 9 / 2, 5, 6, 15 / 2, 9, 10, 12, 15, 18, 20, 24].map((ratio) => A * ratio);
 
+// The rings of a labyrinth, from outside to its middle: a scale. It leads through them as 3 2 1 4 7 6 5 8.
+const RINGS = [1, 9 / 8, 5 / 4, 4 / 3, 3 / 2, 5 / 3, 15 / 8, 2];
+
 // What some of the finds can still do. A voice is its overtones, as [ratio, share], and how fast a note arrives;
 // a tune is notes, as [ratio to A, second it begins, seconds it lasts], and how loud.
 const REED = [[1, 1], [1.007, 0.6], [2, 0.7], [3, 0.45], [4, 0.24], [5, 0.12]];
@@ -324,7 +327,7 @@ export function makeSound(ctx) {
      * Retunes every steady voice to where you are and which way you face. `flying`: what you hear of kites (see kites.js);
      * `high`: how far you are up there with one, 0..1.
      */
-    update(you, trees, places, grass, t, night, { rain, gloom, mist = 0 }, flying = null, high = 0) {
+    update(you, trees, places, grass, t, night, { rain, gloom, mist = 0, fair = 0 }, flying = null, high = 0) {
       if (t < next) return;
       next = t + 1 / 20;
       glide(master.gain, muted ? 0 : vacuum.amplitude);
@@ -401,7 +404,7 @@ export function makeSound(ctx) {
       const [stirred, whither] = grass.heard;
       blades.set(0.09 * keen * Math.min(1.5, stirred) + 0.14 * low * Math.min(1, grass.brushed * you.pace / 2), stirred ? 0.8 * (whither[0] * rx + whither[1] * rz) / stirred : 0);
       showers.forEach((shower, n) => shower.set(0.3 * rain ** 0.8, 0.5 - n));
-      wind.set(0.09 * (1 + 1.7 * high) * (1 - 0.4 * night) * (1 + 0.5 * gloom) * (1 - 0.6 * mist) * (1 + 0.9 * gusts.at(0, 0)[0]), -0.5 * (Math.cos(WIND) * rx + Math.sin(WIND) * rz));
+      wind.set(0.09 * (1 + 1.7 * high) * (1 - 0.4 * night) * (1 + 0.5 * gloom) * (1 - 0.6 * mist) * (1 + 1.2 * fair) * (1 + 0.9 * gusts.at(0, 0)[0]), -0.5 * (Math.cos(WIND) * rx + Math.sin(WIND) * rz));
 
       // The harder it blows, the faster a sail beats and the higher its string sings.
       if (!flying) return;
@@ -592,6 +595,13 @@ export function makeSound(ctx) {
     /** You come to a place for the first time. */
     arrive() {
       [3, 5, 7].forEach((n, i) => strike({ from: TONES[n] / 2, to: TONES[n] / 2, delay: 0.24 * i, length: 3, level: 0.05, skew: 0.3, side: 0.2 * (i - 1) }));
+    },
+
+    /** You come into one of the rings of a labyrinth, 1..8, each with a note of its own; or `home`, into its middle. */
+    tread(ring, home) {
+      const from = 4 * A * RINGS[ring - 1];
+      for (const [ratio, share] of [[1, 1], [2, 0.3], [2.76, 0.12]]) strike({ from: from * ratio, to: from * ratio, length: 0.6 + 2 * share, level: 0.075 * share, skew: 0.2 });
+      if (home) [1, 5 / 4, 3 / 2, 2, 5 / 2].forEach((ratio, n) => strike({ from: 2 * A * ratio, to: 2 * A * ratio, delay: 0.5 + 0.16 * n, length: 4.5, level: 0.045, skew: 0.35, side: 0.2 * (n - 2) }));
     },
 
     /** You pick something up from the cloth. */

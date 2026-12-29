@@ -1,6 +1,7 @@
 import { banksNear } from './banks.js';
 import { bygone, chances, GIFTS } from './gifts.js';
 import { hours } from './hours.js';
+import { MARKS, marksNear, placed } from './marks.js';
 import { PLACES, placesNear } from './places.js';
 import { re, scatter, TAU } from './psi.js';
 import { pack, unpack } from './strokes.js';
@@ -106,6 +107,13 @@ const THINGS = {
     lump: 'something with a point', notes: ['somebody threw this. the whale swam on with it for years', 'the point turns across, so that it holds. it held'] },
   'seal tag': { kind: KEEPER, common: [0, 0], id: [11, 2], strength: 0.7, depth: [2, 11], ring: [4600, 0.12],
     notes: ['a seal wore it on its flipper. it has come 900 km', 'number 2718. somebody would like to know where you found it'] },
+  'clench nail': { kind: KEEPER, common: [0, 0], id: [-5, 2], broken: 0.3, strength: 1.3, depth: [8, 26], ring: [1250, 0.16],
+    lump: 'something long', notes: ['iron, with a square plate at its end. it held two planks together', 'where there is one of these there are more, in a row',
+      'hammered flat by somebody who had a thousand more to do'] },
+  'spindle whorl': { kind: KEEPER, common: [0, 0], id: [19, 2], strength: 1.6, depth: [8, 26], ring: [440, 0.05],
+    lump: 'something with a hole in it', notes: ['lead. somebody spun wool with it, evening after evening', 'put it on a stick, and it still turns well'] },
+  'pilgrim badge': { kind: KEEPER, common: [0, 0], id: [12, 2], strength: 0.9, depth: [6, 20], ring: [520, 0.06],
+    lump: 'something flat', notes: ['a scallop, sewn to a hat once. somebody had walked very far', 'lead, and worth nothing. it got somebody across half a continent'] },
   "ship's nail": { kind: KEEPER, common: [0.25, 0.5], id: [28, 2], strength: 1.8, depth: [6, 26], ring: [2050, 0.35],
     lump: 'something long', notes: ['copper, and square. it held a ship together', 'made by hand, one at a time'] },
 
@@ -135,6 +143,8 @@ const THINGS = {
       'we sailed past on a calm day in 9', 'good morning, whoever you are'], years: [1951, 1996], missed: 'sometimes the sea brings a letter here' },
   'roman brooch': { kind: TREASURE, common: [0.15, 0.12], id: [17, 2], strength: 1.1, depth: [12, 26], ring: [3600, 0.25],
     lump: 'something bent', notes: ['it held a cloak together, around the year 9', 'the pin still springs, after all those centuries'], years: [70, 240], missed: 'a roman lost the pin of a cloak here, they say' },
+  'gold buckle': { kind: TREASURE, common: [0, 0], id: [26, 2], strength: 4, depth: [22, 30], ring: [3100, 1.1],
+    notes: ['five strands, over and under, and not one end. it closed the belt of somebody they gave a whole ship'] },
   'bronze axe': { kind: TREASURE, common: [0.1, 0.1], id: [29, 2], strength: 5, depth: [16, 30], ring: [1480, 0.8],
     lump: 'something flat and heavy', notes: ['four thousand years old, and still an edge', 'somebody searched for this until it got dark, in the bronze age'],
     missed: 'people lived here when axes were made of bronze' },
@@ -231,12 +241,27 @@ function dropped({ x, z, kind, key }) {
   return { ...thing, deep: Math.min(0.16, thing.deep), found }; // not so deep that nobody could hear it
 }
 
+const left = new Map();
+/** What is left of a mark under the beach, where it was (see marks.js). */
+function remains(mark) {
+  if (!left.has(mark.key)) {
+    const nth = (n) => `${mark.i},${mark.j},${1000 * (mark.n + 1) + n}`;
+    left.set(mark.key, MARKS[mark.kind].holds(drawing(nth(0))).flatMap(([name, along, across, often], n) => {
+      const key = nth(n + 1), draw = drawing(key), [x, z] = placed(mark, [along, across]);
+      return draw(15) < often ? [lying(name, { x, z }, key, draw)] : [];
+    }));
+  }
+  return left.get(mark.key);
+}
+const FARTHEST = Math.max(...Object.values(MARKS).map(({ size }) => size[0]));
+
 /** Everything within `reach` metres of a place. */
 export function around(place, reach = 0.8) {
   const found = [], from = (v) => Math.floor((v - reach - NEARBY) / CELL), to = (v) => Math.floor((v + reach + NEARBY) / CELL);
   const see = (thing) => { if (thing && !pouch.dug.has(thing.key) && Math.hypot(thing.x - place.x, thing.z - place.z) < reach) found.push(thing); };
   for (let i = from(place.x); i <= to(place.x); i++) for (let j = from(place.z); j <= to(place.z); j++) inCell(i, j).forEach(see);
   for (const spot of trails.spots(place, reach + ASIDE)) see(dropped(spot));
+  for (const mark of marksNear(place.x, place.z, reach + FARTHEST)) remains(mark).forEach(see);
   return found;
 }
 
@@ -313,13 +338,14 @@ export function describe({ name, notes, years, after: [mate, words] = [], draw }
 // that is not trash, in the order you found it; the cell tells the rest of its story. places: [key,
 // kind] of those you have been to. missed: the cells of what you were told somebody still misses. best: how often a stone
 // of yours touched the water, at most. written: what is left of your writing in the sand, newest first (see strokes.js).
-// kites: where you have left those that you took along, each as [x, z] (see pegs.js).
+// kites: where you have left those that you took along, each as [x, z] (see pegs.js). marks: the keys of what you have seen
+// from above that lies under the beach (see marks.js).
 const KEY = 'standing-wave';
-export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], best: 0, written: [], kites: {}, at: null };
+export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], best: 0, written: [], kites: {}, marks: new Set(), at: null };
 try {
-  const { dug, found, kept, places, missed, best, written, kites, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
+  const { dug, found, kept, places, missed, best, written, kites, marks, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
   hours.time = time ?? hours.time;
-  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], missed: missed ?? [], best: best ?? 0, written: unpack(written ?? []), kites: kites ?? {}, at: at ?? null });
+  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], missed: missed ?? [], best: best ?? 0, written: unpack(written ?? []), kites: kites ?? {}, marks: new Set(marks), at: at ?? null });
   pouch.kept = kept ?? remember();
 } catch { /* a new pouch, then */ }
 
@@ -353,7 +379,7 @@ export const collection = () => Object.keys(KEPT).filter((name) => KEPT[name].ki
 export function keep({ x, z, yaw }) {
   pouch.at = { x, z, yaw };
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...pouch, dug: [...pouch.dug].filter((key) => !bygone(key)), written: pack(pouch.written), time: Math.round(hours.time) }));
+    localStorage.setItem(KEY, JSON.stringify({ ...pouch, dug: [...pouch.dug].filter((key) => !bygone(key)), marks: [...pouch.marks], written: pack(pouch.written), time: Math.round(hours.time) }));
   } catch { /* it lasts until you leave */ }
 }
 
@@ -361,13 +387,13 @@ const several = (name) => name.replace(/(tooth|ny|ty|ch|ss|x|s|)(?= with| of|$)/
 
 /** Where you have been, in at most `most` letters. */
 function travels(most) {
-  const kinds = [...new Set(pouch.places.map(([, kind]) => kind))].filter((kind) => PLACES[kind]);
+  const all = { ...PLACES, ...MARKS }, kinds = [...new Set(pouch.places.map(([, kind]) => kind))].filter((kind) => all[kind]);
   const words = kinds.map((kind) => {
-    const [name] = PLACES[kind].words, n = pouch.places.filter(([, one]) => one === kind).length;
+    const [name] = all[kind].words, n = pouch.places.filter(([, one]) => one === kind).length;
     return n > 1 ? `${n} ${several(name.replace(/^an? /, ''))}` : name;
   });
-  const all = `been to ${words.join(', ').replace(/, ([^,]*)$/, ' and $1')}`;
-  return !words.length ? '' : all.length > most ? `been to ${pouch.places.length} places` : all;
+  const been = `been to ${words.join(', ').replace(/, ([^,]*)$/, ' and $1')}`;
+  return !words.length ? '' : been.length > most ? `been to ${pouch.places.length} places` : been;
 }
 
 /** What you have, as lines of at most `most` letters. */
