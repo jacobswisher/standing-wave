@@ -437,6 +437,7 @@ async function main() {
     shared.uPsi.value = vacuum.amplitude;
     shared.uTime.value = t;
     hours.step(dt, wish.hurry);
+    shared.uPupil.value *= 1 + (1 - hours.night) * Math.min(1, you.kneel); // down there it is dark rock you look at, and your eyes open wider
     aurora.step();
     squall.step(hours.time, dt);
     arrival.has(lightning, lightning.step);

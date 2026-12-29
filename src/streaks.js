@@ -5,10 +5,11 @@ import { psiGLSL, TAU } from './psi.js';
 import { hazeGLSL } from './sky.js';
 import { clods, drift, land, ripples, shared, view } from './world.js';
 
-// How black sand looks (where it lies is told in dregs.js): a ribbon on the beach that takes most of the light from the sand
-// below. The last waves of the storm ran up slantwise from either side, and where two of them crossed they left a lattice of
-// lighter lozenges; along its edges it runs out in thin layers. The wind has since blown the dark grains into the troughs
-// of the ripples. It is a few millimetres thick: where you dig, the light sand comes up again.
+// How black sand looks (where it lies is told in dregs.js): a band on the beach that takes most of the light from the sand
+// below, made up of many long, thin lenses. The last waves of the storm ran up slantwise from either side, and where two of
+// them crossed they left a lattice of lighter lozenges; along its edges it runs out in thin layers. The wind has since
+// blown the dark grains into the troughs of the ripples. It is a few millimetres thick: where you dig, the light sand comes
+// up again.
 //
 // Nothing else is dark because of it: it is drawn right after the ground, before all that stands on it.
 
@@ -56,7 +57,9 @@ const makeMaterial = () => new ShaderMaterial({
       // and the two trains of waves that crossed here
       float crossed = wave(q, dx, dy, vec2(12.7, 5.1), .5, 2.3 * own + 4.1 * slow).x * wave(q, dx, dy, vec2(-11.3, 6.3), .5, 5.7 * own - 3.7 * slow).x;
       float over = packet(1.3, psi(1., 3.14159 * min(1., abs(vLine.z) / ${PAST.toFixed(1)})).x);
-      float much = smoothstep(.2, .62, over - .85 * (1. - vLine.w) + .2 * slow + (.62 - .42 * over) * layers + .5 * crossed) * (.94 + .1 * layers);
+      // it is not one piece, but many a long, thin lens, and wears out between them and towards its edges
+      float lens = wave(q, dx, dy, vec2(.31, 1.7), .5, 1.9 * own + 1.6 * slow).x + wave(q, dx, dy, vec2(-.41, 4.1), .5, 4.4 * own - 1.7 * slow).x;
+      float much = smoothstep(0., 1.1, 1.15 * over - (1. - vLine.w) + .6 * slow * over + .8 * lens + .6 * layers + .45 * crossed) * (.92 + .1 * layers);
       much *= smoothstep(0., .3, vLine.w) * smoothstep(1., .8, abs(vOwn.y));
       // the grains lie in the troughs of the ripples, and nowhere quite evenly
       const vec2 along = vec2(.315, .949); // as in ground.js
@@ -73,7 +76,7 @@ const makeMaterial = () => new ShaderMaterial({
 });
 
 /** The ribbon of a streak, on the land where it lies. */
-function lay({ x, z, height, points: found, n, i, j }) {
+function lay({ x, z, points: found, n, i, j }) {
   const position = [], line = [], own = [], index = [], phase = (i * 2.4 + j * 3.9 + n * 1.7) % TAU;
   let along = 0;
   // finer than they were found, with waves between them that meet in every point
@@ -84,11 +87,11 @@ function lay({ x, z, height, points: found, n, i, j }) {
   points.forEach(([px, pz, half], m) => {
     const a = points[Math.max(0, m - 1)], b = points[Math.min(points.length - 1, m + 1)], dx = b[0] - a[0], dz = b[1] - a[1], long = Math.hypot(dx, dz) || 1;
     along += m ? Math.hypot(px - points[m - 1][0], pz - points[m - 1][1]) : 0;
-    const steep = Math.max(0.01, Math.hypot(...land.survey(px, pz).slice(1)));
+    const [level, gx, gz] = land.survey(px, pz), steep = Math.max(0.01, Math.hypot(gx, gz));
     const end = Math.sin(TAU / 4 * Math.min(1, Math.min(m, points.length - 1 - m) / (4 * FINER))) ** 2;
     for (let k = 0; k <= ACROSS; k++) {
-      // across it is up and down the slope: so it follows the land, however that bends
-      const off = 1.15 * PAST * (2 * k / ACROSS - 1) * half, ax = px - off * dz / long, az = pz + off * dx / long, [h] = land.survey(ax, az), across = (h - height) / steep;
+      // across it is up and down the slope, for some part: so it follows the land a little
+      const off = 1.15 * PAST * (2 * k / ACROSS - 1) * half, ax = px - off * dz / long, az = pz + off * dx / long, [h] = land.survey(ax, az), across = 0.35 * Math.min(4, Math.max(-4, (h - level) / steep)) - 0.65 * off;
       position.push(ax - x, h, az - z);
       line.push(along, across, across / half, end);
       own.push(phase, 2 * k / ACROSS - 1);
@@ -112,7 +115,7 @@ export function makeStreaks() {
     return mesh;
   };
   // One that is never seen, so that whatever draws the others is there before the first of them.
-  add({ x: 0, z: 0, height: 0, i: 0, j: 0, n: 0, points: [[0, 0, 1], [1, 0, 1], [2, 0, 1]] }).visible = false;
+  add({ x: 0, z: 0, i: 0, j: 0, n: 0, points: [[0, 0, 1], [1, 0, 1], [2, 0, 1]] }).visible = false;
 
   const streaks = {
     mesh: group,
