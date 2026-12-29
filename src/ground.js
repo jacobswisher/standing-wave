@@ -256,13 +256,14 @@ export function makeGround() {
         return sum;
       }
 
-      // (A phone has few registers. What needs many of them, the shadows, comes first.)
-      vec3 sand(vec3 at, vec2 dx, vec2 dy, float wet, float dist, vec3 net) {
+      // (A phone has few registers. What needs many of them, the shadows, comes first. open: the share of the sun's that nothing keeps off.)
+      vec3 sand(vec3 at, vec2 dx, vec2 dy, float wet, float dist, vec3 net, out float open) {
         vec3 from = at + vec3(net.x, 0., net.y);
         float direct = vSunlit, fresh = 0., crease = 0., near = length(at.xz); // from you, wherever your eyes are
         if (direct * uBeam > .0005) direct *= past(from) * shade(from, .02);
         vec4 pit = near < 16. ? dug(at.xz) : vec4(0.);
         if (near < 16. && direct * uBeam > .0005) direct *= pastNear(from, pit.x);
+        open = direct;
         float deep = smoothstep(.01, .12, -pit.x);
         if (pit.w > .0004) {
           vec4 c = clods(at.xz, dx, dy);                // |ψ| is a clod, and creased where ψ is 0
@@ -280,11 +281,11 @@ export function makeGround() {
         vec3 n = normalize(vec3(-slope.x, 1., -slope.y));
         // while the sun is low it only reaches the rim of a hole
         direct *= max(0., dot(n, uLamp)) * (1. - .95 * (1. - uLamp.y) * smoothstep(.005, .045, -pit.x));
-        float open = 1., sheen = 0.;
+        float lamplit = 1., sheen = 0.;
         if (uTorch.w > 0. && near < 14.) {
           vec3 way = uTorch.xyz - at;                   // the coil stands in the light of its lamp
           float off = abs(length(at.xz + way.xz * (uCoil.y - at.y) / way.y - uCoil.xz) - uCoil.w);
-          open = 1. - .8 * smoothstep(.018, .008, off) * step(0., uCoil.y - at.y);
+          lamplit = 1. - smoothstep(.018, .008, off) * step(0., uCoil.y - at.y);
         }
         if (uWeather.w > 0.) {
           // the first drops of rain make dark spots, which soon run together
@@ -298,7 +299,7 @@ export function makeGround() {
           sheen = soaked * (1. - fresh);
         }
         // sand from below is damp and dark, and little light finds its way into a hole
-        vec3 light = grains(at, n, direct, open, wet, fresh);
+        vec3 light = grains(at, n, direct, lamplit, wet, fresh);
         if (net.z != 1.) light *= 1. + (net.z - 1.) * uBeam * direct / (uBeam * direct + .6 * uFill + .001);
         if (abs(vLand.x - ${LINE}) < .08 && fresh < .9) { // crumbs of weed and shell, where the highest waves end
           float off = abs(vLand.x - wrack(at.xz, dx, dy).x) * 95.;
@@ -365,9 +366,10 @@ export function makeGround() {
           s.yz += .15 * clear * slope;
         }
         vec3 light = vec3(0.), clear = vec3(0.);
+        float open = vSunlit;
         if ((1. - step(0., depth) * fresnel(v.y, 1.33)) * exp(-.34 * path) > .02) {
           float wet = packet(120., cos(clamp(vShore.x + RUN, -1., 0.)));
-          light = sand(vPos + .7 * path * vec3(v.x, 0., v.z), dx, dy, wet, dist, net);
+          light = sand(vPos + .7 * path * vec3(v.x, 0., v.z), dx, dy, wet, dist, net, open);
           clear = exp(-path * vec3(.9, .42, .34));
         }
         light = mix(film(640., .7) * .22 * uFill, light, clear);
@@ -387,7 +389,7 @@ export function makeGround() {
           vec2 uphill = vLand.yz / (length(vLand.yz) + .01);  // foam rides up and down with the wave
           vec3 white = foam(p - .7 * uphill * swash.x / RUN, swash.z, length(dx) + length(dy));
           vec3 n = normalize(vec3(-.0022 * white.y, 1., -.0022 * white.z));
-          float lit = vSunlit * (1. + (dot(n, uLamp) - uLamp.y) / (uLamp.y + .3)), dusk = smoothstep(.75, .25, uFill);
+          float lit = open * (1. + (dot(n, uLamp) - uLamp.y) / (uLamp.y + .3)), dusk = smoothstep(.75, .25, uFill);
           vec3 shine = film(300., .46) * (.5 * uFill + .85 * uBeam * lit);
           if (dusk > 0.) shine += film(300., .46) * (5. * dusk * shed(vPos, n) + 1.4 * torch(vPos, n));
           light = mix(light, shine, white.x);
