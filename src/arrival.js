@@ -44,6 +44,16 @@ export function makeArrival(renderer, scene, camera, compile, parties) {
   return {
     here,
 
+    /** Has one of those who are there do something. Should it fail, it goes, and the world without it. */
+    has(who, act) {
+      if (!here.has(who)) return;
+      try { act(); } catch (error) {
+        here.delete(who);
+        scene.remove(...parties.find(([one]) => one === who)[1]);
+        (globalThis.reportError ?? console.error)(error);
+      }
+    },
+
     /**
      * Before every frame: lets in the next one if it is ready. What is drawn for the first time takes a moment, so
      * that happens now, not when it first shows. `passed`: s since the last frame. Tells, once, that all is done.

@@ -35,12 +35,18 @@ const check = (name, ok, detail = '') => {
     Object.defineProperty(ConvolverNode.prototype, 'buffer', { get, set(echo) { globalThis.echo = echo.duration; set.call(this, echo); } });
   });
   await page.route('**/src/pace.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export const makePace = () => ({ quality: 1, restart() {}, look() {}, lap() {} });' })); // always the same resolution
+  await page.route('**/src/strewn.js', (route) => { // which can be made to fail
+    const text = read('src/strewn.js'), spoilt = text.replace('gather(you, packets, covered, t) {', "$& if (globalThis.spoil) throw new Error('spoilt');");
+    if (spoilt === text) throw new Error('strewn.js has changed');
+    route.fulfill({ contentType: 'text/javascript', body: spoilt });
+  });
   await page.goto(url);
   await page.addStyleTag({ content: 'body > canvas ~ canvas { visibility: hidden !important }' }); // no words
   await page.evaluate(async () => { // counts the frames
-    const { uTime, uPsi } = (await import('/src/world.js')).shared;
-    let { value } = uTime;
-    Object.assign(globalThis, { frames: 0, uPsi });
+    const { uTime, uPsi, uReflection } = (await import('/src/world.js')).shared;
+    let { value } = uTime, picture = uReflection.value;
+    Object.assign(globalThis, { frames: 0, drawn: 0, uPsi });
+    Object.defineProperty(uReflection, 'value', { get: () => picture, set: (to) => { picture = to; globalThis.drawn += to ? 1 : 0; } }); // the last there is before a picture
     Object.defineProperty(uTime, 'value', { get: () => value, set: (to) => { value = to; globalThis.frames++; } });
     document.querySelector('canvas').addEventListener('webglcontextrestored', () => { globalThis.frames = 0; });
   });
@@ -80,6 +86,10 @@ const check = (name, ok, detail = '') => {
   check('without a graphics card there is nothing', dark === 0 && bright > 40, `${bright.toFixed(0)} before, then ${dark.toFixed(0)}`);
   check('and once it is back the world is as it was', off < 0.5, `${off.toFixed(2)} steps of 255 off on average`);
   check('no errors', !errors.length, errors.join(' | '));
+
+  await page.evaluate(() => { globalThis.spoil = true; globalThis.drawn = 0; });
+  const goesOn = await page.waitForFunction(() => globalThis.drawn > 6, null, { timeout: 20000 }).then(() => true, () => false);
+  check('should one part of the world fail, the rest goes on without it', goesOn && errors.length === 1 && errors[0].includes('spoilt'), errors.join(' | '));
 
   await browser.close();
   server.close();
