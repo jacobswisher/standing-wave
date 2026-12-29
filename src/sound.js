@@ -326,13 +326,13 @@ export function makeSound(ctx) {
   const cheer = (kind, delay) => [[], [5, 7, 9], [3, 5, 7, 8, 9, 11]][kind].forEach((n, i) =>
     strike({ from: TONES[n], to: TONES[n], delay: delay + 0.17 * i, length: 1.9, level: 0.055, skew: 0.22, side: 0.12 * (i % 3 - 1) }));
 
-  /** Plays what a thing can still play, if anything, after some seconds. */
-  function perform(name, delay) {
+  /** Plays what a thing can still play, if anything, after some seconds, and so many times as loud. */
+  function perform(name, delay, loud = 1) {
     const { voice, notes, skew, level } = TUNES[name] ?? { notes: [] };
     if (notes.length) tune = name;
     for (const [ratio, at, length] of notes) for (const [over, share] of voice) {
       const from = A * ratio * over;
-      strike({ from, to: from, delay: delay + at, length: length * (over > 4 ? 0.4 : 1), level: level * share, skew, side: 0.02 * (ratio - 20) / 20 });
+      strike({ from, to: from, delay: delay + at, length: length * (over > 4 ? 0.4 : 1), level: loud * level * share, skew, side: 0.02 * (ratio - 20) / 20 });
     }
   }
 
@@ -342,7 +342,7 @@ export function makeSound(ctx) {
     /** Which of your things has played since you asked last, or null. */
     get tune() { const was = tune; tune = null; return was; },
     /** You blow your whistle. */
-    blow() { perform('whistle', 0); },
+    blow() { perform('whistle', 0, 2.2); },
 
     /** Turns all of it off, or on again. Tells whether it is off. */
     mute: () => (muted = !muted),

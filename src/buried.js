@@ -256,6 +256,18 @@ function remains(mark) {
 }
 const FARTHEST = Math.max(...Object.values(MARKS).map(({ size }) => size[0]));
 
+/** The whistle that a dog used to be called with: where it has shown you that it lies, if it has. */
+let whistle = null;
+function shown() {
+  const [x, z, key] = pouch.dog.shows ?? [];
+  if (key !== whistle?.key) whistle = key ? { ...lying('whistle', { x, z }, key, drawing(key)), deep: 0.09, notes: ['it pricks up its ears. it knows this one'], after: undefined } : null;
+  return whistle;
+}
+/** A dog knows that it lies there. */
+export function shows(x, z) {
+  pouch.dog.shows = [x, z, `${Math.floor(x / CELL)},${Math.floor(z / CELL)},77`];
+}
+
 /** Everything within `reach` metres of a place. */
 export function around(place, reach = 0.8) {
   const found = [], from = (v) => Math.floor((v - reach - NEARBY) / CELL), to = (v) => Math.floor((v + reach + NEARBY) / CELL);
@@ -263,6 +275,7 @@ export function around(place, reach = 0.8) {
   for (let i = from(place.x); i <= to(place.x); i++) for (let j = from(place.z); j <= to(place.z); j++) inCell(i, j).forEach(see);
   for (const spot of trails.spots(place, reach + ASIDE)) see(dropped(spot));
   for (const mark of marksNear(place.x, place.z, reach + FARTHEST)) remains(mark).forEach(see);
+  see(shown());
   return found;
 }
 
@@ -341,9 +354,10 @@ export function describe({ name, notes, turns, years, after: [mate, words] = [],
 // kind] of those you have been to. missed: the cells of what you were told somebody still misses. best: how often a stone
 // of yours touched the water, at most. written: what is left of your writing in the sand, newest first (see strokes.js).
 // kites: where you have left those that you took along, each as [x, z] (see pegs.js). marks: the keys of what you have seen
-// from above that lies under the beach (see marks.js).
+// from above that lies under the beach (see marks.js). dog: how much the dog trusts you, 0..1, whether you have met, how often it
+// has brought you a stick, whether you have ever called it, and where it has shown you a whistle, [x, z, cell] (see dog.js).
 const KEY = 'standing-wave';
-export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], best: 0, written: [], kites: {}, marks: new Set(), dog: { trust: 0, met: 0, fetched: 0 }, at: null };
+export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], best: 0, written: [], kites: {}, marks: new Set(), dog: { trust: 0, met: 0, fetched: 0, called: 0, shows: null }, at: null };
 try {
   const { dug, found, kept, places, missed, best, written, kites, marks, dog, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
   hours.time = time ?? hours.time;

@@ -19,7 +19,7 @@ const SOLE = 0.02;                 // m, how high the middle of a foot is over t
 // and its forefeet are, ahead of hip and shoulder; how far their heels are down; how its back is bent, its neck and its tail raised
 const POSES = {
   stand: { hips: HIGH, shoulders: HIGH, hind: -0.05, fore: -0.02, heel: 0.12, wrist: 0.2, bent: 0, neck: 0.72, tail: -0.5 },
-  sit: { hips: 0.155, shoulders: 0.455, hind: 0.17, fore: 0.005, heel: 1.42, wrist: 0.12, bent: 0.5, neck: 0.55, tail: -0.05 },
+  sit: { hips: 0.155, shoulders: 0.455, hind: 0.25, fore: 0.005, heel: 1.42, wrist: 0.12, bent: 0.5, neck: 0.55, tail: -0.05 },
   lie: { hips: 0.15, shoulders: 0.215, hind: 0.16, fore: 0.24, heel: 1.5, wrist: 1.5, bent: 0.1, neck: 0.75, tail: 0 },
   bow: { hips: HIGH, shoulders: 0.23, hind: -0.06, fore: 0.24, heel: 0.12, wrist: 1.45, bent: -0.35, neck: 0.95, tail: 0.9 },
 };
@@ -34,7 +34,7 @@ const share = (x) => x - Math.floor(x);
 
 /** Its strides in a second at such a speed, and the share of each for which a foot is on the ground. */
 export const beat = (speed) => 1.51 * Math.max(0.25, speed) ** 0.4;
-export const duty = (speed) => clamp(0.64 * Math.max(0.1, speed) ** -0.55, 0.2, 0.7);
+export const duty = (speed) => clamp(0.66 * Math.max(0.1, speed) ** -0.62, 0.1, 0.7);
 /** When in a stride each foot lands, right and left forefoot, right and left hind foot: one after the other in a walk, crosswise in a trot, in pairs in a gallop. */
 export const landing = (speed) => {
   const trots = soft((speed - 0.95) / 0.7), runs = soft((speed - 3) / 1.3);
@@ -97,13 +97,13 @@ export function makeGait() {
         const curve = way + 0.5 * turn / rate * stays, goal = [home[0] + stride * Math.cos(curve) * brisk, home[1] + stride * Math.sin(curve) * brisk];
         const off = Math.hypot(foot.x - home[0], foot.z - home[1]);
         if (brisk > 0.5) {
-          const flies = phase > stays;
-          if (flies && !foot.air) Object.assign(foot, { air: true, from: [foot.x, foot.z], s: 0 });
-          if (foot.air) foot.s = flies ? Math.max(foot.s, (phase - stays) / (1 - stays)) : 1;
+          const flies = phase > (foot.air ? foot.since : foot.far ? 0.4 * stays : stays); // or as soon as its leg is as long as it gets
+          if (flies && !foot.air) Object.assign(foot, { air: true, from: [foot.x, foot.z], s: 0, since: Math.min(phase, stays) });
+          if (foot.air) foot.s = flies ? Math.max(foot.s, (phase - foot.since) / (1 - foot.since)) : 1;
         } else {
           // standing about, it takes a step where it has to
           const other = feet[n ^ 1], cross = feet[(n + 2) % 4];
-          if (!foot.air && off > (posed > 0.5 ? 0.05 : 0.075) && !other.air && !cross.air) Object.assign(foot, { air: true, from: [foot.x, foot.z], s: 0 });
+          if (!foot.air && off > (posed > 0.5 ? 0.05 : 0.075) && !other.air && !cross.air) Object.assign(foot, { air: true, from: [foot.x, foot.z], s: 0, since: 0 });
           if (foot.air) foot.s = Math.min(1, foot.s + dt / 0.2);
         }
         if (foot.air) {
@@ -121,7 +121,7 @@ export function makeGait() {
 
       // Its trunk rides on them: up and down twice a stride as it trots, rocking and bending as it runs.
       const [front, back] = [[0, 1], [2, 3]].map((pair) => pair.reduce((sum, n) => sum + land.at(...at(homes[n][0], homes[n][1]))[0] / 2, 0));
-      now.high = begun ? ease(now.high, (front + back) / 2, 14, dt) : (front + back) / 2;
+      now.high = begun ? ease(now.high + (dog.astern ? -1 : 1) * speed * grade * dt, (front + back) / 2, 14, dt) : (front + back) / 2; // it does not lag behind uphill
       now.pitch = begun ? ease(now.pitch, front - back, 10, dt) : front - back;
       const bob = re(0.011 * trots * brisk, 2 * wave - 0.9) + re(0.032 * runs, wave - 2.4) + re(0.004 * brisk * (1 - trots) * (1 - runs), 2 * wave), rock = re(0.055 * runs, wave + 0.35);
       const crouch = 0.018 * trots + 0.045 * runs, idle = re(0.002, 1.7 * t);
@@ -185,12 +185,24 @@ export function makeGait() {
 
         // seen from the side: [ahead, up]
         const flat = ([a, h, b]) => [(a - top[0]) * c + (b - top[2]) * s, h], hip = flat(top), ball = flat(foothold), air = foot.air || swims || scratch ? 1 : 0, fold = air ? Math.sin(Math.PI * (swims ? 0.5 + 0.5 * Math.sin(row) : scratch ? 0.5 + 0.5 * Math.sin(dig) : foot.s)) : 0;
-        if (!hind) hip[0] += clamp(0.36 * ball[0], -0.07, 0.08) * (1 - Math.min(1, posed)); // the shoulder blade swings along
+        hip[0] += (hind ? clamp(0.36 * ball[0], -0.07, 0.07) * runs : clamp(0.36 * ball[0], -0.07, 0.08)) * (1 - Math.min(1, posed)); // the shoulder blade swings along, and as it runs its hips do
         const heel = hind ? want.heel - (posed > 0.3 ? 0 : clamp(-1.9 * ball[0] - 0.1, -0.35, 0.75)) - 0.55 * fold : want.wrist - (posed > 0.3 ? 0 : clamp(-1.3 * ball[0], -0.3, 0.45)) - 1.15 * fold;
-        const ankle = [ball[0] - bones[2] * Math.sin(heel), ball[1] + bones[2] * Math.cos(heel)], reach = 0.995 * (bones[0] + bones[1]), far = Math.hypot(ankle[0] - hip[0], ankle[1] - hip[1]);
-        if (far > reach) { const pull = 1 - reach / far; for (const m of [0, 1]) { const d = (hip[m] - ankle[m]) * pull; ankle[m] += d; ball[m] += 0.55 * d; } }
-        const knee = joint(hip, ankle, bones, hind ? 1 : -1), [bed] = [land.at(top[0] + c * knee[0], top[2] + s * knee[0])[0] + 0.03];
-        knee[1] = Math.max(knee[1], Math.min(bed, hip[1]));
+        let ankle = [ball[0] - bones[2] * Math.sin(heel), ball[1] + bones[2] * Math.cos(heel)];
+        const reach = 0.995 * (bones[0] + bones[1]);
+        foot.far = false;
+        if (Math.hypot(ankle[0] - hip[0], ankle[1] - hip[1]) > reach) { // its foot straightens, and if that is not enough comes along
+          const whole = [reach, bones[2]], far = Math.hypot(ball[0] - hip[0], ball[1] - hip[1]), pull = Math.max(0, 1 - 0.998 * (reach + bones[2]) / far), way = Math.sign((ball[0] - hip[0]) * (ankle[1] - hip[1]) - (ball[1] - hip[1]) * (ankle[0] - hip[0])) || 1;
+          foot.far = pull > 0.01 && ball[0] < hip[0] !== Boolean(dog.astern);
+          for (const m of [0, 1]) ball[m] += pull * (hip[m] - ball[m]);
+          ankle = joint(hip, ball, whole, way);
+        }
+        const before = hind ? 1 : -1; // its knees point ahead, its elbows back
+        let knee = joint(hip, ankle, bones, before);
+        const drop = Math.max(0, hip[1] - 0.03 - land.at(top[0] + c * knee[0], top[2] + s * knee[0])[0]);
+        if (knee[1] < hip[1] - drop) { // down on the sand with it, and its heel comes up instead
+          knee = [hip[0] + before * Math.sqrt(Math.max(0, bones[0] ** 2 - drop ** 2)), hip[1] - drop];
+          ankle = joint(knee, ball, bones.slice(1), -before);
+        }
         const droop = -1.25 * fold + (air ? 0.25 * foot.s : 0) + Math.atan(grade) * (1 - air), toe = [ball[0] + bones[3] * Math.cos(droop), ball[1] + bones[3] * Math.sin(droop) - 0.003];
         // and back into the world: the foot is where it is, the rest in between
         const wide = (foothold[2] - top[2]) * c - (foothold[0] - top[0]) * s, total = hip[1] - ball[1] || 1;

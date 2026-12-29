@@ -27,7 +27,7 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
 
   const away = (you, { x, z }) => Math.hypot(x - you.x, z - you.z);
   /** All there is to be picked up so near you: what lies there, and a stick that floats. */
-  const about = (you, reach) => { const one = skim.toy?.adrift, near = strewn.about(you, reach); return one && away(you, one) < reach ? [...near, one] : near; };
+  const about = (you, reach) => { const one = skim?.toy?.adrift, near = strewn.about(you, reach); return one && away(you, one) < reach ? [...near, one] : near; };
   const ask = () => { const at = aimed; aimed = undefined; return at; }; // where you have pressed, since you were asked last
   /** Where a thing lies on the screen, in pixels from a place there (−1..1 each way), and how near, m. */
   function look(you, { x, z, h }, at) {

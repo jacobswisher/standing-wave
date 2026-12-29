@@ -1,5 +1,5 @@
 import { Box3, Group, Vector3 } from 'three';
-import { around as buried, dogTag, KEEPER, keep, pouch } from './buried.js';
+import { around as buried, dogTag, KEEPER, keep, pouch, shows } from './buried.js';
 import { wooded } from './forest.js';
 import { beat, chances, makeGait, POINTS } from './gait.js';
 import { hours } from './hours.js';
@@ -35,7 +35,7 @@ export function makeDog(hud) {
   const along = new Vector3(), up = new Vector3(), spot = new Vector3(), box = new Box3();
   mesh.add(pelt.skin);
   flat.add(pelt.coat, pelt.sunk, pelt.contact);
-  const life = pouch.dog;        // what of it is remembered: { trust, met, fetched }
+  const life = pouch.dog;        // what of it is remembered: see buried.js
   const told = {};               // what you have been told about it
   let you, about = {}, now = 0, will = {}, act = null;
   let ahead = [1, 0], still = 0; // the way you go, or look; for how long you have stood
@@ -156,6 +156,7 @@ export function makeDog(hud) {
       act.firm = true;
       call('sniff');
       life.trust = life.met = 1;
+      nosed = Math.min(nosed, now + 25);
       keep(you);
       greet('friend', 'it has made up its mind    it comes along');
       yield* joy(3.2);
@@ -263,8 +264,8 @@ export function makeDog(hud) {
       yield* turnAround();
       for (let t = 0; ; t += yield) {
         const naps = soft((t - 38) / 8), listens = soft(4 * Math.cos(0.21 * now) - 3), yours = soft(5 * Math.cos(0.17 * now + 2) - 3.6);
-        Object.assign(will, { pose: 'lie', face: facing, neck: mix(-0.1, -0.82, naps * (1 - listens)), shut: naps * (1 - listens), wag: 0.5 * yours, tail: 0,
-          look: yours > 0.4 ? eyes() : { x: dog.x + 9 * Math.cos(facing + 0.6 * Math.cos(0.23 * now)), y: gait.nose[1] - 1.3 * naps, z: dog.z + 9 * Math.sin(facing + 0.6 * Math.cos(0.23 * now)) } });
+        Object.assign(will, { pose: 'lie', face: facing, neck: mix(-0.1, -1.5, naps * (1 - listens)), shut: naps * (1 - listens), wag: 0.5 * yours, tail: 0,
+          look: yours > 0.4 ? eyes() : { x: dog.x + 9 * Math.cos(facing + 0.6 * Math.cos(0.23 * now)), y: gait.nose[1], z: dog.z + 9 * Math.sin(facing + 0.6 * Math.cos(0.23 * now)) } });
       }
     },
     /** You dig, and that is the best thing there is. */
@@ -380,11 +381,15 @@ export function makeDog(hud) {
     bark(2);
     yield* stay(1.8, () => { Object.assign(will, { look: gull, tail: 0.7, wag: 0.5 }); });
   }
-  /** Now and then it smells something good under the sand near you, digs a little, and shows you. */
+  /** Now and then it smells something good under the sand near you, digs a little, and shows you. First of all the whistle that it used to run to. */
   function* scent() {
     nosed = now + 25;
     if (!about.seeks) return false;
-    const [thing] = buried(by(5, 0), 8).filter(({ kind, x, z }) => kind >= KEEPER && fine(x, z, 0)).sort((a, b) => far(a) - far(b));
+    if (friend() && !pouch.found.whistle && !(life.shows && Math.hypot(life.shows[0] - you.x, life.shows[1] - you.z) < 25)) {
+      const there = find(() => by(4 + 4 * chance(), 5 * (chance() - 0.5)), -0.25);
+      if (there && !buried(there, 1).length) shows(there.x, there.z);
+    }
+    const [thing] = buried(by(5, 0), 8).filter(({ kind, x, z }) => kind >= KEEPER && fine(x, z, 0)).sort((a, b) => (b.name === 'whistle') - (a.name === 'whistle') || far(a) - far(b));
     if (!thing) return false;
     nosed = now + 210 + 170 * chance();
     act.open = false;
@@ -405,9 +410,10 @@ export function makeDog(hud) {
     const from = Math.atan2(dog.z - thing.z, dog.x - thing.x), to = { x: thing.x + 1.05 * Math.cos(from + 0.5), z: thing.z + 1.05 * Math.sin(from + 0.5) };
     yield* go(() => to, 0.9, 0.2, 3);
     act.open = false;
-    yield* stay(24, (t) => {
+    const waits = thing.name === 'whistle' && !pouch.found.whistle ? 60 : 24, off = () => Math.hypot(thing.x - you.x, thing.z - you.z);
+    yield* stay(150, (t) => {
       Object.assign(will, { face: towards(thing), pose: t > 0.6 ? 'sit' : null, look: t % 3.4 < 1.7 ? eyes() : { ...thing, y: land.at(thing.x - you.x, thing.z - you.z)[0] }, wag: 0.6, tail: 0.3 });
-      return !pouch.dug.has(thing.key) && Math.hypot(thing.x - you.x, thing.z - you.z) < 20;
+      return !pouch.dug.has(thing.key) && off() < 20 && (t < waits || off() < 3);
     });
     return true;
   }
@@ -693,6 +699,7 @@ export function makeDog(hud) {
     hear(t) {
       if (!friend() && t > called + 10) life.trust = Math.min(SHY - 0.005, life.trust + 0.08);
       called = t;
+      life.called = 1;
     },
 
     /** What casts its shadow, for makeShade: { mesh, still, box, own }. */

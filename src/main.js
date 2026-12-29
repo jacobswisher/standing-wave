@@ -70,7 +70,7 @@ function favicon() {
  * whoever has the first thing worth keeping.
  */
 function makeHint() {
-  let said = 0, still = 0, had = pouch.kept.length, dark = hours.night > 0.5;
+  let said = 0, still = 0, had = pouch.kept.length, dark = hours.night > 0.5, blown = false;
   const say = (stage, text, seconds) => {
     said = stage;
     hud.say([{ text, y: 0.7, size: 10 }], seconds);
@@ -79,6 +79,10 @@ function makeHint() {
     if (!busy && !had && hud.quiet && pouch.kept.length) {
       hud.say([{ text: hud.touch ? 'tap the pouch to look at what you kept' : 'press f to look at what you kept', y: 0.7, size: 10 }], 7);
       had = 1;
+    }
+    if (!blown && hud.whistles && !busy && hud.quiet) {
+      if (!pouch.dog.called) hud.say([{ text: `to blow the whistle    ${hud.touch ? 'tap the little one up there' : 'press b'}`, y: 0.7, size: 10 }], 7);
+      blown = true;
     }
     if (!dark && hours.night > 0.5 && !busy && hud.quiet) {
       hud.say([{ text: `night falls    hold ${hud.touch ? 'the moon' : 't'} to hurry it along`, y: 0.7, size: 10 }], 6);
