@@ -575,8 +575,10 @@ async function main() {
         for (const one of small) one.visible = !mirrored;
         body.mesh.visible = !mirrored && body.seen(you, shared.uEye.value);
         renderer.setRenderTarget(mirrored ? mirror : null);
+        renderer.setClearAlpha(mirrored ? 0 : 1); // where the mirror shows nothing there is sky, which the water knows better
         renderer.render(scene, camera);
       }
+      renderer.setClearAlpha(0);
     };
     if (wish.card && vacuum.amplitude > 0.5) photograph(paint, mine);
     paint();
