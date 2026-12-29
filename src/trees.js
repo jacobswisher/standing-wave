@@ -59,7 +59,7 @@ float past(vec3 p) {
     // sun and moon are discs: the farther a shadow falls, the softer it is
     float soft = log2(1. + .009 * max(0., behind - near.y / near.x) * ${(TILE / 2).toFixed(1)} / uCaster[i].w);
     vec2 s = textureLod(uCanopy, q, min(4., soft)).xy;
-    open *= 1. - .85 * s.x * smoothstep(.02, .2, behind - s.y / max(s.x, .001));
+    open *= 1. - s.x * smoothstep(.02, .2, behind - s.y / max(s.x, .001));
   }
   return open;
 }

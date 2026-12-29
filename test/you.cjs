@@ -43,18 +43,19 @@ const check = (name, ok, detail = '') => {
   check('on your knees you are lower', kneeling.tall < 1.3, `${kneeling.tall.toFixed(2)} m`);
   check('and lower still sitting in the sand', sitting.tall < 1.1 && sitting.tall > 0.9, `${sitting.tall.toFixed(2)} m`);
 
-  // The share of light left on every pixel of the sand ahead, in the middle and at both sides.
+  // The share of light left on the sand ahead, where your chest keeps it off and at both sides.
   const look = async () => {
     const png = (await page.screenshot({ timeout: 150000 })).toString('base64');
     return page.evaluate(async ({ png, SIZE }) => {
       const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))]));
       const pen = new OffscreenCanvas(SIZE, SIZE).getContext('2d');
       pen.drawImage(image, 0, 0);
-      const mean = (from, wide) => { const { data } = pen.getImageData(from * SIZE, 0.6 * SIZE, wide * SIZE, 0.06 * SIZE); let sum = 0; for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i + 1] + data[i + 2]; return sum / data.length * 4 / 3; };
+      const mean = (from, wide) => { const { data } = pen.getImageData(from * SIZE, 0.72 * SIZE, wide * SIZE, 0.06 * SIZE); let sum = 0; for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i + 1] + data[i + 2]; return sum / data.length * 4 / 3; };
       return { middle: mean(0.485, 0.03), beside: (mean(0.3, 0.08) + mean(0.62, 0.08)) / 2 };
     }, { png, SIZE });
   };
   await page.addStyleTag({ content: 'body > canvas ~ canvas { visibility: hidden !important }' }); // without the words
+  await page.evaluate(async (time) => { Object.defineProperty((await import('/src/hours.js')).hours, 'time', { configurable: true, get: () => time, set() {} }); }, EVENING); // or the sun goes on, and your shadow with it
   let { middle, beside } = await look();
   for (let k = 0; k < 30 && middle >= 0.8 * beside; k++) { await page.waitForTimeout(500); ({ middle, beside } = await look()); } // it may still be getting light
   check('with the sun at your back your shadow lies ahead of you', middle < 0.8 * beside, `${middle.toFixed(0)} against ${beside.toFixed(0)} of 255`);

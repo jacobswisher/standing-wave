@@ -76,10 +76,10 @@ export const grainsGLSL = /* glsl */ `
 // Its colour, where so much of the light is the sun's: the path difference runs from none to full of it, in nm.
 vec3 grainCoat(float hue, float none, float full, float deep) {
   float fair = 1. - uWeather.x, day = uHour.x * fair, blue = day * (1. - hue); // the rest by day is a blue sky's
-  vec3 coat = film(mix(none, full, hue) + 150. * blue, deep * (1. - .62 * blue));
+  vec3 coat = film(mix(none, full, hue) + 150. * blue, deep * (1. - .82 * blue));
   if (hue > .78) return coat;
   // what catches half of it gets half of either light. (At dusk only more or less so: it is a sunset)
-  vec3 sunny = film(mix(none, full, .78) + 33. * day, deep * (1. - .136 * day)), sky = film(none + 150. * day, deep * (1. - .62 * mix(.5, 1., day)));
+  vec3 sunny = film(mix(none, full, .78) + 33. * day, deep * (1. - .136 * day)), sky = film(none + 150. * day, deep * mix(.69, .18, day));
   return mix(coat, mix(sky, sunny, hue / .78), fair * mix(.4, 1., uHour.x));
 }
 vec3 grains(vec3 p, vec3 n, float direct, float open, float wet, float fresh) {
@@ -127,9 +127,9 @@ float pastCoil(vec3 p) {
   float open = 1., b = dot(u, uLamp), s = clamp((b * dot(uLamp, a) - dot(u, a)) / (dot(u, u) - b * b + 1e-5), 0., 1.);
   vec3 q = a + s * u;
   float along = dot(q, uLamp);
-  if (along > 0.) open *= 1. - .8 * smoothstep(.016 + .008 * along, .008, length(q - along * uLamp));
+  if (along > 0.) open *= smoothstep(.008, .016 + .008 * along, length(q - along * uLamp));
   float t = (uCoil.y - p.y) / uLamp.y;             // where it passes the coil's height
-  if (t > 0.) open *= 1. - .8 * smoothstep(.018, .008, abs(length(uCoil.xz - p.xz - t * uLamp.xz) - uCoil.w));
+  if (t > 0.) open *= smoothstep(.008, .018, abs(length(uCoil.xz - p.xz - t * uLamp.xz) - uCoil.w));
   return open;
 }
 `;
@@ -240,7 +240,7 @@ export function makeGround() {
           float ahead = dot(d, uLamp.xz) / low, aside = dot(d, d) - ahead * ahead, w = uDug[i].w;
           if (uDug[i].z < 0. || aside > w * w || ahead < .3 * w) continue;
           float top = uDug[i].z * (1. - sqrt(max(0., aside)) / w);
-          open *= 1. - .85 * smoothstep(0., .04, top - max(0., own) - rise * ahead - .01);
+          open *= smoothstep(.04, 0., top - max(0., own) - rise * ahead - .01);
         }
         return open;
       }

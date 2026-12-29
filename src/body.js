@@ -37,7 +37,7 @@ float pastYou(vec3 p) {
     float s = clamp(dot(d, limb) / (dot(limb, limb) + 1e-6), 0., 1.), behind = at.z - mix(a.z, b.z, s);
     if (behind > 0.) least = min(least, (length(d - s * limb) - mix(a.w, abs(b.w), s)) / (.006 + .0055 * behind));
   }
-  return 1. - .8 * smoothstep(1., -1., least);
+  return smoothstep(-1., 1., least);
 }
 `;
 
@@ -165,7 +165,7 @@ export function makeBody(past) {
     };
     const joints = [
       ...leg(-1), ...leg(1).reverse(), ...arm(-1), ...arm(1).reverse(),
-      ...[[0, 0.14], [0.5, 0.15], [0.8, 0.055], [0.9, 0.08], [1.06, 0.1]].map(([s, thick]) => [...spine(s), thick]),
+      ...[[0, 0.14], [0.56, 0.165], [0.8, 0.055], [0.9, 0.08], [1.06, 0.1]].map(([s, thick]) => [...spine(s), thick]),
     ];
 
     const [lx, ly, lz] = shared.uLamp.value, [ax, az] = shared.uAcross.value, flat = Math.hypot(lx, lz), body = shared.uBody.value;

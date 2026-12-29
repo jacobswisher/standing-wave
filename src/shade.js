@@ -24,6 +24,15 @@ ${frameGLSL}
 uniform vec4 uShadeAt[2]; // the middle of what casts each of them
 uniform vec4 uShadeSize;  // half the width and the height of each map; none: 0
 uniform sampler2D uShade, uShadeToo;
+// What a map tells about q, without the steps between its samples: of the four that are nearest each way, every one counts
+// for as much as is left of a hump of a wave two of them off.
+vec2 evenly(sampler2D one, vec2 q, float samples, float level) {
+  float wide = exp2(floor(level)) / samples;
+  vec2 at = q / wide - .5, f = fract(at), c = cos(.25 * TAU * f), s = sin(.25 * TAU * f), share = .25 * (2. + c - s);
+  vec2 a = (at - f - .5 + (1. + c) / (2. + c - s)) * wide, b = (at - f + 1.5 + (1. - c) / (2. - c + s)) * wide;
+  return mix(mix(textureLod(one, b, level).xy, textureLod(one, vec2(a.x, b.y), level).xy, share.x),
+    mix(textureLod(one, vec2(b.x, a.y), level).xy, textureLod(one, a, level).xy, share.x), share.y);
+}
 // Share of the lamp's light that gets past it to what is d from its middle, and at least so far behind it, m; so many
 // samples: to its edge, and to each of a coarse map of it.
 float shadeOf(sampler2D one, vec3 d, vec2 size, float samples, float coarse, float behind) {
@@ -33,8 +42,8 @@ float shadeOf(sampler2D one, vec3 d, vec2 size, float samples, float coarse, flo
   if (near.x < .001) return 1.;
   // sun and moon are discs: the farther a shadow falls, the softer it is
   float soft = log2(1. + .009 * max(0., at.z - near.y / near.x) * samples / sqrt(size.x * size.y));
-  vec2 s = textureLod(one, q, soft).xy;
-  return 1. - .87 * s.x * smoothstep(.2 * behind, behind, at.z - s.y / max(s.x, .001));
+  vec2 s = evenly(one, q, 2. * samples, soft);
+  return 1. - s.x * smoothstep(.2 * behind, behind, at.z - s.y / max(s.x, .001));
 }
 // And past all of them to p, or past all but the first. (What casts one must not shade itself where the light grazes it;
 // the sand never does, and lies right behind whatever stands in it.)
