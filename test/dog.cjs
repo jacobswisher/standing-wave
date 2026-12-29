@@ -315,6 +315,42 @@ async function sticks(browser, url) {
   await page.close();
 }
 
+/** It thunders. */
+async function thunder(browser, url) {
+  const page = await beach(browser, url, { found: { whistle: 1 }, kept: [['whistle', '3,4']], dog: { trust: 1, met: 1, fetched: 0 } }), seen = await page.evaluate(() => {
+    const { you, dog } = it, out = {}, loud = { thunder: { toward: 2, far: 3000 } };
+    dog.hear(it.t);
+    it.live(20);
+    it.situation = { thunder: { toward: 2, far: 6000 } };
+    it.live(5);
+    out.distant = dog.does;
+    it.situation = loud;
+    out.comes = it.live(15, () => dog.does === 'shelters' && it.far() < 0.95);
+    it.live(5);
+    out.sits = [dog.sit, it.far(), dog.tail.up];
+    const at = { x: dog.x, z: dog.z };
+    it.wish = () => ({ turn: 0.02 });                       // you look all round
+    it.live(5);
+    out.turned = Math.hypot(dog.x - at.x, dog.z - at.z);
+    it.wish = it.shore(1.3, 0.5);
+    it.live(3);
+    out.beside = 0;
+    it.live(20, () => { out.beside = Math.max(out.beside, it.far()); });
+    it.situation = { ...loud, holds: true, hand: { x: you.x + 0.2, y: you.eye - 0.3, z: you.z } };
+    it.live(3);
+    out.plays = dog.does;
+    it.situation = {};
+    it.live(12);
+    out.over = dog.does;
+    return { ...out, worst: it.worst, calls: it.calls, said: it.said };
+  });
+  const { distant, comes, sits, turned, beside, plays, over, worst, calls, said } = seen;
+  check('when it thunders nearby, it comes to your side and sits down there', distant !== 'shelters' && comes < 10 && sits[0] > 0.9 && sits[1] < 1 && sits[2] < 0 && calls.whine > 0 && said.at(-1).startsWith('it does not care for thunder'), `after ${comes.toFixed(1)} s, ${cm(sits[1])} from you`);
+  check('stays there as you turn round, and goes with you as you walk', turned < 0.3 && beside < 1.8 && worst.near > 0.4, `${cm(turned)}, ${beside.toFixed(1)} m off at most, ${cm(worst.near)} at least`);
+  check('but a stick helps, and afterwards all is well', plays === 'begs' && over === 'along');
+  await page.close();
+}
+
 /** Where it does not go: out on a jetty, and among seals. */
 async function limits(browser, url) {
   const page = await beach(browser, url, { found: { whistle: 1 }, kept: [['whistle', '3,4']], dog: { trust: 1, met: 1, fetched: 0 } }), seen = await page.evaluate(() => {
@@ -426,7 +462,7 @@ async function phone(browser, url) {
 (async () => {
   const { serve } = await import('../tools/serve.mjs');
   const { server, url } = await serve(), browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
-  await Promise.all([body, stranger, friend, sticks, limits, phone].filter(({ name }) => !process.argv[2] || process.argv.includes(name)).map((part) => part(browser, url)));
+  await Promise.all([body, stranger, friend, sticks, thunder, limits, phone].filter(({ name }) => !process.argv[2] || process.argv.includes(name)).map((part) => part(browser, url)));
   await browser.close();
   server.close();
   process.exit(failed ? 1 : 0);

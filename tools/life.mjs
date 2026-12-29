@@ -109,6 +109,29 @@ const pipe = () => [ // of clay, broken off where it was bitten most
   drawn([[15, 0, 1.6], [16, 0, 8]], { up: [0, 1, 0], wide: blunt(2.2, 0.2), n: 8, u: 6, v: 8 }), // it stood on this
 ];
 
+/** What a lightning leaves in the sand: glass along the way that it took, rough with the grains that stuck to it, and hollow. */
+const fulgurite = () => {
+  /** The middle of a tube after so much of its length. */
+  const middle = ({ at: [x, y, z], way, long, own }, q) => {
+    const off = (p) => 6.5 * sin(5.6 * p + own) + 2.6 * sin(15 * p + 2 * own), high = (p) => 1.8 * sin(9 * p + own);
+    const aside = (off(q) - off(0)) * min(1, long / 70), c = cos(way), n = sin(way);
+    return [x + c * long * q - n * aside, y + high(q) - high(0), z + n * long * q + c * aside];
+  };
+  const tube = (one, { from, to, inside = 0, ...skin }) => sheet((s, v) => {
+    const e = 0.13, end = min(s, 1 - s), t = end < e ? 0.17 * (1 - end / e) : (end - e) / (1 - 2 * e); // from inside it to its mouth, and back along its outside
+    const q = s < 0.5 ? t : 1 - t, wide = end < e ? 0.6 * sqrt(end / e) : 0.6 + 0.4 * ramp(0, 0.05, t), { own, way } = one;
+    const knots = 1 + 0.15 * cos(3 * v + 9 * q + own) + 0.13 * cos(2 * v - 21 * q + 2 * own) + 0.09 * cos(5 * v + 33 * q) + 0.12 * cos(v + 47 * q + own);
+    const r = (from + (to - from) * q) * wide * knots, [x, y, z] = middle(one, q);
+    return [x - sin(way) * r * cos(v), y + r * sin(v), z + cos(way) * r * cos(v)];
+  }, { rounds: 6, n: 34, u: 40, v: 12, ...skin });
+  const stem = { at: [-58, 8.5, 0], way: 0, long: 118, own: 1 };
+  return [
+    tube(stem, { from: 8.6, to: 6.4 }),
+    tube({ at: middle(stem, 0.5), way: 0.75, long: 56, own: 2.4 }, { from: 6.2, to: 3.8, n: 26, u: 24 }),
+    tube({ at: middle(stem, 0.3), way: -0.95, long: 31, own: 4 }, { from: 5.4, to: 4, n: 22, u: 18 }),
+  ];
+};
+
 const plate = () => { // a corner of it, with some of the pattern
   const bowl = (x, z) => 4.4 + 0.0045 * (x * x + 0.4 * z * z), on = (...points) => points.map(([x, z]) => [x, bowl(x, z) + 0.05, z]);
   const stroke = (wide, ...points) => drawn(on(...points), { up: [0, 1, 0], wide: blunt(0.22, 0.05), thin: blunt(wide, 0.09), n: 12, u: 12, v: 6, coat: 'blue' });
@@ -172,6 +195,7 @@ export const strewn = {
   ammonite: [ammonite()],
   marble: [sheet((s, v) => [8.6 * sin(PI * s) * cos(v), 8.6 * (cos(PI * s) + 1), 8.6 * sin(PI * s) * sin(v)], { rounds: 1, pure: true, n: 13, u: 16, v: 24 })],
   'clay pipe': pipe(),
+  fulgurite: fulgurite(),
   duck: duck(),
 
   // ------------------------------------------------------------ and what lies about everywhere

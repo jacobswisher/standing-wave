@@ -21,6 +21,7 @@ const PANES = [28, 14];
 const LINES = [[656.3, 0.8], [568, 0.5], [500.1, 1], [463, 0.8], [427.8, 0.9]]; // nm and share, of hydrogen and nitrogen
 const FAR = 3600;                  // m, from where it is as bright as here told
 const SHED = [0.05, 0.13];         // how much light falls on the land, by night and by day
+const SOFT = 0.42;                 // how much brighter the cloud becomes at night than by day: your eyes are wide open then
 
 const blend = { transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcColorFactor }; // light on light, as in aurora.js
 const swell = (x, a, b) => Math.sin(TAU / 4 * Math.min(1, Math.max(0, (x - a) / (b - a)))) ** 2;
@@ -36,7 +37,7 @@ function burning({ since, again }) {
 export function makeLightning() {
   const uniforms = {
     ...shared,
-    uBurn: { value: [0, 0] }, uGlow: { value: [0, 0, 0] }, uToward: { value: 0 },
+    uBurn: { value: [0, 0] }, uCloud: { value: 1 }, uGlow: { value: [0, 0, 0] }, uToward: { value: 0 },
     uLit: { value: new Float32Array(9) }, uLitWide: { value: [1, 1, 1] },
   };
 
@@ -139,7 +140,7 @@ export function makeLightning() {
       uniform vec3 uEye, uLit[3];     // where it is lit, km, and how brightly
       uniform vec3 uLitWide;
       uniform vec2 uBurn;
-      uniform float uMirror, uToward;
+      uniform float uMirror, uToward, uCloud;
       varying vec4 vLit;              // where you look, and how bright it is there
       varying vec3 vAir;
       void main() {
@@ -152,7 +153,7 @@ export function makeLightning() {
           light += uLit[i].z / (1. + dot(off, off)) / (1. + .25 * dot(off, off)); // it is scattered on and on
         }
         light *= smoothstep(1., .55, abs(position.x)) * smoothstep(1., .7, position.y) * (1. - packet(90., sqrt(1. - d.y * d.y)) * .7);
-        vLit = vec4(d, uPsi * uPsi * uBurn.y * light);
+        vLit = vec4(d, uPsi * uPsi * uBurn.y * uCloud * light);
         vAir = uMirror < 0. ? vec3(0.) : air(d);
         gl_Position = projectionMatrix * viewMatrix * vec4(uEye + 2500. * vec3(d.x, d.y * uMirror, d.z), 1.);
       }`,
@@ -193,8 +194,9 @@ export function makeLightning() {
       if (!there) return;
       uniforms.uBurn.value = [once, all];
       uniforms.uGlow.value = LINES.reduce((sum, [nm, share]) => emission(nm, share).map((c, i) => c + sum[i]), [0, 0, 0]);
-      const { value: fill } = shared.uFill, [night, day] = SHED;
-      shared.uFill.value = fill + all * Math.min(1, (FAR / flash.far) ** 1.5) * (night + (day - night) * Math.min(1, fill));
+      const { value: fill } = shared.uFill, [night, day] = SHED, light = Math.min(1, fill);
+      uniforms.uCloud.value = SOFT + (1 - SOFT) * light;
+      shared.uFill.value = fill + all * Math.min(1, (FAR / flash.far) ** 1.5) * (night + (day - night) * light);
       shared.uStorm.value = [Math.max(1e-6, shared.uStorm.value[0]), shared.uStorm.value[1]]; // so that water shows it
     },
   };

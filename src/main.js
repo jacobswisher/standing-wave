@@ -143,7 +143,7 @@ async function main() {
       solid: [...solid, ...landmarks.low(0.9)], gulls: birds.gulls.filter(({ mode, perch }) => mode === 'sat' && !perch?.key), shy: bank?.away < 60 ? bank : null,
       toy, holds: stick, stone: Boolean(flying || (what && !stick)), flying, hand: hand && { x: you.x + hand.x, y: hand.y, z: you.z + hand.z },
       pit: digging.pit, held: digging.held && placeOf(digging.held), busy: rest.still || cloth.busy, aloft: you.aloft || kites.above,
-      seeks: detector.out, begun: hint.begun, fine: Math.min(1, 0.4 + 0.6 * pace.quality), calm,
+      thunder: squall.thunder, seeks: detector.out, begun: hint.begun, fine: Math.min(1, 0.4 + 0.6 * pace.quality), calm,
     };
   }
   const held = new Vector3(), placeOf = (mesh) => { camera.localToWorld(held.copy(mesh.position)); return { x: you.x + held.x, y: held.y, z: you.z + held.z }; };
@@ -275,7 +275,7 @@ async function main() {
   }
 
   /** Tells you what a lightning is good for, what a storm leaves on the beach, and what that is when you stand on it, each once. */
-  let counted = false, passed = null, dredged = false;
+  let counted = false, passed = null, dredged = false, tried = false;
   function storms() {
     passed = squall.storm?.n ?? passed;
     if (!free() || hint.begun === undefined) return;
@@ -283,6 +283,9 @@ async function main() {
     if (!counted && squall.flash?.since < 2) {
       say('lightning    count to the thunder    three seconds are a kilometre');
       counted = true;
+    } else if (!tried && kites.flown && squall.flash?.since < 2) { // so did franklin, or so he said
+      say(pouch.found['old key'] ? 'a kite, a key and a thunderstorm    franklin did that in 1752' : 'a kite in a thunderstorm    now all you need is a key');
+      tried = true;
     } else if (!dredged && dark(you.x, you.z) > 0.25) {
       hud.say([{ text: 'black sand', y: 0.76, size: 20 }, { text: 'the storm took the light sand with it    heavy things stay', y: 0.84, size: 10 }], 7);
       sound?.arrive();

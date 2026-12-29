@@ -642,11 +642,16 @@ export function makeSound(ctx) {
       }
     },
 
-    /** A dog barks, pants, sniffs, or shakes itself, and all of it flaps; it digs, runs over sand or through water, and lets something fall. */
+    /** A dog barks, whines, pants, sniffs, or shakes itself, and all of it flaps; it digs, runs over sand or through water, and lets something fall. */
     dog({ kind, dx, dz, away, force = 1, wet = 0 }, { yaw }) {
       const side = 0.9 * (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(2, away), chance = scatter(++steps), near = 1 / (1 + (away / 5) ** 1.4), far = 1 / (1 + away / 14);
       if (kind === 'bark') bark({ side, away, force, chance });
-      else if (kind === 'pant') strike({ name: 'wash', length: 0.13, level: 0.13 * near, skew: 0.55, side });
+      else if (kind === 'whine') {
+        for (const [n, level] of [[1, 0.07], [2, 0.018]]) { // up, and down again
+          strike({ from: n * (590 + 80 * chance), to: n * (830 + 90 * chance), length: 0.32, level: level * force * near, skew: 0.62, side });
+          strike({ delay: 0.21, from: n * (845 + 90 * chance), to: n * (540 + 60 * chance), length: 0.55, level: level * force * near, skew: 0.25, side });
+        }
+      } else if (kind === 'pant') strike({ name: 'wash', length: 0.13, level: 0.13 * near, skew: 0.55, side });
       else if (kind === 'sniff') {
         for (let n = 0; n < 2 + 2 * chance; n++) strike({ name: 'fizz', delay: 0.13 * n + 0.03 * scatter(steps + n), length: 0.08, level: 0.3 * near, skew: 0.7, side });
       } else if (kind === 'shake') {

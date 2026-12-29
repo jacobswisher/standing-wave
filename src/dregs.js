@@ -17,7 +17,7 @@ const LEVEL = [0.32, 0.47];      // m above the still sea that they lie: no othe
 const SLOPE = [0.012, 0.11];     // of the beach there
 const LONG = [6, 17];            // m, how far each runs to either side of where it began
 const BAND = 0.045, WIDE = [0.65, 2.1]; // m up and down the slope that it covers, and half as wide it is for that, m
-const COMES = [25, 95], GOES = [1450, 1700]; // s after the storm was nearest, in which they come and go
+const COMES = [25, 95], GOES = [1000, 1240]; // s after the storm was nearest, in which they come and go
 const SHUFFLE = 41;              // another number, other streaks
 
 // What stays there, and how common each is. The first few are trash, as everywhere.

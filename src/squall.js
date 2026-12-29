@@ -62,7 +62,7 @@ function wander(a, b, many, strays, draw, seed) {
     ({ axis, k: TAU * k, a: strays * k ** -0.95 * (axis === 1 ? 0.5 : 1), own: TAU * draw(seed + 3 * n + axis) })));
   return Array.from({ length: many + 1 }, (_, n) => {
     const s = n / many, p = a.map((v, axis) => mix(v, b[axis], s));
-    for (const { axis, k, a: most, own } of waves) p[axis] += re(most, k * s + own) - re(most, own);
+    for (const { axis, k, a: most, own } of waves) p[axis] += re(most, k * s + own) - mix(re(most, own), re(most, k + own), s); // it does get there
     return p;
   });
 }
@@ -104,8 +104,8 @@ export function trace({ x, z, strikes, draw }) {
       branch(points, 2, 420, 0.3, 130 + 150 * n, 0);
     }
   }
-  // the rest of it runs on through the cloud, for kilometres, where you do not see it
-  const heading = TAU * draw(27), long = 2600 + 2600 * draw(28), hidden = wander(top, [top[0] + long * Math.cos(heading), 3000 + 1800 * draw(29), top[2] + long * Math.sin(heading)], 200, 260, draw, 90);
+  // the rest of it runs on through the cloud, for kilometres, where you do not see it, and not towards you
+  const heading = Math.atan2(z, x) + 1.7 * (2 * draw(27) - 1), long = 2600 + 2600 * draw(28), hidden = wander(top, [top[0] + long * Math.cos(heading), 3000 + 1800 * draw(29), top[2] + long * Math.sin(heading)], 200, 260, draw, 90);
   heard.push([hidden, 0.55]);
   const lit = [0, 0.16, 0.42].map((s, n) => { const [px, , pz] = hidden[Math.floor(200 * s)]; return [px, pz, [1, 0.7, 0.45][n], [900, 1300, 1700][n] * (strikes ? 1 : 1.25)]; });
 
@@ -129,7 +129,8 @@ export const squall = {
   storm: null,                       // the one that passes just now
   flash: null,                       // the lightning there was last (see trace), and `since`: how long ago it began, s
   begins: false,                     // whether it did so just now
-  last: null, rests: REST,
+  thunder: null,                     // the one you hear, if it thunders: where from (`toward`), and from how far (`far`)
+  last: null, rests: REST, coming: [],
 
   /** `time`: of the clock in hours.js, which may be hurried on; `dt`: s that go by for you. */
   step(time, dt) {
@@ -138,11 +139,17 @@ export const squall = {
     squall.begins = false;
     squall.rests += dt;
     if (squall.flash) squall.flash.since += dt;
+    if (squall.coming.length) {
+      for (const one of squall.coming) { one.from -= dt; one.to -= dt; }
+      squall.coming = squall.coming.filter(({ to }) => to > 0);
+      squall.thunder = squall.coming.find(({ from }) => from <= 0) ?? null;
+    }
     [squall.storm = null] = squalls(time - AFTER - 15, time + BEFORE + 15);
     if (!squall.storm || squall.rests < REST || time < was) return;
     const next = lightnings(squall.storm).find((one) => one.time > was && one.time <= time);
     if (!next) return;
-    squall.flash = { ...trace(next), again: next.again, since: 0 };
+    const { far, toward, pieces } = squall.flash = { ...trace(next), again: next.again, since: 0 };
+    squall.coming.push({ far, toward, from: far / SOUND, to: far / SOUND + 0.8 * Math.max(...pieces.map(([after]) => after)) }); // (its end you hardly hear)
     squall.begins = true;
     squall.rests = 0;
   },

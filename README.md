@@ -6,7 +6,8 @@ sea has polished, a flat stone to skip over the water, or a long stick to write 
 a kite that somebody has left there, and see from up there what lies under the beach. And if you give it time, there is a
 dog that comes along. There is no clock, no score and no way to lose.
 Evening comes after a few minutes, by night the trees and the surf glow, some nights bring northern lights
-and some mornings mist. Showers pass over and leave rainbows. Along the way there are places worth walking
+and some mornings mist. Showers pass over and leave rainbows. Now and then a thunderstorm goes by in the distance, and
+leaves black sand on the beach, where heavy things lie. Along the way there are places worth walking
 to, birds, fish in the shallows, seals on the beach, and the footprints of whoever was here before you. Or
 sit down in the sand and see who comes.
 
@@ -111,7 +112,7 @@ something shines. Most of what is worth keeping comes up like that, and one piec
 promises a little, and no more. Only gold is clean at once.
 
 Whatever is not trash goes into the pouch with its own story. Unroll the cloth on dry sand to look at
-it all: there is a place for each of the 59 kinds worth keeping, and a stitched ring around those still
+it all: there is a place for each of the 62 kinds worth keeping, and a stitched ring around those still
 empty. Pick one up again whenever you like. The compass still points north, the music box still knows its
 tune, a whistle whistles, somebody wrote the letter in the bottle, and some finds have to do with one
 another. Your pouch, and where you stood, are kept in the browser's `localStorage`.
@@ -307,6 +308,26 @@ walk to one by ear. Its drops are fifty times smaller than those of rain, only a
 is broad and white. And the light that runs round the rim of a drop comes back the way it came: with the sun
 behind you there are rings of colour about the head of your shadow, a glory. They are the same sum again.
 
+## Storms
+
+Now and then all the waves of the weather crest at once, and the shower is a thunderstorm. The first evening has one. It
+passes two to seven kilometres off, now on one side of you and now on the other, never overhead.
+
+A lightning is a way through the air: a sum of waves, the shorter the fainter, which turns by 16° from one piece to the
+next, as real ones do on photographs. You see all of it at once, but you hear it piece by piece, the nearest first, at
+340 m a second. That is why thunder rolls, and why you can count: three seconds are a kilometre. It never
+flickers. A lightning flares up twice at most, and the next is always more than four seconds away. Whoever has asked their
+device for less motion sees no bolt, and the cloud glows slowly.
+
+The waves of a storm run farther up the beach than any others, and as they go they take the light sand with them. What is heavy
+stays, in dark streaks along the line where they ended: grains of iron ore and garnet, and in among them lead, iron,
+coins and gold. This is what people with detectors wait for. Two finds in three are trash there, not four in five. Nothing lies
+deep, whatever was made of thin tin is gone, and the coil mutters, since iron ore is iron. A piece of eight or a gold
+nugget turns up nowhere else. In less than a day the wind has covered it all again, and the next storm leaves it elsewhere.
+
+Where lightning strikes sand, it melts the way that it takes to a tube of glass. Such petrified lightning lies up on the dunes,
+where the wind lays it free now and then. No detector hears it. And the dog, if you have one by then, does not care for thunder.
+
 ## How the rule is held
 
 One number, `vacuum.amplitude` in `src/psi.js`, scales every ψ in JavaScript and in the shaders.
@@ -315,11 +336,11 @@ Hold **0** and it goes to zero: the page must turn black and silent, words and p
     npm install && npx playwright install chromium
     npm test
 
-does the same at noon, dusk and midnight, in a shower, in mist, beside a burning fire with a dog, up at a kite, with a find in hand
+does the same at noon, dusk and midnight, in a shower, in a thunderstorm, in mist, beside a burning fire with a dog, up at a kite, with a find in hand
 and with the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock
 shapes, literal colours and dice, surveys the beach, follows every hint and every trail, looks for a quicker way
 than people took, walks into everything solid from all sides, keeps an ear on each pipe of a dozen organs,
-chases the birds, the crabs and the seals, sits still until they come back, watches the sun set, holds a gamepad, turns round with a compass in hand, measures the rainbow, the glory and the
+chases the birds, the crabs and the seals, sits still until they come back, watches the sun set, holds a gamepad, turns round with a compass in hand, counts the seconds from a lightning to its thunder, digs in black sand, measures the rainbow, the glory and the
 northern lights in the finished picture, empties a pocket coin by coin, rubs three dozen lumps bare, picks up glass, listens to a shell, throws a starfish back, skips stones, writes in the sand and lets waves, rain, feet and hands
 take it away, plays with the dog until it goes home and holds a ruler to its legs meanwhile, flies kites in gusts and in mist, looks for what lies under the beach from above and from where you stand, walks a labyrinth to its middle and tries to cheat in it, watches your shadow walk, sends a quarter of a million rays of light
 through the ripples to see where they land, takes the graphics card away and gives it back, makes sure that all files
@@ -346,6 +367,8 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/hours.js` | where sun, moon and stars are, how much light that makes, how wide your eyes open, which nights bring northern lights |
 | `src/weather.js` | when cloud and rain come and go, and how wet they leave the sand |
 | `src/rain.js`, `src/bow.js` | falling drops; the rainbow, the white bow and the glory, from the waves in and around one of them |
+| `src/squall.js`, `src/lightning.js` | thunderstorms: which way a lightning goes, and when you hear which piece of it; how that looks |
+| `src/dregs.js`, `src/streaks.js` | black sand: where a storm leaves it, and what lies in it; how that looks |
 | `src/mist.js` | mist: how dense it is where, and the light in it |
 | `src/sky.js` | air, clouds, sun, moon, stars, the Milky Way |
 | `src/aurora.js` | northern lights: curtains that hang from a curve drawn by ψ |
@@ -374,7 +397,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/crust.js` | the crust of sand on it, and how that comes off under your finger |
 | `src/rest.js` | sitting down, and how all that lives here gets used to you |
 | `src/cloth.js`, `src/moves.js` | the cloth with what you kept, and how your body moves |
-| `src/sound.js` | the land's chord, humming trees, wind, surf, rain, insects, birds, seals, the dog, kites, steps, echo, fire, bells, organs, the detector |
+| `src/sound.js` | the land's chord, humming trees, wind, surf, rain, thunder, insects, birds, seals, the dog, kites, steps, echo, fire, bells, organs, the detector |
 | `src/hud.js`, `src/spectra.js` | words, tab title, pointer, thumb-stick, the detector's display |
 | `src/panes.js` | the small canvases that all of that is on, each painted again only once it looks different |
 | `src/walker.js`, `src/input.js`, `src/shake.js` | walking, controls, and what your hand feels |
@@ -386,7 +409,8 @@ wave amplitudes, and the amplitudes are all the app gets.
 
 - **Something to find:** draw it in `tools/forms.mjs`, run `npm run spectra`, then give it a line in
   `THINGS` in `src/buried.js`: how common, how deep, its number, how it rings, what there is to say
-  about it, and what it looks like as a `lump` in its crust, if it gets one. If it plays something, that goes into `TUNES` in `src/sound.js`.
+  about it, and what it looks like as a `lump` in its crust, if it gets one. If it plays something, that goes into `TUNES` in `src/sound.js`,
+  and if it is heavy, into `HEAVY` in `src/dregs.js`, so that storms lay it free.
 - **Somewhere to walk to:** draw it in `tools/forms.mjs` and add it to `standing` there, run
   `npm run spectra`, then describe it in `PLACES` in `src/places.js` (how common, on what ground, what
   people lost there; what is not `common` only fills gaps and moves nothing else) and in `STANCE` in `src/landmarks.js` (what of it you can bump into).

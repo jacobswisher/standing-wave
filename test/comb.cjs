@@ -22,12 +22,13 @@ async function gifts() {
     const [h, gx, gz] = land.survey(x, z), off = Math.abs(h - wrack.survey(x, z)[0]);
     if (off < 0.05) line += 2.1 * 2.1 * Math.hypot(gx, gz) / 0.1;
   }
-  const [all, next] = days, share = (which) => all.filter(which).length / all.length, off = ({ x, z, h }) => h - wrack.survey(x, z)[0];
+  const [all, next] = days.map((day) => day.filter(({ dune }) => !dune)), up = days.map((day) => day.filter(({ dune }) => dune)), share = (which) => all.filter(which).length / all.length, off = ({ x, z, h }) => h - wrack.survey(x, z)[0];
   check('the sea leaves something every now and then', line / all.length > 15 && line / all.length < 40, `one every ${(line / all.length).toFixed(0)} m of the line, ${all.length} in all`);
   const glass = share(({ shapes }) => shapes.includes('shard')), great = share(({ great }) => great);
   check('most of it is glass, and very little is a treasure', glass > 0.65 && glass < 0.85 && great > 0.005 && great < 0.05, `${(100 * glass).toFixed(0)} %, ${(100 * great).toFixed(1)} %`);
   check('it lies where the highest waves end, or a little below', all.every((gift) => off(gift) < 0.035 && off(gift) > -0.24) && share((gift) => Math.abs(off(gift)) < 0.03) > 0.6);
-  check('and in nobody\'s way', all.every(({ x, z }) => !placesNear(x, z, 1.5).length));
+  check('and in nobody\'s way', days.flat().every(({ x, z }) => !placesNear(x, z, 1.5).length));
+  check('up on the dunes the wind now and then lays something free that the sea never saw', up.every((some) => some.length > 20 && some.length < 160) && up.flat().every(({ x, z, name }) => land.survey(x, z)[0] > 2.4 && name === 'petrified lightning'), `${up[0].length} there`);
   const spots = new Set(all.map(({ x, z }) => `${x},${z}`)), names = Object.keys(GIFTS);
   check('every night it brings others', next.length > 0.7 * all.length && !next.some(({ x, z }) => spots.has(`${x},${z}`)));
   check('and everything there is, sooner or later', names.every((name) => days.flat().some((gift) => gift.name === name)), `${names.length} kinds`);
@@ -37,7 +38,7 @@ async function gifts() {
   let kept = null;
   globalThis.localStorage = { getItem: () => null, setItem: (_, text) => { kept = JSON.parse(text); } };
   const { collection, describe, keep, pouch, take, tally } = await import('../src/buried.js'), { DAY, hours } = await import('../src/hours.js');
-  const mine = names.map((name) => all.concat(next).find((gift) => gift.name === name)), told = mine.map((gift) => { take(gift); return describe(gift, pouch.kept.slice(0, -1)); });
+  const mine = names.map((name) => days.flat().find((gift) => gift.name === name)), told = mine.map((gift) => { take(gift); return describe(gift, pouch.kept.slice(0, -1)); });
   hours.time = 5.5 * DAY;
   keep({ x: 0, z: 0, yaw: 0 });
   const stories = collection().filter(({ name }) => GIFTS[name]).map(({ stories }) => `${stories}`);
