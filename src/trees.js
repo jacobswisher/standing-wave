@@ -149,44 +149,65 @@ const limbs = new ShaderMaterial({
     varying vec3 vPos, vNormal, vLight;
     varying vec4 vHaze, vBark;
     // Waves that run around it and along it: how many of them, radians to a metre, and their phase.
-    const vec3 AROUND[8] = vec3[8](vec3(4., 17., .4), vec3(-6., 14., 2.1), vec3(7., -19., 4.4), vec3(-9., 12., 1.3), vec3(3., 27., 5.2), vec3(11., 21., 3.3), vec3(-13., 31., .9), vec3(16., -24., 2.7));
-    /** Where they cancel out there is a furrow. Returns their sum, and how far the nearest furrow is, m; 'grain': how much they are drawn out along it. */
-    vec2 furrows(vec2 at, float r, float grain) {
+    const vec3 AROUND[8] = vec3[8](vec3(4., 17., .4), vec3(-6., 14., 2.1), vec3(7., -19., 4.4), vec3(-9., 12., 1.3), vec3(3., 27., 5.2), vec3(19., 47., 3.3), vec3(-26., 71., .9), vec3(34., -58., 2.7));
+    /** Their sum, and its slope around it and along it, 1/m; without those too fine for a pixel that covers 'foot', m. 'grain': how much they are drawn out along it. */
+    float furrows(vec2 at, float r, float grain, vec2 foot, out vec2 slope) {
       float sum = 0.;
-      vec2 slope = vec2(0.);
+      slope = vec2(0.);
       for (int i = 0; i < 8; i++) {
         vec3 k = AROUND[i];
         k.y *= grain;
-        vec2 w = psi(i > 4 ? .7 : 1., k.x * at.x + k.y * at.y + k.z);
+        vec2 q = vec2(k.x / r, k.y), w = psi((i > 4 ? .28 : 1.) * smoothstep(2., .7, dot(abs(q), foot)), k.x * at.x + k.y * at.y + k.z);
         sum += w.x;
-        slope -= w.y * vec2(k.x / r, k.y);
+        slope -= w.y * q;
       }
-      return vec2(sum, abs(sum) / (length(slope) + 12.));
+      return sum;
+    }
+    /** How deep in a furrow a place is: 1 where the sum is 0. Then which way leads out of it, 1/m. 'foot': what a pixel covers, m; no furrow looks narrower. */
+    vec3 cut(float sum, vec2 slope, float wide, vec2 foot) {
+      float steep = length(slope) + 12., seen = max(wide, dot(abs(slope), foot) / steep) + 1e-6, off = sum / (steep * seen), in_ = wide / seen * exp(-off * off);
+      return vec3(in_, 2. * off * in_ / (steep * seen) * slope);
     }
     void main() {
       vec3 v = vPos - uEye, n = normalize(vNormal);
       float away = length(v), dead = vLight.z, up = vBark.w;
       v /= away;
       // bark: plates between furrows, longer than wide; old and grey below, thin and red farther up. Bare wood has cracks along the grain
-      float r = vBark.z, pixel = uPixel * away, fine = smoothstep(.016, .004, pixel), old = smoothstep(.45, .1, up), high = 0., dark = 0., tone = 0.;
+      float r = vBark.z, pixel = uPixel * away, fine = smoothstep(.016, .004, pixel), old = smoothstep(.45, .1, up), dark = 0., tone = 0.;
+      // around it and along it: a place, how far the next pixel is, and how steep it is there
+      vec2 q = vec2(vBark.x + dead * .35 * vBark.y, vBark.y), right = dFdx(q) * vec2(r, 1.), up_ = dFdy(q) * vec2(r, 1.), foot = abs(right) + abs(up_), rise = vec2(0.);
       if (fine > 0.) {
-        vec2 q = vec2(vBark.x + dead * .35 * vBark.y, vBark.y), cut = furrows(q, r, mix(1., .14, dead));
-        float opens = .5 + .5 * psi(1., 5. * q.y + 2. * q.x + 2. * cut.x).x, wide = mix(mix(.004, .013, old) * (.4 + .6 * opens), .006 * opens * opens, dead) * min(1., r / .1 + .25);
-        float level = 1. - exp(-cut.y / max(wide, .5 * pixel)), split = 1.;
-        if (dead < .5 && fine > .3) { // the plates are cracked, too
-          vec2 finer = furrows(2. * q + 1.7, r, 1.);
-          split = 1. - .55 * smoothstep(.3, .8, fine) * exp(-.5 * finer.y / max(.3 * wide, .4 * pixel));
+        float small = min(1., r / .1 + .25), deep = fine * small * mix(mix(.004, .012, old), .003, dead);
+        vec2 slope, finer;
+        float sum = furrows(q, r, mix(1., .14, dead), foot, slope), opens = .5 + .5 * psi(1., 5. * q.y + 2. * q.x + 2. * sum).x;
+        float wide = mix(mix(.004, .013, old) * (.4 + .6 * opens), .006 * opens * opens, dead) * small;
+        vec3 furrow = cut(sum, slope, wide, foot) * smoothstep(.22, .1, foot.x / r);
+        dark = furrow.x;
+        rise = furrow.yz;
+        if (dead < .5) { // the plates are cracked, too
+          float other = furrows(2. * q + 1.7, r, 1., 2. * foot, finer);
+          vec3 crack = .6 * cut(other, 2. * finer, .4 * wide, foot) * smoothstep(.11, .05, foot.x / r);
+          rise = rise * (1. - crack.x) + crack.yz * (1. - dark);
+          dark = 1. - (1. - dark) * (1. - crack.x);
+          // and layered: they come off in flakes, one below the other
+          float flake = 2.5 * sum + 1.5 * other, step_ = .5 + .5 * sin(flake);
+          vec2 edge = 2.5 * slope + 3. * finer;
+          float clear = smoothstep(1.6, .6, dot(abs(edge), foot));
+          rise += clear * (1. - dark) * .0022 * step_ * step_ * step_ / deep * edge;
+          tone = clear * (cos(flake) - step_ * step_ * step_);
+        } else { // fibres in the wood
+          vec2 fibre = vec2(23. * q.x + 1.3 * sum, 51. * q.x - 2.1 * sum + 2. * q.y);
+          float clear = smoothstep(1.6, .6, 51. / r * foot.x);
+          tone = clear * (psi(.6, fibre.x).x + psi(.4, fibre.y).x);
+          rise.x -= clear * .0005 / deep / r * (psi(.6 * 23., fibre.x).y + psi(.4 * 51., fibre.y).y);
         }
-        // what is between them: scales on the plates, fibres in the wood
-        float scales = psi(.5, 88. * q.y + 3. * cut.x + psi(2., 3. * q.x).x).x + psi(.5, 141. * q.y - 5. * cut.x + 5. * q.x).x;
-        float fibres = psi(.6, 23. * q.x + 1.3 * cut.x).x + psi(.4, 51. * q.x - 2.1 * cut.x + 2. * q.y).x;
-        dark = fine * (1. - level * split) * min(1., wide / (.5 * pixel));
-        tone = fine * mix(.4 * scales + .9 * sin(1.7 * cut.x), fibres, dead);
-        high = fine * (mix(mix(.004, .012, old), .003, dead) * level * split + mix(.0007 * scales, .0005 * fibres, dead)) * min(1., r / .1 + .25);
+        rise *= deep;
+        dark *= fine;
+        tone *= fine;
       }
       vec3 sx = dFdx(vPos), sy = dFdy(vPos), ax = cross(sy, n), ay = cross(n, sx);
       float det = dot(sx, ax);
-      n = normalize(abs(det) * n - sign(det) * (dFdx(high) * ax + dFdy(high) * ay) + 1e-9 * n);
+      n = normalize(abs(det) * n - sign(det) * (dot(rise, right) * ax + dot(rise, up_) * ay) + 1e-9 * n);
       vec3 coat = dead > .5
         ? film(382. - 10. * tone, .1 + .02 * tone) * (1. + .12 * tone) * mix(.82, 1.12, smoothstep(.1, .7, up))
         : film(mix(430., 410., old) + 6. * tone, mix(.42, .24, old)) * mix(.62, .56, old) * (1. + .16 * tone);
@@ -464,11 +485,14 @@ export function makeTrees() {
     map: null,
     /** Draws their shadows. */
     shade(renderer) {
-      if (!painted) shoots.paint(renderer);
-      painted = true;
-      renderer.setRenderTarget(null);
-      const gl = renderer.getContext();
-      if (!gl.getParameter(gl.SAMPLES)) shared.uCrisp.value = 0.35; // it cannot show the half of a pixel
+      if (!painted) {
+        const gl = renderer.getContext();
+        if (gl.isContextLost()) return;
+        shoots.paint(renderer);
+        renderer.setRenderTarget(null);
+        shared.uCrisp.value = gl.getParameter(gl.SAMPLES) ? 0.06 : 0.35; // not every canvas can show half a pixel
+        painted = true;
+      }
       if (!trees.map) {
         if (!['EXT_color_buffer_float', 'EXT_color_buffer_half_float'].some((name) => renderer.extensions.has(name))) return;
         trees.map = new WebGLRenderTarget(TILES[0] * TILE, TILES[1] * TILE, { type: HalfFloatType, samples: 4, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });

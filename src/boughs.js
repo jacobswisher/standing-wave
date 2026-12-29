@@ -57,6 +57,12 @@ function along(points, s) {
   return [a.map((v, n) => mix(v, b[n], f)), unit(b.map((v, n) => v - a[n]))];
 }
 
+/** A direction that leaves another by an angle, somewhere around it. */
+function fork([x, y, z], angle, round) {
+  const flat = hypot(x, z) || 1e-3, [c, s, u, v] = [cos(angle), sin(angle) / flat, cos(round), sin(round)];
+  return [c * x - s * (u * z + v * x * y), c * y + s * v * flat * flat, c * z + s * (u * x - v * z * y)];
+}
+
 /** One of them. Returns the lines of all its limbs with how thick they are, and its shoots. */
 function* grown(kind) {
   const alive = kind < ALIVE, { lean, crook, bare, spread, flat, steep, thick } = alive ? PINES[kind] : BARE[kind - ALIVE];
@@ -97,7 +103,8 @@ function* grown(kind) {
   }
   yield;
 
-  // the shoots: all along the outer parts, the more the longer these are, standing up and out from them
+  // the shoots: all along the outer parts, the more the longer these are, standing up and out from them. Of its twigs bare wood has lost
+  // half, and one leaves it a golden angle on from the other
   const bearing = limbs.slice(1).flatMap(({ points, twigs }) => [{ points, from: alive ? 0.5 : 0.35 }, ...twigs.map((twig) => ({ points: twig.points, from: 0.15 }))])
     .map((one) => ({ ...one, long: (1 - one.from) * one.points.reduce((sum, p, k, all) => sum + (k ? hypot(...p.map((v, m) => v - all[k - 1][m])) : 0), 0) + 0.02 }));
   const total = bearing.reduce((sum, { long }) => sum + long, 0);
@@ -105,11 +112,10 @@ function* grown(kind) {
     const where = (n + 0.5) / SHOOTS * total;
     while (passed + bearing[k].long < where) passed += bearing[k++].long;
     const { points, from, long } = bearing[k], s = mix(from, 1, ((where - passed) / long) ** 0.8), [at, way] = along(points, s), round = TAU * draw(), out = sqrt(draw());
-    const wide = alive ? 0.03 : 0.004, puff = [wide * out * cos(round), alive ? 0.024 * draw() - 0.004 : 0, wide * out * sin(round)];
-    const off = [cos(round) * out, alive ? 0.75 * draw() + 0.1 : 0.9 * draw() - 0.35, sin(round) * out];
+    const puff = alive ? [0.03 * out * cos(round), 0.024 * draw() - 0.004, 0.03 * out * sin(round)] : [0, 0, 0], off = [cos(round) * out, 0.75 * draw() + 0.1, sin(round) * out];
     shoots.push({
-      at: at.map((v, m) => v + puff[m]), way: unit(way.map((v, m) => (alive ? 0.75 : 0.9) * v + 0.75 * off[m])),
-      long: (alive ? 0.056 : 0.075) * (0.72 + 0.56 * draw()), rank: (0.618034 * n + 0.5 * scatter(kind)) % 1, tone: draw(),
+      at: at.map((v, m) => v + puff[m]), way: alive ? unit(way.map((v, m) => 0.75 * (v + off[m]))) : fork(way, 0.4 + 0.45 * draw(), 1.2 * n),
+      long: (alive ? 0.056 : n % 2 ? 0 : 0.078 - 0.03 * s) * (0.72 + 0.56 * draw()), rank: (0.618034 * n + 0.5 * scatter(kind)) % 1, tone: draw(),
     });
   }
 
