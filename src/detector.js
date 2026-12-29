@@ -100,7 +100,7 @@ export function makeDetector() {
       pod.face(along.addScaledVector(foot, -along.dot(foot) / foot.lengthSq()), up.crossVectors(foot, along));
 
       const wet = Math.min(1, Math.max(0, 8 * (water.at(x, z, height)[0] - height)));
-      detector.reading = detector.out && !busy && !sits
+      detector.reading = detector.out && !busy && !sits && !land.rock(x, z)
         ? listen(detector.at, t, { clear, wet, damp: weather.soaked, above: coil.position.y - height - HOVER }) : SILENCE;
       shared.uRod.value.set([...rod.position, ...hand]);
       shared.uCoil.value = [x, coil.position.y, z, COIL];

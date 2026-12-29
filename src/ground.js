@@ -88,6 +88,41 @@ vec3 grains(vec3 p, vec3 n, float direct, float open, float wet, float fresh) {
 }
 `;
 
+/** Slope of the rings your feet send out: packets that widen as they run. */
+export const wakeGLSL = /* glsl */ `
+uniform vec4 uFootfall[${RINGS_ALIVE}];
+uniform int uFeet;
+vec2 wake(vec2 p, float speed, float life) {
+  vec2 slope = vec2(0.);
+  for (int i = 0; i < uFeet; i++) {
+    vec2 away = p - uFootfall[i].xy;
+    float r = length(away) + 1e-3, age = uFootfall[i].z;
+    if (age > 4. * life) break;
+    float front = r - speed * age, wide = .07 + .16 * speed * age;
+    float a = uFootfall[i].w * exp(-front * front / (wide * wide) - age / life) / (1. + 1.5 * r);
+    slope += away / r * psi(a, 26. * front / (1. + .8 * age)).y;
+  }
+  return slope;
+}
+`;
+
+/** Share of the lamp's light that gets past your detector to p. Needs uLamp and uAcross. */
+export const coilGLSL = /* glsl */ `
+uniform vec3 uRod[2];
+uniform vec4 uCoil;
+float pastCoil(vec3 p) {
+  if (uCoil.y < -5. || abs(dot(p.xz - uCoil.xz, uAcross)) > 2.) return 1.;
+  vec3 a = uRod[0] - p, u = uRod[1] - uRod[0];     // where beam and rod come closest
+  float open = 1., b = dot(u, uLamp), s = clamp((b * dot(uLamp, a) - dot(u, a)) / (dot(u, u) - b * b + 1e-5), 0., 1.);
+  vec3 q = a + s * u;
+  float along = dot(q, uLamp);
+  if (along > 0.) open *= 1. - .8 * smoothstep(.016 + .008 * along, .008, length(q - along * uLamp));
+  float t = (uCoil.y - p.y) / uLamp.y;             // where it passes the coil's height
+  if (t > 0.) open *= 1. - .8 * smoothstep(.018, .008, abs(length(uCoil.xz - p.xz - t * uLamp.xz) - uCoil.w));
+  return open;
+}
+`;
+
 /** What the wind has drawn in the sand. Needs ripples; slow: drift(p), which bends them. */
 export const wrinklesGLSL = /* glsl */ `
 vec2 wrinkles(vec2 p, vec4 slow, vec2 dx, vec2 dy) {
@@ -160,11 +195,7 @@ export function makeGround() {
       uniform float uBeam, uTide, uTime;
       uniform vec2 uStorm;
       ${nets.glsl}${shedGLSL}${pastGLSL}${grainsGLSL}${wrinklesGLSL}
-      uniform vec4 uFootfall[${RINGS_ALIVE}];
-      uniform int uFeet;
-      uniform vec3 uRod[2];
-      uniform vec4 uCoil;
-      ${shadeGLSL}
+      ${wakeGLSL}${coilGLSL}${shadeGLSL}
       uniform sampler2D uReflection;
       uniform vec2 uScreen;
       varying vec3 vPos;
@@ -172,33 +203,10 @@ export function makeGround() {
       varying vec2 vShore;
       varying float vDepth, vSunlit;
 
-      // Slope of the rings your feet send out: packets that widen as they run.
-      vec2 wake(vec2 p, float speed, float life) {
-        vec2 slope = vec2(0.);
-        for (int i = 0; i < uFeet; i++) {
-          vec2 away = p - uFootfall[i].xy;
-          float r = length(away) + 1e-3, age = uFootfall[i].z;
-          if (age > 4. * life) break;
-          float front = r - speed * age, wide = .07 + .16 * speed * age;
-          float a = uFootfall[i].w * exp(-front * front / (wide * wide) - age / life) / (1. + 1.5 * r);
-          slope += away / r * psi(a, 26. * front / (1. + .8 * age)).y;
-        }
-        return slope;
-      }
-
       // Share of the lamp's light that gets past what lies about your feet: the detector, and heaps of
       // dug sand, on which p may lie 'own' metres high.
       float pastNear(vec3 p, float own) {
-        float open = 1., low = length(uLamp.xz), rise = uLamp.y / low;
-        if (uCoil.y > -5. && abs(dot(p.xz - uCoil.xz, uAcross)) < 2.) {
-          vec3 a = uRod[0] - p, u = uRod[1] - uRod[0];  // where beam and rod come closest
-          float b = dot(u, uLamp), s = clamp((b * dot(uLamp, a) - dot(u, a)) / (dot(u, u) - b * b + 1e-5), 0., 1.);
-          vec3 q = a + s * u;
-          float along = dot(q, uLamp);
-          if (along > 0.) open *= 1. - .8 * smoothstep(.016 + .008 * along, .008, length(q - along * uLamp));
-          float t = (uCoil.y - p.y) / uLamp.y;          // where it passes the coil's height
-          if (t > 0.) open *= 1. - .8 * smoothstep(.018, .008, abs(length(uCoil.xz - p.xz - t * uLamp.xz) - uCoil.w));
-        }
+        float open = pastCoil(p), low = length(uLamp.xz), rise = uLamp.y / low;
         for (int i = 0; i < uDugs; i++) {
           vec2 d = uDug[i].xy - p.xz;
           float ahead = dot(d, uLamp.xz) / low, aside = dot(d, d) - ahead * ahead, w = uDug[i].w;

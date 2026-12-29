@@ -35,7 +35,7 @@ function when() {
  * The line for what `camera` sees, `more`, for a smaller one below it, and how much it is `worth`: 0 if there is nothing special.
  * What else it wants is whatever could be in the picture: see main.js. Lengths in m, and places are offsets from you.
  */
-export function sights({ camera, you, above, still, holds, finds, places, marks, seals, dog, gulls, flock, crabs, castles, played, kites, lights }) {
+export function sights({ camera, you, above, still, holds, finds, places, marks, seals, dog, gulls, flock, crabs, pools, castles, played, kites, lights }) {
   const { elements } = camera.projectionMatrix, all = [];
   const inside = () => spot.z < 1 && Math.abs(spot.x) < EDGE && Math.abs(spot.y) < EDGE;
   /** How much of what is so large and has its middle there lies within the picture, along one of its sides. */
@@ -50,13 +50,15 @@ export function sights({ camera, you, above, still, holds, finds, places, marks,
     }
     return false;
   }
-  /** How large a thing is in the picture, as a share of its height, and how near its middle. 0: it is not in there. */
-  function shows(dx, y, dz, size) {
+  /** How large a thing is in the picture, as a share of its height, and how near its middle. 0: it is not in there. `tall`: from foot to top; `sure`: nothing is before it. */
+  function shows(dx, y, dz, size, tall = 0, sure = false) {
     const far = spot.set(dx, y, dz).distanceTo(camera.position), half = 0.5 * size / far;
     spot.project(camera);
     if (spot.z >= 1 || (hours.mist > 0.4 && far > 50)) return 0;
     const whole = part(spot.x, half * elements[0]) * part(spot.y, half * elements[5]), aside = Math.min(1, Math.hypot(spot.x, spot.y));
-    return whole < PART || hidden(dx, y, dz) ? 0 : Math.min(1, half * elements[5]) * whole * (1 - 0.3 * aside);
+    if (whole < PART) return 0;
+    const clear = sure ? 1 : tall ? [-0.35, 0, 0.35].filter((s) => !hidden(dx, y + s * tall, dz)).length / 3 : hidden(dx, y, dz) ? 0 : 1;
+    return clear * Math.min(1, half * elements[5]) * whole * (1 - 0.3 * aside);
   }
   /** How much of what is in the sky is in the picture: `ways` there, each a direction. */
   const spans = (ways) => ways.filter(([x, y, z]) => {
@@ -96,14 +98,14 @@ export function sights({ camera, you, above, still, holds, finds, places, marks,
     if (inside()) add('a glory', 'rings of light about the head of my shadow', 11, 0.5, 1);
   }
   if (lights && glows[0] * (1 - gloom) > 0.35) {
-    const ways = [0.3, 0.5, 0.8].flatMap((up) => [-1, -0.5, 0, 0.5, 1].map((way) => [Math.cos(up) * Math.cos(way), Math.sin(up), Math.cos(up) * Math.sin(way)]));
-    add('northern lights', glows[1] > 0.5 ? 'they came right over my head' : 'a quiet arc in the north, and it moves', 13, 0.13, spans(ways), 'sky');
+    const ways = [0.25, 0.4, 0.6, 0.85].flatMap((up) => [-1.3, -0.9, -0.45, 0, 0.45, 0.9, 1.3].map((way) => [Math.cos(up) * Math.cos(way), Math.sin(up), Math.cos(up) * Math.sin(way)]));
+    add('northern lights', glows[1] > 0.5 ? 'they came right over my head' : 'a quiet arc in the north, and it moves', 13, 0.07, spans(ways), 'sky');
   }
 
   // places, and what only shows from above
   for (const { kind, dx, dz, height, mesh: { geometry: { boundingBox: { min, max } } } } of places) {
     const [name, more] = PLACES[kind].words, high = Math.max(1, max.y), wide = Math.max(max.x - min.x, max.z - min.z);
-    add(kind === 'bones' ? "a whale's bones" : name, more, 8, 0.045, shows(dx, Math.max(height, 0) + 0.6 * high, dz, Math.max(0.7 * high, Math.sqrt(0.5 * high * wide))), 'place'); // (a long jetty is flat)
+    add(kind === 'bones' ? "a whale's bones" : name, more, 8, 0.045, shows(dx, Math.max(height, 0) + 0.6 * high, dz, Math.max(0.7 * high, Math.sqrt(0.5 * high * wide)), high), 'place'); // (a long jetty is flat)
   }
   if (above) for (const { kind, dx, dz, ground } of marks) add(MARKS[kind].words[0], MARKS[kind].words[1].split('    ')[0], 12, 0.12, shows(dx, ground + 0.1, dz, MARKS[kind].size[0]), 'place');
 
@@ -116,6 +118,12 @@ export function sights({ camera, you, above, still, holds, finds, places, marks,
   add('a gull', 'it wonders whether i have brought something to eat', 8, 0.045, gull);
   const pecking = flock.map(({ x, y, z }) => shows(x, y, z, 0.2)).filter((share) => share > 0.008);
   if (pecking.length > 4) add('sanderlings', 'after every wave, and back again', 8, 0.008, Math.max(...pecking) * 5);
+
+  for (const name of new Set(pools.folk.map((one) => one.name))) {
+    const [share, { more, worth }] = pools.folk.filter((one) => one.name === name).map((one) => [shows(one.dx, one.y, one.dz, one.size, 0, true), one]).sort(([one], [other]) => other - one)[0];
+    add(name, more, worth, 0.035, share);
+  }
+  add('rock pools', 'each keeps a piece of the sea', 8, 0.1, Math.max(0, ...pools.homes.map(({ dx, y, dz, size }) => shows(dx, y + 0.03, dz, size))), 'place');
 
   // what was made here
   for (const { dx, dz, reach } of castles) add('my castle', 'until the tide comes', 11, 0.05, shows(dx, land.at(dx, dz)[0] + 0.5 * reach, dz, 1.4 * reach));
@@ -153,6 +161,6 @@ export function sights({ camera, you, above, still, holds, finds, places, marks,
     }));
     if (!water) return 'dunes';
     const turn = ((hours.tide / 640) % 1 + 1) % 1; // high water at three quarters: see tideAt in water.js
-    return Math.abs(turn - 0.75) < 0.12 ? 'high tide' : Math.abs(turn - 0.25) < 0.12 ? 'low tide' : turn > 0.25 && turn < 0.75 ? 'the tide coming in' : 'the tide going out';
+    return Math.abs(turn - 0.75) < 0.12 ? 'high tide' : Math.abs(turn - 0.25) < 0.12 ? 'low tide' : turn > 0.25 && turn < 0.75 ? 'the rising tide' : 'the falling tide';
   }
 }

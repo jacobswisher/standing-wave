@@ -572,6 +572,33 @@ export function makeSound(ctx) {
       steps++;
     },
 
+    /** The tip of your finger goes into still water. */
+    plip() {
+      const own = scatter(++steps);
+      strike({ from: 720 + 240 * own, to: 1500 + 420 * own, delay: 0.012, length: 0.06, level: 0.1, skew: 0.35, side: 0.12 });
+      strike({ name: 'splash', length: 0.09, level: 0.09, skew: 0.2, side: 0.12 });
+    },
+
+    /** Somewhere among the rocks something small shuts, or a drop falls into a pool. */
+    tick({ dx, dz, away, wet }, { yaw }) {
+      const side = 0.9 * (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(1, away), near = 1 / (1 + (away / 1.6) ** 1.5), own = scatter(++steps);
+      if (wet) strike({ from: 900 + 700 * own, to: 1700 + 900 * own, length: 0.045, level: 0.05 * near, skew: 0.3, side });
+      else strike({ name: 'sand', length: 0.007 + 0.009 * own, level: (0.08 + 0.12 * own) * near, skew: 0.2, side });
+    },
+
+    /** You meet one of those who live in the pools. */
+    meet() {
+      for (const [n, delay] of [[7, 0], [10, 0.15]]) strike({ from: TONES[n], to: TONES[n], delay, length: 1.5, level: 0.034, skew: 0.2, side: 0.15 });
+    },
+
+    /** You go down on your knees, or get up again: on rock, or in sand. */
+    kneel(stone) {
+      strike({ name: 'wash', length: 0.3, level: 0.13, skew: 0.5 });
+      strike({ name: 'sand', delay: 0.16, length: stone ? 0.12 : 0.34, level: stone ? 0.12 : 0.26, skew: 0.4, side: 0.1 });
+      strike({ from: stone ? 92 : 66, to: stone ? 60 : 42, delay: 0.14, length: 0.12, level: 0.16, skew: 0.3 });
+      steps++;
+    },
+
     /** You sit down in the sand, or get up. */
     settle() {
       strike({ name: 'sand', length: 0.55, level: 0.3, skew: 0.5 });
@@ -739,8 +766,15 @@ export function makeSound(ctx) {
       perform(name, 0.5);
     },
 
-    /** A foot lands: `depth` metres of water, `force` 0..1, or `aloft` on boards. */
-    step({ depth, force, aloft }) {
+    /** Your trowel hits rock. */
+    clink() {
+      for (const [ratio, share] of [[1, 1], [2.32, 0.5], [4.25, 0.22]]) strike({ from: 1730 * ratio, to: 1722 * ratio, length: 0.04 + 0.13 * share, level: 0.1 * share, skew: 0.12 });
+      strike({ name: 'sand', length: 0.05, level: 0.28, skew: 0.2 });
+      steps++;
+    },
+
+    /** A foot lands: `depth` metres of water, `force` 0..1, or `aloft` on boards, or on `stone`. */
+    step({ depth, force, aloft, stone }) {
       const side = steps++ % 2 ? 0.15 : -0.15, chance = scatter(steps);
       if (aloft) {              // they are bars that ring for a moment, no two alike
         for (const [ratio, share] of [[1, 1], [2.76, 0.4], [5.4, 0.16]]) {
@@ -748,6 +782,10 @@ export function makeSound(ctx) {
           strike({ from: from * 1.06, to: from, length: 0.05 + 0.13 * share, level: 0.42 * share * force, skew: 0.24, side });
         }
         strike({ name: 'sand', length: 0.05, level: 0.12 * force, side });
+      } else if (stone && depth < 0.015) { // a knock, and a sole that scrapes over barnacles
+        strike({ from: 205 + 50 * chance, to: 88, length: 0.04, level: 0.34 * force, skew: 0.2, side });
+        strike({ name: 'sand', length: 0.04, level: 0.24 * force, skew: 0.25, side });
+        strike({ name: 'fizz', delay: 0.05, length: 0.05 + 0.04 * chance, level: 0.1 * force, skew: 0.4, side });
       } else if (depth < 0.03) {
         strike({ name: 'sand', length: 0.11 + 0.03 * chance, level: 0.55 * force, side });
         strike({ name: 'sand', delay: 0.075, length: 0.16, level: 0.32 * force, skew: 0.6, side });

@@ -108,6 +108,9 @@ async function hands(browser, url) {
     out.dry = [drip.fits(you), drip.press(you, { x: 0, y: 0 })];
     sit(0.3);
     out.damp = [drip.fits(you), drip.press(you, { x: 0, y: 0.9 }), hud.writes];
+    // while you still sink down it counts as soon as you sit, unless you get up again
+    const early = (sits) => { you.sat = 0.9; const was = drip.press(you, { x: 0, y: -0.2 }); live(0.1, null, sits); const now = hud.writes; you.sat = 1; live(0.1); return [was, now, hud.writes]; };
+    out.early = [early(false), early(true)];
     out.press = [drip.press(you, { x: 0, y: -0.2 }), hud.writes, drip.busy, filled.length];
     live(1);
     out.words = said.at(-1);
@@ -193,7 +196,7 @@ async function hands(browser, url) {
 
     // the tide, first near you, then far away
     hours.time = RISING;
-    sit(0.27);
+    sit(0.24);
     drip.press(you, { x: 0, y: -0.2 });
     live(1);
     live(0.1, [{ dx: 0, dy: 0, down: true }]);
@@ -206,7 +209,7 @@ async function hands(browser, url) {
     out.tide = [lies()];
     live(60, null, false);
     out.tide.push(lies());
-    live(100, null, false);
+    live(130, null, false);
     out.tide.push(lies(), said.join(' | '));
     // one that nobody looks after
     hours.time = EVENING + 1440;
@@ -228,6 +231,7 @@ async function hands(browser, url) {
   }, LOAD(['drip', 'walker', 'hours', 'world', 'ground', 'spectra', 'towers']));
 
   check('you can build where the sand is damp', !seen.dry[0] && !seen.dry[1] && seen.damp[0], `${seen.dry}; ${seen.damp}`);
+  check('pressed before you have quite sat down, it begins when you have', String(seen.early) === 'true,false,false,true,false,true', String(seen.early));
   check('and where you reach it, not in the sky', !seen.damp[1] && !seen.damp[2] && seen.press.every(Boolean), String(seen.press));
   check('it tells how', /hold a finger on it.* \/ tap beside it/.test(seen.words), seen.words);
   check('drops fall, and you hear them', seen.falling[0] && seen.falling[1] > 60 && seen.falling[1] < 120 && seen.falling[2], `${seen.falling[1]} in 5 s`);

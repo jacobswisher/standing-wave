@@ -235,7 +235,7 @@ class Castle {
 export function makeDrip(camera, hud, sound, digging) {
   const stages = Array.from({ length: MOST + 1 }, makeStage), drops = makeDrops(), mesh = new Group().add(drops.mesh, ...stages.map((stage) => stage.mesh));
   const spot = new Vector3(), falling = [];
-  let castles = [], best = 0, built = false, changed = false, act = null, looks = null, will = null, dt = 0, last = hours.time, times = 0, taken = false, mourned = false;
+  let castles = [], best = 0, built = false, changed = false, act = null, looks = null, will = null, wanted = null, dt = 0, last = hours.time, times = 0, taken = false, mourned = false;
   let bows = 0;                      // m, how far you shall bend forward
   let hand = null, chance = 0;       // { x, y, z, holds, shown }: where in the world it is, how much is left in it, how much of it you see
 
@@ -425,6 +425,19 @@ export function makeDrip(camera, hud, sound, digging) {
     if (castle.washed && !mourned && away < 14 && hud.quiet) { mourned = true; hud.say([{ text: 'and there is a beach again', y: 0.7, size: 10 }], 5); }
   }
 
+  /** You begin with a castle, or go on with one, where you have pressed. Tells whether that is possible. */
+  function begin(you, hit) {
+    let [dx, dz] = [hit.x - you.x, hit.z - you.z];
+    const far = Math.hypot(dx, dz) || 1, by = within(far, BEGINS[1], BEGINS[0]) / far;
+    [dx, dz] = [by * dx, by * dz];
+    if (water.at(dx, dz)[0] > land.at(dx, dz)[0] + 0.01 || land.rock(dx, dz)) return false;
+    looks = null;
+    drip.builds = true;
+    act = build(you, { x: you.x + dx, z: you.z + dz }, castles.find((one) => Math.hypot(one.x - you.x, one.z - you.z) < REACH[1] && Math.hypot(one.x - you.x - dx, one.z - you.z - dz) < APART));
+    act.next();
+    return true;
+  }
+
   const drip = {
     mesh, flat: null,
     busy: false,                     // you build one
@@ -442,23 +455,15 @@ export function makeDrip(camera, hud, sound, digging) {
     bow: 0,
 
     /** Whether the sand is damp enough where you sit. */
-    fits: (you) => !you.aloft && land.at(0, 0)[0] < DAMP,
+    fits: (you) => !you.aloft && !land.rock(0, 0) && land.at(0, 0)[0] < DAMP,
 
     /** You press on something while you sit. Tells whether it was for this: not far away, and where you can reach there is no water. */
     press(you, at) {
       if (act) return true;
-      if (you.sat < 1 || !drip.fits(you)) return false;
-      const near = castles.filter((one) => Math.hypot(one.x - you.x, one.z - you.z) < REACH[1]), hit = under(at, you, near[0]);
-      if (!hit) return false;
-      let [dx, dz] = [hit.x - you.x, hit.z - you.z];
-      const far = Math.hypot(dx, dz) || 1, by = within(far, BEGINS[1], BEGINS[0]) / far;
-      [dx, dz] = [by * dx, by * dz];
-      if (water.at(dx, dz)[0] > land.at(dx, dz)[0] + 0.01) return false;
-      looks = null;
-      drip.builds = true;
-      act = build(you, { x: you.x + dx, z: you.z + dz }, near.find((one) => Math.hypot(one.x - you.x - dx, one.z - you.z - dz) < APART));
-      act.next();
-      return true;
+      if (!drip.fits(you)) return false;
+      const hit = under(at, you, castles.find((one) => Math.hypot(one.x - you.x, one.z - you.z) < REACH[1]));
+      if (hit && you.sat < 1) wanted = hit;       // as soon as you sit
+      return Boolean(hit) && (you.sat < 1 || begin(you, hit));
     },
 
     /** Moves everything on. `sits`: whether you still do; `rain`: 0..1. After your own step. */
@@ -466,6 +471,7 @@ export function makeDrip(camera, hud, sound, digging) {
       will = wish;
       dt = passed;
       if (act && !sits) leave(you, false);
+      if (wanted && (!sits || you.sat === 1)) { if (sits) begin(you, wanted); wanted = null; }
       drip.builds &&= sits;
       const next = act?.next(dt);
       if (next?.done) leave(you, next.value);

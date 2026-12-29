@@ -277,11 +277,13 @@ export function makeStrewn() {
     }
   }
   const reachOf = ({ large, gift }) => (large ? FAR : gift ? GLINTS : REACH);
+  /** Bare rock is swept clean by every tide; and what lies in a pool, nobody sees. */
+  const swept = (rock) => rock && (rock.stone || rock.level > rock.high);
 
   return {
     mesh,
     /** All that lies within so many metres of you. */
-    about: (you, reach) => near.filter((thing) => !thing.gone && Math.hypot(thing.x - you.x, thing.z - you.z) < reach),
+    about: (you, reach) => near.filter(({ gone, x, z }) => !gone && Math.hypot(x - you.x, z - you.z) < reach && !swept(land.rock(x - you.x, z - you.z))),
 
     /** Something small has come to lie elsewhere. Returns it as it lies there. */
     put(thing, x, z) {
@@ -306,7 +308,9 @@ export function makeStrewn() {
         if (!kinds[shape]) prepare(shape);
         const ways = kinds[shape], one = ways[away + up < CLOSE ? 0 : large && away + up > AFAR ? ways.length - 1 : 1]; // of gifts there are only two
         if (one.count === one.most || covered(dx, dz)) continue;
-        let height = vacuum.amplitude === 1 ? h : land.at(dx, dz)[0], under = false;
+        const rock = land.rock(dx, dz);
+        if (swept(rock)) continue;
+        let height = rock ? rock.high : vacuum.amplitude === 1 ? h : land.at(dx, dz)[0], under = false;
         for (const [px, pz, high, width] of packets) {
           const r = ((px - x) ** 2 + (pz - z) ** 2) / width ** 2;
           if (r < (high < 0 ? 2 : 1) && Math.abs(high) > 0.03) under = true; // dug out, or buried under what was

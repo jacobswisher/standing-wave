@@ -63,8 +63,19 @@ const folded = ([h, gx, gz]) => {
 const LONG = landWaves.modes.map((m, i) => ({ m, i })).filter(({ m }) => Math.hypot(m.kx, m.kz) < TAU / 50); // m
 
 export const land = {
+  /**
+   * What rock.js knows of an offset from the observer, once there is any rock: null where there is only sand, or `high` with `gx` and `gz`,
+   * how high the rock stands there, or what lies on it, and how it rises about there; `tread`, how high your foot comes to stand;
+   * `stone`, whether it is bare; and `level`, how high the water of a pool stands over it, if there is one.
+   */
+  rock: () => null,
   /** [height, ∂/∂x, ∂/∂z] at an offset from the observer. */
-  at: (x, z) => folded(landWaves.at(x, z)),
+  at(x, z) {
+    const rock = land.rock(x, z);
+    return rock ? [rock.high, rock.gx, rock.gz] : land.sand(x, z);
+  },
+  /** The same of the sand alone, even where it is under rock. */
+  sand: (x, z) => folded(landWaves.at(x, z)),
   /** The same at a place in the world, whoever observes it. */
   survey: (x, z) => folded(landWaves.survey(x, z)),
   glsl: /* glsl */ `

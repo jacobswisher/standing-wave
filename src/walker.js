@@ -15,7 +15,7 @@ export function makeWalker(start) {
     vx: 0, vz: 0, pace: 0,       // velocity, speed
     stride: 0,                   // phase of the gait: a foot lands at every multiple of π
     depth: 0,                    // of water where you stand
-    aloft: false,                // on boards, over sand or sea
+    aloft: false, stone: false,  // on boards, over sand or sea, or on rock
     eye: null, bob: [0, 0],
     kneel: 0, lean: 0,           // m, how far down to the sand, and forward
     sat: 0, quiet: 0,            // how far you have sat down, and how used to you all that lives here is, 0..1
@@ -62,9 +62,10 @@ export function makeWalker(start) {
     landWaves.observe(you.x, you.z, t);
     water.observe(you.x, you.z, t, tide);
 
-    const ground = land.at(0, 0)[0], [level] = water.at(0, 0, ground);
-    const stand = Math.max(ground, level - WADE, boards) + EYE;
+    const [ground] = land.at(0, 0), [level] = water.at(0, 0, ground), rock = land.rock(0, 0);
+    const stand = Math.max(rock?.tread ?? ground, level - WADE, boards) + EYE;
     you.aloft = boards > ground;
+    you.stone = Boolean(rock?.stone) && !you.aloft;
     you.depth = you.aloft ? 0 : Math.max(0, level - ground);
     you.eye = you.eye === null ? stand : you.eye + (stand - you.eye) * (1 - Math.exp(-14 * dt));
 
@@ -78,7 +79,7 @@ export function makeWalker(start) {
     const landed = Math.floor(you.stride / Math.PI) !== before;
     if (landed) {
       const side = before % 2 ? 0.12 : -0.12;
-      footfalls.unshift({ x: you.x + side * c, z: you.z - side * s, at: t, depth: you.depth, aloft: you.aloft, force: 0.6 + 0.4 * you.pace / RUN });
+      footfalls.unshift({ x: you.x + side * c, z: you.z - side * s, at: t, depth: you.depth, aloft: you.aloft, stone: you.stone, force: 0.6 + 0.4 * you.pace / RUN });
       footfalls.length = Math.min(footfalls.length, 8);
     }
     return landed;

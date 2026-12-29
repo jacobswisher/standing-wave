@@ -14,6 +14,7 @@ import { calm, GAZE } from './walker.js';
 // and until you have rubbed that off, or knocked it off with another press, nobody can say what it is.
 
 const WIDE = 0.17;              // m, half-width of a hole
+const EDGE = 0.13;              // m, as near as that you can dig beside rock
 const REPOSE = 0.6;             // the slope at which sand comes to rest
 const SCOOP = 0.12, DEEPEST = 0.4;
 const KNEEL = 0.72;             // m, down to the sand
@@ -210,8 +211,15 @@ export function makeDigging(camera, hud, sound) {
     press(you, coil) {
       pressed = true;
       if (act) return;
+      const spot = meant(you, coil);
+      if ([0, 1, 2, 3, 4].some((n) => land.rock(spot.x - you.x + Math.sign(n) * EDGE * Math.cos(n * Math.PI / 2), spot.z - you.z + Math.sign(n) * EDGE * Math.sin(n * Math.PI / 2)))) {
+        hud.say([{ text: 'rock    dig where there is sand between', y: 0.7, size: 10 }], 4);
+        sound()?.clink();
+        shake(12, 1, 40);
+        return;
+      }
       hud.hush();
-      act = scoop(you, meant(you, coil));
+      act = scoop(you, spot);
       act.next();
       digging.busy = digging.still = true;
     },

@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Camera, DoubleSide, HalfFloatType, Lin
 import { shared } from './world.js';
 
 // The shadows of the things near you that are too intricate to be worked out per pixel: maps of them as seen from the sun
-// or the moon, telling how much of each beam they stop, and where. One is for a landmark or a group of seals, one for a dog.
+// or the moon, telling how much of each beam they stop, and where. One is for a landmark, a group of seals or a ledge, one for a dog.
 const SIZES = [512, 256];
 
 Object.assign(shared, {
@@ -35,10 +35,9 @@ float shadeOf(sampler2D one, vec3 d, vec2 size, float samples, float coarse) {
   vec2 s = textureLod(one, q, soft).xy;
   return 1. - .87 * s.x * smoothstep(.02, .1, at.z - s.y / max(s.x, .001));
 }
-// And past all of them to p.
-float shade(vec3 p) {
-  return shadeOf(uShade, p - uShadeAt[0].xyz, uShadeSize.xy, ${SIZES[0] / 2}., 5.) * shadeOf(uShadeToo, p - uShadeAt[1].xyz, uShadeSize.zw, ${SIZES[1] / 2}., 4.);
-}
+// And past all of them to p, or past all but the first.
+float shadeToo(vec3 p) { return shadeOf(uShadeToo, p - uShadeAt[1].xyz, uShadeSize.zw, ${SIZES[1] / 2}., 4.); }
+float shade(vec3 p) { return shadeOf(uShade, p - uShadeAt[0].xyz, uShadeSize.xy, ${SIZES[0] / 2}., 5.) * shadeToo(p); }
 `;
 
 /** What draws a thing into such a map. `where`: the place of a point of it, in GLSL, which may turn its `n`, and what that needs. */
@@ -64,9 +63,10 @@ export const casting = (where = '(modelMatrix * vec4(position * uPsi, 1.)).xyz',
  * Stands in for things that come later, so that what draws them is compiled before you set out. Three makes another
  * program of it for shapes that have other attributes than these.
  */
-export function standIn(material) {
+export function standIn(material, normals = true) {
   const nothing = () => new BufferAttribute(new Float32Array(3), 3), mesh = new Mesh(new BufferGeometry(), material);
-  mesh.geometry.setAttribute('position', nothing()).setAttribute('normal', nothing());
+  mesh.geometry.setAttribute('position', nothing());
+  if (normals) mesh.geometry.setAttribute('normal', nothing());
   mesh.visible = false;
   return mesh;
 }

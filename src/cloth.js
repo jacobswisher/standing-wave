@@ -268,7 +268,7 @@ export function makeCloth(camera, hud, sound) {
     mesh: group,
     busy: false,
 
-    /** Unrolls it in front of you, over any hole that is there, or rolls it up. `stands`: whether there is a castle at an offset from you. */
+    /** Unrolls it in front of you, over any hole that is there, or rolls it up. `stands`: what is in its way at an offset from you, if anything. */
     toggle(you, digging, stands) {
       if (act) { leaving = true; return; }
       const x = -AHEAD * Math.sin(you.yaw), z = -AHEAD * Math.cos(you.yaw), ground = land.at(x, z)[0];
@@ -280,8 +280,9 @@ export function makeCloth(camera, hud, sound) {
         hud.say([{ text: 'not here    the sea would take it', y: 0.7, size: 10 }], 4);
         return;
       }
-      if (AROUND.some(([aside, on]) => stands(x + aside, z + on))) {
-        hud.say([{ text: 'not here    there stands a castle', y: 0.7, size: 10 }], 4);
+      const why = AROUND.map(([aside, on]) => stands(x + aside, z + on)).find(Boolean);
+      if (why) {
+        hud.say([{ text: `not here    ${why}`, y: 0.7, size: 10 }], 4);
         return;
       }
       leaving = false;
