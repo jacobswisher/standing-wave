@@ -42,7 +42,7 @@ function dig(i, j) {
 
 export function makeCrabs() {
   const herd = makeFeathers('crab', MANY), squares = new Map();
-  let holes = [], from = [Infinity, 0], you, now = 0, dice = 0;
+  let holes = [], from = [Infinity, 0], you, others = null, now = 0, dice = 0;
   const chance = () => scatter(dice++ * 1.618 + 5.1);
 
   /** Lists the holes around you, the nearest first. Whoever lives there comes and goes with them. */
@@ -98,7 +98,7 @@ export function makeCrabs() {
   }
 
   function act(hole, dt) {
-    const { crab } = hole, away = Math.hypot(crab.x - you.x, crab.z - you.z), near = shy(crab), afraid = away < near || weather.rain > 0.35;
+    const { crab } = hole, away = Math.hypot(crab.x - you.x, crab.z - you.z), near = shy(crab), afraid = away < near || weather.rain > 0.35 || (others && Math.hypot(crab.x - others.x, crab.z - others.z) < 2 + 0.6 * others.speed);
     const lively = 0.45 + 0.55 * Math.max(hours.night, 1 - shared.uHour.value[0]); // they do not like the heat of the day
     let up = 0;
     crab.eats = false;
@@ -162,8 +162,9 @@ export function makeCrabs() {
       return about.sort((a, b) => a.away - b.away)[0] ?? null;
     },
 
-    step(walker, t, dt) {
-      [you, now] = [walker, t];
+    /** `runs`: a dog that is about, { x, z, speed }, or null. */
+    step(walker, t, dt, runs = null) {
+      [you, others, now] = [walker, runs, t];
       crabs.calls = [];
       if (Math.hypot(you.x - from[0], you.z - from[1]) > 1.5) look();
       const seen = view();

@@ -254,6 +254,12 @@ export function makeLandmarks() {
       }
     },
 
+    /** Where the boards lie so low over the sand that nobody who is so high gets through beneath, as `solid`. */
+    low(high) {
+      return landmarks.near.filter(({ kind, away }) => kind === 'jetty' && away < 30).flatMap(({ dx, dz, c, s, height }) =>
+        Array.from({ length: 9 }, (_, n) => 0.9 + 1.9 * n).map((a) => ({ dx: dx + a * c, dz: dz + a * s, girth: 1.3 })).filter((one) => height + DECK.height - land.at(one.dx, one.dz)[0] < high));
+    },
+
     /** How high the boards are that you would stand on there, over an offset from you; none: −∞. */
     floor(x, z) {
       for (const { kind, dx, dz, c, s, height, away } of landmarks.near) {

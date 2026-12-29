@@ -9,8 +9,8 @@ import { water } from './water.js';
 import { land } from './world.js';
 
 // Beachcombing. You see something, go there and pick it up. What the sea gives (see gifts.js) is yours. Everything else
-// goes back to where it lay, only a starfish goes back into the sea. A snail's shell you can hold to your ear, stones you
-// can throw: see skim.js, and with a long stick you can write: see pen.js.
+// goes back to where it lay, only a starfish goes back into the sea. A snail's shell you can hold to your ear, stones and
+// sticks you can throw: see skim.js, and with a long stick you can write: see pen.js.
 
 const SEEN = calm ? 3.4 : 12;    // m, from where you go for a gift
 const REACH = 2.4, FAR = 5;      // and for anything else, or a long stick
@@ -26,6 +26,9 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
   let pressed = false, moving = false, rested = false, will = null, now = 0, aimed; // where you pressed last
 
   const away = (you, { x, z }) => Math.hypot(x - you.x, z - you.z);
+  /** All there is to be picked up so near you: what lies there, and a stick that floats. */
+  const about = (you, reach) => { const one = skim.toy?.adrift, near = strewn.about(you, reach); return one && away(you, one) < reach ? [...near, one] : near; };
+  const ask = () => { const at = aimed; aimed = undefined; return at; }; // where you have pressed, since you were asked last
   /** Where a thing lies on the screen, in pixels from a place there (−1..1 each way), and how near, m. */
   function look(you, { x, z, h }, at) {
     spot.set(x - you.x, h + 0.01, z - you.z);
@@ -35,8 +38,8 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
   }
   /** The same for the nearest part of a long one. */
   function lookAlong(you, thing, at) {
-    const { x, z, size, pose: [c, s] } = thing;
-    return [-0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6].map((k) => look(you, { ...thing, x: x + k * size * c, z: z - k * size * s }, at))
+    const { x, z, size, shape, pose: [c, s] } = thing, half = size * (KINDS[shape]?.long ?? 0);
+    return (half ? [0, -1, -0.67, -0.33, 0.33, 0.67, 1] : [0]).map((k) => look(you, { ...thing, x: x + k * half * c, z: z - k * half * s }, at))
       .reduce((a, b) => (b && b.off < (a?.off ?? Infinity) ? b : a), null);
   }
 
@@ -44,10 +47,10 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
   function under(you, at, singing, wanted = () => true) {
     const px = innerHeight / 2 / Math.tan(camera.fov * TAU / 720); // that a metre has, one metre from your eye
     let best = null, least = 1;
-    if (!you.aloft) for (const thing of strewn.about(you, SEEN)) {
+    if (!you.aloft) for (const thing of about(you, SEEN)) {
       const { says, writes } = KINDS[thing.shape] ?? {};
       if (!wanted(thing) || (!thing.gift && (singing || !says || away(you, thing) > (writes ? FAR : REACH)))) continue;
-      const seen = (writes ? lookAlong : look)(you, thing, at);
+      const seen = lookAlong(you, thing, at);
       if (!seen) continue;
       const share = seen.off / (0.022 * thing.size * px / seen.far + FINGER[thing.gift ? 0 : 1] * (hud.touch ? 1.3 : 1));
       if (share < least) { least = share; best = thing; }
@@ -58,9 +61,9 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
   /** Bends down to something, so much of the way, or up again. */
   function bend(you, thing, share) {
     const distance = away(you, thing);
-    you.kneel = DOWN * share;
+    you.kneel = share * Math.min(DOWN, Math.max(0.15, you.eye - thing.h - 0.75)); // what floats is higher up
     you.lean = share * Math.min(0.75, Math.max(0, distance - 0.5));
-    return -Math.atan2(you.eye - you.kneel - land.at(thing.x - you.x, thing.z - you.z)[0], distance - you.lean); // how you look at it
+    return -Math.atan2(you.eye - you.kneel - thing.h, distance - you.lean); // how you look at it
   }
 
   function* pick(you, thing) {
@@ -87,7 +90,7 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
       pen.rises = over(0.6, (s) => { if (!calm) bend(you, thing, 1 - s); lookUp(s); });
       pen.rises.next();
       combing.still = false;
-      yield* pen.bear(you, thing, () => will, () => { const at = aimed; aimed = undefined; return at; });
+      yield* pen.bear(you, thing, () => will, ask);
       return;
     }
 
@@ -108,6 +111,22 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
     };
     thing.gone = true;
     camera.add(mesh);
+    if (KINDS[thing.shape]?.tosses) { // that goes straight into your hand
+      sound()?.pick(thing, TRASH);
+      const lookUp = tilting(you, thing.tossed ? -0.16 : GAZE), { says } = KINDS[thing.shape], words = says[Math.floor(thing.own * 9.99) % says.length], how = skim.hint(you, thing);
+      if (!thing.tossed || how) hud.say([{ text: thing.name, y: 0.76, size: 17 }, { text: words, y: 0.84, size: 10 }, { text: how, y: 0.9, size: 10 }], 6);
+      carry(0, 0);
+      const rises = over(0.5, (s) => { if (!calm) bend(you, thing, 1 - s); lookUp(s); }), holds = skim.bear(you, mesh, thing, ask);
+      combing.still = false;
+      aimed = undefined;
+      rises.next();
+      for (let up = false, held = holds.next(); !held.done || !up;) {
+        const dt = yield;
+        up ||= rises.next(dt).done;
+        if (!held.done) held = holds.next(dt);
+      }
+      return;
+    }
     let kind = TRASH, words;
     if (mine) {
       const first = !pouch.found[thing.name];
@@ -128,7 +147,7 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
       carry(s, dt);
     });
     const { shape } = thing, { hums, flies } = KINDS[shape] ?? {};
-    hud.say([{ text: thing.name, y: 0.76, size: mine ? 24 : 17 }, { text: words, y: 0.84, size: 10 }, { text: flies ? skim.hint(you) : '', y: 0.9, size: 10 }]);
+    hud.say([{ text: thing.name, y: 0.76, size: mine ? 24 : 17 }, { text: words, y: 0.84, size: 10 }, { text: flies ? skim.hint(you, thing) : '', y: 0.9, size: 10 }]);
     const holding = function* () { for (pressed = false; !pressed && !moving;) carry(1, yield); };
     yield* holding();
 
@@ -137,7 +156,7 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
     if (flies) {                 // that you may keep in your hand
       combing.still = false;
       if (!pressed || !skim.faced(you)) aimed = undefined;
-      yield* skim.bear(you, mesh, thing, () => { const at = aimed; aimed = undefined; return at; });
+      yield* skim.bear(you, mesh, thing, ask);
       return;
     }
     if (mine) yield* stow(you, mesh, size);
@@ -274,7 +293,7 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
     /** The gift or long stick that a press at some place on the screen would be for, and where that lies. */
     aim(you, at, singing) {
       const thing = under(you, at, singing, ({ gift, shape }) => gift || KINDS[shape].writes);
-      return thing && (thing.gift ? look : lookAlong)(you, thing, at);
+      return thing && lookAlong(you, thing, at);
     },
 
     /** A gift before your eyes, or whatever else is `wanted`: how far it is, and where on the screen. Of several the nearest. */

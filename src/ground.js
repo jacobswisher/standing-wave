@@ -422,7 +422,8 @@ export function makeGround() {
     /** Hands over the holes and heaps, as [x, z, height, width]. */
     dig(packets, { x, z }) {
       shared.uDugs.value = Math.min(DUG, packets.length);
-      packets.slice(0, DUG).forEach(([px, pz, height, width], i) =>
+      const near = packets.length > DUG ? packets.toSorted((a, b) => Math.hypot(a[0] - x, a[1] - z) - Math.hypot(b[0] - x, b[1] - z)) : packets;
+      near.slice(0, DUG).forEach(([px, pz, height, width], i) =>
         shared.uDug.value.set([px - x, pz - z, height, width], i * 4));
     },
   };

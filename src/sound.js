@@ -245,7 +245,7 @@ export function makeSound(ctx) {
   const singing = reed(TONES[0], 6, 0.42), iron = reed(97, 14, 0.78), string = reed(2.5 * A, 5, 0.3, 0.3);
   // The pipes of a sea organ, the long ones richer in overtones, and the air that hisses at their mouths.
   const pipes = PIPES.map(({ ratio, long }) => reed(A * ratio, 9, 0.22 + 0.11 * long, 0.55)), hiss = loop('fizz', 0.45);
-  let steps = 0, next = 0, sang = false, muted = false, ear = 0;
+  let steps = 0, next = 0, sang = false, muted = false, ear = 0, tune = null;
 
   /** One wave packet, from a loop or from a gliding sine. */
   function strike({ name, from, to, delay = 0, length: wished, level, skew = 0.45, side = 0 }) {
@@ -304,6 +304,24 @@ export function makeSound(ctx) {
     source.stop(start + 4.5);
   }
 
+  /** A bark: one short climb and fall of a voice so rich in overtones that it has a vowel; hoarse, as there are two of it that rub against each other. */
+  function bark({ side, away, force, chance }) {
+    const start = ctx.currentTime + away / 340, high = 415 * (0.94 + 0.13 * chance), length = 0.15 + 0.05 * chance, near = force / (1 + (away / 20) ** 1.2);
+    const pan = node('StereoPanner', master, { pan: side }), gain = node('Gain', pan, { gain: 0 });
+    pan.connect(node('Gain', hall, { gain: 0.45 }));
+    const hump = (f, middle, wide) => Math.exp(-(((f - middle) / wide) ** 2));
+    const share = Float32Array.from({ length: 16 }, (_, n) => (n ? (0.12 / n + hump(n * high, 980, 460) + 0.32 * hump(n * high, 2350, 700)) * Math.exp(-away * n / 700) : 0)), wave = ctx.createPeriodicWave(new Float32Array(16), share);
+    for (const apart of [1, 1.043]) {
+      const source = node('Oscillator', gain, { frequency: high });
+      source.setPeriodicWave(wave);
+      source.frequency.setValueCurveAtTime(Float32Array.from({ length: 40 }, (_, i) => apart * high * (0.7 + 0.62 * Math.sin(Math.PI * (i / 39) ** 0.6))), start, 0.98 * length);
+      source.start(start);
+      source.stop(start + length);
+    }
+    gain.gain.setValueCurveAtTime(envelope(0.17 * near, 0.42), start, length);
+    strike({ name: 'wash', delay: away / 340, length: 0.75 * length, level: 0.5 * near, skew: 0.35, side });
+  }
+
   /** Something good: a few notes of the chord, more of them for the best. */
   const cheer = (kind, delay) => [[], [5, 7, 9], [3, 5, 7, 8, 9, 11]][kind].forEach((n, i) =>
     strike({ from: TONES[n], to: TONES[n], delay: delay + 0.17 * i, length: 1.9, level: 0.055, skew: 0.22, side: 0.12 * (i % 3 - 1) }));
@@ -311,6 +329,7 @@ export function makeSound(ctx) {
   /** Plays what a thing can still play, if anything, after some seconds. */
   function perform(name, delay) {
     const { voice, notes, skew, level } = TUNES[name] ?? { notes: [] };
+    if (notes.length) tune = name;
     for (const [ratio, at, length] of notes) for (const [over, share] of voice) {
       const from = A * ratio * over;
       strike({ from, to: from, delay: delay + at, length: length * (over > 4 ? 0.4 : 1), level: level * share, skew, side: 0.02 * (ratio - 20) / 20 });
@@ -319,6 +338,11 @@ export function makeSound(ctx) {
 
   return {
     ctx,
+
+    /** Which of your things has played since you asked last, or null. */
+    get tune() { const was = tune; tune = null; return was; },
+    /** You blow your whistle. */
+    blow() { perform('whistle', 0); },
 
     /** Turns all of it off, or on again. Tells whether it is off. */
     mute: () => (muted = !muted),
@@ -589,6 +613,33 @@ export function makeSound(ctx) {
       } else for (const [delay, level] of kind === 'snort' ? [[0, 1], [0.24, 0.6]] : [[0.5, 0.8]]) { // air through a wide nose
         strike({ name: 'wash', delay, length: 0.3, level: 0.55 * level * near, skew: 0.3, side });
         strike({ name: 'splash', delay, length: 0.16, level: 0.25 * level * near, skew: 0.3, side });
+      }
+    },
+
+    /** A dog barks, pants, sniffs, or shakes itself, and all of it flaps; it digs, runs over sand or through water, and lets something fall. */
+    dog({ kind, dx, dz, away, force = 1, wet = 0 }, { yaw }) {
+      const side = 0.9 * (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(2, away), chance = scatter(++steps), near = 1 / (1 + (away / 5) ** 1.4), far = 1 / (1 + away / 14);
+      if (kind === 'bark') bark({ side, away, force, chance });
+      else if (kind === 'pant') strike({ name: 'wash', length: 0.13, level: 0.13 * near, skew: 0.55, side });
+      else if (kind === 'sniff') {
+        for (let n = 0; n < 2 + 2 * chance; n++) strike({ name: 'fizz', delay: 0.13 * n + 0.03 * scatter(steps + n), length: 0.08, level: 0.3 * near, skew: 0.7, side });
+      } else if (kind === 'shake') {
+        for (let n = 0; n < 11; n++) {
+          const level = 0.5 * near * Math.sin(Math.PI * (n + 0.7) / 12);
+          strike({ name: 'sand', delay: 0.06 + 0.108 * n, length: 0.075, level, skew: 0.35, side });
+          if (wet > 0.3) strike({ name: 'splash', delay: 0.06 + 0.108 * n, length: 0.12, level: level * wet, skew: 0.4, side });
+        }
+      } else if (kind === 'dig') strike({ name: 'sand', length: 0.17, level: 0.42 * near, skew: 0.6, side });
+      else if (kind === 'drop') {
+        strike({ name: 'sand', length: 0.1, level: 0.4 * near, skew: 0.3, side });
+        for (const ratio of [1, 2.76]) strike({ from: 410 * ratio, to: 380 * ratio, length: 0.06, level: 0.11 * near / ratio, skew: 0.2, side });
+      } else if (kind === 'splash') {
+        strike({ name: 'splash', length: 0.6, level: 0.9 * far, skew: 0.35, side });
+        strike({ from: 150, to: 60, length: 0.24, level: 0.3 * far, side });
+      } else if (kind === 'paddle') strike({ name: 'splash', length: 0.16 + 0.1 * chance, level: 0.42 * force * far, skew: 0.4, side });
+      else {
+        strike({ name: 'sand', length: 0.05 + 0.03 * chance, level: 0.34 * force * near, skew: 0.4, side });
+        if (force > 0.6) strike({ from: 96, to: 58, length: 0.07, level: 0.2 * force * near, side });
       }
     },
 

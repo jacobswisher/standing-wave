@@ -68,8 +68,8 @@ export function makeGait() {
 
     /**
      * `dog`: where it is, `x`, `z`, `way`; `speed`, `turn`; `phase` of its stride; how far it does each of the DOINGS; `swims`,
-     * `digs`, `shakes`, 0..1; `neck`: how much higher it holds it than it would; `gaze`: { yaw, pitch, roll } of its head, in the
-     * world; `tail`: { up, wags, beat }; `level` of the water.
+     * `digs`, `shakes`, 0..1; `astern`: it goes backwards; `neck`: how much higher it holds it than it would; `gaze`: { yaw, pitch,
+     * roll } of its head, in the world; `tail`: { up, wags, beats }; `level` of the water.
      */
     step(dog, you, dt, t) {
       const { x, z, way, speed, turn = 0, swims = 0, digs = 0, shakes = 0, tail } = dog, c = Math.cos(way), s = Math.sin(way);
@@ -90,7 +90,7 @@ export function makeGait() {
         return [girdle.at - 0.04 + drift + 0.04 * (1 - Math.min(1, posed)), side * wide * (1 + 0.25 * digs * (hind ? 1 : 0))];
       });
       feet.forEach((foot, n) => {
-        const [ahead, right] = homes[n], stride = Math.min(0.24, 0.5 * speed * stays / rate), phase = share(dog.phase - lands[n]);
+        const [ahead, right] = homes[n], stride = Math.min(0.24, 0.5 * speed * stays / rate) * (dog.astern ? -1 : 1), phase = share(dog.phase - lands[n]);
         const [hx, hz] = at(ahead, right), home = [hx + you.x, hz + you.z];
         if (!begun) Object.assign(foot, { x: home[0], z: home[1], air: false, s: 1, from: null });
         // where it would come down if it goes on like this
@@ -180,7 +180,7 @@ export function makeGait() {
         // in the water they row
         const row = wave + (n === 0 || n === 3 ? 0 : TAU / 2), paddle = [top[0] + c * (0.05 + re(0.13, row)), top[1] - (hind ? 0.3 : 0.24) - re(0.07, row - TAU / 4), top[2] + s * (0.05 + re(0.13, row))];
         if (swims) foothold = foothold.map((v, m) => mix(v, paddle[m], swims));
-        const scratch = digs && !hind ? digs * soft(1.6 * Math.max(0, 0.6)) : 0, dig = TAU * 4.3 * t + (out > 0 ? 0 : TAU / 2);
+        const scratch = hind ? 0 : digs, dig = TAU * 4.3 * t + (out > 0 ? 0 : TAU / 2);
         if (scratch) foothold = foothold.map((v, m) => mix(v, [top[0] + c * (0.13 + re(0.1, dig)), ground + 0.03 + Math.max(0, re(0.09, dig - TAU / 4)), top[2] + s * (0.13 + re(0.1, dig))][m], scratch));
 
         // seen from the side: [ahead, up]
@@ -195,8 +195,8 @@ export function makeGait() {
         // and back into the world: the foot is where it is, the rest in between
         const wide = (foothold[2] - top[2]) * c - (foothold[0] - top[0]) * s, total = hip[1] - ball[1] || 1;
         const world = ([ahead, high]) => { const w = wide * clamp((hip[1] - high) / total, 0, 1) + (hind && posed > 0.3 ? 0.03 * out * Math.min(1, posed) * soft((ahead - 0.02) / 0.1) : 0); return [top[0] + ahead * c - w * s, high, top[2] + ahead * s + w * c]; };
-        const half = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], level = [-s, 0, c];
-        [hip, half(hip, knee), knee, half(knee, ankle), ankle, ball, toe].forEach((point, m) => put(first + m, world(point), m, m < 2 ? lean : level));
+        const half = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+        [hip, half(hip, knee), knee, half(knee, ankle), ankle, ball, toe].forEach((point, m) => put(first + m, world(point), m, m < 2 ? lean : [-s, 0, c]));
       });
 
       // The head sits on the end of its neck, and looks where it likes to, as far as that can turn.

@@ -1,5 +1,5 @@
 import {
-  Group, LinearSRGBColorSpace, PerspectiveCamera, Scene, WebGLRenderer, WebGLRenderTarget,
+  Group, LinearSRGBColorSpace, PerspectiveCamera, Scene, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { makeArrival } from './arrival.js';
 import { makeAurora } from './aurora.js';
@@ -12,6 +12,7 @@ import { makeCombing } from './comb.js';
 import { makeCrabs } from './crabs.js';
 import { makeDetector } from './detector.js';
 import { makeDigging } from './dig.js';
+import { makeDog } from './dog.js';
 import { makeFish } from './fish.js';
 import { GIFTS } from './gifts.js';
 import { makeGrass } from './grass.js';
@@ -40,6 +41,7 @@ import { makeSkimming } from './skim.js';
 import { makeSound, rehearse } from './sound.js';
 import { makeStains } from './stains.js';
 import { isFlat, KINDS, makeStrewn } from './strewn.js';
+import { isToy } from './toy.js';
 import { makeTraces } from './traces.js';
 import { STORIES, trails } from './trails.js';
 import { makeTrees, pastGLSL } from './trees.js';
@@ -106,16 +108,35 @@ async function main() {
   rehearse();
 
   const trees = makeTrees(), landmarks = makeLandmarks(), strewn = makeStrewn(), grass = makeGrass(), birds = makeBirds();
-  const crabs = makeCrabs(), seals = makeSeals(), fish = makeFish(), castle = makeCastle(), rain = makeRain(), aurora = makeAurora(), rings = makeRings();
+  const crabs = makeCrabs(), seals = makeSeals(), fish = makeFish(), castle = makeCastle(), rain = makeRain(), aurora = makeAurora(), rings = makeRings(), dog = makeDog(hud);
   let sound = null, nod = 0, unroll = false;
   const detector = makeDetector(), digging = makeDigging(camera, hud, () => sound), cloth = makeCloth(camera, hud, () => sound);
   /** Whatever lives near you, and does not fly or dive just now. */
-  const alive = () => [...birds.gulls.filter(({ mode }) => mode === 'sat'), ...(birds.flock.mode === 'feeding' ? birds.flock.birds : []),
+  const alive = (shy) => [...(shy ? [] : birds.gulls.filter(({ mode }) => mode === 'sat')), ...(birds.flock.mode === 'feeding' && !shy ? birds.flock.birds : []),
     ...seals.groups.flatMap(({ bank, all }) => (bank ? all.filter(({ mode }) => mode !== 'under') : []))];
   const skim = makeSkimming(camera, hud, () => sound, strewn, rings, alive), pen = makePen(camera, hud, () => sound, strewn, traces);
   const combing = makeCombing(camera, hud, () => sound, strewn, rings, skim, pen);
   const body = makeBody(pastGLSL), rest = makeRest(hud, () => sound, traces), kites = makeKites(camera, hud, () => sound), stains = makeStains();
   const wonder = makeWonder(camera, hud, () => sound, stains);
+  /** You blow the whistle that you have dug up. */
+  function blow(t) {
+    if (!pouch.found.whistle) return;
+    if (sound) sound.blow();
+    else dog.hear(t);
+    hud.blow();
+    shake(18, 2, 60);
+  }
+  /** What else goes on, for a dog to see: see dog.js. */
+  function goings(solid) {
+    const { toy, what, hand, flying } = skim, stick = Boolean(what && isToy(what)), bank = seals.near;
+    return {
+      solid: [...solid, ...landmarks.low(0.9)], gulls: birds.gulls.filter(({ mode, perch }) => mode === 'sat' && !perch?.key), shy: bank?.away < 60 ? bank : null,
+      toy, holds: stick, stone: Boolean(flying || (what && !stick)), flying, hand: hand && { x: you.x + hand.x, y: hand.y, z: you.z + hand.z },
+      pit: digging.pit, held: digging.held && placeOf(digging.held), busy: rest.still || cloth.busy, aloft: you.aloft || kites.above,
+      seeks: detector.out, begun: hint.begun, fine: Math.min(1, 0.4 + 0.6 * pace.quality), calm,
+    };
+  }
+  const held = new Vector3(), placeOf = (mesh) => { camera.localToWorld(held.copy(mesh.position)); return { x: you.x + held.x, y: held.y, z: you.z + held.z }; };
   const full = () => digging.busy || cloth.busy || combing.busy || kites.busy; // your hands
   const free = () => hud.quiet && (!full() || pen.idle) && !skim.flies && !kites.above; // and nothing else is going on: you can be told something
   const yours = new Group().add(detector.mesh, digging.mesh, cloth.mesh, camera); // what you hold up hangs on the camera
@@ -340,7 +361,9 @@ async function main() {
     else if (unroll && combing.busy) combing.press(you);
     else if (unroll && rest.busy) rest.rise();
     else if (unroll) { cloth.toggle(you, digging); unroll = false; }
+    if (wish.blow && !kites.above) blow(t);
     if (cloth.busy) { if (wish.dig) cloth.press(wish.dig); }
+    else if (wish.dig && !digging.busy && !kites.above && dog.press(wish.dig, camera, skim.holds || pen.holds || (detector.reading.level > 0.25 && !hud.touch))) ;
     else if (wish.dig && !digging.busy && !combing.busy && kites.press(you, wish.dig, detector.reading.level > 0.25)) ;
     else if (rest.busy && (wish.dig || kites.ties)) rest.rise();
     else if (wish.dig && !digging.busy && combing.press(you, wish.dig, detector.reading.level > 0.25)) ; // it was for something you see
@@ -357,37 +380,44 @@ async function main() {
     wish.stroll = detector.out && !combing.leads && !kites.leads && !skim.holds && !pen.holds;
     const { ahead, aside } = wish;
     if (digging.still || cloth.busy || rest.still || combing.still || kites.still || skim.throws) wish.ahead = wish.aside = 0;
-    const solid = trees.near.concat(landmarks.solid, seals.solid), landed = step(wish, dt, t, hours.tide, solid, landmarks.floor);
+    const solid = trees.near.concat(landmarks.solid, seals.solid), landed = step(wish, dt, t, hours.tide, solid.concat(dog.solid), landmarks.floor);
     skim.step(you, solid, dt, t);
     for (const { x, z } of skim.noises) for (const life of [birds, seals, fish]) life.startle(x, z);
     cloth.step(you, { ahead, aside }, dt);
     rest.step(you, { ahead, aside }, full(), dt, t);
     hud.seated = rest.still;
+    hud.whistles = Boolean(pouch.found.whistle) && !kites.above;
     const gift = kites.above ? null : combing.glint(you, 5), near = gift ?? (kites.above ? null : kites.glint(you, 3.4)), way = near && near.far < 3.6 && Math.abs(near.x) < 0.45;
     detector.step(you, wish, { busy: full(), sits: rest.still, way: way || combing.leads || kites.leads, other: skim.holds && skim.wide, away: pen.holds, clear: digging.clear }, dt, t);
     pen.step(you, dt);
-    const hands = skim.hand || pen.hand ? [detector.hands[0], skim.hand ?? pen.hand] : detector.hands;
+    const mine = skim.hand ?? pen.hand ?? (dog.hand && held.set(...dog.hand)), hands = mine ? [detector.hands[0], mine] : detector.hands;
     body.step(you, kites.hand ? [kites.hand, hands[1]] : hands, dt);
     trails.step(you, dt);
-    packets.push(...trails.dug(you));
+    packets.push(...dog.dug, ...trails.dug(you));
     ground.dig(packets, you);
     for (const field of [ripples, drift, wrack, crumbs, clods, jag, gusts, foam, banks]) field.observe(you.x, you.z, t);
     for (const field of [clouds, rows]) field.observe(0, 0, t);
     drops.observe(you.x, you.z);
     if (arrival.here.has(kites)) kites.step(you, dt, t);
+    if (arrival.here.has(dog)) dog.step(you, goings(solid), t, dt);
+    if (dog.scares) birds.startle(dog.scares.x, dog.scares.z, dog.scares.reach);
+    if (dog.rings.length) fish.startle(dog.x, dog.z);
     if (kites.swoops) birds.startle(kites.swoops.x, kites.swoops.z);
     trees.gather(you.x, you.z, t);
     landmarks.gather(you, t);
     if (arrival.here.has(seals)) seals.step(you, trees.near, t, dt);
     const [standing, lying] = [landmarks.shaded, seals.shaded], nearer = lying && !(standing?.away < 2 * lying.away && lying.away > 26) ? lying : standing;
-    cast(nearer?.mesh, nearer?.still, nearer?.box, nearer?.own);
+    cast(0, nearer ?? undefined);
+    cast(1, dog.shaded);
     birds.step(you, landmarks.near, trees.near, t, dt);
-    crabs.step(you, t, dt);
+    crabs.step(you, t, dt, dog.here ? dog : null);
     fish.step(you, landmarks.near, t, dt);
     ground.ring(footfalls, you, t);
+    for (const force of dog.rings) rings.touch(dog.x, dog.z, t, force);
     rings.step(you, seals.rings, t);
     if (landed && !you.aloft) traces.print(footfalls[0], you);
     for (const mark of seals.marks) traces.drag(mark, you);
+    traces.tread(dog.marks);
     traces.step(you, dt * (1 + 12 * weather.rain), trails, () => crabs.prints);
 
     // whichever way you face, light falls on what you hold, or look down on
@@ -421,7 +451,7 @@ async function main() {
       shared.uReflection.value = mirrored ? null : mirror.texture;
       shared.uMist.value = [hours.mist, camera.position.y - shared.uTide.value, +mirrored];
       ground.mirrored.visible = mirrored;
-      for (const one of [ground.direct, sky, castle.mesh, strewn.mesh, grass.mesh, ...birds.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, kites.flat, stains.mesh, yours, rain.mesh, rings.mesh]) one.visible = !mirrored; // small things have no reflection
+      for (const one of [ground.direct, sky, castle.mesh, strewn.mesh, grass.mesh, ...birds.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, dog.flat, kites.flat, stains.mesh, yours, rain.mesh, rings.mesh]) one.visible = !mirrored; // small things have no reflection
       body.mesh.visible = !mirrored && body.seen(you, shared.uEye.value);
       renderer.setRenderTarget(mirrored ? mirror : null);
       renderer.render(scene, camera);
@@ -437,6 +467,7 @@ async function main() {
     track(t);
     toys(t);
     meet(t);
+    if (hint.begun !== undefined && free()) dog.tell();
     linger(t, dt);
     const singing = detector.reading.level > 0.25;
     hud.mark((busy && !pen.idle) || rest.busy || combing.leads || kites.leads || kites.above ? null : hud.touch ? near && near.far < 3.2 && near
@@ -451,13 +482,15 @@ async function main() {
     for (const bird of birds.calls) sound?.call(bird, ears);
     if (!kites.above) for (const crab of crabs.calls) sound?.scuttle(crab, you);
     for (const seal of seals.calls) sound?.seal(seal, ears);
+    for (const what of dog.calls) sound?.dog(what, ears);
+    if (sound?.tune === 'whistle') dog.hear(t); // wherever it was blown
     vacuum.amplitude = swell(all);
   }
 
   const parties = [
     [trees, trees.meshes], [detector, [yours]], [body, [body.mesh]], [landmarks, [landmarks.mesh]], [kites, [kites.mesh, kites.flat]], [stains, [stains.mesh]], [strewn, [strewn.mesh]], [grass, [grass.mesh]],
     [birds, [...birds.meshes, ...birds.shadows]], [crabs, [crabs.mesh, crabs.shadow]], [seals, [seals.mesh, seals.flat], [seals.groups[0].shadows]],
-    [fish, [fish.mesh]], [rings, [rings.mesh]], [castle, [castle.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]],
+    [dog, [dog.mesh, dog.flat], [dog.casts]], [fish, [fish.mesh]], [rings, [rings.mesh]], [castle, [castle.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]],
   ];
   /** Begins, or begins anew on a card that has forgotten everything. */
   async function rise() {

@@ -7,11 +7,11 @@ const KEYS = {
   KeyW: 'ahead', ArrowUp: 'ahead', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', KeyD: 'right',
   ArrowLeft: 'turnLeft', ArrowRight: 'turnRight', ShiftLeft: 'run', ShiftRight: 'run',
   Digit0: 'vacuum', Numpad0: 'vacuum', KeyT: 'hurry',
-  KeyE: 'dig', Space: 'dig', Enter: 'dig', KeyC: 'sit', KeyQ: 'stow', KeyF: 'finds', KeyK: 'kite', KeyM: 'mute',
+  KeyE: 'dig', Space: 'dig', Enter: 'dig', KeyC: 'sit', KeyQ: 'stow', KeyF: 'finds', KeyK: 'kite', KeyM: 'mute', KeyB: 'blow',
 };
 // Of a gamepad, in the order in which every browser numbers them: A B X Y, the shoulders, the triggers, the two in the
-// middle, both sticks pressed, and up and down on its cross
-const BUTTONS = ['dig', 'run', 'finds', 'stow', 'hurry', 'hurry', 'run', 'dig', 'vacuum', 'mute', 'run', 'sit', 'kite', 'sit'];
+// middle, both sticks pressed, and up, down and left on its cross
+const BUTTONS = ['dig', 'run', 'finds', 'stow', 'hurry', 'hurry', 'run', 'dig', 'vacuum', 'mute', 'run', 'sit', 'kite', 'sit', 'blow'];
 const STICK = 56; // px of thumb travel for full speed
 const BRIEF = 0.35; // s: who holds something longer has not just clicked on it
 
@@ -30,7 +30,7 @@ export function makeInput(hud, begin) {
     return going && hud.leads && Math.hypot(x - hud.leads.x, y - hud.leads.y) < hud.leads.r;
   };
   const hold = (what) => { held.add(what); tugged ||= what === 'kite'; };
-  const middle = { x: 0, y: 0 }, once = new Set(['dig', 'sit', 'stow', 'finds', 'mute']);
+  const middle = { x: 0, y: 0 }, once = new Set(['dig', 'sit', 'stow', 'finds', 'mute', 'blow']);
   /** The first press only starts the walk. Later ones do `what`, at some place on the screen. */
   const press = (what, at = middle) => {
     if (going && what) pressed.set(what, at);
@@ -39,7 +39,7 @@ export function makeInput(hud, begin) {
   };
   const placeOf = ({ clientX: x, clientY: y }) => ({ x: 2 * x / innerWidth - 1, y: 1 - 2 * y / innerHeight });
   /** What a click or tap there means: a sign in the corner, or else dig. */
-  const signAt = ({ clientX: x, clientY: y }) => (hud.onPouch(x, y) ? 'finds' : hud.onSeat(x, y) ? 'sit' : null);
+  const signAt = ({ clientX: x, clientY: y }) => (hud.onPouch(x, y) ? 'finds' : hud.onSeat(x, y) ? 'sit' : hud.onWhistle(x, y) ? 'blow' : null);
   const pressAt = (e) => press(signAt(e) ?? 'dig', placeOf(e));
   const turn = (dx, dy, rate) => { look.turn -= dx * rate; look.tilt -= dy * rate; };
 
@@ -209,7 +209,7 @@ export function makeInput(hud, begin) {
       turn: looks * (look.turn + dt * (1.7 * axis('turnLeft', 'turnRight') - 2.6 * eyes * turning * Math.abs(turning))),
       tilt: looks * (look.tilt - 1.8 * dt * eyes * tilting * Math.abs(tilting)),
       nib: went,
-      dig: take('dig'), sit: take('sit'), stow: take('stow'), finds: take('finds'), mute: take('mute'), // once per press, and where on the screen
+      dig: take('dig'), sit: take('sit'), stow: take('stow'), finds: take('finds'), mute: take('mute'), blow: take('blow'), // once per press, and where on the screen
     };
     look.turn = look.tilt = 0;
     tugged = false;

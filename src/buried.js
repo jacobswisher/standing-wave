@@ -88,10 +88,9 @@ const THINGS = {
   'shoe buckle': { kind: KEEPER, common: [0.35, 0.35], id: [20, 3], strength: 1.3, depth: [10, 26], ring: [2500, 0.25],
     lump: 'something with a hole in it', notes: ['brass, from about 9'], years: [1720, 1790] },
   'dog tag': { kind: KEEPER, common: [0.4, 0.2], id: [19, 2], strength: 1.3, depth: [2, 16], ring: [4400, 0.4],
-    lump: 'something flat', notes: ['biscuit, it says. good dog', 'luna, and a number nobody answers', 'pepper. the rest wore off with digging'],
-    after: ['whistle', 'you blew the whistle. nobody came'] },
+    lump: 'something flat', notes: ['biscuit, it says. good dog', 'luna, and a number nobody answers', 'pepper. the rest wore off with digging'] },
   'whistle': { kind: KEEPER, common: [0.35, 0.3], id: [20, 2], strength: 1.6, depth: [4, 20], ring: [3500, 0.2],
-    lump: 'something hollow', notes: ['it still works. sorry, gulls', 'some match here has no end'], after: ['dog tag', 'you blow it. no dog comes'] },
+    lump: 'something hollow', notes: ['it still works. somebody may come running', 'some match here has no end'], after: ['dog tag', 'whoever wore that tag may know it'] },
   'spectacles': { kind: KEEPER, common: [0.25, 0.45], id: [5, 2], strength: 0.8, depth: [2, 14], ring: [4100, 0.12],
     notes: ['everything was a blur from then on', 'one lens is left. the sea looks the same through it'] },
   'padlock': { kind: KEEPER, common: [0.35, 0.35], id: [22, 3], edge: -4, broken: 0.15, strength: 3.4, depth: [6, 24], ring: [1350, 0.15],
@@ -344,13 +343,19 @@ export function describe({ name, notes, turns, years, after: [mate, words] = [],
 // kites: where you have left those that you took along, each as [x, z] (see pegs.js). marks: the keys of what you have seen
 // from above that lies under the beach (see marks.js).
 const KEY = 'standing-wave';
-export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], best: 0, written: [], kites: {}, marks: new Set(), at: null };
+export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], best: 0, written: [], kites: {}, marks: new Set(), dog: { trust: 0, met: 0, fetched: 0 }, at: null };
 try {
-  const { dug, found, kept, places, missed, best, written, kites, marks, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
+  const { dug, found, kept, places, missed, best, written, kites, marks, dog, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
   hours.time = time ?? hours.time;
-  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], missed: missed ?? [], best: best ?? 0, written: unpack(written ?? []), kites: kites ?? {}, marks: new Set(marks), at: at ?? null });
+  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], missed: missed ?? [], best: best ?? 0, written: unpack(written ?? []), kites: kites ?? {}, marks: new Set(marks), dog: { ...pouch.dog, ...dog }, at: at ?? null });
   pouch.kept = kept ?? remember();
 } catch { /* a new pouch, then */ }
+
+/** The name on the dog tag that you found last, or none. */
+export function dogTag() {
+  const n = pouch.kept.findLastIndex(([name]) => name === 'dog tag');
+  return n < 0 ? '' : THINGS['dog tag'].notes[Math.floor(drawing(pouch.kept[n][1])(7) * THINGS['dog tag'].notes.length)].match(/^[a-z]+/)[0];
+}
 
 /** Whether you have ever dug for something, and not only picked up what you saw. */
 export function hasDug() {

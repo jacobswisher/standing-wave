@@ -132,6 +132,8 @@ vec3 bent(vec3 p, float out_, inout vec3 n, out vec3 lay) {
   float over = mix(1., .35, uPelt.y) * out_;
   return at + size * long_ * (n * (1. - .42 * over) + (lay * .95 + vec3(0., -.3 - .5 * uPelt.x, 0.)) * over);
 }
+/** So much of it stops the light. */
+vec3 dense(vec3 p, inout vec3 n) { vec3 lay; return bent(p, .6, n, lay); }
 `;
 
 /** Waves that run through it in all directions, `along` it so much more slowly, their lengths up to so much apart. */
@@ -147,7 +149,6 @@ const vec3 BLACK = ${tint(560, 0.2, 0.016)}, WHITE = ${tint(296, 0.2, 0.86)}, TA
 float edge(vec3 p) {
   return ${wander(4, 90, 0.3).map((k, n) => `psi(${(0.0052 - 0.0008 * n).toFixed(4)}, dot(p, ${k}) + ${(1.7 * n).toFixed(1)}).x`).join(' + ')};
 }
-varying vec3 vPart;       // which part it is, how far out, and how long the hair is there
 vec3 coat(vec3 p, float limb, float inside) {
   float e = edge(p), side = abs(p.z), white = 0., tan_ = 0.;
   if (limb < .5) {
@@ -187,6 +188,8 @@ vec2 strand(vec3 p, float gap) {
 
 const VARYINGS = /* glsl */ `
 varying vec3 vPos, vNormal, vAt, vLay;
+varying vec3 vPart;       // which part it is, how far out, and how long the hair is there
+varying float vInner, vOpen; // whether it is the inner side of an ear; the share of the lamp's light that neither you nor a tree keep from it
 varying vec4 vHaze;
 `;
 
@@ -195,14 +198,14 @@ const above = (uniforms, hairy) => new ShaderMaterial({
   uniforms, side: DoubleSide, alphaToCoverage: hairy,
   vertexShader: /* glsl */ `
     ${psiGLSL}${hazeGLSL}${bentGLSL}${VARYINGS}
-    varying vec3 vPart;
-    uniform vec3 uEye;
-    uniform float uMirror, uLevel, uLayers;
+    uniform vec3 uEye, uLamp;
+    ${pastGLSL}
+    uniform float uMirror, uLevel, uLayers; // the last but one: of the wet sand or the water that mirrors it
     void main() {
-      float out_ = ${hairy ? '(float(gl_InstanceID) + 1.) / uLayers' : '0.'};
-      vAt = position; vPart = vec3(limb, out_, hair); vNormal = normal;
-      vPos = bent(position, ${hairy ? 'out_' : 'min(0., out_)'}, vNormal, vLay);
-      vHaze = haze(vPos - uEye, 1.);
+      float out_ = ${hairy ? '(float(gl_InstanceID) + 1.) / uLayers' : 'uMirror < 0. ? .6 : 0.'}; // there only its skin is seen: it stands for the coat, too
+      vAt = position; vPart = vec3(limb, out_, hair); vNormal = normal; vInner = smoothstep(.15, .6, normal.x);
+      vPos = bent(position, out_, vNormal, vLay);
+      vHaze = haze(vPos - uEye, 1.); vOpen = past(vPos);
       vec3 at = vPos;
       if (uMirror < 0.) at.y = 2. * uLevel - max(at.y, uLevel);
       gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.);
@@ -210,9 +213,10 @@ const above = (uniforms, hairy) => new ShaderMaterial({
   fragmentShader: /* glsl */ `
     ${psiGLSL}${lightGLSL}${airGLSL}
     uniform vec3 uEye, uLamp;
+    uniform vec2 uAcross;
     uniform float uBeam, uLit;
     uniform vec4 uBed, uFace, uPelt; // the sand below it, y = x + y·X + z·Z
-    ${shedGLSL}${pastGLSL}${shadeGLSL}${coatGLSL}${VARYINGS}
+    ${shedGLSL}${shadeGLSL}${VARYINGS}${coatGLSL}
     void main() {
       float gap = length(fwidth(vAt)), limb = floor(vPart.x + .5), solid = 1.;
       vec2 hair = vPart.z > 0. ? strand(vAt, gap) : vec2(1.);
@@ -221,12 +225,12 @@ const above = (uniforms, hairy) => new ShaderMaterial({
       solid = smoothstep(-blur, blur, hair.x - thin) * uPsi;
       if (solid < .12) discard;` : ''}
       vec3 v = normalize(vPos - uEye), n = normalize(vNormal), T = normalize(vLay - .5 * dot(vLay, n) * n);
-      float facing = dot(n, uLamp), open = uLit;
-      if (open * uBeam > .0005) open *= past(vPos) * shade(vPos + .045 * n);
+      float facing = dot(n, uLamp), open = uLit * vOpen;
+      if (open * uBeam > .0005) open *= shade(vPos + .045 * n);
       float under = .5 - .5 * n.y, high = vPos.y - uBed.x - dot(uBed.yz, vPos.xz);
       float room = mix(1., .25 + .75 * smoothstep(0., .3, high), smoothstep(.2, .8, under)); // little light gets between it and the sand
       bool eye = limb > 9.5 && limb < 11.5;
-      vec3 c = eye ? ${tint(424, 0.8, 0.075)} : limb > 11.5 ? TONGUE : coat(vAt, limb, gl_FrontFacing ? 0. : 0.);
+      vec3 c = eye ? ${tint(424, 0.8, 0.075)} : limb > 11.5 ? TONGUE : coat(vAt, limb, vInner);
       float lid = 0.;
       if (eye) {                   // where it looks, and what of it the lids leave free
         vec3 q = (vAt - vec3(.089, .023, .031 * sign(vAt.z))) / .0115;
@@ -262,23 +266,97 @@ const above = (uniforms, hairy) => new ShaderMaterial({
     }`,
 });
 
+// Under water it is dimmer, and wet.
+const below = (uniforms) => new ShaderMaterial({
+  uniforms, transparent: true, depthWrite: false,
+  blending: CustomBlending, blendSrc: OneFactor, blendDst: SrcAlphaFactor, // it adds light, and lets through a share of what is behind
+  vertexShader: /* glsl */ `
+    ${psiGLSL}${bentGLSL}${VARYINGS}${sunkenGLSL}
+    void main() {
+      vAt = position; vPart = vec3(limb, 0., hair); vNormal = normal; vInner = 0.;
+      gl_Position = sunken(bent(position, .4, vNormal, vLay));
+    }`,
+  fragmentShader: /* glsl */ `
+    ${psiGLSL}${lightGLSL}
+    uniform vec3 uLamp;
+    uniform float uBeam, uFill, uLit;
+    uniform vec4 uPelt;
+    ${VARYINGS}${coatGLSL}${throughGLSL}
+    void main() {
+      vec3 v = normalize(vPos - uEye), n = normalize(vNormal);
+      float path, seen = through(v, path), limb = floor(vPart.x + .5);
+      vec3 c = .6 * coat(vAt, limb, 0.) * (1. - step(9.5, limb));
+      vec3 light = c * (uFill * (.3 + .3 * n.y) + .8 * uBeam * uLit * max(0., .3 + .7 * dot(n, uLamp))) * exp(-path * vec3(.9, .42, .34));
+      gl_FragColor = vec4(encode(light) * seen, 1. - seen);
+    }`,
+});
+
+// It keeps light from the sand it stands on: its paws and its trunk, as spheres, each a share of the sky.
+const [WIDE, ASIDE] = [1.05, 0.8];  // m, how far around it
+const contact = (uniforms) => new ShaderMaterial({
+  uniforms, transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: ZeroFactor, blendDst: SrcColorFactor,
+  vertexShader: /* glsl */ `
+    ${psiGLSL}${hazeGLSL}
+    uniform vec4 uLine[${POINTS}], uBed;
+    uniform vec3 uEye;
+    varying vec3 vPos;
+    varying float vClear;
+    void main() {
+      vec2 way = normalize(uLine[7].xz - uLine[0].xz + 1e-4), at = uLine[4].xz + position.x * way + position.y * vec2(-way.y, way.x);
+      vPos = vec3(at.x, uBed.x + dot(uBed.yz, at), at.y);
+      vClear = haze(vPos - uEye, 1.).a;
+      gl_Position = projectionMatrix * viewMatrix * vec4(mix(vPos + vec3(0., .004, 0.), uEye, .008), 1.);
+    }`,
+  fragmentShader: /* glsl */ `
+    ${psiGLSL}
+    uniform vec4 uLine[${POINTS}], uPaws[4], uBed;
+    varying vec3 vPos;
+    varying float vClear;
+    float left = 1.;
+    void stops(vec3 at, float r) {
+      vec3 d = at - vPos;
+      float h = max(d.y, .7 * r), far = dot(d.xz, d.xz) + h * h;
+      left *= 1. - min(.75, r * r * h / (far * sqrt(far)));
+    }
+    void main() {
+      for (int k = 0; k < 4; k++) stops(uPaws[k].xyz, .034);
+      for (int k = 0; k < 8; k += 2) stops(uLine[k].xyz, .125);
+      stops(uLine[8].xyz, .08);
+      vec2 way = normalize(uLine[7].xz - uLine[0].xz + 1e-4), at = vPos.xz - uLine[4].xz;
+      float edge = length(vec2(dot(at, way) / ${WIDE.toFixed(2)}, dot(at, vec2(-way.y, way.x)) / ${ASIDE.toFixed(2)}));
+      gl_FragColor = vec4(vec3(1. - psi(1., 0.).x * vClear * uBed.w * .9 * (1. - left) * (.5 + psi(.5, 3.1416 * min(1., edge)).x)), 1.);
+    }`,
+});
+function patch() {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array([[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([x, y]) => [WIDE * x, ASIDE * y, 0])), 3));
+  geometry.setIndex([0, 1, 2, 0, 2, 3]);
+  return geometry;
+}
+
 /** One dog. What it does is for dog.js to fill into its `uniforms` before it is drawn. */
 export function makePelt() {
   const uniforms = {
     ...shared, uLine: { value: new Float32Array(4 * POINTS) }, uSide: { value: new Float32Array(3 * POINTS) }, uSkull: { value: new Float32Array(16) }, uFace: { value: [0, 0, 0, 0] },
     uEars: { value: [0, 0] }, uPelt: { value: [0, 0, 0, 1] }, uBed: { value: [-9, 0, 0, 0] }, uLit: { value: 1 }, uLevel: { value: -9 }, uLayers: { value: LAYERS },
+    uPaws: { value: new Float32Array(16) },
   };
   const [near, far] = [shape(0), shape(1)];
-  const meshes = { skin: new Mesh(near.skin, above(uniforms, false)), coat: new Mesh(near.coat, above(uniforms, true)) };
+  const meshes = {
+    skin: new Mesh(near.skin, above(uniforms, false)), coat: new Mesh(near.coat, above(uniforms, true)), sunk: new Mesh(near.skin, below(uniforms)),
+    contact: new Mesh(patch(), contact(uniforms)), shadow: new Mesh(far.skin, casting('dense(position, n)', psiGLSL + bentGLSL, uniforms)),
+  };
   for (const mesh of Object.values(meshes)) mesh.frustumCulled = false;
+  meshes.contact.renderOrder = 1;
+  meshes.sunk.renderOrder = 1.6;   // as the fish
   const pelt = {
     ...meshes, uniforms,
-    /** From afar fewer points and fewer layers will do. */
-    look(away) {
+    /** From afar fewer points and fewer layers will do. `fine`: how much the graphics card can take, 0..1. */
+    look(away, fine = 1) {
       const layers = away < 3 ? LAYERS : away < 8 ? 10 : away < 20 ? 6 : 3;
       meshes.skin.geometry = (away > 25 ? far : near).skin;
       meshes.coat.geometry = (away > 25 ? far : near).coat;
-      meshes.coat.geometry.instanceCount = uniforms.uLayers.value = layers;
+      meshes.coat.geometry.instanceCount = uniforms.uLayers.value = Math.max(3, Math.round(layers * fine));
     },
   };
   pelt.look(0);
