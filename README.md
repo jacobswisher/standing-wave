@@ -9,7 +9,7 @@ Evening comes after a few minutes, by night the trees and the surf glow, some ni
 and some mornings mist. Showers pass over and leave rainbows. Now and then a thunderstorm goes by in the distance, and
 leaves black sand on the beach, where heavy things lie. Along the way there are places worth walking
 to, birds, fish in the shallows, seals on the beach, and the footprints of whoever was here before you. Or
-sit down in the sand and see who comes.
+sit down in the sand and see who comes, or build a castle there.
 
 <p>
   <img src="docs/kite.jpg" width="99%" alt="Sunrise. An orange kite with a long tail flies over a lagoon, between a purple sky and the golden glow around the sun. Its string runs down to where you stand at the edge of the foam. Trees with petals like soap bubbles stand in the water, and it shows them all again.">
@@ -24,6 +24,7 @@ sit down in the sand and see who comes.
   <img src="docs/company.jpg" width="99%" alt="Sitting on the beach before sunset. The sun is gold and the sky orange to violet. A gull stands on the rippled sand a few steps away and looks round, a pale crab feeds nearer by, and the coil of the detector lies in front of you.">
   <img src="docs/glass.jpg" width="99%" alt="A smooth piece of green glass held up before the setting sun over a lagoon. Its rim is pale where the light has little way to go through it. The words say: green glass, somebody had a good summer, and this is left of it.">
   <img src="docs/skip.jpg" width="99%" alt="Night at the edge of a lagoon. Where a stone has skipped over the water, rings of blue light run out one behind the other, the last with a small spray above it. Behind them glowing trees, a lighthouse, the moon and northern lights.">
+  <img src="docs/castle.jpg" width="99%" alt="Evening. On the beach stands a castle of dripped sand: a dozen pointed, warty towers inside a round wall with turrets. The low sun lights them from the left, and their shadows reach far across the ripples. Behind it the foam of a lagoon, trees with petals, dunes, and the footprints of somebody who came this way.">
   <img src="docs/write.jpg" width="99%" alt="Noon on the beach. Written in the rippled sand with a long stick, whose tip is in view: a wave packet, and below it the words 'it is all waves'. Behind them a line of weed and shells, the surf, a lagoon with trees in it, a wreck and a lighthouse.">
   <img src="docs/seals.jpg" width="99%" alt="Evening. Five spotted seals, one of them a pup, lie in a row along the edge of a lagoon with their heads and tails held up, and look at you. Their shadows reach across rippled sand to the foam.">
   <img src="docs/aurora.jpg" width="99%" alt="Midnight. Green and violet curtains of northern lights over a lagoon, a glowing blue tree in the shallows, and the reflections of both between lines of glowing foam.">
@@ -71,6 +72,8 @@ No build step, nothing to install: three.js 0.185.1 (MIT) is in `vendor/`, unmod
 | see what it sees, and come down again | K, or click it | the little kite in the corner, or tap it | up on the cross |
 | tie it down | hold K | hold the little kite | hold up on the cross |
 | sit down, get up again | C, or walk on | the little figure in the corner | down on the cross |
+| build a castle of sand, once you sit where it is damp | click there, then hold the button down; the other button presses it flat | tap there, then hold a finger on it; two of them press it flat | A, then the right stick with A held down |
+| be done with it | look up from it, or click beside it | tap beside it | look up from it |
 | lay out what you kept, roll it up again | F | the pouch in the corner | X |
 | put the detector away, take it out | Q | | Y |
 | let time run faster | hold T | hold the sun or moon in the corner | hold a shoulder button |
@@ -158,6 +161,17 @@ What you write is as lasting as anything on a beach. Near the water the next wav
 rain, wind or your own feet have worn it away, and it will still be there when you come back another day. A line is a
 row of wave packets, one every three centimetres and each a little longer than that, so that they add up to an even
 groove. The sand that was pushed aside stands along it (`src/strokes.js`, `src/traces.js`).
+
+## A castle of sand
+
+Sit down near the water, where the sand is damp, and press it. You take a handful, wet as it is, and let it drip: every
+drop stays where it falls, on top of the last, and towers grow. Hold still and they grow slender, move and you draw a wall.
+What gets too steep slides. The highest you ever built is kept, and so are your last three castles.
+
+Then the sea comes for it, as it does for all of them. You are told when that will be. The first waves only wet its foot,
+the next ones eat into the side they come from, and soon there is a beach again. Farther up, rain takes longer to do the same. So do
+you, if you walk over it. A castle is a height every four millimetres (`src/towers.js`), a drop is a packet of waves, and so is
+every wart on it (`src/drip.js`).
 
 ## A kite
 
@@ -338,13 +352,13 @@ Hold **0** and it goes to zero: the page must turn black and silent, words and p
     npm install && npx playwright install chromium
     npm test
 
-does the same at noon, dusk and midnight, in a shower, in a thunderstorm, in mist, beside a burning fire with a dog, up at a kite, with a find in hand
+does the same at noon, dusk and midnight, in a shower, in a thunderstorm, in mist, beside a burning fire with a dog, up at a kite, at a castle of sand, with a find in hand
 and with the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock
 shapes, literal colours and dice, surveys the beach, follows every hint and every trail, looks for a quicker way
 than people took, walks into everything solid from all sides, keeps an ear on each pipe of a dozen organs,
 chases the birds, the crabs and the seals, sits still until they come back, watches the sun set, holds a gamepad, turns round with a compass in hand, counts the seconds from a lightning to its thunder, digs in black sand, does without all that sways and turns for whoever wants less motion, measures the rainbow, the glory and the
-northern lights in the finished picture, empties a pocket coin by coin, rubs three dozen lumps bare, picks up glass, listens to a shell, throws a starfish back, skips stones, writes in the sand and lets waves, rain, feet and hands
-take it away, plays with the dog until it goes home and holds a ruler to its legs meanwhile, flies kites in gusts and in mist, looks for what lies under the beach from above and from where you stand, walks a labyrinth to its middle and tries to cheat in it, watches your shadow walk, sends a quarter of a million rays of light
+northern lights in the finished picture, empties a pocket coin by coin, rubs three dozen lumps bare, picks up glass, listens to a shell, throws a starfish back, skips stones, writes in the sand, builds castles, and lets waves, rain, feet and hands
+take it all away, plays with the dog until it goes home and holds a ruler to its legs meanwhile, flies kites in gusts and in mist, looks for what lies under the beach from above and from where you stand, walks a labyrinth to its middle and tries to cheat in it, watches your shadow walk, sends a quarter of a million rays of light
 through the ripples to see where they land, takes the graphics card away and gives it back, makes sure that all files
 are asked for at once and that no shader is used before it is ready, looks for room
 between the words on windows of six shapes, and compares the land, water and sunlight worked out in JavaScript
@@ -380,6 +394,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/comb.js`, `src/skim.js` | picking up what you see, and what becomes of it; a stone in your hand, and throwing it |
 | `src/stone.js`, `src/rings.js` | how a stone flies and skips; the waves it leaves on the water |
 | `src/pen.js`, `src/strokes.js` | a long stick in your hand, and writing with it; its way through the sand as a row of wave packets |
+| `src/drip.js`, `src/towers.js` | wet sand that drips from your hand, and what becomes of a castle; how it piles up, slides and washes away |
 | `src/pegs.js`, `src/flight.js` | where kites are tied down; how wind, weight and a string make them fly |
 | `src/kites.js`, `src/sail.js` | what you can do with one; its cloth, its tail, and the string that sings |
 | `src/marks.js`, `src/maze.js` | what lies under the beach and where; a labyrinth, and the one way through it |

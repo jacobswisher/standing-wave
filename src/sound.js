@@ -544,6 +544,20 @@ export function makeSound(ctx) {
       steps++;
     },
 
+    /** A drop of wet sand falls on others. `size`: 0..1; `side`: m to the right. */
+    drip(size, side) {
+      const own = scatter(++steps), pitch = (900 - 420 * size) * (0.8 + 0.5 * own);
+      strike({ from: pitch, to: 0.45 * pitch, length: 0.035 + 0.02 * size, level: 0.045 + 0.05 * size * own, skew: 0.15, side: Math.max(-0.6, Math.min(0.6, side)) });
+      if (own > 0.5) strike({ name: 'splash', length: 0.05, level: 0.05 * size, skew: 0.2, side: Math.max(-0.6, Math.min(0.6, side)) });
+    },
+
+    /** Your hand goes into wet sand, and comes out full. */
+    dip() {
+      strike({ name: 'wash', length: 0.34, level: 0.12, skew: 0.6, side: 0.25 });
+      strike({ name: 'sand', delay: 0.04, length: 0.22, level: 0.1, side: 0.25 });
+      steps++;
+    },
+
     /** You sit down in the sand, or get up. */
     settle() {
       strike({ name: 'sand', length: 0.55, level: 0.3, skew: 0.5 });

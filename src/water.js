@@ -19,6 +19,8 @@ export const late = new Field('late', [
 ]);
 
 const TIDE = { height: 0.13, period: 640 };       // m, s
+/** The level of still water at a time on the clock of the tides, for planning. */
+export const tideAt = (tide) => -TIDE.height * Math.sin(TAU * tide / TIDE.period);
 const SWELL = TAU / 8.6;                          // rad/s
 export const RUN = 0.115;                         // m, how high the largest waves run up the sand
 const CROWD = 21, ROOT = 0.02;                    // the phase over a depth d is CROWD √(d + ROOT)

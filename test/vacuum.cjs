@@ -29,11 +29,12 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
   const requests = [], errors = [];
   const NOON = 800, DUSK = 1385, MIDNIGHT = 1600; // hours.time, in seconds
 
-  /** A page of the app. `pouch` is what an earlier visit would have left in the browser. */
-  async function open(pouch, dogs = false) {
+  /** A page of the app. `pouch` is what an earlier visit would have left in the browser, and `sand` its castles. */
+  async function open(pouch, dogs = false, sand = null) {
     const page = await browser.newPage({ viewport: { width: 320, height: 200 } });
     if (dogs) await page.route('**/src/dog.js', (route) => route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(src, 'dog.js'), 'utf8').replace(/\n {4}step\(walker, .*\{/, (all) => `${all} Object.assign(globalThis, { you: walker, dog });`) })); // where it is, for whoever asks
     if (pouch) await page.addInitScript((kept) => localStorage.setItem('standing-wave', kept), JSON.stringify(pouch));
+    if (sand) await page.addInitScript((kept) => localStorage.setItem('standing-wave sand', kept), JSON.stringify(sand));
     page.on('request', (r) => requests.push(r.url()));
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -208,8 +209,8 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
   }
 
   // In weather that is made to last.
-  async function weathering(where, at, time, there) {
-    const { page, loudest, brightest, until } = await open({ dug: [], found: {}, kept: [], at, time });
+  async function weathering(where, at, time, there, sand = null) {
+    const { page, loudest, brightest, until } = await open({ dug: [], found: {}, kept: [], at, time }, false, sand);
     const still = () => page.evaluate(async (time) => { const { hours } = await import('/src/hours.js'); hours.time = time; }, time); // so that it lasts
     const holding = setInterval(() => still().catch(() => {}), 500);
     await until(brightest, (v) => v > 200);
@@ -229,6 +230,20 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     const { forecast } = await import('../src/weather.js'), EVENING = 1083;
     const time = Array.from({ length: 400 }, (_, s) => EVENING + s).find((s) => { const { rain, gloom, beyond } = forecast(s); return beyond === 1 && gloom < 0.7 && rain > 0.4; });
     await weathering('in a shower', { x: 28, z: 293, yaw: 3.4 }, time, async () => (await import('/src/weather.js')).weather.rain > 0.3);
+  }
+  // By the water, where you sit and let wet sand drip on a castle that you began on another visit.
+  async function building() {
+    const { slide } = await import('../src/places.js'), { land } = await import('../src/world.js'), { pack, Towers } = await import('../src/towers.js');
+    const { x, z } = slide([-16.8, 340], 0.33, [0.005, 0.5], 40), [, gx, gz] = land.survey(x, z), yaw = Math.atan2(gx, gz), towers = new Towers();
+    for (let n = 0; n < 900; n++) towers.drop(0.2 * Math.cos(n % 3 * 2.1), 0.2 * Math.sin(n % 3 * 2.1), 0.013);
+    await weathering('at a castle of wet sand', { x, z, yaw }, NOON, async () => {
+      const [{ hud }, { shared }] = await Promise.all(['hud', 'world'].map((name) => import(`/src/${name}.js`))), [, eye] = shared.uEye.value;
+      const finger = (...types) => { for (const type of types) dispatchEvent(new PointerEvent(type, { pointerType: 'touch', pointerId: 7, clientX: innerWidth / 2, clientY: 0.7 * innerHeight })); };
+      if (!hud.seated) { globalThis.standing = eye; for (const type of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(type, { code: 'KeyC' })); }
+      else if (eye < standing - 0.83 && !hud.writes) finger('pointerdown', 'pointerup');
+      else if (hud.writes && !globalThis.drips) { finger('pointerdown'); globalThis.drips = performance.now(); }
+      return globalThis.drips && performance.now() > drips + 4000;
+    }, { all: [{ x: x - Math.sin(yaw), z: z - Math.cos(yaw), sand: pack(towers), late: 0 }], high: towers.most });
   }
   // On a dune over the first morning's mist, with the sun at your back.
   const morning = () => weathering('in the mist', { x: 4, z: 384, yaw: 0 }, 1900, async () => (await import('/src/hours.js')).hours.mist > 0.9);
@@ -260,7 +275,7 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     });
   }
 
-  const scenes = [digging, aloft, greeting, visiting, shower, storm, morning, herd]; // four at a time: all at once they keep each other waiting
+  const scenes = [digging, aloft, greeting, visiting, building, shower, storm, morning, herd]; // four at a time: all at once they keep each other waiting
   await Promise.all([0, 1, 2, 3].map(async () => { for (let scene; (scene = scenes.shift());) await scene(); }));
   const foreign = requests.filter((r) => !/^data:/.test(r) && !(r === url || /\/(src|vendor)\/[\w.]+\.js$/.test(r)));
   check('only code was loaded', !foreign.length, foreign.join(', ') || `${requests.length} requests`);
