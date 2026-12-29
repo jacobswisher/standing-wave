@@ -135,7 +135,7 @@ export function makeGait() {
       const neck = want.neck + (dog.neck ?? 0) - 0.28 * runs - 0.12 * trots + re(0.05 * brisk, 2 * wave + 0.6) + 0.15 * swims, arch = want.bent + re(0.42 * runs, wave + 2.7);
       const gaze = dog.gaze ?? { yaw: way, pitch: -0.1, roll: 0 };
       now.aside = ease(now.aside, clamp(around(gaze.yaw - way), -2.1, 2.1), 9, dt);
-      const shiver = (k) => re(0.62 * shakes, 27 * t - 0.62 * k) * (0.35 + 0.65 * Math.sin(Math.PI * clamp((TRUNK - k) / TRUNK, 0.1, 1)));
+      const shiver = (k) => re(0.62 * shakes, 27 * t + 0.62 * k) * (0.35 + 0.65 * Math.sin(Math.PI * clamp((TRUNK - k) / TRUNK, 0.1, 1)));
       const pieces = Array.from({ length: TRUNK - 1 }, (_, k) => {
         const n = clamp((k - 4.4) / 2, 0, 1), bend = k < 5 ? arch * (k - 2) * -0.16 : 0;
         const tilt = pitch + bend + n * (neck - 0.6 * pitch * Math.min(1, posed)) * (k === 5 ? 0.9 : 1), yaw = way + 0.075 * turn * (k - 3) * (1 - 0.6 * runs) + now.aside * [0, 0, 0, 0.02, 0.05, 0.22, 0.5, 0.62][k];

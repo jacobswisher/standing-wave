@@ -3,8 +3,8 @@
 A walk along an endless shore with a metal detector, in three.js. Sweep the sand, listen, dig. Most
 of what you find is trash. Now and then it is not. Or keep your eyes open, and pick up the glass that the
 sea has polished, a flat stone to skip over the water, or a long stick to write with in the sand. Or take the string of
-a kite that somebody has left there, and see from up there what lies under the beach. There is no clock, no score and no
-way to lose.
+a kite that somebody has left there, and see from up there what lies under the beach. And if you give it time, there is a
+dog that comes along. There is no clock, no score and no way to lose.
 Evening comes after a few minutes, by night the trees and the surf glow, some nights bring northern lights
 and some mornings mist. Showers pass over and leave rainbows. Along the way there are places worth walking
 to, birds, fish in the shallows, seals on the beach, and the footprints of whoever was here before you. Or
@@ -57,7 +57,9 @@ No build step, nothing to install: three.js 0.185.1 (MIT) is in `vendor/`, unmod
 | dig, put a find away | click, E, Space or Enter | tap | A |
 | rub the sand off a find | move the mouse over it | rub it with a finger | right stick |
 | pick up what you see | look at it and click | tap it | look at it, A |
-| throw the stone in your hand | look there and click | tap where it is to go | look there, A |
+| throw the stone or stick in your hand | look there and click | tap where it is to go | look there, A |
+| call the dog, once you have a whistle | B | the little whistle in the corner | left on the cross |
+| stroke it | look at it and click | tap it | look at it, A |
 | write with the stick in your hand | click the sand, then hold the button down; the other button smooths it | tap the sand, then write with a finger; two of them smooth it | A, then the right stick with A held down |
 | lay the stick down | Q | tap the stick in the corner | Y |
 | take the string of a kite | click its peg, or K | tap its peg | look at its peg, A |
@@ -184,6 +186,26 @@ A labyrinth you can walk. There is one way in it and no choice, through seven ri
 has its note. Fishermen in the north walked theirs for a good wind. If you come to the middle you get one: for two minutes it
 takes the mist away, lifts the kites and lies in the grass (`src/maze.js`, `src/wonder.js`).
 
+## A dog
+
+Some time after you set out a dog stands on a dune and looks at you, all by itself. It is shy. Run at it and it is off. Sit
+down for a while, or throw it a stick, and it comes a little closer, until it has made up its mind. From then on it comes
+along whenever it feels like it: runs ahead, puts its nose into everything, sees to the gulls, waits where you stay, sits
+down when you stand about and lies down beside you when you sit. When you dig it watches as if nothing better had ever
+happened. In the end it goes home for supper, and another time it is back.
+
+It knows where a whistle lies that somebody used to call it with, digs there a little, and looks at you. The rest is up to
+you. Blow it, and the dog comes from wherever it is. After that it shows you other things that it smells under the sand.
+
+Short sticks are for throwing. It runs for them, swims for them, lays them at your feet and would do nothing else until
+nightfall. A stone is no stick, and it knows. It does not go out on a jetty, nor anywhere near seals: there it sits down
+as near to you as it may, and waits.
+
+Its stride is one wave, and each leg goes with it in a phase of its own. That alone is the difference between a walk, one
+foot after the other, a trot, crosswise, and a gallop, in pairs (`src/gait.js`). A foot on the sand stays where it is, and
+hip and knee follow. The tail is a wave that runs to its tip, and so is the shiver from head to tail with which it shakes
+the sea out of its coat. In that, hair grows where a few short waves meet in step (`src/pelt.js`).
+
 ## Places
 
 Wrecks, old jetties, rowing boats, driftwood fires, bell buoys and lighthouses stand along the shore,
@@ -292,13 +314,13 @@ Hold **0** and it goes to zero: the page must turn black and silent, words and p
     npm install && npx playwright install chromium
     npm test
 
-does the same at noon, dusk and midnight, in a shower, in mist, beside a burning fire, up at a kite, with a find in hand
+does the same at noon, dusk and midnight, in a shower, in mist, beside a burning fire with a dog, up at a kite, with a find in hand
 and with the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock
 shapes, literal colours and dice, surveys the beach, follows every hint and every trail, looks for a quicker way
 than people took, walks into everything solid from all sides, keeps an ear on each pipe of a dozen organs,
 chases the birds, the crabs and the seals, sits still until they come back, watches the sun set, holds a gamepad, turns round with a compass in hand, measures the rainbow, the glory and the
 northern lights in the finished picture, empties a pocket coin by coin, rubs three dozen lumps bare, picks up glass, listens to a shell, throws a starfish back, skips stones, writes in the sand and lets waves, rain, feet and hands
-take it away, flies kites in gusts and in mist, looks for what lies under the beach from above and from where you stand, walks a labyrinth to its middle and tries to cheat in it, watches your shadow walk, sends a quarter of a million rays of light
+take it away, plays with the dog until it goes home and holds a ruler to its legs meanwhile, flies kites in gusts and in mist, looks for what lies under the beach from above and from where you stand, walks a labyrinth to its middle and tries to cheat in it, watches your shadow walk, sends a quarter of a million rays of light
 through the ripples to see where they land, takes the graphics card away and gives it back, makes sure that all files
 are asked for at once and that no shader is used before it is ready, looks for room
 between the words on windows of six shapes, and compares the land, water and sunlight worked out in JavaScript
@@ -339,17 +361,19 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/birds.js`, `src/feathers.js` | what gulls and sanderlings do, and how they look: a wave runs out along each wing |
 | `src/crabs.js` | ghost crabs: where they dig, when they dare come out, and how they run |
 | `src/fish.js` | little fish: a wave runs down each body, and pushes it along |
+| `src/dog.js`, `src/toy.js` | a dog: what it makes of you, and what it is up to; the stick that you throw |
+| `src/gait.js`, `src/pelt.js` | how it stands, walks, trots and runs, from one wave; its body and its coat |
 | `src/banks.js`, `src/seals.js`, `src/fur.js` | where seals lie, what they do and make of you, and how they look, on the sand and under water |
 | `src/places.js`, `src/landmarks.js` | what stands where along the shore, and how it looks, burns, shines, floats and rings |
 | `src/organ.js` | the pipes of a sea organ, and how waves blow them |
 | `src/forms.js`, `src/sheets.js`, `src/metal.js` | finds, tools, landmarks, shells and birds: standing waves on a sheet; metals are coloured by how much of a light wave each reflects |
-| `src/body.js`, `src/shade.js` | your shadow, joint by joint, and you as your kite sees you; the shadow of the landmark or the seals next to you |
+| `src/body.js`, `src/shade.js` | your shadow, joint by joint, and you as your kite sees you; the shadows of the dog, and of the landmark or the seals next to you |
 | `src/buried.js` | what lies where, the wave the coil gets back, what you have found |
 | `src/detector.js`, `src/dig.js`, `src/trowel.js` | sweeping, digging, holding a find up |
 | `src/crust.js` | the crust of sand on it, and how that comes off under your finger |
 | `src/rest.js` | sitting down, and how all that lives here gets used to you |
 | `src/cloth.js`, `src/moves.js` | the cloth with what you kept, and how your body moves |
-| `src/sound.js` | the land's chord, humming trees, wind, surf, rain, insects, birds, seals, kites, steps, echo, fire, bells, organs, the detector |
+| `src/sound.js` | the land's chord, humming trees, wind, surf, rain, insects, birds, seals, the dog, kites, steps, echo, fire, bells, organs, the detector |
 | `src/hud.js`, `src/spectra.js` | words, tab title, pointer, thumb-stick, the detector's display |
 | `src/walker.js`, `src/input.js`, `src/shake.js` | walking, controls, and what your hand feels |
 | `src/pace.js` | resolution to match the device |

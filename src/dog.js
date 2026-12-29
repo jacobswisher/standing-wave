@@ -497,7 +497,8 @@ export function makeDog(hud) {
     if (was < 0.5 && dog.swims >= 0.5 && dog.speed > 1) { call('splash'); dog.rings.push(0.8); }
     if (depth > 0.01) splashed = now;
     const dry = now > splashed + 9 || Math.max(dog.sit, dog.lie) > 0.5 && depth < 0.03; // where waves come it does not sit down
-    for (const pose of ['sit', 'lie', 'bow']) dog[pose] = ease(dog[pose], will.pose === pose && !will.to && (dry || (pose === 'bow' && depth < 0.12)) ? 1 : 0, { sit: 5.5, lie: 3.6, bow: 7 }[pose], dt);
+    const crowded = away() < 0.95 && you.pace > 0.3 && dog.lie < 0.5; // and it gets up if you walk into it
+    for (const pose of ['sit', 'lie', 'bow']) dog[pose] = ease(dog[pose], will.pose === pose && !will.to && !crowded && (dry || (pose === 'bow' && depth < 0.12)) ? 1 : 0, { sit: 5.5, lie: 3.6, bow: 7 }[pose], dt);
 
     let fast = 0, turn = will.turns;
     if (will.to) {

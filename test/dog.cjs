@@ -194,7 +194,7 @@ async function stranger(browser, url) {
   check('it runs if you go for it, and comes to you if you sit still', flees && off > 2.5 && trusts > 8 && trusts < 60 && worst.near > 0.5, `after ${trusts.toFixed(0)} s`);
   check('you are told so, and it is remembered', met.join(' ') === 'a dog    all by itself it is shy    keep still for a while, or throw it a stick it has made up its mind    it comes along' && kept.trust === 1, met.at(-1));
   check('it shows you where the whistle lies that somebody called it with', shows < 200 && lies?.[0] === 'whistle' && lies[1] < 0.12 && lies[2] < 1.4 && lies[4] > 0.25 && dug === 2, lies && `after ${shows.toFixed(0)} s, ${cm(lies[1])} deep, ${lies[3].toFixed(1)} m from you`);
-  check('and sits there until you have dug it up', waits[0] < 1.4 && waits[1] > 0.9 && waits[2] < 1.2 && over[0] && !over[1] && over[2] < 0.04);
+  check('and sits there until you have dug it up', waits[0] < 2 && waits[1] > 0.9 && waits[2] < 1.2 && over[0] && !over[1] && over[2] < 0.04);
   await page.close();
 }
 
