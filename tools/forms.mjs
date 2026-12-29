@@ -280,6 +280,19 @@ const things = {
       return face + rays + beads;
     }, 24),
   ],
+  'piece of eight': [ // cut from a bar with a chisel, so that no two are alike: two pillars, and the sea between them
+    emboss(turned([[1.3, 0], [1.3, 15.4], [1, 17.2], [0.4, 18], [-0.4, 18], [-1, 17.2], [-1.3, 15.4], [-1.3, 0]], { n: 48, u: 90, v: 120, metal: 'silver', coat: 'tarnish' })
+      .swell(2, (s) => 1.5 * ramp(0.24, 0.46, s) * ramp(0.76, 0.54, s), 0.7).swell(3, (s) => 1.1 * ramp(0.24, 0.46, s) * ramp(0.76, 0.54, s), 2).swell(5, (s) => 0.7 * ramp(0.3, 0.46, s) * ramp(0.7, 0.54, s), 1)
+      .shift(0, 2, (s) => 0.35 * ramp(0.1, 0.4, s) * ramp(0.9, 0.6, s), 1),
+    ((pillars, waves, eight) => (x, y) => max(pillars(x, y), waves(x, y), eight(x, y)) * ramp(15.4, 13.6, hypot(x, y)))(
+      strokes([-1, 1].flatMap((side) => [[[7 * side, -4.4], [7 * side, 8.6]], [[7 * side - 2.2, -4.6], [7 * side + 2.2, -4.6]], [[7 * side - 2.4, 8.8], [7 * side + 2.4, 8.8]]]), 2, 0.75),
+      strokes([-7.9, -11.6].map((level, n) => Array.from({ length: 41 }, (_, i) => [0.75 * i - 15, level + 1.15 * sin(0.6 * i + 2.6 * n)])), 1.5, 0.75),
+      strokes(LETTERS[8].slice(1).map((s) => s.map(([x, y]) => [(x - LETTERS[8][0] / 2) * 6.4, (y - 0.7) * 6.4 + 2.6])), 1.4, 0.75)), 32),
+  ],
+  'gold nugget': [
+    turned([[8, 0], [7, 3.1], [3.8, 5], [-0.4, 4.3], [-3.6, 5.2], [-7, 3.7], [-8.6, 0]], { n: 32, u: 80, v: 72, metal: 'gold', coat: 'old gold' })
+      .swell(2, (s) => 0.9 * sin(PI * s)).crumple('out', 1.5, { waves: 5, rounds: 4, seed: 31, only: (s) => sin(PI * s) ** 0.6 }).crumple(0, 0.6, { waves: 3, rounds: 2, seed: 14 }),
+  ],
   'locket': [
     turned([[3.4, 0], [3, 5], [1.8, 8.6], [0.5, 10.2], [0, 10.6], [-0.5, 10.2], [-1.8, 8.6], [-3, 5], [-3.4, 0]], { n: 32, u: 56, v: 64, metal: 'silver', coat: 'tarnish' })
       .swell(2, (s) => 1.5 * sin(PI * s)).shift(0, 6, (s) => 0.5 * max(0, sin(4 * PI * s)) * (s < 0.5 ? 1 : 0)),

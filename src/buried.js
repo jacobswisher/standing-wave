@@ -1,4 +1,5 @@
 import { banksNear } from './banks.js';
+import { buriedAgain, dark, dregsAt, holds, taken } from './dregs.js';
 import { bygone, chances, GIFTS } from './gifts.js';
 import { hours } from './hours.js';
 import { MARKS, marksNear, placed } from './marks.js';
@@ -133,6 +134,10 @@ const THINGS = {
     lump: 'something thin and round', notes: ['struck by hand, with a hammer, about 9'], years: [1247, 1351], missed: 'very old silver has turned up here before' },
   'gold coin': { kind: TREASURE, common: [0.15, 0.15], id: [21, 1], strength: 1.1, depth: [12, 26], ring: [4100, 1],
     notes: ['9. gold comes up as bright as it went in'], years: [1794, 1869], missed: 'they say there is a gold coin in the sand here' },
+  'piece of eight': { kind: TREASURE, common: [0, 0], id: [29, 2], strength: 2.6, depth: [6, 24], ring: [3300, 0.7],
+    lump: 'something flat and heavy', notes: ['cut from a bar with a chisel, 9. two pillars, and the sea between them', 'a ship full of these went down in 9. this one did not stay down'], years: [1652, 1748] },
+  'gold nugget': { kind: TREASURE, common: [0, 0], id: [7, 3], strength: 0.55, depth: [4, 18], ring: [1900, 0.05],
+    notes: ['nobody ever lost it. it was always here', 'a river brought it down from the mountains, before there were people'] },
   'locket': { kind: TREASURE, common: [0.3, 0.3], id: [22, 3], strength: 1, depth: [6, 22], ring: [3700, 0.4],
     lump: 'something small', notes: ['two faces inside, too faded to know'], after: ['gold chain', 'your gold chain would suit it'], missed: 'a locket came off its chain here' },
   'pocket watch': { kind: TREASURE, common: [0.25, 0.18], id: [27, 2], strength: 3, depth: [8, 26], ring: [1900, 0.3],
@@ -256,6 +261,19 @@ function remains(mark) {
 }
 const FARTHEST = Math.max(...Object.values(MARKS).map(({ size }) => size[0]));
 
+const sunk = new Map();
+/** What lies in a streak of black sand (see dregs.js): not as deep as elsewhere, since so much sand is gone. */
+function sunkIn(streak) {
+  if (sunk.size > 200) sunk.clear();
+  if (!sunk.has(streak.key)) {
+    sunk.set(streak.key, holds(streak).map(([name, x, z, key]) => {
+      const thing = lying(name, { x, z }, key, drawing(key));
+      return { ...thing, deep: Math.max(0.025, 0.65 * thing.deep), found: thing.kind === TRASH ? undefined : 'the storm laid it free', missed: undefined };
+    }));
+  }
+  return sunk.get(streak.key);
+}
+
 /** The whistle that a dog used to be called with: where it has shown you that it lies, if it has. */
 let whistle = null;
 function shown() {
@@ -271,10 +289,12 @@ export function shows(x, z) {
 /** Everything within `reach` metres of a place. */
 export function around(place, reach = 0.8) {
   const found = [], from = (v) => Math.floor((v - reach - NEARBY) / CELL), to = (v) => Math.floor((v + reach + NEARBY) / CELL);
-  const see = (thing) => { if (thing && !pouch.dug.has(thing.key) && Math.hypot(thing.x - place.x, thing.z - place.z) < reach) found.push(thing); };
+  const streaks = dregsAt(place.x, place.z, reach);
+  const see = (thing) => { if (thing && !pouch.dug.has(thing.key) && Math.hypot(thing.x - place.x, thing.z - place.z) < reach && !(streaks.length && taken(thing))) found.push(thing); };
   for (let i = from(place.x); i <= to(place.x); i++) for (let j = from(place.z); j <= to(place.z); j++) inCell(i, j).forEach(see);
   for (const spot of trails.spots(place, reach + ASIDE)) see(dropped(spot));
   for (const mark of marksNear(place.x, place.z, reach + FARTHEST)) remains(mark).forEach(see);
+  for (const streak of streaks) sunkIn(streak).forEach(see);
   see(shown());
   return found;
 }
@@ -311,6 +331,8 @@ const FAINTEST = 0.003;
  *
  * `level` is how loud that is, `id` which metal it means, and `deep` how far down it is, in metres, if it is
  * a coin and right under the coil. Large things seem shallower, small ones and those off to a side deeper.
+ *
+ * Black sand is iron, too. It mutters while the coil is moved over it, too low for anything you would dig for.
  */
 export function listen(place, t, { clear = () => 0, above = 0, wet = 0, damp = 0 } = {}) {
   let x = 0, y = 0;
@@ -325,7 +347,12 @@ export function listen(place, t, { clear = () => 0, above = 0, wet = 0, damp = 0
     y += re(a, id * PHASE - Math.PI / 2);
   }
   // the circuit's own noise, and salt water, which conducts a little
-  const hiss = 0.0004 + 0.001 * wet;
+  const hiss = 0.0004 + 0.001 * wet, ore = dark(place.x, place.z);
+  if (ore) {
+    const a = 0.0024 * ore * (1 + 0.8 * Math.cos(29 * place.x + 13 * place.z) * Math.cos(17 * place.x - 23 * place.z)) * (A2 / (A2 + above * above)) ** 2;
+    x += re(a, -8 * PHASE);
+    y += re(a, -8 * PHASE - Math.PI / 2);
+  }
   x += re(hiss, 41 * t) + re(hiss, 67.3 * t + 1);
   y += re(hiss, 53.1 * t + 2) + re(hiss, 29.7 * t);
 
@@ -401,7 +428,7 @@ export const collection = () => Object.keys(KEPT).filter((name) => KEPT[name].ki
 export function keep({ x, z, yaw }) {
   pouch.at = { x, z, yaw };
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...pouch, dug: [...pouch.dug].filter((key) => !bygone(key)), marks: [...pouch.marks], written: pack(pouch.written), time: Math.round(hours.time) }));
+    localStorage.setItem(KEY, JSON.stringify({ ...pouch, dug: [...pouch.dug].filter((key) => !bygone(key) && !buriedAgain(key)), marks: [...pouch.marks], written: pack(pouch.written), time: Math.round(hours.time) }));
   } catch { /* it lasts until you leave */ }
 }
 

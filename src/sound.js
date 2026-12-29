@@ -117,6 +117,30 @@ function* flutter(bits) {
   return ears;
 }
 
+const DEEP = 11025;               // Hz: fine enough for what is so low
+/** Two channels of thunder: a short low wave from every piece of a lightning (see squall.js), as late as that is far away. */
+function* roll(pieces) {
+  const N = Math.ceil(DEEP * (Math.max(...pieces.map(([after]) => after)) + 0.4)), ears = [new Float32Array(N), new Float32Array(N)];
+  for (const [n, [after, loud, hertz, own]] of pieces.entries()) {
+    // a packet, its cosine and its swell both told by the two samples before
+    const wide = 0.62 * DEEP / hertz, half = Math.ceil(3 * wide), turn = TAU * hertz / DEEP, twice = 2 * Math.cos(turn), from = Math.round(DEEP * (after + 0.1)) - half;
+    ears.forEach((ear, c) => {
+      const phase = own + 1.3 * c - turn * half;
+      let last = Math.cos(phase - turn), now = Math.cos(phase), swell = loud * Math.exp(-half * half / (2 * wide * wide)), grows = Math.exp((half - 0.5) / (wide * wide));
+      const sinks = Math.exp(-1 / (wide * wide));
+      for (let i = 0; i <= 2 * half; i++) {
+        if (from + i >= 0 && from + i < N) ear[from + i] += swell * now;
+        [last, now] = [now, twice * now - last];
+        swell *= grows;
+        grows *= sinks;
+      }
+    });
+    if (n % 6 === 5) yield;
+  }
+  for (const ear of ears) for (let i = 0; i < DEEP; i++) ear[i] *= Math.sin(TAU / 4 * i / DEEP) ** 2; // it never begins with a bang
+  return ears;
+}
+
 /** A hump of loudness around `centre` Hz, `octaves` wide. */
 const band = (centre, octaves) => (f) => Math.exp(-((Math.log2(f / centre) / octaves) ** 2)) / Math.sqrt(f);
 
@@ -245,7 +269,7 @@ export function makeSound(ctx) {
   const singing = reed(TONES[0], 6, 0.42), iron = reed(97, 14, 0.78), string = reed(2.5 * A, 5, 0.3, 0.3);
   // The pipes of a sea organ, the long ones richer in overtones, and the air that hisses at their mouths.
   const pipes = PIPES.map(({ ratio, long }) => reed(A * ratio, 9, 0.22 + 0.11 * long, 0.55)), hiss = loop('fizz', 0.45);
-  let steps = 0, next = 0, sang = false, muted = false, ear = 0, tune = null;
+  let steps = 0, next = 0, sang = false, muted = false, ear = 0, tune = null, thunders = []; // those that roll just now
 
   /** One wave packet, from a loop or from a gliding sine. */
   function strike({ name, from, to, delay = 0, length: wished, level, skew = 0.45, side = 0 }) {
@@ -357,6 +381,8 @@ export function makeSound(ctx) {
       glide(master.gain, muted ? 0 : vacuum.amplitude);
       const rx = Math.cos(you.yaw), rz = -Math.sin(you.yaw); // your right hand
       const low = 1 - 0.72 * high, keen = (1 + 0.45 * you.quiet) * low; // whoever sits still for a while hears more
+
+      for (const { pan, toward } of thunders) glide(pan, 0.75 * (Math.cos(toward) * rx + Math.sin(toward) * rz));
 
       // The land is a chord. Each of its waves is one note: loudest on that wave's crest,
       // heard from the side the wave runs towards.
@@ -641,6 +667,21 @@ export function makeSound(ctx) {
         strike({ name: 'sand', length: 0.05 + 0.03 * chance, level: 0.34 * force * near, skew: 0.4, side });
         if (force > 0.6) strike({ from: 96, to: 58, length: 0.07, level: 0.2 * force * near, side });
       }
+    },
+
+    /** There was a lightning. Its thunder is worked out while it is on its way. See squall.js. */
+    thunder({ pieces, far, toward }) {
+      const begun = ctx.currentTime;
+      later(function* () {
+        const ears = yield* roll(pieces), most = ears.reduce((all, ear) => ear.reduce((high, v) => Math.max(high, Math.abs(v)), all), 1e-6);
+        const pan = node('StereoPanner', outside), gain = node('Gain', pan, { gain: Math.min(28, 0.5 / most) }), source = node('BufferSource', gain); // never loud
+        pan.connect(node('Gain', hall, { gain: 0.5 }));
+        source.buffer = buffer(ears, DEEP);
+        const start = Math.max(ctx.currentTime, begun + far / 340), one = { pan: pan.pan, toward };
+        source.start(start);
+        source.onended = () => { thunders = thunders.filter((other) => other !== one); };
+        thunders.push(one);
+      });
     },
 
     /** You come to a place for the first time. */
