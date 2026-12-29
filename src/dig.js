@@ -143,6 +143,7 @@ export function makeDigging(camera, hud, sound) {
     const show = (dt) => turn(mesh, turned += dt);
     if (caked) crust.cover(mesh);
     camera.add(digging.held = mesh);
+    digging.tells = { name: caked ? thing.lump : thing.name, more: 'fresh out of the sand' };
     sound()?.find(thing, caked);
     shake(...FEELS[caked ? TRASH : thing.kind]);
 
@@ -160,6 +161,7 @@ export function makeDigging(camera, hud, sound) {
     if (caked) yield* rub(thing, show);
     const words = name(you, thing);
     hud.say(words);
+    digging.tells = { name: thing.name, more: words[1].text };
 
     // look at it as long as you like
     yield* over(0.5, (s, dt) => show(dt));
@@ -181,7 +183,7 @@ export function makeDigging(camera, hud, sound) {
       show(dt);
     });
     camera.remove(mesh);
-    digging.held = null;
+    digging.held = digging.tells = null;
     mesh.traverse(({ geometry }) => geometry.dispose());
     const why = thing.id < 0 ? 'iron hides what lies beside it' : 'there is more';
     if (more && still(why, 2)) hud.say([{ text: `the hole still sings    ${why}`, y: 0.7, size: 10 }], 6);
@@ -192,6 +194,7 @@ export function makeDigging(camera, hud, sound) {
     busy: false,                // the detector lies beside you
     still: false,               // and you cannot walk
     held: null,                 // what you hold up
+    tells: null,                // what that is, as you know it by now: { name, more }
     /** The hole that you kneel at: { x, z, deep }. */
     get pit() { return act || down ? site : null; },
     /** Whether some hole has not given up its thing yet. */

@@ -1,23 +1,16 @@
 import { pouch, tally } from './buried.js';
 import { hours } from './hours.js';
+import { trace, width, wrap } from './letters.js';
 import { css, film } from './light.js';
 import { makePane } from './panes.js';
 import { re, TAU, vacuum } from './psi.js';
-import { GLYPHS, TITLE } from './spectra.js';
+import { TITLE } from './spectra.js';
 
 // Words, pointer, thumb-stick and the detector's display, drawn on canvases above the world.
 // This module does not wait for three.js, so the words are there while the rest loads.
-//
-// Each letter stroke is a particle in a box: x(s) = Σ aₙ cos(ns), whose n-th wave turns with
-// energy n². At any clock but 0 the waves are out of step and a word is a tangle. At 0 they
-// realign (a quantum revival) and it can be read.
-
-const POINTS = 30;
-const boxWaves = GLYPHS.o[1][0].map((_, n) =>
-  Float32Array.from({ length: POINTS + 1 }, (_, i) => Math.cos(n * Math.PI * i / POINTS)));
 
 const dial = document.createElement('canvas'), etch = dial.getContext('2d');
-const panes = Object.fromEntries(['words', 'sun', 'seat', 'kite', 'whistle', 'pouch', 'ring', 'pointer', 'stick', 'thumb'].map((name) => [name, makePane()]));
+const panes = Object.fromEntries(['words', 'sun', 'seat', 'kite', 'whistle', 'card', 'pouch', 'ring', 'pointer', 'stick', 'thumb'].map((name) => [name, makePane()]));
 const touch = matchMedia('(pointer: coarse)').matches;
 
 let words = [];           // [{ text, y, size }], y in screen heights, size = x-height in px
@@ -28,18 +21,6 @@ let marked = null, mark = 0; // something that you can pick up, and how brightly
 let last = 0, fading = 0;
 let carried = pouch.kept.length, glow = 0; // things in the pouch, and how brightly its sign is lit
 let blown = 0;            // likewise your whistle
-
-const GAP = 0.42, SPACE = 0.75; // between letters and words, in x-heights
-const width = (text) => [...text].reduce((w, c) => w + (GLYPHS[c] ? GLYPHS[c][0] + GAP : SPACE), -GAP);
-
-/** Breaks what is wider than `most` in two, as evenly as it goes, and again: at wide gaps first, then between words. */
-function wrap(text, most) {
-  const gap = text.includes('    ') ? '    ' : ' ', parts = text.split(gap);
-  if (width(text) <= most || parts.length < 2) return [text];
-  const wide = (lines) => Math.max(...lines.map(width));
-  return parts.slice(1).map((_, n) => [parts.slice(0, n + 1).join(gap), parts.slice(n + 1).join(gap)])
-    .reduce((a, b) => (wide(b) < wide(a) ? b : a)).flatMap((line) => wrap(line, most));
-}
 
 /** Where every line goes, in px: as far down as it should, but never into the next, nor off the screen. */
 function layout(w, h) {
@@ -59,26 +40,6 @@ function layout(w, h) {
   for (let n = 1; n < rows.length; n++) rows[n].y = Math.max(rows[n].y, rows[n - 1].y + apart(n));
   for (let n = rows.length - 1, low = h - 12; n >= 0; low = rows[n].y - apart(n), n--) rows[n].y = Math.min(rows[n].y, low);
   return rows;
-}
-
-function trace(pen, text, x, y, size, clock) {
-  const turn = boxWaves.map((_, n) => Math.cos(n * n * clock));
-  for (const letter of text) {
-    if (!GLYPHS[letter]) { x += SPACE * size; continue; }
-    const [advance, ...strokes] = GLYPHS[letter];
-    for (const [ax, ay] of strokes) {
-      for (let i = 0; i <= POINTS; i++) {
-        let px = 0, py = 0;
-        for (let n = 0; n < ax.length; n++) {
-          const wave = turn[n] * boxWaves[n][i];
-          px += ax[n] * wave;
-          py += ay[n] * wave;
-        }
-        pen[i ? 'lineTo' : 'moveTo'](x + px * size, y - py * size);
-      }
-    }
-    x += (advance + GAP) * size;
-  }
 }
 
 /** How far a line of `size` reaches beyond its place, with the dark about it: it is never quite in step. */
@@ -175,6 +136,22 @@ const signs = () => (whistleLight() ? whistleAt() + 12 : kiteLight() ? 190 : tou
 /** How bright the pouch in the corner is: there to be tapped, or lit up when something goes in. */
 const pouchLight = () => (carried ? Math.min(1, Math.max(touch ? 0.6 : 0, 4 * glow)) : 0);
 
+/** Below that is a picture of the sea: tap it, and what you see becomes a postcard. */
+const CARD = [37, 88, 15, 10], cardLight = () => (touch ? 0.6 : 0); // px from the right, and from the top; half as wide and as high as it is
+function cardSign(light, w, t) {
+  if (!light) { panes.card.hide(); return; }
+  const [right, y, wide, high] = CARD;
+  panes.card.show(w - right, y, [30, 26, 30, 26], `${light} ${Math.floor(6 * t)}`, (ink, dpr) => {
+    ink.beginPath();
+    for (let i = 0; i <= 96; i++) { // waves of every other kind add up to a square, and none of these is ever quite one
+      const angle = TAU * i / 96, square = (at) => [1, 3, 5].reduce((sum, n) => sum + Math.sin(n * at) / n * (1 - n * n / 60), 0) * 1.12;
+      ink[i ? 'lineTo' : 'moveTo'](wide * square(angle + TAU / 4), high * square(angle));
+    }
+    for (let i = 0; i <= 30; i++) ink[i ? 'lineTo' : 'moveTo'](wide * (0.72 * (i / 15 - 1)), 2.5 + 2.3 * Math.cos(TAU * i / 15 - 1.1 * t));
+    glowing(ink, dpr, light, 1.6, 12);
+  });
+}
+
 const SMOOTH = 30; // looks a second for what swings about a finger
 function rings(pane, at, reach, t) {
   if (!at) { pane.hide(); return; }
@@ -226,6 +203,7 @@ function draw(ms) {
   letters(panes.seat, hud.holds ? '/' : '_', ...SEAT, 0, seatLight());
   kiteSign(kiteLight(), t);
   letters(panes.whistle, '~', 26, whistleAt(), 14, 0.02 * blown, whistleLight());
+  cardSign(cardLight(), w, t);
   letters(panes.pouch, purse, w - 18 - width(purse) * 13, 42, 13, 0.3 * Math.max(0, glow - 0.8), pouchLight());
   if (mark > 0.02) halo(halo.at = marked ?? halo.at, mark, t);
   else panes.ring.hide();
@@ -360,11 +338,12 @@ export const hud = {
     const matrix = [r[0] * 2 / w, r[1] * 2 / w, -u[0] * 2 / h, -u[1] * 2 / h, m[0] - r[0] + u[0], m[1] - r[1] + u[1]];
     dial.style.transform = `matrix(${matrix.map((v) => v.toFixed(4)).join(',')})`;
   },
-  /** Whether a place on the screen is the sun's sign, that of who sits, the kite's, the whistle's, or the pouch's. */
+  /** Whether a place on the screen is the sun's sign, that of who sits, the kite's, the whistle's, the postcard's, or the pouch's. */
   onSun: (x, y) => sunLight() > 0.1 && x < 72 && y < 62,
   onSeat: (x, y) => seatLight() > 0.1 && x < 72 && y >= 62 && y < 116,
   onKite: (x, y) => kiteLight() > 0.1 && x < 72 && y >= 116 && y < 184,
   onWhistle: (x, y) => whistleLight() > 0.1 && x < 72 && Math.abs(y - whistleAt() + 8) < 24,
+  onCard: (x, y) => cardLight() > 0.1 && x > innerWidth - 76 && y >= 64 && y < 114,
   onPouch: (x, y) => pouchLight() > 0.1 && x > innerWidth - 96 && y < 64,
   point(at) { pointer = at; },
   /** Where that points, −1..1 each way: the middle, if you look about with it. */

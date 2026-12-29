@@ -199,7 +199,7 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     const sound = await until(loudest, (v) => v > 0.02);
     check('beside a fire: with ψ there is sound', sound > 0.02, `peak ${sound.toFixed(3)}`);
     await page.keyboard.press('KeyB');
-    const far = await until(() => page.evaluate(() => (globalThis.dog?.here ? Math.hypot(dog.x - you.x, dog.z - you.z) : 99)), (v) => v < 2.6);
+    const far = await until(() => page.evaluate(() => (globalThis.dog?.here ? Math.hypot(dog.x - you.x, dog.z - you.z) : 99)), (v) => v < 2.6, 240); // it has a long way
     check('whistle, and there is a dog', far < 2.6, `${far.toFixed(1)} m from you`);
     await page.keyboard.down('Digit0');
     const light = await until(brightest, (v) => v === 0), hush = await until(loudest, (v) => v < 1e-5);

@@ -9,12 +9,13 @@ Evening comes after a few minutes, by night the trees and the surf glow, some ni
 and some mornings mist. Showers pass over and leave rainbows. Now and then a thunderstorm goes by in the distance, and
 leaves black sand on the beach, where heavy things lie. Along the way there are places worth walking
 to, birds, fish in the shallows, seals on the beach, and the footprints of whoever was here before you. Or
-sit down in the sand and see who comes, or build a castle there.
+sit down in the sand and see who comes, or build a castle there. And whatever you see, you can take with you as a postcard.
 
 <p>
   <img src="docs/kite.jpg" width="99%" alt="Sunrise. An orange kite with a long tail flies over a lagoon, between a purple sky and the golden glow around the sun. Its string runs down to where you stand at the edge of the foam. Trees with petals like soap bubbles stand in the water, and it shows them all again.">
   <img src="docs/dog.jpg" width="99%" alt="Sunset. A black and white dog with tan cheeks runs along the edge of the foam with a stick in its mouth, one ear up and the other flapping. Behind it a lagoon lies golden under the low sun, its own prints in the wet sand, and its legs throw long shadows.">
   <img src="docs/above.jpg" width="99%" alt="The beach by night, seen from a kite thirty metres up. A small figure in a hat walks over the grey sand in the light of a lamp, with a long shadow behind it. Not far off a fire burns between two logs. The surf glows blue along two lagoons, and so do a few trees, in pink and white.">
+  <img src="docs/postcards.jpg" width="99%" alt="Four postcards on a table, each with a white rim, a line of writing, a stamp and a postmark. Northern lights over a wreck: they came right over my head. Pepper in the evening, a dog on the beach: the best company there is. My shadow in the evening: taller than i have ever been. Written in the sand, hello from here: the tide will read it, too.">
   <img src="docs/labyrinth.jpg" width="99%" alt="Noon, seen from a kite. In the pale sand lies a labyrinth of seven rings, drawn by rows of small stones and the dark line that feet have worn between them. Somebody small in a hat walks in it. Trees throw their shadows on the dunes behind.">
   <img src="docs/ship.jpg" width="99%" alt="Night, seen from a kite. Under the grey sand shows the dark shape of a buried ship, its planks and ribs drawn like a skeleton. Beside it somebody small with a lamp. Behind it two lagoons with glowing surf, pink and blue trees, and a driftwood fire.">
   <img src="docs/storm.jpg" width="99%" alt="The end of a storm, on the first evening. A lightning strikes behind a lagoon, in the middle of a double rainbow, and the water mirrors it. The cloud above it glows violet, a pale moon hangs beside it, and a few last drops of rain fall.">
@@ -75,6 +76,8 @@ No build step, nothing to install: three.js 0.185.1 (MIT) is in `vendor/`, unmod
 | build a castle of sand, once you sit where it is damp | click there, then hold the button down; the other button presses it flat | tap there, then hold a finger on it; two of them press it flat | A, then the right stick with A held down |
 | be done with it | look up from it, or click beside it | tap beside it | look up from it |
 | lay out what you kept, roll it up again | F | the pouch in the corner | X |
+| make a postcard of what you see | P | the little picture in the corner | right on the cross |
+| keep it, or let it go | click it, or walk on | tap it, or walk on | A, or walk on |
 | put the detector away, take it out | Q | | Y |
 | let time run faster | hold T | hold the sun or moon in the corner | hold a shoulder button |
 | sound off, on | M | | Start |
@@ -344,6 +347,20 @@ nugget turns up nowhere else. In less than a day the wind has covered it all aga
 Where lightning strikes sand, it melts the way that it takes to a tube of glass. Such petrified lightning lies up on the dunes,
 where the wind lays it free now and then. No detector hears it. And the dog, if you have one by then, does not care for thunder.
 
+## Postcards
+
+Whatever you see, you can keep. It is painted once more for that, larger and finer than on your screen, without words and
+without your detector, and gets a white rim, a stamp, a postmark with today's date, and a line about what is on it.
+
+That line is true. Something is only named if enough of it is in the picture, if it is large enough to be made out, and if no
+dune or mist hides it, so whoever turns away from the wreck gets a card of the tide, and a rainbow counts only by the part of its
+arc that you can see. What the light is like is read from the sun, the moon and the weather, and how far away the
+lightning was from the lightning. Your dog is called what its tag says. If there is nothing at all, there is always your shadow, which
+holds up a camera, since that is what you are doing.
+
+A card is saved as `standing wave.jpg`, or a phone asks whom to send it to. Inside of claude.ai you are asked first, and
+where it cannot save anything you are told so.
+
 ## How the rule is held
 
 One number, `vacuum.amplitude` in `src/psi.js`, scales every ψ in JavaScript and in the shaders.
@@ -357,7 +374,7 @@ and with the cloth unrolled, and checks every pixel and sample. It also scans `s
 shapes, literal colours and dice, surveys the beach, follows every hint and every trail, looks for a quicker way
 than people took, walks into everything solid from all sides, keeps an ear on each pipe of a dozen organs,
 chases the birds, the crabs and the seals, sits still until they come back, watches the sun set, holds a gamepad, turns round with a compass in hand, counts the seconds from a lightning to its thunder, digs in black sand, does without all that sways and turns for whoever wants less motion, measures the rainbow, the glory and the
-northern lights in the finished picture, empties a pocket coin by coin, rubs three dozen lumps bare, picks up glass, listens to a shell, throws a starfish back, skips stones, writes in the sand, builds castles, and lets waves, rain, feet and hands
+northern lights in the finished picture, takes postcards and reads what is on them, empties a pocket coin by coin, rubs three dozen lumps bare, picks up glass, listens to a shell, throws a starfish back, skips stones, writes in the sand, builds castles, and lets waves, rain, feet and hands
 take it all away, plays with the dog until it goes home and holds a ruler to its legs meanwhile, flies kites in gusts and in mist, looks for what lies under the beach from above and from where you stand, walks a labyrinth to its middle and tries to cheat in it, watches your shadow walk, sends a quarter of a million rays of light
 through the ripples to see where they land, takes the graphics card away and gives it back, makes sure that all files
 are asked for at once and that no shader is used before it is ready, looks for room
@@ -415,7 +432,8 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/rest.js` | sitting down, and how all that lives here gets used to you |
 | `src/cloth.js`, `src/moves.js` | the cloth with what you kept, and how your body moves |
 | `src/sound.js` | the land's chord, humming trees, wind, surf, rain, thunder, insects, birds, seals, the dog, kites, steps, echo, fire, bells, organs, the detector |
-| `src/hud.js`, `src/spectra.js` | words, tab title, pointer, thumb-stick, the detector's display |
+| `src/postcard.js`, `src/sights.js` | postcards: how one looks, and how you keep it; what is on it, in words |
+| `src/hud.js`, `src/letters.js`, `src/spectra.js` | words, tab title, pointer, thumb-stick, the detector's display; how a letter is drawn |
 | `src/panes.js` | the small canvases that all of that is on, each painted again only once it looks different |
 | `src/walker.js`, `src/input.js`, `src/shake.js` | walking, controls, and what your hand feels |
 | `src/pace.js` | resolution to match the device |

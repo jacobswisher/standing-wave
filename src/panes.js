@@ -14,10 +14,10 @@ export function makePane() {
 
     /**
      * Shows something at x, y, px. `box`: how far it reaches from there to the left, up, to the right and down.
-     * `look`: whatever decides what it looks like. `paint(ink, dpr)` paints it, around 0, 0.
+     * `look`: whatever decides what it looks like. `paint(ink, dpr)` paints it, around 0, 0. `turned`: how the pane is, by its middle.
      */
-    show(x, y, box, look, paint) {
-      const [left, up, right, down] = box, at = `translate(${x - left}px, ${y - up}px)`;
+    show(x, y, box, look, paint, turned = '') {
+      const [left, up, right, down] = box, at = `translate(${x - left}px, ${y - up}px) ${turned}`;
       if (at !== place) canvas.style.transform = place = at;
       const dpr = Math.min(devicePixelRatio, 2), now = `${vacuum.amplitude.toFixed(3)} ${dpr} ${box} ${look}`;
       if (now === looks) return;

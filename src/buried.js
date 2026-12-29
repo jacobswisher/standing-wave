@@ -382,13 +382,13 @@ export function describe({ name, notes, turns, years, after: [mate, words] = [],
 // of yours touched the water, at most. written: what is left of your writing in the sand, newest first (see strokes.js).
 // kites: where you have left those that you took along, each as [x, z] (see pegs.js). marks: the keys of what you have seen
 // from above that lies under the beach (see marks.js). dog: how much the dog trusts you, 0..1, whether you have met, how often it
-// has brought you a stick, whether you have ever called it, and where it has shown you a whistle, [x, z, cell] (see dog.js).
+// has brought you a stick, whether you have ever called it, and where it has shown you a whistle, [x, z, cell] (see dog.js). cards: how many postcards you have kept.
 const KEY = 'standing-wave';
-export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], best: 0, written: [], kites: {}, marks: new Set(), dog: { trust: 0, met: 0, fetched: 0, called: 0, shows: null }, at: null };
+export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], best: 0, written: [], kites: {}, marks: new Set(), dog: { trust: 0, met: 0, fetched: 0, called: 0, shows: null }, cards: 0, at: null };
 try {
-  const { dug, found, kept, places, missed, best, written, kites, marks, dog, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
+  const { dug, found, kept, places, missed, best, written, kites, marks, dog, cards, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
   hours.time = time ?? hours.time;
-  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], missed: missed ?? [], best: best ?? 0, written: unpack(written ?? []), kites: kites ?? {}, marks: new Set(marks), dog: { ...pouch.dog, ...dog }, at: at ?? null });
+  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], missed: missed ?? [], best: best ?? 0, written: unpack(written ?? []), kites: kites ?? {}, marks: new Set(marks), dog: { ...pouch.dog, ...dog }, cards: cards ?? 0, at: at ?? null });
   pouch.kept = kept ?? remember();
 } catch { /* a new pouch, then */ }
 
