@@ -501,14 +501,15 @@ const span = (from, to, steps, f) => Array.from({ length: steps + 1 }, (_, i) =>
 const wreck = () => {
   const parts = [];
   for (let k = 0; k < 18; k++) for (const side of [-1, 1]) {
-    const x = -5.5 + 0.63 * k, chance = scatter(k * 3.3 + side), whole = 0.98 - (side > 0 ? 0.36 : 0.14) * scatter(k * 1.7 + 5 * side);
+    const x = -5.5 + 0.63 * k, chance = scatter(k * 3.3 + side), carries = side < 0 && k < 6 && k % 2 === 0; // (the topmost board)
+    const whole = carries ? 0.985 : 0.98 - (side > 0 ? 0.36 : 0.14) * scatter(k * 1.7 + 5 * side);
     if (chance < 0.14) continue;
     parts.push(beam(span(0.1, whole, 14, (a) => hull(x + 0.05 * (chance - 0.5) * a, a, side)),
       { up: [1, 0, 0], wide: (s) => 0.085 - 0.02 * s, thin: (s) => 0.1 - 0.04 * s }));
   }
   const strake = (a, from, to, side, seed) => {
     const [, y0, z0] = hull(0, a - 0.03, side), [, y1, z1] = hull(0, a + 0.03, side);
-    return beam(span(from, to, 14, (x) => hull(x, a + 0.01 * sin(3 * x + seed), side, 0.13)), { up: [0, y1 - y0, z1 - z0], wide: 0.125, thin: 0.022, end: 0.004, n: 28, u: 22 });
+    return beam(span(from, to, 14, (x) => hull(x, a + 0.004 * sin(1.3 * x + seed), side, 0.13)), { up: [0, y1 - y0, z1 - z0], wide: 0.125, thin: 0.022, end: 0.004, n: 28, u: 22 });
   };
   parts.push(
     strake(0.5, -5.4, 4.6, -1, 1), strake(0.605, -5.3, 3.2, -1, 2), strake(0.71, -4.9, 0.8, -1, 3), strake(0.71, 2.4, 5.2, -1, 7), strake(0.815, -5.2, -1.6, -1, 4), strake(0.95, -5.3, -2.2, -1, 9),
@@ -573,14 +574,17 @@ const boat = () => {
   transom.add(0, 0, S.map(() => at(0) + 12)).add(0, -1, S.map((r) => 22 * sin(PI * r))).add(2, 1, S.map((r) => r * wide(0) * 0.98)).add(1, 0, S.map(() => rail(0)));
   for (const [q, a] of waves) transom.add(1, q, S.map((r) => -r * a * deep(0) * 0.98));
   const rim = (s) => (rail(s) - deep(s) * waves.reduce((sum, [, a]) => sum + a, 0)) / 1000; // where those few waves end
-  const edge = (side) => span(0, 0.985, 24, (s) => [at(s) / 1000, rim(s) + 0.012, side * (wide(s) / 1000 + 0.008)]);
+  const edge = (side) => span(-0.008, 0.985, 24, (s) => [at(s) / 1000, rim(s) + 0.012, side * (wide(s) / 1000 + 0.008)]);
   const seat = (s, z = 0.05) => beam([[at(s) / 1000, rim(s) - 0.12, -wide(s) / 1000 + z], [at(s) / 1000, rim(s) - 0.12, wide(s) / 1000 - z]], { wide: 0.016, thin: 0.12, coat: 'driftwood' });
+  // one oar, the other is lost: its shaft lies on the middle seat and over the rail
+  const [seated, railed] = [rim(0.47) - 0.082, rim(0.78) + 0.064];
+  const oar = (x) => [x, seated + (railed - seated) * (x + 0.079) / 1.333, 0.1 - 0.3008 * (x + 1.08)];
   return [
     shell, transom, ...[-1, 1].map((side) => pole(edge(side), 0.03, { n: 16, u: 24, v: 8, end: 0.006 })),
-    pole([[-2.1, rim(0) + 0.012, -0.5], [-2.1, rim(0) + 0.012, 0.5]], 0.028, { v: 8 }), pole([[2.05, -0.02, 0], [2.24, 0.35, 0], [2.3, 0.78, 0]], 0.036, { v: 8 }),
+    pole([[-2.1, rim(0) + 0.012, -0.535], [-2.1, rim(0) + 0.012, 0.535]], 0.028, { v: 8 }), pole([[2.05, -0.02, 0], [2.24, 0.35, 0], [2.3, 0.78, 0]], 0.036, { v: 8 }),
     seat(0.2), seat(0.47), seat(0.76, 0.07),
-    pole([[-1.5, 0.4, 0.42], [1.15, 0.52, -0.02], [2.55, 0.6, -0.95]], (s) => 0.022 + 0.004 * s, { v: 8, coat: 'driftwood', end: 0.004 }),
-    beam([[-2.1, 0.375, 0.5], [-1.35, 0.4, 0.4]], { wide: 0.012, thin: (s) => 0.075 - 0.02 * s, end: 0.05, coat: 'driftwood' }),
+    pole([oar(-0.6), oar(1.66)], (s) => 0.021 + 0.004 * s - 0.006 * ramp(0.93, 0.95, s), { v: 8, coat: 'driftwood', end: 0.004 }),
+    beam([oar(-1.08), oar(-0.42)], { wide: (s) => 0.009 + 0.012 * s, thin: (s) => 0.078 - 0.056 * ramp(0.55, 1, s), end: 0.03, u: 24, v: 12, coat: 'driftwood' }),
   ].map((skin) => skin.placed(0, 13, [0, 0, 0]).placed(2, -3, [0, -60, 0]));
 };
 
@@ -616,9 +620,17 @@ const buoy = () => [
 const lighthouse = () => {
   const plaster = { metal: 'stone', n: 16, u: 10, v: 48 }, r = (y) => 2.3 - 0.083 * y;
   const tower = (from, to, coat) => upright([[from, 0], [from, r(from)], [to, r(to)], [to, 0]], { ...plaster, coat, n: 40, u: 40 });
+  // a round arch of stone about dark panes, with a sill; so far out, so far up and so far to the side of its middle
   const window = (y, a) => {
-    const c = cos(a), s = sin(a), R = r(y);
-    return beam([[(R + 0.02) * c, y, (R + 0.02) * s], [(R - 0.04) * c, y + 0.85, (R - 0.04) * s]], { up: [c, 0, s], wide: 0.06, thin: 0.24, metal: 'glass', coat: 'screen', end: 0.03, v: 16 });
+    const at = (out, up, side) => { const R = r(y + up) + out; return [R * cos(a) - side * sin(a), y + up, R * sin(a) + side * cos(a)]; }, up = [cos(a), 0, sin(a)];
+    const bar = (path, wide, thin, skin) => beam(path, { up, wide, thin, u: 8, metal: 'stone', coat: 'whitewash', ...skin });
+    return [
+      bar([at(-0.02, 0, 0), at(-0.02, 0.98, 0)], 0.045, (s) => 0.24 * sqrt(1 - max(0, (s - 0.75) / 0.25) ** 2.2), { u: 24, v: 12, metal: 'glass', coat: 'screen', end: 0.004 }),
+      drawn(metres([[-0.27, 0], [-0.27, 0.36], [-0.27, 0.72], ...arc(0, 0.74, 0.27, 0.27, 180, 0, 12).map(([z, up]) => [z, up]), [0.27, 0.72], [0.27, 0.36], [0.27, 0]].map(([z, up]) => at(0.01, up, z))),
+        { beam: BEAM, up, wide: 55, thin: 45, corner: 0.08, n: 20, u: 40, v: 8, metal: 'stone', coat: 'stone', faint: 1.5 }),
+      bar([at(0.03, -0.04, -0.37), at(0.03, -0.04, 0.37)], 0.09, 0.045, { coat: 'stone' }),
+      bar([at(0.022, 0, 0), at(0.022, 0.96, 0)], 0.012, 0.014), bar([at(0.022, 0.5, -0.24), at(0.022, 0.5, 0.24)], 0.012, 0.014),
+    ];
   };
   return [
     upright([[-2, 0], [-2, 2.75], [0.45, 2.7], [0.55, 2.6], [0.6, 2.2], [0.6, 0]], { ...plaster, coat: 'stone', n: 32, u: 30 }),
@@ -638,7 +650,7 @@ const lighthouse = () => {
     beam([[r(1.7) - 0.02, 2.86, -0.78], [r(1.7) - 0.02, 2.86, 0.78]], { up: [1, 0, 0], wide: 0.14, thin: 0.12, metal: 'stone', coat: 'stone' }),
     beam([[3.0, 0.3, -0.85], [3.0, 0.3, 0.85]], { wide: 0.16, thin: 0.42, metal: 'stone', coat: 'stone' }),
     beam([[3.55, 0.1, -0.95], [3.55, 0.1, 0.95]], { wide: 0.16, thin: 0.42, metal: 'stone', coat: 'stone' }),
-    window(4.4, 0), window(7.9, 0), window(6.1, 2.1), window(9.2, 2.1), window(3.6, 4.2), window(8.4, 4.2),
+    ...[[4.6, 0], [8.2, 0], [5.9, 2.1], [9.4, 2.1], [2.9, 4.2], [8.2, 4.2]].flatMap(([y, a]) => window(y, a)),
   ];
 };
 
@@ -649,7 +661,7 @@ const sized = (skin, all, at, wide = () => 1, tall = wide) =>
 /** A row of pipes that goes out into the sea (see src/organ.js), each held by a curved rail. */
 const organ = () => {
   const most = PIPES.at(-1), r = most.wide, thick = ({ wide }) => wide / r, high = ({ long }) => MOUTH + 0.6 * long;
-  const at = (y) => (one) => [one.x, typeof y === 'function' ? y(one) : y, 0], copper = { metal: 'copper', coat: 'verdigris' }, dark = { metal: 'iron', coat: 'black' };
+  const at = (y) => (one) => [one.x, typeof y === 'function' ? y(one) : y, 0], copper = { metal: 'copper', coat: 'weathered' }, dark = { metal: 'iron', coat: 'black' };
   const patch = (reach, from, to, out, skin) => sheet((s, v) => { // on the front of a pipe: `reach`, how far round it at a height, radians
     const a = PI / 2 + reach(s) * cos(v), R = 1000 * r * (out + 0.02 * sin(v));
     return [R * cos(a), 1000 * (from + (to - from) * s), R * sin(a)];

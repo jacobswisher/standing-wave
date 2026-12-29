@@ -348,7 +348,7 @@ const MADE = {
     yield;
     for (let n = 0; n < 16; n++) { // and a sailor's sleeve
       const from = 0.13 + 0.0545 * n;
-      body.tube(3, 14, { line: (s) => { const t = from + 0.0545 * s; return [...arm(t), 0.0325 + 0.016 * t + 0.0011 * cos(37 * t), 0.92]; }, coat: () => (n % 2 ? [622, 0.8, 0.2, WARM] : [300, 0.4, 0.56, WARM]) });
+      body.tube(3, 24, { line: (s) => { const t = from + 0.0545 * s; return [...arm(t), 0.0325 + 0.016 * t + 0.0011 * cos(37 * t), 0.92]; }, coat: () => (n % 2 ? [622, 0.8, 0.2, WARM] : [300, 0.4, 0.56, WARM]) });
     }
     return body.build();
   },

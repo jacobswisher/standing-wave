@@ -49,9 +49,10 @@ function bend(a, b, long, way) {
   return mix(a, b, 0.5).map((v, i) => v + out * way[i]);
 }
 
-// What you wear: path difference and strength of its colour (see light.js), how bright it is, and what is on it: 1: stripes, 2: a band.
-const SHIRT = [300, 0.4, 0.8, 1], YOKE = [300, 0.4, 0.8, 0], TROUSERS = [614, 0.62, 0.26, 0], SHOES = [402, 0.5, 0.2, 0], SKIN = [402, 0.46, 0.4, 0], STRAW = [366, 0.46, 0.8, 0], CROWN = [366, 0.46, 0.8, 2];
-const PARTS = 24, ROUND = 14, OVER = 7; // of it, each drawn as a line with two round ends; around that, and over one end
+// What you wear: path difference and strength of its colour (see light.js), how bright it is, and what is on it: stripes, 1
+// along a limb or 2 along your back, or 3, a band.
+const SLEEVE = [300, 0.4, 0.8, 1], SHIRT = [300, 0.4, 0.8, 2], TROUSERS = [614, 0.62, 0.26, 0], SHOES = [402, 0.5, 0.2, 0], SKIN = [402, 0.46, 0.4, 0], HAIR = [402, 0.5, 0.09, 0], STRAW = [366, 0.46, 0.8, 0], CROWN = [366, 0.46, 0.8, 3];
+const PARTS = 24, ROUND = 16, OVER = 7; // of it, each drawn as a line with two round ends; around that, and over one end
 const NIGH = 0.75;                // m from your eyes, there you do not see it
 
 function parts() {
@@ -99,15 +100,16 @@ const figure = (past, own) => new ShaderMaterial({
     ${psiGLSL}${lightGLSL}${airGLSL}${shedGLSL}
     uniform vec3 uEye, uLamp;
     uniform float uBeam, uLit;
+    uniform vec4 uBack;              // which way your back goes, and how far up it 0 is, m
     ${past}
     varying vec3 vPos, vNormal, vCoat, vOn;
     varying vec4 vHaze;
     void main() {
       vec3 n = normalize(vNormal), coat = film(vCoat.x, vCoat.y) * vCoat.z;
-      if (vOn.y > 1.5) coat = mix(coat, film(470., .85) * .5, step(vOn.z, .55));
-      else if (vOn.y > .5) {               // a sailor's shirt
-        float at = TAU * vOn.x / .052, wide = fwidth(at);
-        coat = mix(coat, film(622., .8) * .3, mix(smoothstep(.5 - .5 * wide, .5 + .5 * wide, psi(1., at).x), .32, smoothstep(1.5, 4., wide)));
+      if (vOn.y > 2.5) coat = vOn.x < 0. ? film(${HAIR[0]}., ${HAIR[1]}) * ${HAIR[2]} : mix(coat, film(470., .85) * .5, step(vOn.z, .55)); // under its brim is your hair
+      else if (vOn.y > .5) {               // a sailor's shirt, plain about the shoulders
+        float up = vOn.y > 1.5 ? dot(vPos, uBack.xyz) - uBack.w : .43 - vOn.x, at = TAU * up / .052, wide = fwidth(at);
+        coat = mix(coat, film(622., .8) * .3, step(up, .403) * mix(smoothstep(.5 - .5 * wide, .5 + .5 * wide, psi(1., at).x), .32, smoothstep(1.5, 4., wide)));
       }
       float facing = dot(n, uLamp), open = uLit, under = .5 - .5 * n.y;
       if (open * uBeam > .0005 && facing > 0.) open *= past(vPos + .02 * n);
@@ -120,7 +122,7 @@ const figure = (past, own) => new ShaderMaterial({
 
 /** `past`: see above. */
 export function makeBody(past) {
-  const uLit = { value: 1 }, mesh = new Mesh(parts(), figure(past, { uLit }));
+  const uLit = { value: 1 }, uBack = { value: [0, 1, 0, 0] }, mesh = new Mesh(parts(), figure(past, { uLit, uBack }));
   const slots = makeSlots(mesh.geometry, PARTS, { from: 4, to: 4, coat: 4, flat_: 1 }), { from, to, coat, flat_ } = slots;
   mesh.frustumCulled = false;
   const holds = [-1, 1].map(() => ({ held: 0, grip: null })); // whether each of your hands holds something, 0..1, and where
@@ -193,17 +195,22 @@ export function makeBody(past) {
     }
     for (const [hand, elbow, shoulder] of [[handL, elbowL, shoulderL], [handR, elbowR, shoulderR]]) {
       const wrist = mix(elbow, hand, 0.8);
-      part(shoulder, elbow, 0.064, 0.05, SHIRT);
-      part(elbow, wrist, 0.05, 0.04, SHIRT);
+      part(shoulder, elbow, 0.064, 0.05, SLEEVE);
+      part(elbow, wrist, 0.05, 0.04, SLEEVE);
       part(wrist, hand, 0.033, 0.041, SKIN);
     }
     part(hipL, hipR, 0.094, 0.094, TROUSERS);
     const waist = spine(0.08), breast = spine(0.56);
     for (const side of [-1, 1]) part([waist[0] + 0.05 * side, waist[1], waist[2]], [breast[0] + 0.085 * side, breast[1], breast[2]], 0.105, 0.108, SHIRT);
-    part(shoulderL, shoulderR, 0.07, 0.07, YOKE);
-    part(spine(0.56), spine(0.74), 0.13, 0.07, YOKE);
+    part(shoulderL, shoulderR, 0.07, 0.07, SHIRT);
+    part(spine(0.56), spine(0.74), 0.13, 0.07, SHIRT);
     part(spine(0.76), spine(0.9), 0.056, 0.056, SKIN);
-    part(spine(0.92), spine(1.03), 0.086, 0.098, SKIN);
+    const near = (s, ahead) => { const [x, y, z] = spine(s); return [x, y, z + ahead]; };
+    part(near(0.915, 0.03), spine(1.03), 0.06, 0.1, SKIN);           // chin and skull
+    part(near(0.995, 0.094), near(0.945, 0.112), 0.01, 0.015, SKIN); // your nose
+    part(near(1.03, -0.02), near(0.93, -0.032), 0.1, 0.066, HAIR);
+    const [right, up, ahead] = mix(hips, head, 1).map((v, i) => (v - hips[i]) / (EYE - HIP));
+    uBack.value = [right * cos - ahead * sin, up, -right * sin - ahead * cos, right * hips[0] + up * hips[1] + ahead * hips[2]];
     part(spine(1.085), spine(1.095), BRIM, BRIM, STRAW, 0.07);
     part(spine(1.08), spine(1.17), 0.115, 0.1, CROWN, 0.55);
     mesh.geometry.instanceCount = n;

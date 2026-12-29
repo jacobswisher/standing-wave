@@ -24,8 +24,9 @@ ${frameGLSL}
 uniform vec4 uShadeAt[2]; // the middle of what casts each of them
 uniform vec4 uShadeSize;  // half the width and the height of each map; none: 0
 uniform sampler2D uShade, uShadeToo;
-// Share of the lamp's light that gets past it to what is d from its middle; so many samples: to its edge, and to each of a coarse map of it.
-float shadeOf(sampler2D one, vec3 d, vec2 size, float samples, float coarse) {
+// Share of the lamp's light that gets past it to what is d from its middle, and at least so far behind it, m; so many
+// samples: to its edge, and to each of a coarse map of it.
+float shadeOf(sampler2D one, vec3 d, vec2 size, float samples, float coarse, float behind) {
   vec3 at = fromLamp(d);
   if (any(greaterThan(abs(at.xy), size))) return 1.;
   vec2 q = .5 + .5 * at.xy / size, near = textureLod(one, q, coarse).xy;
@@ -33,11 +34,14 @@ float shadeOf(sampler2D one, vec3 d, vec2 size, float samples, float coarse) {
   // sun and moon are discs: the farther a shadow falls, the softer it is
   float soft = log2(1. + .009 * max(0., at.z - near.y / near.x) * samples / sqrt(size.x * size.y));
   vec2 s = textureLod(one, q, soft).xy;
-  return 1. - .87 * s.x * smoothstep(.02, .1, at.z - s.y / max(s.x, .001));
+  return 1. - .87 * s.x * smoothstep(.2 * behind, behind, at.z - s.y / max(s.x, .001));
 }
-// And past all of them to p, or past all but the first.
-float shadeToo(vec3 p) { return shadeOf(uShadeToo, p - uShadeAt[1].xyz, uShadeSize.zw, ${SIZES[1] / 2}., 4.); }
-float shade(vec3 p) { return shadeOf(uShade, p - uShadeAt[0].xyz, uShadeSize.xy, ${SIZES[0] / 2}., 5.) * shadeToo(p); }
+// And past all of them to p, or past all but the first. (What casts one must not shade itself where the light grazes it;
+// the sand never does, and lies right behind whatever stands in it.)
+float shadeToo(vec3 p, float behind) { return shadeOf(uShadeToo, p - uShadeAt[1].xyz, uShadeSize.zw, ${SIZES[1] / 2}., 4., behind); }
+float shadeToo(vec3 p) { return shadeToo(p, .1); }
+float shade(vec3 p, float behind) { return shadeOf(uShade, p - uShadeAt[0].xyz, uShadeSize.xy, ${SIZES[0] / 2}., 5., behind) * shadeToo(p, behind); }
+float shade(vec3 p) { return shade(p, .1); }
 `;
 
 /** What draws a thing into such a map. `where`: the place of a point of it, in GLSL, which may turn its `n`, and what that needs. */

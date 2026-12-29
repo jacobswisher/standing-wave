@@ -73,20 +73,26 @@ vec4 dug(vec2 p) {
  * (just dug): 0..1. Needs lightGLSL, shedGLSL, uLamp and uBeam.
  */
 export const grainsGLSL = /* glsl */ `
+// Its colour, where so much of the light is the sun's: the path difference runs from none to full of it, in nm.
+vec3 grainCoat(float hue, float none, float full, float deep) {
+  float fair = 1. - uWeather.x, day = uHour.x * fair, blue = day * (1. - hue); // the rest by day is a blue sky's
+  vec3 coat = film(mix(none, full, hue) + 150. * blue, deep * (1. - .62 * blue));
+  if (hue > .78) return coat;
+  // what catches half of it gets half of either light. (At dusk only more or less so: it is a sunset)
+  vec3 sunny = film(mix(none, full, .78) + 33. * day, deep * (1. - .136 * day)), sky = film(none + 150. * day, deep * (1. - .62 * mix(.5, 1., day)));
+  return mix(coat, mix(sky, sunny, hue / .78), fair * mix(.4, 1., uHour.x));
+}
 vec3 grains(vec3 p, vec3 n, float direct, float open, float wet, float fresh) {
-  float lit = direct * mix(1., 1.75, uHour.x) / (direct + mix(.13, .75, uHour.x));
   float fill = dot(n, uLamp);
+  vec2 lit = vec2(direct, max(direct, fill));     // what of the sun's light it gets, and would get if nothing stood in between
+  lit *= mix(1., 1.75, uHour.x) / (lit + mix(.13, .75, uHour.x));
   fill = .5 + .5 * mix(fill, .5 * (fill + n.y), uWeather.x); // |1 + e^{iα}|² / 4: light from all around, from above if it is overcast,
-  float hue = mix(lit, .78, uWeather.x);          // and then there is no other light, nor any shade
-  float fair = 1. - uWeather.x, day = uHour.x * fair, blue = day * (1. - hue); // which by day is lit by a blue sky
+  vec2 hue = mix(vec2(0., lit.y), vec2(.78), uWeather.x); // and then there is no other light, nor any shade
   float none = 625. - 100. * mix(.38, fill, .3 + .7 * uHour.w) + 45. * wet - 45. * fresh, full = none - 215. + 55. * fresh - 14. * uHour.x;
   float deep = mix(mix(.3, .58 - .11 * uHour.x, uHour.w), .2, uWeather.x);
-  vec3 coat = film(mix(none, full, hue) + 150. * blue, deep * (1. - .62 * blue));
-  if (hue < .78) { // whatever is half in the shade gets half of either light. (At dusk only more or less so: it is a sunset)
-    vec3 sunny = film(mix(none, full, .78) + 33. * day, deep * (1. - .136 * day)), sky = film(none + 150. * day, deep * (1. - .62 * mix(.5, 1., day)));
-    coat = mix(coat, mix(sky, sunny, hue / .78), fair * mix(.4, 1., uHour.x));
-  }
-  vec3 light = coat * (uFill * (.12 + .42 * fill) + uBeam * lit);
+  vec3 coat = grainCoat(hue.y, none, full, deep);
+  if (lit.x < .99 * lit.y) coat = mix(grainCoat(hue.x, none, full, deep), coat, lit.x / lit.y); // half in the shade, it is half of either
+  vec3 light = coat * (uFill * (.12 + .42 * fill) + uBeam * lit.x);
   float dusk = smoothstep(.75, .25, uFill);       // what shines by itself shows as the sky darkens
   if (dusk > 0.) light += film(372., .55) * (8. * dusk * shed(p, n) + 2.2 * open * torch(p, n));
   return light * (1. - .45 * max(wet, fresh));
@@ -237,7 +243,7 @@ export function makeGround() {
       vec3 sand(vec3 at, vec2 dx, vec2 dy, float wet, float dist, vec3 net) {
         vec3 from = at + vec3(net.x, 0., net.y);
         float direct = vSunlit, fresh = 0., crease = 0., near = length(at.xz); // from you, wherever your eyes are
-        if (direct * uBeam > .0005) direct *= past(from) * shade(from);
+        if (direct * uBeam > .0005) direct *= past(from) * shade(from, .02);
         vec4 pit = near < 16. ? dug(at.xz) : vec4(0.);
         if (near < 16. && direct * uBeam > .0005) direct *= pastNear(from, pit.x);
         float deep = smoothstep(.01, .12, -pit.x);
