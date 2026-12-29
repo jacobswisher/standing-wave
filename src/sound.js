@@ -686,7 +686,7 @@ export function makeSound(ctx) {
         source.start(start);
         source.onended = () => { thunders = thunders.filter((other) => other !== one); };
         thunders.push(one);
-      });
+      }, true);
     },
 
     /** You come to a place for the first time. */

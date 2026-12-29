@@ -5,15 +5,18 @@ import { vacuum } from './psi.js';
 
 const sums = [];
 
-/** Puts some work off. It will find ψ awake. */
-export const later = (work) => { sums.push(work()); };
+/** Puts some work off. It will find ψ awake. What is wanted `soon` comes before all the rest. */
+export const later = (work, soon) => { sums[soon ? 'unshift' : 'push'](work()); };
 
 /** Gets on with it for so many seconds. Tells whether something is left to do. */
 export function addUp(seconds) {
   if (!sums.length) return false;
   const { amplitude } = vacuum;
   vacuum.amplitude = 1;
-  for (const end = performance.now() + 1000 * seconds; sums.length && performance.now() < end;) if (sums[0].next().done) sums.shift();
+  for (const end = performance.now() + 1000 * seconds; sums.length && performance.now() < end;) {
+    const [one] = sums;
+    if (one.next().done) sums.splice(sums.indexOf(one), 1);
+  }
   vacuum.amplitude = amplitude;
   return sums.length > 0;
 }

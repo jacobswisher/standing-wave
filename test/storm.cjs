@@ -107,7 +107,7 @@ async function open(browser, url, pouch) {
   page.on('pageerror', (e) => check('no errors', false, e.message));
   page.on('console', (message) => { if (message.type() === 'error') check('no errors', false, message.text().slice(0, 300)); });
   await page.route('**/src/pace.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export const makePace = () => ({ quality: 0.5, restart() {}, look() {}, lap() {} });' }));
-  const main = readFileSync(join(__dirname, '../src/main.js'), 'utf8').replace('const hint = makeHint();', (line) => `${line} Object.assign(globalThis, { you, camera, hours, shared, digging, detector, streaks });`);
+  const main = readFileSync(join(__dirname, '../src/main.js'), 'utf8').replace('const hint = makeHint();', (line) => `${line} Object.assign(globalThis, { you, camera, hours, shared, digging, detector, streaks, arrived: () => arrival.here.has(lightning) });`);
   await page.route('**/src/main.js', (route) => route.fulfill({ contentType: 'text/javascript', body: main }));
   await page.addInitScript((kept) => {
     localStorage.setItem('standing-wave', kept);
@@ -121,7 +121,7 @@ async function open(browser, url, pouch) {
     performance.now = () => globalThis.stopped ?? now();
   }, JSON.stringify({ dug: ['0,0'], found: { nail: 1 }, kept: [], ...pouch }));
   await page.goto(url);
-  await page.waitForFunction(() => globalThis.you && globalThis.shared?.uPsi.value > 0.99, null, { timeout: 150000 });
+  await page.waitForFunction(() => globalThis.you && globalThis.shared?.uPsi.value > 0.99 && arrived(), null, { timeout: 150000 }); // and the last of the world has come
   await page.evaluate(async () => {
     Object.assign(globalThis, await import('/src/squall.js'), { pouch: (await import('/src/buried.js')).pouch });
     const { hud } = await import('/src/hud.js'), { say } = hud;
@@ -221,10 +221,8 @@ async function streak(browser, url) {
   const got = await until(() => pouch.kept.length > 0, 30);
   const words = await page.evaluate(() => said.at(-1));
   check('what you dig up there the storm laid free', got && words.startsWith(thing.name) && words.endsWith('the storm laid it free'), words);
-  await page.keyboard.press('KeyW');
-  await until(() => !digging.busy, 20);
-  await page.evaluate(async () => { you.pitch = -0.75; await frames(10); });
-  const [[, spot]] = await inWindow([[thing.x, thing.z]]), [hole] = await picture([spot]);
+  await page.evaluate(async (at) => { Object.assign(you, { x: at.x - 0.8 * Math.cos(at.yaw), z: at.z + 0.8 * Math.sin(at.yaw), yaw: at.yaw, pitch: -0.75 }); await frames(8); }, at); // from one step to the left, before it is filled again
+  const spots = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => [thing.x + 0.09 * Math.cos(n * Math.PI / 4), thing.z + 0.09 * Math.sin(n * Math.PI / 4)]), hole = Math.max(...await picture((await project(spots)))); // half of it is in the shade
   check('and the hole in it shows light sand', hole > 1.25 * black, `${(100 * hole).toFixed(0)} % of white, heard at ${heard.level.toFixed(2)}`);
   const strange = await page.evaluate(async () => { const { GLYPHS } = await import('/src/spectra.js'); return [...new Set(said.join(''))].filter((letter) => !/[ /]/.test(letter) && !GLYPHS[letter]).join(' '); });
   check('there is a letter for all that is said', !strange, strange);
