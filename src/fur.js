@@ -15,7 +15,7 @@ export const POINTS = 13, STEP = 0.155, NOSE = 0.93; // of that line: how many, 
 export const WAKE = 18, SINCE = 0.07; // places its tail has been at, s between two
 
 /** The colour of a path difference (see light.js), made so bright. */
-const tint = (nm, v, bright) => {
+export const tint = (nm, v, bright) => {
   const colour = film(nm, v), most = Math.max(...colour);
   return `vec3(${colour.map((c) => (bright * c / most).toFixed(4)).join(', ')})`;
 };
@@ -170,7 +170,7 @@ const above = (uniforms) => new ShaderMaterial({
 });
 
 // Under water you see it where the light from it leaves the water, dimmer the deeper it swims.
-const sunkenGLSL = /* glsl */ `
+export const sunkenGLSL = /* glsl */ `
 uniform vec3 uEye;
 uniform float uLevel;
 varying float vDeep;
@@ -184,7 +184,7 @@ vec4 sunken(vec3 p) {
   return there;
 }
 `;
-const throughGLSL = /* glsl */ `
+export const throughGLSL = /* glsl */ `
 uniform vec3 uEye;
 varying float vDeep;
 /** Share of the light from it that gets to you, looking along v, and how far it has come through the water. */

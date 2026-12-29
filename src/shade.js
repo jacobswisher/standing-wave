@@ -1,18 +1,19 @@
 import { BufferAttribute, BufferGeometry, Camera, DoubleSide, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, Scene, ShaderMaterial, UnsignedByteType, Vector3, WebGLRenderTarget } from 'three';
 import { shared } from './world.js';
 
-// The shadow of the one thing near you, or of one group of seals, that is too intricate to be worked out per pixel: a
-// map of it as seen from the sun or the moon, telling how much of each beam it stops, and where.
-const SIZE = 512;
+// The shadows of the things near you that are too intricate to be worked out per pixel: maps of them as seen from the sun
+// or the moon, telling how much of each beam they stop, and where. One is for a landmark or a group of seals, one for a dog.
+const SIZES = [512, 256];
 
-Object.assign(shared, { uShade: { value: null }, uShadeAt: { value: [0, 0, 0] }, uShadeSize: { value: [1, 1] } });
+Object.assign(shared, {
+  uShade: { value: null }, uShadeToo: { value: null }, uShadeAt: { value: [0, 0, 0, 0, 0, 0, 0, 0] }, uShadeSize: { value: [0, 0, 0, 0] },
+  uCastAt: { value: [0, 0, 0] }, uCastSize: { value: [1, 1] }, // of the one that is being drawn
+});
 
 const frameGLSL = /* glsl */ `
-uniform vec3 uShadeAt;    // the middle of what casts it
-uniform vec2 uShadeSize;  // half the width and the height of the map; none: 0
-// How far p is to the right, up, and behind that middle, seen from the lamp.
-vec3 fromLamp(vec3 p) {
-  vec3 d = p - uShadeAt, right = vec3(uAcross, 0.).xzy;
+// How far something is to the right, up, and behind, seen from the lamp.
+vec3 fromLamp(vec3 d) {
+  vec3 right = vec3(uAcross, 0.).xzy;
   return vec3(dot(d, right), dot(d, cross(uLamp, right)), -dot(d, uLamp));
 }
 `;
@@ -20,33 +21,39 @@ vec3 fromLamp(vec3 p) {
 /** Needs uLamp and uAcross. */
 export const shadeGLSL = /* glsl */ `
 ${frameGLSL}
-uniform sampler2D uShade;
-// Share of the lamp's light that gets past it to p.
-float shade(vec3 p) {
-  vec3 at = fromLamp(p);
-  if (any(greaterThan(abs(at.xy), uShadeSize))) return 1.;
-  vec2 q = .5 + .5 * at.xy / uShadeSize, near = textureLod(uShade, q, 5.).xy;
+uniform vec4 uShadeAt[2]; // the middle of what casts each of them
+uniform vec4 uShadeSize;  // half the width and the height of each map; none: 0
+uniform sampler2D uShade, uShadeToo;
+// Share of the lamp's light that gets past it to what is d from its middle; so many samples: to its edge, and to each of a coarse map of it.
+float shadeOf(sampler2D one, vec3 d, vec2 size, float samples, float coarse) {
+  vec3 at = fromLamp(d);
+  if (any(greaterThan(abs(at.xy), size))) return 1.;
+  vec2 q = .5 + .5 * at.xy / size, near = textureLod(one, q, coarse).xy;
   if (near.x < .001) return 1.;
   // sun and moon are discs: the farther a shadow falls, the softer it is
-  float soft = log2(1. + .009 * max(0., at.z - near.y / near.x) * ${SIZE / 2}. / sqrt(uShadeSize.x * uShadeSize.y));
-  vec2 s = textureLod(uShade, q, soft).xy;
+  float soft = log2(1. + .009 * max(0., at.z - near.y / near.x) * samples / sqrt(size.x * size.y));
+  vec2 s = textureLod(one, q, soft).xy;
   return 1. - .87 * s.x * smoothstep(.02, .1, at.z - s.y / max(s.x, .001));
+}
+// And past all of them to p.
+float shade(vec3 p) {
+  return shadeOf(uShade, p - uShadeAt[0].xyz, uShadeSize.xy, ${SIZES[0] / 2}., 5.) * shadeOf(uShadeToo, p - uShadeAt[1].xyz, uShadeSize.zw, ${SIZES[1] / 2}., 4.);
 }
 `;
 
-/** What draws a thing into that map. `where`: the place of a point of it, in GLSL, which may turn its `n`, and what that needs. */
+/** What draws a thing into such a map. `where`: the place of a point of it, in GLSL, which may turn its `n`, and what that needs. */
 export const casting = (where = '(modelMatrix * vec4(position * uPsi, 1.)).xyz', needs = 'uniform float uPsi;', uniforms = shared) => new ShaderMaterial({
   side: DoubleSide, uniforms,
   vertexShader: /* glsl */ `
     ${needs}
-    uniform vec3 uLamp;
-    uniform vec2 uAcross;
+    uniform vec3 uLamp, uCastAt;
+    uniform vec2 uAcross, uCastSize;
     ${frameGLSL}
     varying float vBehind;
     void main() {
-      vec3 n = normal, at = fromLamp(${where});
+      vec3 n = normal, at = fromLamp(${where} - uCastAt);
       vBehind = at.z;
-      gl_Position = vec4(at.xy / uShadeSize, at.z / 60., 1.);
+      gl_Position = vec4(at.xy / uCastSize, at.z / 60., 1.);
     }`,
   fragmentShader: /* glsl */ `
     varying float vBehind;
@@ -66,42 +73,46 @@ export function standIn(material) {
 
 export function makeShade(renderer) {
   const fine = ['EXT_color_buffer_float', 'EXT_color_buffer_half_float'].some((name) => renderer.extensions.has(name));
-  const map = new WebGLRenderTarget(fine ? SIZE : 1, fine ? SIZE : 1, {
-    type: fine ? HalfFloatType : UnsignedByteType, samples: fine ? 4 : 0,
-    generateMipmaps: fine, minFilter: fine ? LinearMipmapLinearFilter : LinearFilter,
+  const maps = SIZES.map((size, n) => {
+    const target = new WebGLRenderTarget(fine ? size : 1, fine ? size : 1, {
+      type: fine ? HalfFloatType : UnsignedByteType, samples: fine ? 4 : 0,
+      generateMipmaps: fine, minFilter: fine ? LinearMipmapLinearFilter : LinearFilter,
+    });
+    shared[['uShade', 'uShadeToo'][n]].value = target.texture;
+    return { target, drawn: { mesh: null, lamp: new Vector3(), psi: 0, size: [0, 0] } }; // what is on it
   });
-  shared.uShade.value = map.texture;
   const scene = new Scene(), camera = new Camera(), middle = new Vector3(), half = new Vector3(), axis = new Vector3();
-  const drawn = { mesh: null, lamp: new Vector3(), psi: 0, size: [0, 0] }; // what is on the map
-  renderer.domElement.addEventListener('webglcontextrestored', () => { drawn.mesh = null; });
+  renderer.domElement.addEventListener('webglcontextrestored', () => { for (const { drawn } of maps) drawn.mesh = null; });
   const plain = casting();
 
   /**
-   * Draws the shadow of a mesh that has been put in its place, or of none. `still`: it has not turned. `box`: what
-   * there is of it; `own`: it brings along what draws it.
+   * Draws the shadow of a mesh that has been put in its place, or of none, into one of the maps, 0 or 1. `still`: it has
+   * not turned. `box`: what there is of it; `own`: it brings along what draws it.
    */
-  function cast(mesh, still, box = mesh?.geometry.boundingBox, own = false) {
-    shared.uShadeSize.value = [0, 0];
+  function cast(nth, { mesh, still, box = mesh?.geometry.boundingBox, own = false } = {}) {
+    const { target, drawn } = maps[nth], sizes = shared.uShadeSize.value;
+    const show = (size) => { [sizes[2 * nth], sizes[2 * nth + 1]] = size; };
+    show([0, 0]);
     if (!mesh || !fine) return;
     const [x, y, z] = shared.uLamp.value, flat = Math.hypot(x, z);
-    shared.uShadeAt.value = box.getCenter(middle).applyMatrix4(mesh.matrixWorld).toArray();
+    box.getCenter(middle).applyMatrix4(mesh.matrixWorld).toArray(shared.uShadeAt.value, 4 * nth);
     const moved = Math.abs(drawn.lamp.x - x) + Math.abs(drawn.lamp.y - y) + Math.abs(drawn.lamp.z - z);
-    if (still && drawn.mesh === mesh && drawn.psi === shared.uPsi.value && moved < 0.0005) {
-      shared.uShadeSize.value = drawn.size;
-      return;
-    }
+    if (still && drawn.mesh === mesh && drawn.psi === shared.uPsi.value && moved < 0.0005) return show(drawn.size);
     box.getSize(half).multiplyScalar(0.5);
     // the map is as wide and as high as the thing looks from there, and a little more
-    shared.uShadeSize.value = [[z / flat, 0, -x / flat], [-x * y / flat, flat, -z * y / flat]].map(([a, b, c]) =>
+    const size = [[z / flat, 0, -x / flat], [-x * y / flat, flat, -z * y / flat]].map(([a, b, c]) =>
       0.08 + 1.04 * [0, 1, 2].reduce((sum, n) => {
         axis.setFromMatrixColumn(mesh.matrixWorld, n);
         return sum + half.getComponent(n) * Math.abs(a * axis.x + b * axis.y + c * axis.z);
       }, 0));
-    Object.assign(drawn, { mesh, psi: shared.uPsi.value, size: shared.uShadeSize.value });
+    show(size);
+    Object.assign(drawn, { mesh, psi: shared.uPsi.value, size });
     drawn.lamp.set(x, y, z);
+    shared.uCastAt.value = middle.toArray();
+    shared.uCastSize.value = size;
     scene.overrideMaterial = own ? null : plain;
     scene.children[0] = mesh; // without taking it out of the world
-    renderer.setRenderTarget(map);
+    renderer.setRenderTarget(target);
     renderer.render(scene, camera);
     scene.children.length = 0;
   }

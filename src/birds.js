@@ -435,9 +435,9 @@ export function makeBirds() {
   }
 
   const birds = {
-    /** Something falls down at a place: whoever is close to that takes off. */
-    startle(x, z) {
-      const close = (one, most) => Math.hypot(one.x - x, one.z - z) < most;
+    /** Something falls down at a place, or somebody else runs by there: whoever is close to that takes off, `reach` times as far as from a stone. */
+    startle(x, z, reach = 1) {
+      const close = (one, most) => Math.hypot(one.x - x, one.z - z) < most * reach;
       for (const gull of gulls) if (gull.mode === 'sat' && close(gull, 7)) leave(gull, true);
       if (flock.mode === 'feeding' && flock.birds.some((one) => close(one, 5))) launch(edge(flock.spot));
     },

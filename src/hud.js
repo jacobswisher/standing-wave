@@ -26,6 +26,7 @@ let pointer = null, stick = null;
 let marked = null, mark = 0; // something that you can pick up, and how brightly it is ringed
 let last = 0, fading = 0;
 let carried = pouch.kept.length, glow = 0; // things in the pouch, and how brightly its sign is lit
+let blown = 0;            // likewise your whistle
 
 const GAP = 0.42, SPACE = 0.75; // between letters and words, in x-heights
 const width = (text) => [...text].reduce((w, c) => w + (GLYPHS[c] ? GLYPHS[c][0] + GAP : SPACE), -GAP);
@@ -138,6 +139,9 @@ function kiteSign(light, t, dpr) {
   ink.stroke();
 }
 
+/** And once you have a whistle, there is that: tap it to blow it. */
+const whistleAt = () => (kiteLight() ? 200 : 152), whistleLight = () => (touch && hud.whistles ? Math.min(1, 0.6 + blown) : 0);
+
 /** How bright the pouch in the corner is: there to be tapped, or lit up when something goes in. */
 const pouchLight = () => (carried ? Math.min(1, Math.max(touch ? 0.6 : 0, 4 * glow)) : 0);
 
@@ -174,6 +178,7 @@ function draw(ms) {
   if (pouch.kept.length > carried) glow = 1;
   carried = pouch.kept.length;
   glow = Math.max(0, glow - dt / 8);
+  blown = Math.max(0, blown - dt / 1.2);
   mark += ((marked ? 1 : 0) - mark) * (1 - Math.exp(-6 * dt));
   const sign = pouchLight(), sun = sunLight(), busy = shown > 0.01 || pointer || stick || sign || sun || mark > 0.02;
   canvas.style.display = busy ? '' : 'none';
@@ -196,6 +201,7 @@ function draw(ms) {
   if (sun) sunSign(sun, t, dpr);
   if (sun) write(hud.holds ? '/' : '_', ...SEAT, 0, seatLight(), dpr);
   if (kiteLight()) kiteSign(kiteLight(), t, dpr);
+  if (whistleLight()) write('~', 26, whistleAt(), 14, 0.02 * blown, whistleLight(), dpr);
   ink.shadowBlur = 0;
   if (mark > 0.02) halo(halo.at = marked ?? halo.at, mark, t);
   if (pointer) rings(pointer.x, pointer.y, 20, t);
@@ -272,6 +278,8 @@ export const hud = {
   rubs: null,                // where something is that you can rub: { x, y, r }, px
   leads: null,               // where your kite is, if you can lead it, likewise
   flies: 0,                  // 1: you hold its string, 2: you see what it sees
+  whistles: false,           // whether you have a whistle
+  blow() { blown = 1; },
   start() {
     document.title = Array.from({ length: TITLE.length }, (_, j) =>
       String.fromCharCode(Math.round(TITLE.waves.reduce((sum, [a, phase], k) =>
@@ -324,10 +332,11 @@ export const hud = {
     const matrix = [r[0] * 2 / w, r[1] * 2 / w, -u[0] * 2 / h, -u[1] * 2 / h, m[0] - r[0] + u[0], m[1] - r[1] + u[1]];
     dial.style.transform = `matrix(${matrix.map((v) => v.toFixed(4)).join(',')})`;
   },
-  /** Whether a place on the screen is the sun's sign, that of who sits, the kite's, or the pouch's. */
+  /** Whether a place on the screen is the sun's sign, that of who sits, the kite's, the whistle's, or the pouch's. */
   onSun: (x, y) => sunLight() > 0.1 && x < 72 && y < 62,
   onSeat: (x, y) => seatLight() > 0.1 && x < 72 && y >= 62 && y < 116,
   onKite: (x, y) => kiteLight() > 0.1 && x < 72 && y >= 116 && y < 184,
+  onWhistle: (x, y) => whistleLight() > 0.1 && x < 72 && Math.abs(y - whistleAt() + 8) < 24,
   onPouch: (x, y) => pouchLight() > 0.1 && x > innerWidth - 96 && y < 64,
   point(at) { pointer = at; },
   /** Where that points, −1..1 each way: the middle, if you look about with it. */

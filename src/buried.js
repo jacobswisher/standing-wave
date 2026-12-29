@@ -21,9 +21,10 @@ export const TRASH = 0, KEEPER = 1, TREASURE = 2;
 // kind; how common on dry sand and in the wet; ID and its spread; strength (a coin is 1);
 // depth in cm; how it rings when the scoop hits it (Hz, seconds). And, where it applies:
 // `edge`, the ID off centre; `broken`, how much the signal breaks up; `notes`, for trash told one after
-// the other, for the rest by where it lay, with a year; `after`, what you must have kept before to be told
-// something else; `missed`, what is said about it where it was lost; `lump`, what it looks like in the crust
-// that it may come up in (see crust.js). Gold never has one, and that is how you know it.
+// the other, for the rest by where it lay, with a year; `turns`, that they are told one after the other all the
+// same, as there are many of it in one place, and in the end the last three in turn; `after`, what you must have
+// kept before to be told something else; `missed`, what is said about it where it was lost; `lump`, what it looks
+// like in the crust that it may come up in (see crust.js). Gold never has one, and that is how you know it.
 const THINGS = {
   'ring pull': { kind: TRASH, common: [13, 8], id: [13, 2], strength: 0.8, depth: [2, 16], ring: [2600, 0.12],
     notes: ['from when they still came off the can', 'somebody wore it as a ring, for a minute', 'nobody has made these for decades'] },
@@ -87,10 +88,9 @@ const THINGS = {
   'shoe buckle': { kind: KEEPER, common: [0.35, 0.35], id: [20, 3], strength: 1.3, depth: [10, 26], ring: [2500, 0.25],
     lump: 'something with a hole in it', notes: ['brass, from about 9'], years: [1720, 1790] },
   'dog tag': { kind: KEEPER, common: [0.4, 0.2], id: [19, 2], strength: 1.3, depth: [2, 16], ring: [4400, 0.4],
-    lump: 'something flat', notes: ['biscuit, it says. good dog', 'luna, and a number nobody answers', 'pepper. the rest wore off with digging'],
-    after: ['whistle', 'you blew the whistle. nobody came'] },
+    lump: 'something flat', notes: ['biscuit, it says. good dog', 'luna, and a number nobody answers', 'pepper. the rest wore off with digging'] },
   'whistle': { kind: KEEPER, common: [0.35, 0.3], id: [20, 2], strength: 1.6, depth: [4, 20], ring: [3500, 0.2],
-    lump: 'something hollow', notes: ['it still works. sorry, gulls', 'some match here has no end'], after: ['dog tag', 'you blow it. no dog comes'] },
+    lump: 'something hollow', notes: ['it still works. somebody may come running', 'some match here has no end'], after: ['dog tag', 'whoever wore that tag may know it'] },
   'spectacles': { kind: KEEPER, common: [0.25, 0.45], id: [5, 2], strength: 0.8, depth: [2, 14], ring: [4100, 0.12],
     notes: ['everything was a blur from then on', 'one lens is left. the sea looks the same through it'] },
   'padlock': { kind: KEEPER, common: [0.35, 0.35], id: [22, 3], edge: -4, broken: 0.15, strength: 3.4, depth: [6, 24], ring: [1350, 0.15],
@@ -108,8 +108,9 @@ const THINGS = {
   'seal tag': { kind: KEEPER, common: [0, 0], id: [11, 2], strength: 0.7, depth: [2, 11], ring: [4600, 0.12],
     notes: ['a seal wore it on its flipper. it has come 900 km', 'number 2718. somebody would like to know where you found it'] },
   'clench nail': { kind: KEEPER, common: [0, 0], id: [-5, 2], broken: 0.3, strength: 1.3, depth: [8, 26], ring: [1250, 0.16],
-    lump: 'something long', notes: ['iron, with a square plate at its end. it held two planks together', 'where there is one of these there are more, in a row',
-      'hammered flat by somebody who had a thousand more to do'] },
+    lump: 'something long', turns: true, notes: ['iron, with a square plate at its end. it held two planks together', 'where there is one of these there are more, in a row',
+      'hammered flat by somebody who had a thousand more to do', 'a good step along the row lies the next', 'the wood is gone. the row is still there',
+      'one more. she was well built', 'and another. the smith never saw the sea', 'this one was bent, and beaten straight again'] },
   'spindle whorl': { kind: KEEPER, common: [0, 0], id: [19, 2], strength: 1.6, depth: [8, 26], ring: [440, 0.05],
     lump: 'something with a hole in it', notes: ['lead. somebody spun wool with it, evening after evening', 'put it on a stick, and it still turns well'] },
   'pilgrim badge': { kind: KEEPER, common: [0, 0], id: [12, 2], strength: 0.9, depth: [6, 20], ring: [520, 0.06],
@@ -255,6 +256,18 @@ function remains(mark) {
 }
 const FARTHEST = Math.max(...Object.values(MARKS).map(({ size }) => size[0]));
 
+/** The whistle that a dog used to be called with: where it has shown you that it lies, if it has. */
+let whistle = null;
+function shown() {
+  const [x, z, key] = pouch.dog.shows ?? [];
+  if (key !== whistle?.key) whistle = key ? { ...lying('whistle', { x, z }, key, drawing(key)), deep: 0.09, notes: ['it pricks up its ears. it knows this one'], after: undefined } : null;
+  return whistle;
+}
+/** A dog knows that it lies there. */
+export function shows(x, z) {
+  pouch.dog.shows = [x, z, `${Math.floor(x / CELL)},${Math.floor(z / CELL)},77`];
+}
+
 /** Everything within `reach` metres of a place. */
 export function around(place, reach = 0.8) {
   const found = [], from = (v) => Math.floor((v - reach - NEARBY) / CELL), to = (v) => Math.floor((v + reach + NEARBY) / CELL);
@@ -262,6 +275,7 @@ export function around(place, reach = 0.8) {
   for (let i = from(place.x); i <= to(place.x); i++) for (let j = from(place.z); j <= to(place.z); j++) inCell(i, j).forEach(see);
   for (const spot of trails.spots(place, reach + ASIDE)) see(dropped(spot));
   for (const mark of marksNear(place.x, place.z, reach + FARTHEST)) remains(mark).forEach(see);
+  see(shown());
   return found;
 }
 
@@ -325,10 +339,11 @@ export function listen(place, t, { clear = () => 0, above = 0, wet = 0, damp = 0
 }
 
 /** What to say about something you keep: a note, with its year filled in. `before`: what you had kept by then. */
-export function describe({ name, notes, years, after: [mate, words] = [], draw }, before = []) {
+export function describe({ name, notes, turns, years, after: [mate, words] = [], draw }, before = []) {
   const have = (one) => before.filter(([kept]) => kept === one).length;
   if (have(mate) && have(name) === (mate === name ? 1 : 0)) return words;
-  const note = notes[Math.floor(draw(7) * notes.length)];
+  const n = have(name), last = notes.length - 3;
+  const note = notes[!turns ? Math.floor(draw(7) * notes.length) : n < last ? n : last + (n - last) % 3];
   return years ? note.replace('9', Math.round(years[0] + (years[1] - years[0]) * draw(8))) : note;
 }
 
@@ -339,15 +354,22 @@ export function describe({ name, notes, years, after: [mate, words] = [], draw }
 // kind] of those you have been to. missed: the cells of what you were told somebody still misses. best: how often a stone
 // of yours touched the water, at most. written: what is left of your writing in the sand, newest first (see strokes.js).
 // kites: where you have left those that you took along, each as [x, z] (see pegs.js). marks: the keys of what you have seen
-// from above that lies under the beach (see marks.js).
+// from above that lies under the beach (see marks.js). dog: how much the dog trusts you, 0..1, whether you have met, how often it
+// has brought you a stick, whether you have ever called it, and where it has shown you a whistle, [x, z, cell] (see dog.js).
 const KEY = 'standing-wave';
-export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], best: 0, written: [], kites: {}, marks: new Set(), at: null };
+export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], best: 0, written: [], kites: {}, marks: new Set(), dog: { trust: 0, met: 0, fetched: 0, called: 0, shows: null }, at: null };
 try {
-  const { dug, found, kept, places, missed, best, written, kites, marks, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
+  const { dug, found, kept, places, missed, best, written, kites, marks, dog, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
   hours.time = time ?? hours.time;
-  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], missed: missed ?? [], best: best ?? 0, written: unpack(written ?? []), kites: kites ?? {}, marks: new Set(marks), at: at ?? null });
+  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], missed: missed ?? [], best: best ?? 0, written: unpack(written ?? []), kites: kites ?? {}, marks: new Set(marks), dog: { ...pouch.dog, ...dog }, at: at ?? null });
   pouch.kept = kept ?? remember();
 } catch { /* a new pouch, then */ }
+
+/** The name on the dog tag that you found last, or none. */
+export function dogTag() {
+  const n = pouch.kept.findLastIndex(([name]) => name === 'dog tag');
+  return n < 0 ? '' : THINGS['dog tag'].notes[Math.floor(drawing(pouch.kept[n][1])(7) * THINGS['dog tag'].notes.length)].match(/^[a-z]+/)[0];
+}
 
 /** Whether you have ever dug for something, and not only picked up what you saw. */
 export function hasDug() {

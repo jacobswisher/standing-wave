@@ -142,7 +142,7 @@ export function makeDigging(camera, hud, sound) {
     let turned = 0;
     const show = (dt) => turn(mesh, turned += dt);
     if (caked) crust.cover(mesh);
-    camera.add(mesh);
+    camera.add(digging.held = mesh);
     sound()?.find(thing, caked);
     shake(...FEELS[caked ? TRASH : thing.kind]);
 
@@ -181,6 +181,7 @@ export function makeDigging(camera, hud, sound) {
       show(dt);
     });
     camera.remove(mesh);
+    digging.held = null;
     mesh.traverse(({ geometry }) => geometry.dispose());
     const why = thing.id < 0 ? 'iron hides what lies beside it' : 'there is more';
     if (more && still(why, 2)) hud.say([{ text: `the hole still sings    ${why}`, y: 0.7, size: 10 }], 6);
@@ -190,6 +191,9 @@ export function makeDigging(camera, hud, sound) {
     mesh: trowel.mesh,
     busy: false,                // the detector lies beside you
     still: false,               // and you cannot walk
+    held: null,                 // what you hold up
+    /** The hole that you kneel at: { x, z, deep }. */
+    get pit() { return act || down ? site : null; },
     /** Whether some hole has not given up its thing yet. */
     get open() { return holes.some((hole) => !hole.filling); },
 

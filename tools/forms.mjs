@@ -4,7 +4,7 @@
 import { writeFileSync } from 'node:fs';
 import { MOUTH, PIPES } from '../src/organ.js';
 import { LETTERS } from './letters.mjs';
-import { birds, seal, strewn, valve } from './life.mjs';
+import { birds, dog, seal, strewn, valve } from './life.mjs';
 import { arc, even } from './series.mjs';
 import { BEAM, blunt, BOARD, circle, disc, drawn, emboss, line, ramp, S, scatter, sheet, Skin, strokes, turned } from './skins.mjs';
 
@@ -749,5 +749,10 @@ export const BIRDS = ${print(birds)};
 // A seal, stretched out straight (see fur.js): its body, fore and hind flippers and eyes, on its right and on its left.
 export const SEAL = [
 ${seal.map((skin) => `  ${JSON.stringify(skin)},`).join('\n')}
+];
+
+// A dog, each part of it stretched out straight (see pelt.js).
+export const DOG = [
+${dog.map((skin) => `  ${JSON.stringify(skin)},`).join('\n')}
 ];
 `);

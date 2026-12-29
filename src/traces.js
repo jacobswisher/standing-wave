@@ -6,11 +6,11 @@ import {
 import { pouch } from './buried.js';
 import { psiGLSL } from './psi.js';
 import { FURROW, POKE } from './strokes.js';
-import { SHOE, STROKE } from './trails.js';
+import { PAW, SHOE, STROKE } from './trails.js';
 import { water } from './water.js';
 import { land, shared } from './world.js';
 
-// Footprints, yours and those of others (see trails.js), the holes of crabs, and what you write with a stick (see pen.js).
+// Footprints, yours, those of others (see trails.js) and a dog's, the holes of crabs, and what you write with a stick (see pen.js).
 // A print is a handful of wave packets of height. All of them are drawn into one map of the sand around you, which the ground reads like any other wave:
 // [height, ∂x, ∂z], and how far they have flattened what the wind had drawn there.
 //
@@ -18,7 +18,7 @@ import { land, shared } from './world.js';
 // brings REACH to 1.
 const SEAL = 6, SEAT = 7;       // kinds of prints; for the others see trails.js and strokes.js
 export const HOLE = 8, PRICKS = 9;
-const MOST = 3400;              // prints that are drawn at a time
+const MOST = 3900;              // prints that are drawn at a time
 const REACH = 30, NEAR = 6;     // m
 const SLACK = 1;                // m, how far you may be from its middle
 const SIZE = matchMedia('(pointer: coarse)').matches ? 1024 : 1536; // samples across it
@@ -164,7 +164,7 @@ export function makeTraces(renderer) {
   const scene = new Scene().add(mesh), camera = new Camera();
   // What is remembered, newest first: at most how much, how many seconds the wind needs for it, and how many frames it takes to look after all of it
   const kind = (marks, most, wind, turns) => ({ marks, most, wind, turns, turn: 0, waited: new Array(turns).fill(0) });
-  const feet = kind([], 360, 260, 4), written = kind(pouch.written, 1200, 900, 16), dragged = kind([], 400, 260, 8), yours = [feet, written, dragged];
+  const feet = kind([], 360, 260, 4), written = kind(pouch.written, 1200, 900, 16), dragged = kind([], 400, 260, 8), paws = kind([], 700, 220, 8), yours = [feet, written, dragged, paws];
   const middle = { x: 0, z: 0 };    // of the map, in the world
   let due = Infinity;               // seconds until it must be drawn again
   let fresh = [];                   // what can be added to it as it is
@@ -220,6 +220,15 @@ export function makeTraces(renderer) {
       add(feet, { x, z, ground, side, kind: SHOE, size: 1, way: [-Math.sin(way), -Math.cos(way)], deep: (wet ? 0.024 : 0.04) * force });
       for (const { marks } of [written, dragged]) for (const mark of marks) if (Math.hypot(mark.x - x, mark.z - z) < SOLE) mark.deep *= 0.3;
       due = 0;
+    },
+
+    /** A dog's paws come down: { x, z, way, side, deep }. */
+    tread(prints) {
+      for (const { x, z, way, side: at, deep } of prints) {
+        const mark = { x, z, way, side: at, deep, kind: PAW, size: 1 };
+        add(paws, mark);
+        fresh.push(mark);
+      }
     },
 
     /** A seal comes down on the sand. */

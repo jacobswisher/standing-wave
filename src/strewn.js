@@ -23,11 +23,11 @@ const TRIES = 14;                  // chances of something lying in a square met
 // What is common in the line, below it and above it. `tones`: path difference and strength of the colour
 // (see light.js), how bright, how much the first varies, in how many bands. `size`: least, most; `thick`: how many times as
 // thick as it was drawn, least, most. `says`: what there is to say about it if you pick it up; `flies`: how fast you can
-// throw it, m/s, and what there is to say if it is flat; `writes`: it is long enough to write with, and then it has a `name`
-// of its own.
+// throw it, m/s, and what there is to say if it is flat; `tosses`: you throw it high up; `writes`: it is long enough to write
+// with, and then it has a `name` of its own; `long`: so far from its middle, m, you can still take hold of it.
 export const KINDS = {
   weed: { common: [44, 1, 0.5], size: [0.6, 1.35], large: true, tones: [[474, 0.85, 0.15, 30, 3], [520, 0.7, 0.09, 40, 2], [446, 0.85, 0.24, 22, 4]] },
-  stick: { common: [5, 0.6, 9], size: [0.5, 1.5], large: true, tones: [[372, 0.42, 0.42, 16, 7], [420, 0.5, 0.3, 14, 5]] },
+  stick: { common: [5, 0.6, 9], size: [0.5, 1.5], large: true, long: 0.17, flies: [12], tosses: true, says: ['just right for throwing', 'somebody would love to bring it back'], tones: [[372, 0.42, 0.42, 16, 7], [420, 0.5, 0.3, 14, 5]] },
   cockle: { common: [19, 22, 34], size: [0.75, 1.35], upturned: 0.45, says: ['somebody lived in here', 'it had another half', 'its rings are its years'], tones: [[300, 0.5, 0.95, 60, 3], [345, 0.6, 0.85, 70, 4], [418, 0.62, 0.72, 45, 5], [470, 0.55, 0.5, 60, 4], [600, 0.3, 0.5, 60, 3]] },
   scallop: { common: [7, 6, 9], size: [0.8, 1.3], upturned: 0.5, says: ['it could swim, by clapping', 'it had two hundred eyes, all of them blue'], tones: [[430, 0.7, 0.8, 40, 5], [300, 0.45, 0.95, 90, 4], [470, 0.7, 0.55, 40, 6], [520, 0.35, 0.6, 60, 4]] },
   mussel: { common: [12, 9, 6], size: [0.8, 1.35], upturned: 0.4, says: ['it held on, until it did not', 'blue on the outside, and the sky on the inside'], tones: [[640, 0.62, 0.075, 40, 5], [600, 0.5, 0.11, 60, 6]] },
@@ -35,11 +35,11 @@ export const KINDS = {
   'moon snail': { common: [6, 8, 6], size: [0.65, 1.3], hums: true, says: ['hold it to your ear'], tones: [[350, 0.6, 0.75, 50, 8], [420, 0.55, 0.55, 50, 7], [580, 0.35, 0.45, 40, 6]] },
   starfish: { common: [2, 5, 0.3], size: [0.8, 1.4], says: ['it is alive'], tones: [[432, 0.92, 0.8, 24, 3], [462, 0.9, 0.6, 24, 3]] },
   pebble: { common: [8, 24, 14], size: [0.5, 1.3], thick: [0.42, 1.42], flies: [15, 'flat and round    a good one', 'as if it were made for skipping'], says: ['it was a mountain once', 'the sea has been working on it for ten thousand years'], tones: [[350, 0.25, 0.4, 20, 2], [560, 0.2, 0.2, 30, 3], [450, 0.45, 0.36, 24, 2], [300, 0.2, 0.75, 12, 2]] },
-  branch: { common: [0.6, 0, 1.7], size: [1, 1.2], large: true, writes: true, name: 'long stick', says: ['good for writing in the sand'], tones: [[372, 0.42, 0.42, 16, 9], [396, 0.46, 0.36, 14, 7]] },
+  branch: { common: [0.6, 0, 1.7], size: [1, 1.2], large: true, writes: true, long: 0.6, name: 'long stick', says: ['good for writing in the sand'], tones: [[372, 0.42, 0.42, 16, 9], [396, 0.46, 0.36, 14, 7]] },
   cobble: { common: [5, 19, 12], size: [0.6, 1.5], thick: [0.6, 1.3], flies: [11.5, 'flat    but it takes a strong arm'], says: ['the sea is not done with it yet', 'it was a mountain once'], tones: [[380, 0.25, 0.3, 24, 2], [600, 0.25, 0.16, 30, 2], [330, 0.2, 0.5, 40, 6]] },
 };
 /** Whether a thing is a stone that will skip. */
-export const isFlat = ({ shape, thick }) => Boolean(KINDS[shape]?.flies) && thick < 0.68;
+export const isFlat = ({ shape, thick }) => Boolean(KINDS[shape]?.flies && !KINDS[shape].tosses) && thick < 0.68;
 
 const NAMES = Object.keys(KINDS), totals = [0, 1, 2].map((zone) => NAMES.reduce((sum, name) => sum + KINDS[name].common[zone], 0));
 
@@ -286,11 +286,12 @@ export function makeStrewn() {
     /** All that lies within so many metres of you. */
     about: (you, reach) => near.filter((thing) => !thing.gone && Math.hypot(thing.x - you.x, thing.z - you.z) < reach),
 
-    /** Something small has come to lie elsewhere. */
+    /** Something small has come to lie elsewhere. Returns it as it lies there. */
     put(thing, x, z) {
       const [h, sx, sz] = land.survey(x, z), key = Math.floor(x) * 1e6 + Math.floor(z), moved = { ...thing, x, z, h, gone: false, until: 0, pose: [thing.pose[0], thing.pose[1], sx, sz] };
       cells.get(key)?.push(moved);
       near.push(moved);
+      return moved;
     },
 
     /**
