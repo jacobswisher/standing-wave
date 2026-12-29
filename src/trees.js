@@ -27,8 +27,8 @@ const NEAR = 16, LEAST = 0.13;   // m, up to where all of them are; the share th
 const MIRRORED = 0.45;           // the share of these in the water, which is never still
 const LIMBS = [
   { far: 30, trunk: [12, 1], boughs: [6, 1], twigs: [3, 1], most: 30 },
-  { far: 80, trunk: [7, 2], boughs: [4, 2], twigs: [3, 2], most: 70 },
-  { far: HORIZON, trunk: [4, 4], boughs: [3, 4], most: MOST },
+  { far: 80, trunk: [7, 3], boughs: [4, 3], twigs: [3, 3], most: 70 },
+  { far: HORIZON, trunk: [4, 6], boughs: [3, 6], most: MOST },
 ];
 const kept = (away) => Math.min(1, Math.max(LEAST, (NEAR / Math.max(1, away)) ** 1.1));
 const CROWNS = [{ from: 0, far: 30, most: 30 }, { from: 30, far: 62, most: 50 }, { from: 62, far: 110, most: 90 }, { from: 110, far: HORIZON, most: MOST }]

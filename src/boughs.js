@@ -6,12 +6,13 @@ import { scatter, TAU } from './psi.js';
 // All of it is worked out once for some of either kind, as shares of a tree's height, and handed to the graphics card in one
 // texture. x runs the way the wind blows. How it is drawn is told in trees.js.
 
-export const RINGS = { trunk: 16, bough: 9, twig: 5 };     // points on the line of each
+export const RINGS = { trunk: 25, bough: 13, twig: 7 };    // points on the line of each
 export const BOUGHS = 16, TWIGS = 4, SHOOTS = 1000;         // to a tree, to a bough, to a tree
 const LINES = RINGS.trunk + BOUGHS * RINGS.bough + BOUGHS * TWIGS * RINGS.twig;
 export const AT = { trunk: 0, boughs: RINGS.trunk, twigs: RINGS.trunk + BOUGHS * RINGS.bough, crown: LINES, shoots: LINES + 2 }; // where in its numbers what is
 export const WIDE = 1024;                                  // numbers to a row, by four
-const FOOT = 0.045, UP = [0, 0.032, 0.046, 0.06, 0.084, 0.125, 0.19, 0.27, 0.36, 0.45, 0.545, 0.64, 0.735, 0.83, 0.92, 1]; // how deep it stands in the sand; where the points on a trunk are
+const FOOT = 0.045, UP = [0, 0.032, 0.046, 0.06, 0.084, 0.12]; // how deep it stands in the sand; where the points on a trunk are: close together at its foot,
+while (UP.length < RINGS.trunk) UP.push(UP.at(-1) + (1 - UP.at(-1)) / (RINGS.trunk - UP.length)); // and evenly from there
 const ROWS = Math.ceil((AT.shoots + 3 * SHOOTS) / WIDE);
 
 // How they grow: how far the wind has bent them, how crooked they are, how far up the first bough is, how wide the crown is, how

@@ -11,10 +11,10 @@ const TILES = [4, 2], WIDE = 320, HIGH = 256; // pixels to each
 export const LONG = 1, ACROSS = 0.4, BACK = 0.12; // it is one long, that far to either side, and begins so far behind its foot
 const GREEN = 5, STEPS = 3;                   // so many of them are alive; pieces to each needle
 
-/** Lines of one of them: { x, y, way, long, bend, thick, deep: how near, light, needle: 1 or 0, tone }. */
+/** Lines of one of them: { x, y, way, long, bend, thick, deep: how near, light, needle: 1 or 0, tone, begins: how thick, in shares, it is at its beginning }. */
 function lines(tile) {
   const draw = (n) => scatter(83.1 * tile + 1.91 * n + 4), out = [], axis = (t) => 0.05 * Math.sin(3 * t + tile) - 0.05 * Math.sin(tile);
-  const wood = (x, y, way, long, bend, thick, deep = 0) => out.push({ x, y, way, long, bend, thick, deep, light: 0.8 + 0.2 * deep, needle: 0, tone: 0.5 });
+  const wood = (x, y, way, long, bend, thick, deep = 0, begins = 1) => out.push({ x, y, way, long, bend, thick, deep, light: 0.8 + 0.2 * deep, needle: 0, tone: 0.5, begins });
   if (tile > GREEN) {
     // a bare twig, and those that leave it, and those that leave these
     wood(-BACK, axis(-BACK), 0.06, 0.95, 0.12 * Math.sin(tile * 3), 0.008);
@@ -29,7 +29,7 @@ function lines(tile) {
     return out;
   }
   const many = tile === GREEN ? 70 : 150 + 14 * (tile % 3), end = 0.5 + 0.03 * Math.sin(tile * 2);
-  for (let n = 0; n < 6; n++) wood(-BACK + n * (end + BACK) / 6, axis(-BACK + n * (end + BACK) / 6), 0.05 * Math.cos(3 * n), (end + BACK) / 5.6, 0, 0.011 - 0.001 * n);
+  for (let n = 0; n < 6; n++) wood(-BACK + n * (end + BACK) / 6, axis(-BACK + n * (end + BACK) / 6), 0.05 * Math.cos(3 * n), (end + BACK) / 5.6, 0, 0.011 - 0.001 * n, 0, n ? 1 : 0.1);
   for (let n = 0; n < many; n++) {
     const s = ((n + draw(n)) / many) ** 0.85, t = end * s, round = TAU * draw(n + 200), open = 1.2 - 0.85 * s + 0.4 * (draw(n + 400) - 0.5) + (tile === GREEN ? 0.35 : 0);
     const side = Math.sin(open) * Math.cos(round), ahead = Math.cos(open), deep = Math.sin(open) * Math.sin(round), long = 0.335 * (0.72 + 0.4 * draw(n + 600)) * (1 - 0.2 * s ** 4);
@@ -62,10 +62,10 @@ export function makeShoots() {
   const at = [], look = [], index = [], [across, down] = TILES;
   for (let tile = 0; tile < across * down; tile++) {
     const left = (tile % across) * WIDE, low = Math.floor(tile / across) * HIGH;
-    for (const { x, y, way, long, bend, thick, light, needle, tone } of lines(tile).sort((a, b) => a.deep - b.deep)) {
+    for (const { x, y, way, long, bend, thick, light, needle, tone, begins } of lines(tile).sort((a, b) => a.deep - b.deep)) {
       let [px, py] = [x, y];
       for (let k = 0; k <= STEPS; k++) {
-        const v = k / STEPS, to = way + bend * v, half = WIDE * thick * (needle ? 1 - 0.75 * v * v : 1 - 0.55 * v), c = Math.cos(to), s = Math.sin(to), here = at.length / 4;
+        const v = k / STEPS, to = way + bend * v, half = WIDE * thick * (needle ? 1 - 0.75 * v * v : (1 - 0.55 * v) * Math.min(1, begins + 1.2 * v)), c = Math.cos(to), s = Math.sin(to), here = at.length / 4;
         for (const side of [-1, 1]) {
           const d = side * (half + 0.75), X = left + WIDE * (px + BACK) - d * s, Y = low + HIGH / 2 + WIDE * py + d * c;
           at.push(2 * X / (across * WIDE) - 1, 2 * Y / (down * HIGH) - 1, d, half);
