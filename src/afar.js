@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, Camera, DoubleSide, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, Scene, ShaderMaterial, WebGLRenderTarget,
+  BufferAttribute, Camera, DoubleSide, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, Scene, ShaderMaterial, Vector2, WebGLRenderTarget,
 } from 'three';
 import { ALIVE, AT, SHOOTS, timberGLSL } from './boughs.js';
 import { BLOWS, dressGLSL, limbGLSL, shootGLSL, skins, squares, treeGLSL } from './limbs.js';
@@ -8,7 +8,7 @@ import { psiGLSL, TAU } from './psi.js';
 import { shootsGLSL } from './shoots.js';
 import { airGLSL, hazeGLSL } from './sky.js';
 import { makeSlots, send } from './slots.js';
-import { land, mirrorGLSL, shared, sunlitGLSL } from './world.js';
+import { mirrorGLSL, shared, sunlit } from './world.js';
 
 // Trees from afar. Where nobody can tell one needle from another, a picture of a tree stands for it. Every kind of pine is painted
 // once from all sides, by the same waves that draw it when you stand before it: what colour it has where; and which way it faces,
@@ -16,9 +16,8 @@ import { land, mirrorGLSL, shared, sunlitGLSL } from './world.js';
 
 const SIDES = 8, WIDE = 0.465, LOW = -0.05, HIGH = 1.35; // from so many; and half as wide as a picture, and from where to where it goes, in heights of a tree
 const PIXELS = [160, 240];
-const COMES = 33, THERE = 39;    // m: from where on there is a picture, too, and from where on all of it
-export const CLOSE = 42;         // m, up to where there is the tree itself
-const MOST = 1200;
+const COMES = 9, THERE = 3;      // m before the tree itself goes: from where on there is a picture, too, and from where on all of it
+const MOST = 3600;
 const MID = (LOW + HIGH) / 2, HALF = (HIGH - LOW) / 2, f = (v) => v.toFixed(5);
 
 const tileGLSL = /* glsl */ `
@@ -42,7 +41,7 @@ const paint = (needs, where, wants, coat) => new ShaderMaterial({
       ${where}
       vFaces = vec3(.5 + .5 * vec2(dot(n, right), n.y), sky);
       vTile = vec2(dot(p - middle.xyz, right) / ${f(WIDE)}, (p.y - ${f(MID)}) / ${f(HALF)});
-      gl_Position = vec4(2. * tile(vTile, own.x, looks.z, uWhat) - 1., -.5 * dot(p, to), 1.);
+      gl_Position = vec4((2. * looks.z + 1. + vTile.x) / ${f(SIDES)} - 1., vTile.y, -.5 * dot(p, to), 1.);
     }`,
   fragmentShader: /* glsl */ `
     ${psiGLSL}${lightGLSL}${wants}
@@ -89,14 +88,15 @@ const painters = () => [
 const pictures = new ShaderMaterial({
   uniforms: shared, side: DoubleSide, alphaToCoverage: true,
   vertexShader: /* glsl */ `
-    ${psiGLSL}${hazeGLSL}${mirrorGLSL}${land.glsl}${timberGLSL}
+    ${psiGLSL}${hazeGLSL}${mirrorGLSL}${timberGLSL}
     attribute vec2 grid;      // a corner, -1..1
     attribute vec4 root;      // its foot, from where you were when they were counted; and how tall it is: below 0, left and right are swapped
     attribute vec4 own;       // which kind it is; how it is turned, as cosine and sine; its own phase
+    attribute vec2 sun;       // how much of the sun's light gets to its foot, and to its top
     uniform vec4 uCounted;    // that place, from you; how far you see any; how the wind is
+    uniform float uClose;     // m, up to where there is the tree itself
     uniform float uTime;
     uniform vec3 uEye, uLamp;
-    ${sunlitGLSL}
     varying vec4 vAt;         // where on its picture; how much of it is there; whether left and right are swapped
     varying vec4 vSide;       // which two of them, and how much of the second; which kind
     varying vec4 vPos;        // and how much of the sun's light gets there
@@ -104,7 +104,7 @@ const pictures = new ShaderMaterial({
     varying vec4 vIn;         // where in its crown, to its right and up; how wide it is there, and how high, in heights of a tree
     void main() {
       vec3 foot = vec3(root.x + uCounted.x, root.y * uPsi, root.z + uCounted.y), swaps = vec3(1., 1., sign(root.w));
-      float away = length(foot.xz), tall = abs(root.w) * psi(1., .25 * TAU * clamp((uCounted.z - away) / 40., 0., 1.)).y, there = smoothstep(${f(COMES)}, ${f(THERE)}, away);
+      float away = length(foot.xz), tall = abs(root.w) * psi(1., .25 * TAU * clamp((uCounted.z - away) / 40., 0., 1.)).y, there = smoothstep(uClose - ${f(COMES)}, uClose - ${f(THERE)}, away);
       vec2 to = (uEye.xz - foot.xz) / max(1., length(uEye.xz - foot.xz)), mine = vec2(dot(to, own.yz), swaps.z * dot(to, vec2(-own.z, own.y)));
       if (there * tall <= 0.) { gl_Position = vec4(2., 2., 2., 1.); return; }
       vec4 middle = timber(own.x, ${f(AT.crown)}), wide = timber(own.x, ${f(AT.crown + 1)});
@@ -118,7 +118,7 @@ const pictures = new ShaderMaterial({
       const vec2 blows = vec2(${BLOWS.map(f).join(', ')});
       p *= swaps;
       vPos.xyz = foot + tall * (vec3(p.x * own.y - p.z * own.z, p.y, p.x * own.z + p.z * own.y) + vec3(lean.x * blows + lean.y * vec2(-blows.y, blows.x), 0.).xzy);
-      vPos.w = sunlit(vec3(vPos.x, foot.y + max(.4, up * tall), vPos.z));
+      vPos.w = mix(sun.x, sun.y, min(1., up));
       float side = fract(atan(mine.y, mine.x) / TAU + 1.) * ${f(SIDES)}, first = floor(side);
       vSide = vec4(first, mod(first + 1., ${f(SIDES)}), smoothstep(.3, .7, side - first), own.x);
       vAt = vec4(grid, there, swaps.z);
@@ -162,24 +162,27 @@ const pictures = new ShaderMaterial({
 });
 
 export function makeAfar(limbs, far) {
-  Object.assign(shared, { uAfar: { value: null }, uCounted: { value: [0, 0, far, 1] } });
-  const geometry = new InstancedBufferGeometry(), slots = makeSlots(geometry, MOST, { root: 4, own: 4 }), mesh = new Mesh(geometry, pictures);
+  Object.assign(shared, { uAfar: { value: null }, uCounted: { value: [0, 0, far, 1] }, uClose: { value: 42 } });
+  const geometry = new InstancedBufferGeometry(), slots = makeSlots(geometry, MOST, { root: 4, own: 4 }), suns = makeSlots(geometry, MOST, { sun: 2 }), mesh = new Mesh(geometry, pictures);
   geometry.setAttribute('grid', new BufferAttribute(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), 2));
   geometry.setIndex([0, 1, 2, 1, 3, 2]);
   mesh.frustumCulled = mesh.matrixAutoUpdate = mesh.visible = false;
-  let counted = [0, 0], target = null;
+  let counted = [0, 0], target = null, shown = [], turn = 0;
+  /** Looks up how much of the sun's light gets to one of them, when you are at (x, z). */
+  const shine = (tree, x, z) => { tree.shone = [0.4, tree.tall].map((up) => sunlit(tree.x - x, tree.ground + up, tree.z - z)); };
 
-  /** All of every kind, from every side. */
-  const studies = painters().map((material, n) => {
-    const shape = n ? squares(SHOOTS) : skins(limbs), many = SIDES * ALIVE, at = makeSlots(shape, many, { root: 4, own: 4, state: 4, looks: 3 });
-    for (let i = 0; i < many; i++) {
-      const side = i % SIDES, way = TAU * side / SIDES;
-      at.root.setXYZW(i, 0, 0, 0, 1);
-      at.own.setXYZW(i, Math.floor(i / SIDES), 1, 0, 0);
-      at.state.setXYZW(i, 0, 1, 1, 1);
-      at.looks.setXYZ(i, Math.cos(way), Math.sin(way), side);
+  /** All of one kind, from every side. */
+  const sides = [], studies = painters().map((material, n) => {
+    const shape = n ? squares(SHOOTS) : skins(limbs), at = makeSlots(shape, SIDES, { root: 4, own: 4, state: 4, looks: 3 });
+    for (let side = 0; side < SIDES; side++) {
+      const way = TAU * side / SIDES;
+      at.root.setXYZW(side, 0, 0, 0, 1);
+      at.own.setXYZW(side, 0, 1, 0, 0);
+      at.state.setXYZW(side, 0, 1, 1, 1);
+      at.looks.setXYZ(side, Math.cos(way), Math.sin(way), side);
     }
-    shape.instanceCount = many;
+    shape.instanceCount = SIDES;
+    sides.push(at);
     const study = new Mesh(shape, material);
     study.frustumCulled = false;
     return study;
@@ -190,32 +193,50 @@ export function makeAfar(limbs, far) {
     /** Those are to be seen from afar from now on, who are all that stand near (x, z), nearest first. */
     plant(trees, x, z) {
       counted = [x, z];
-      const many = Math.min(MOST, trees.length);
+      shown = trees.slice(0, MOST);
+      const many = shown.length;
       for (let n = 0; n < many; n++) {
-        const { x: tx, z: tz, ground, tall, flips, kind, turned, own } = trees[n];
+        const { x: tx, z: tz, ground, tall, flips, kind, turned, own } = shown[n];
+        if (!shown[n].shone) shine(shown[n], x, z);
+        suns.sun.setXY(n, ...shown[n].shone);
         slots.root.setXYZW(n, tx - x, ground, tz - z, tall * flips);
         slots.own.setXYZW(n, kind, Math.cos(turned), Math.sin(turned), own);
       }
       geometry.instanceCount = many;
       mesh.visible = many > 0;
-      if (many) send(slots, many);
+      if (many) { send(slots, many); send(suns, many); }
     },
-    /** You are at (x, z) now, and so much wind blows. */
-    follow(x, z, wind) { shared.uCounted.value = [counted[0] - x, counted[1] - z, far, wind]; },
-    /** Paints the pictures. */
+    /** You are at (x, z) now, and so much wind blows. The sun moves slowly: it is looked up again for a few of them at a time. */
+    follow(x, z, wind) {
+      shared.uCounted.value = [counted[0] - x, counted[1] - z, far, wind];
+      const some = Math.min(shown.length, 24);
+      for (let n = 0; n < some; n++) {
+        turn = (turn + 1) % shown.length;
+        shine(shown[turn], x, z);
+        suns.sun.setXY(turn, ...shown[turn].shone);
+      }
+      if (some) send(suns, shown.length);
+    },
+    /** Paints the pictures, one kind after the other on a sheet that is given back: a phone may not have room for all of them so finely at once. */
     paint(renderer) {
-      const before = renderer.getClearAlpha(), psi = shared.uPsi.value, scene = new Scene().add(...studies), camera = new Camera();
-      target ??= new WebGLRenderTarget(SIDES * PIXELS[0], 2 * ALIVE * PIXELS[1], { samples: 4, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
+      const before = renderer.getClearAlpha(), psi = shared.uPsi.value, scene = new Scene().add(...studies), camera = new Camera(), at = new Vector2();
+      const wide = SIDES * PIXELS[0], [, high] = PIXELS, rows = 2 * ALIVE, sheet = new WebGLRenderTarget(wide, high, { samples: 4 });
+      target ??= new WebGLRenderTarget(wide, rows * high, { depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
+      renderer.initRenderTarget(target);
       shared.uPsi.value = 1;           // (they may be painted while the world still rises)
       renderer.setClearAlpha(0);
-      renderer.setRenderTarget(target);
-      renderer.clear();
-      renderer.autoClear = false;
-      for (const what of [0, 1]) {
-        for (const { material } of studies) material.uniforms.uWhat.value = what;
+      for (let row = 0; row < rows; row++) {
+        for (const { material } of studies) material.uniforms.uWhat.value = Math.floor(row / ALIVE);
+        for (const all of sides) {
+          for (let side = 0; side < SIDES; side++) all.own.setX(side, row % ALIVE);
+          send(all, SIDES);
+        }
+        renderer.setRenderTarget(sheet);
         renderer.render(scene, camera);
+        target.texture.generateMipmaps = row === rows - 1; // once all of them are there
+        renderer.copyTextureToTexture(sheet.texture, target.texture, null, at.set(0, row * high));
       }
-      renderer.autoClear = true;
+      sheet.dispose();
       renderer.setClearAlpha(before);
       shared.uPsi.value = psi;
       shared.uAfar.value = target.texture;

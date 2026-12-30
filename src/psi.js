@@ -43,11 +43,11 @@ export class Field {
     for (let i = 0; i < modes.length; i++) value[i] = (modes[i].phase + modes[i].kx * x + modes[i].kz * z - modes[i].omega * t) % TAU;
   }
 
-  /** [value, ∂/∂x, ∂/∂z] at an offset from the observer. */
-  at(x, z) {
+  /** [value, ∂/∂x, ∂/∂z] at an offset from the observer. `from`, `to`: of these modes only. */
+  at(x, z, from = 0, to = this.modes.length) {
     const { modes, phases: { value } } = this, { amplitude } = vacuum;
     let v = 0, gx = 0, gz = 0;
-    for (let i = 0; i < modes.length; i++) {
+    for (let i = from; i < to; i++) {
       const { a, kx, kz, skew } = modes[i], theta = kx * x + kz * z + value[i], s = Math.sin(theta), c = Math.cos(theta);
       const d = skew * s, q = d * d;   // how far its phase is bent: so little that a few terms of sine and cosine will do
       const sd = d * (1 - q / 6 * (1 - q / 20 * (1 - q / 42 * (1 - q / 72)))), cd = 1 - q / 2 * (1 - q / 12 * (1 - q / 30 * (1 - q / 56 * (1 - q / 90))));
@@ -60,9 +60,10 @@ export class Field {
   }
 
   /** The same at a place in the world, at time 0 and at full amplitude: for planning, not for showing. */
-  survey(x, z) {
+  survey(x, z, from = 0, to = this.modes.length) {
     let v = 0, gx = 0, gz = 0;
-    for (const { a, kx, kz, phase, skew } of this.modes) {
+    for (let i = from; i < to; i++) {
+      const { a, kx, kz, phase, skew } = this.modes[i];
       const theta = phase + kx * x + kz * z, bent = theta + skew * Math.sin(theta);
       const slope = -a * Math.sin(bent) * (1 + skew * Math.cos(theta));
       v += a * Math.cos(bent);
@@ -78,13 +79,18 @@ export class Field {
 
   /** `vec4 name(p, dx, dy)`: value, ∂x, ∂z, and the slope variance too fine to resolve. */
   get glsl() {
-    const f = (x) => x.toFixed(7);
     return `
 uniform float ${this.name}Phase[${this.modes.length}];
-vec4 ${this.name}(vec2 p, vec2 dx, vec2 dy) {
+${this.part(this.name)}`;
+  }
+
+  /** That function alone, by another name, of some of the modes only. */
+  part(name, from = 0, to = this.modes.length) {
+    const f = (x) => x.toFixed(7);
+    return `vec4 ${name}(vec2 p, vec2 dx, vec2 dy) {
   vec4 s = vec4(0.);
-${this.modes.map((m, i) =>
-    `  s += wave(p, dx, dy, vec2(${f(m.kx)}, ${f(m.kz)}), ${f(m.a)}, ${this.name}Phase[${i}]${m.skew ? `, ${f(m.skew)}` : ''});`).join('\n')}
+${this.modes.slice(from, to).map((m, i) =>
+    `  s += wave(p, dx, dy, vec2(${f(m.kx)}, ${f(m.kz)}), ${f(m.a)}, ${this.name}Phase[${from + i}]${m.skew ? `, ${f(m.skew)}` : ''});`).join('\n')}
   return s;
 }`;
   }

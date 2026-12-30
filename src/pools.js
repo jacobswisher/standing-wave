@@ -664,7 +664,7 @@ export function makePools(camera, hud, sound, rock) {
       const { ledge: { key }, homes } = site, open_ = homes.filter(({ high, level }) => high < level + 0.02);
       const nearest = min(...open_.map(({ a, b, area }) => { const [x, z] = inWorld(site, a, b); return hypot(x - one.x, z - one.z) - Math.sqrt(area / PI); }));
       if (nearest < 5 && !pouch.places.some(([name]) => name === key)) {
-        pouch.places.push([key, 'pools']);
+        pouch.places.push([key, 'pools', ...inWorld(site, 0, 0).map(Math.round)]);
         hud.say([{ text: 'rock pools', y: 0.76, size: 20 }, { text: 'each keeps a piece of the sea until it comes back', y: 0.84, size: 10 }], 7);
         sound()?.arrive();
       } else if (!knelt && !asked && nearest < 1.6 && one.pace < 1) {

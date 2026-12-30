@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, ShaderMaterial, Vector3 } from 'three';
+import { STANDING } from './forms.js';
 import { hours } from './hours.js';
 import { atOnce, later } from './later.js';
 import { emission, film, lightGLSL, LIGHTS } from './light.js';
@@ -7,8 +8,9 @@ import { breathe, PIPES } from './organ.js';
 import { placesNear } from './places.js';
 import { psiGLSL, re, TAU } from './psi.js';
 import { standIn } from './shade.js';
+import { EYE } from './walker.js';
 import { water } from './water.js';
-import { land, mirrorGLSL, shared, view } from './world.js';
+import { gusts, land, mirrorGLSL, shared, view } from './world.js';
 
 // What stands about on the shore: puts it on the sand, or on the sea, and lights its lamps.
 
@@ -17,7 +19,13 @@ const SHADED = 120;                // m, no farther are shadows cast
 const FAR = 65;                    // m, beyond it fewer points will do
 
 // Half the length and width over which a thing settles into the sand (none: it stands upright), whether it lies on it all
-// along, up and down, and what of it is solid, as [x, z, radius]…, in metres along and across it.
+// along, up and down, and what of it is solid, as [x, z, radius]…, in metres along and across it, and maybe from how high up to
+// how high. `decks`: what you can walk on, from where to where along and across it, and how high it is at both ends, over the ground
+// where the thing stands. `moves`: the part of it that does.
+const HIGH = 3;                    // m, the floor of a refuge (see tools/forms.mjs)
+/** Where the copies of some skins stand, and how many times as wide as the first; and the middles of others. */
+const copies = (kind, from, to) => STANDING[kind].slice(from, to).flatMap((skin) => skin.at(-1).map(([x, , z, , wide = 1]) => [x / 1000, z / 1000, wide]));
+const middles = (kind, ...which) => which.map((n) => [0, 2].map((axis) => (STANDING[kind][n][5].find(([at, m]) => at === axis && !m)?.[2] ?? 0) / 1000));
 const row = (from, to, step, z, r) => Array.from({ length: Math.round((to - from) / step) + 1 }, (_, n) => [from + n * step, z, r]);
 const STANCE = {
   wreck: { foot: [5, 1.6], solid: [...row(-4.8, 4.2, 1, -1.75, 0.5), ...row(-3.8, 3.2, 1.05, 1.8, 0.35), [6.4, 0, 0.6], [5.5, -0.6, 0.6], [5.5, 0.6, 0.5], [-6.2, 0, 0.7], [0.7, 0, 0.3]] },
@@ -28,8 +36,23 @@ const STANCE = {
   lighthouse: { solid: [[0, 0, 3], [3.2, 0, 1]] },
   organ: { solid: [...PIPES.map(({ x, round }) => [x, 0, round + 0.04]), [PIPES[0].x - 0.34, 0, 0.08], [PIPES.at(-1).x + 0.42, 0, 0.12]] },
   bones: { foot: [4.5, 1.2], lies: true, solid: [...row(-1.6, 2.3, 0.3, -1.02, 0.25), ...row(-1.6, 2.3, 0.3, 1.02, 0.25), [3, 0, 1], ...row(4.1, 5.9, 0.45, 0.08, 0.4)] },
+  stones: { foot: [5, 5], lies: true, solid: [...copies('stones', 0, 5).map(([x, z, wide]) => [x, z, 0.52 * wide]), ...middles('stones', 6).map(([x, z]) => [x, z, 0.8])], decks: [[-0.75, 0.75, -0.5, 0.5, 0.26, 0.26]] },
+  columns: { solid: [] },          // you climb them: see below
+  heaps: { foot: [3, 0.8], solid: [...copies('heaps', 0, 1).map(([x, z, wide]) => [x, z, 1.02 * wide]), [1.4, 0.8, 0.2]] },
+  den: { foot: [1.1, 0.7], solid: [...row(-1.5, 1.1, 0.37, 0, 0.62), [1.42, 0.5, 0.12], [1.42, -0.5, 0.12]] },
+  mill: { solid: [[0, 0, 2.62], [-4.58, 0, 0.22], [-1.5, 2.45, 0.45]], moves: 'sails' },
+  door: { solid: [[-0.5, 0, 0.13], [0.5, 0, 0.13]], shut: row(-0.3, 0.3, 0.15, 0, 0.12), moves: 'leaf' },
+  refuge: {
+    solid: [...[-1.9, 1.9].flatMap((x) => [-1.9, 1.9].map((z) => [x, z, 0.2, -5, HIGH - 0.6])),
+      ...[-1.1, 0, 1.1].flatMap((z) => [-1.3, -0.45].map((x) => [x, z, 0.92, HIGH - 0.6, HIGH + 3])), [0.62, -0.82, 0.3, HIGH - 0.6, HIGH + 3], // the hut, and the bench
+      ...[-1, 1].flatMap((side) => [...row(0.6, 2, 0.2, 1.84 * side, 0.12), ...Array.from({ length: 7 }, (_, n) => [1.94, side * (0.72 + 0.18 * n), 0.12])]).map((one) => [...one, HIGH - 0.6, HIGH + 3]), // railings
+      ...[-1, 1].flatMap((side) => Array.from({ length: 21 }, (_, n) => [2 + 0.18 * n, 0.72 * side, 0.12, HIGH * (1 - n / 21) - 2, HIGH * (1 - n / 21) + 1.6]))],
+    decks: [[-2, 1.95, -1.95, 1.95, HIGH, HIGH], [1.95, 5.85, -0.64, 0.64, HIGH, 0]],
+  },
 };
-const DECK = { height: 0.17, from: -0.1, to: 16.9, half: 1.05 }; // of a jetty, over the sand where it begins
+STANCE.jetty.decks = [[-0.1, 16.9, -1.05, 1.05, 0.17, 0.17]];
+const COLUMNS = STANDING.columns[0].at(-1).map(([x, , z, , , tall]) => [x / 1000, z / 1000, tall - 0.9]), BROAD = 0.44; // m, half as broad as one of them is
+const LONG = Math.max(...Object.values(STANCE).flatMap(({ decks = [] }) => decks.flatMap(([a, b]) => [-a, b]))); // m, from its middle: so far something goes that you can walk on
 
 const TURN = TAU / 12;             // rad/s, of the lighthouse's lamp, which shines two ways
 const BLAST = 24, EARSHOT = 900;   // s between two of its horn, in mist; m from which you hear it
@@ -148,7 +171,7 @@ export function makeLandmarks() {
 
   /** Has all shapes ready before you come to the first of them. */
   later(function* () {
-    for (const kind in STANCE) for (const far of [true, false]) {
+    for (const kind of [...Object.keys(STANCE), ...Object.values(STANCE).flatMap(({ moves = [] }) => moves)]) for (const far of [true, false]) {
       const made = shapes[kind + far] ?? (yield* stand(kind, far));
       shapes[kind + far] ??= made; // meanwhile it may have been needed
     }
@@ -174,14 +197,43 @@ export function makeLandmarks() {
     it.mesh = new Mesh(shape(it, place.away > FAR), standing(uAlight));
     it.mesh.frustumCulled = false;
     group.add(it.mesh);
+    const { moves } = STANCE[place.kind];
+    if (moves) {
+      it.part = new Mesh(ready(moves, place.away > FAR), it.mesh.material);
+      it.part.frustumCulled = false;
+      it.mesh.add(it.part);
+      it.turned = 0;
+    }
     return it;
   }
+  const ready = (kind, far) => (shapes[kind + far] ??= atOnce(stand(kind, far)));
+
+  /** What moves on it: a mill's sails turn in the wind, and creak; a door opens to whoever has a key. */
+  const MOVES = {
+    mill(it, dt, from) {
+      const before = Math.floor(it.turned / (TAU / 4));
+      it.turned += dt * (0.42 + 0.3 * Math.max(-0.6, gusts.at(from.dx, from.dz)[0]));
+      it.part.position.set(2.36, 8.06, 0);
+      it.part.rotation.set(0, it.turned, 0.104 - TAU / 4, 'ZYX');
+      if (Math.floor(it.turned / (TAU / 4)) !== before) landmarks.creaks.push({ ...from, what: 'sail', force: 1 });
+    },
+    door(it, dt, from) {
+      const open = landmarks.keys && from.away < 2.6 ? 1 : 0, was = it.turned;
+      it.turned += (open - it.turned) * (1 - Math.exp(-(open ? 1.6 : 1.1) * dt));
+      if (Math.abs(open - it.turned) < 0.004) it.turned = open;
+      it.part.position.set(-0.43, 0, 0);
+      it.part.rotation.set(0, 1.9 * it.turned, 0);
+      if (open && was < 0.02 && it.turned >= 0.02) landmarks.creaks.push({ ...from, what: 'door', force: 1 });
+    },
+  };
 
   const landmarks = {
     mesh: group,
     near: [],                   // what stands near you, nearest first
     solid: [],                  // where you cannot walk: [{ dx, dz, girth }]
     tolls: [],                  // bells struck since the last frame
+    creaks: [],                 // and what creaked: { what, dx, dz, away, force }
+    keys: false,                // whether you have a key to a door
     horn: null,                 // which sounds now: { dx, dz, away }
     shaded: null,               // the one whose shadow you see, for makeShade: { mesh, still, away }
 
@@ -203,6 +255,8 @@ export function makeLandmarks() {
       lamps = 0;
       landmarks.solid = [];
       landmarks.tolls = [];
+      landmarks.creaks = [];
+      const feet = (you.eye ?? 0) - EYE;
       landmarks.near = near.filter(({ key }) => standingNow.has(key)).map(({ key, away }) => {
         const it = standingNow.get(key), { mesh, kind, c, s } = it;
         mesh.geometry = shape(it, away > FAR);
@@ -219,11 +273,15 @@ export function makeLandmarks() {
         mesh.position.set(dx, height, dz);
         mesh.scale.setScalar(grown);
         face(mesh, along.set(c, (it.rise ?? 0), s), up.set(...upright));
+        if (it.part) {
+          it.part.geometry = ready(STANCE[kind].moves, away > FAR);
+          MOVES[kind](it, Math.min(0.1, Math.max(0, t - last)), { dx, dz, away });
+        }
         mesh.updateMatrixWorld();
         if (kind in SHINING) SHINING[kind](it, t);
         if (kind === 'organ') it.pipes = away < HEARD ? breathe(it.pipes, { dx, dz, c, s }, t - last) : null;
-        if (away < 40) for (const [x, z, girth] of STANCE[kind].solid) {
-          landmarks.solid.push({ dx: dx + x * c - z * s, dz: dz + x * s + z * c, girth });
+        if (away < 40) for (const [x, z, girth, from = -Infinity, to = Infinity] of it.part && kind === 'door' && it.turned < 0.6 ? STANCE.door.solid.concat(STANCE.door.shut) : STANCE[kind].solid) {
+          if (feet < height + to && feet > height + from) landmarks.solid.push({ dx: dx + x * c - z * s, dz: dz + x * s + z * c, girth });
         }
         return { ...it, away, dx, dz, height, tilt: upright };
       });
@@ -242,7 +300,7 @@ export function makeLandmarks() {
 
       last = t;
       const [first] = landmarks.near;
-      landmarks.shaded = first?.away < SHADED ? { mesh: first.mesh, still: first.kind !== 'buoy', away: first.away } : null;
+      landmarks.shaded = first?.away < SHADED ? { mesh: first.mesh, still: first.kind !== 'buoy' && !first.part, away: first.away } : null;
     },
 
     /** Leaves out what stands beside the view. */
@@ -256,16 +314,26 @@ export function makeLandmarks() {
 
     /** Where the boards lie so low over the sand that nobody who is so high gets through beneath, as `solid`. */
     low(high) {
-      return landmarks.near.filter(({ kind, away }) => kind === 'jetty' && away < 30).flatMap(({ dx, dz, c, s, height }) =>
-        Array.from({ length: 9 }, (_, n) => 0.9 + 1.9 * n).map((a) => ({ dx: dx + a * c, dz: dz + a * s, girth: 1.3 })).filter((one) => height + DECK.height - land.at(one.dx, one.dz)[0] < high));
+      return landmarks.near.filter(({ away }) => away < 30).flatMap(({ kind, dx, dz, c, s, height }) => {
+        const put = (a, b, girth, over) => ({ dx: dx + a * c - b * s, dz: dz + a * s + b * c, girth, over: height + over });
+        const boards = (kind === 'stones' ? [] : STANCE[kind].decks ?? []).flatMap(([from, to, , half, up, down]) => {
+          const many = Math.ceil((to - from) / 1.9);
+          return Array.from({ length: many }, (_, n) => (n + 0.5) / many).map((k) => put(from + (to - from) * k, 0, 1.25 * half, up + (down - up) * k));
+        });
+        return (kind === 'columns' ? COLUMNS.filter(([, , over]) => over > 0.3).map(([a, b, over]) => put(a, b, BROAD, 0)) : boards).filter((one) => one.over - land.at(one.dx, one.dz)[0] < high);
+      });
     },
 
-    /** How high the boards are that you would stand on there, over an offset from you; none: −∞. */
+    /** How high the boards are that you would stand on there, or the stone, over an offset from you; none: −∞. */
     floor(x, z) {
       for (const { kind, dx, dz, c, s, height, away } of landmarks.near) {
-        if (kind !== 'jetty' || away > 30) continue;
+        if (away > LONG + 2) break;
         const a = (x - dx) * c + (z - dz) * s, b = (z - dz) * c - (x - dx) * s;
-        if (a > DECK.from && a < DECK.to && Math.abs(b) < DECK.half) return height + DECK.height;
+        if (kind === 'columns') {
+          const near = COLUMNS.reduce((best, one) => (Math.hypot(one[0] - a, one[1] - b) < Math.hypot(best[0] - a, best[1] - b) ? one : best));
+          if (Math.hypot(near[0] - a, near[1] - b) < BROAD) return height + near[2];
+        }
+        for (const [from, to, left, right, up, down] of STANCE[kind].decks ?? []) if (a > from && a < to && b > left && b < right) return height + up + (down - up) * (a - from) / (to - from);
       }
       return -Infinity;
     },

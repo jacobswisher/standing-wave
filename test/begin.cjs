@@ -18,9 +18,10 @@ const check = (name, ok, detail = '') => {
     if (path.startsWith('vendor/')) { if (path.includes('module')) needed.add('vendor/three.core.min.js'); continue; }
     for (const [, from] of read(path).matchAll(/from '([^']+)'/g)) needed.add(from === 'three' ? 'vendor/three.module.min.js' : `src/${from.slice(2)}`);
   }
+  const apart = [...needed].filter((path) => path.startsWith('src/')).flatMap((path) => [...read(path).matchAll(/new Worker\(new URL\('\.\/([^']+)'/g)].map(([, from]) => `src/${from}`)); // they have a thread of their own
   const forgotten = [...needed].filter((path) => !asked.includes(path)), idle = asked.filter((path) => !needed.has(path));
   check('the page asks for every module at once, and for no other', !forgotten.length && !idle.length && new Set(asked).size === asked.length, [...forgotten, ...idle].join(', ') || `${asked.length} of them`);
-  const unused = readdirSync(join(root, 'src')).filter((file) => !needed.has(`src/${file}`));
+  const unused = readdirSync(join(root, 'src')).filter((file) => !needed.has(`src/${file}`) && !apart.includes(`src/${file}`));
   check('and there is none that nobody needs', !unused.length, unused.join(', '));
 
   const { serve } = await import('../tools/serve.mjs'), { server, url } = await serve(), browser = await chromium.launch(), errors = [];
@@ -73,6 +74,25 @@ const check = (name, ok, detail = '') => {
     return [all.length, all.filter((text, n) => all.indexOf(text) < n).map((text) => [...new Set(text.match(/\bu[A-Z]\w+/g))].join(' '))];
   });
   check('nothing is compiled twice, before you see it and when you do', made > 40 && !twice.length, twice.join(' | ') || `${made} programs`);
+  // the map: what you see goes onto it, and a key unfolds it
+  await page.evaluate(async () => { const [{ pouch }, { hud }] = await Promise.all([import('/src/buried.js'), import('/src/hud.js')]); pouch.lands = []; pouch.seen.fill(0); Object.assign(globalThis, { pouch, hud }); });
+  const known = await page.waitForFunction(() => pouch.lands.includes('shore') && pouch.seen.filter(Boolean).length > 20, null, { timeout: 60000 }).then(() => true, () => false);
+  check('you are told where you are, and it is remembered', known);
+  await page.evaluate(() => pouch.seen.fill(1));
+  await page.keyboard.press('Tab');
+  /** How much of the largest sheet over the world is neither paper nor empty, 0..1. */
+  const inked = () => page.evaluate(() => {
+    const [sheet] = [...document.querySelectorAll('canvas ~ canvas')].filter(({ style }) => style.display !== 'none').sort((a, b) => b.width * b.height - a.width * a.height), { width, height } = sheet, { data } = sheet.getContext('2d').getImageData(0, 0, width, height);
+    let blue = 0;
+    for (let n = 0; n < data.length; n += 4) blue += data[n + 3] > 250 && data[n + 2] > data[n] + 25;
+    return hud.charts ? blue / (width * height) : -1;
+  });
+  let water = 0;
+  for (let n = 0; n < 120 && water < 0.1; n++) { await page.waitForTimeout(500); water = await inked(); }
+  check('a key unfolds the map, and there is water about the island', water > 0.1 && water < 0.6, `${(100 * water).toFixed(0)} % of the sheet`);
+  await page.keyboard.press('Tab');
+  await page.waitForTimeout(300);
+  check('and folds it again', await page.evaluate(() => !hud.charts));
   await page.evaluate(() => {
     globalThis.card = document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context');
     globalThis.card.loseContext();

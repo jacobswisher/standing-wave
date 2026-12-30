@@ -73,9 +73,17 @@ const COATS = {
   lamp: [300, 0.3, 0.16, 0.3, 0.04],
   sand: [0, 0, 0, 1, 0.5], // no colour of its own: see castle.js
   bone: [318, 0.3, 0.66, 1, 0.45],
+  lichen: [330, 0.26, 0.3, 1, 0.5, 52],
+  basalt: [300, 0.16, 0.05, 1, 0.42, 20],
+  salt: [290, 0.12, 1.5, 1, 0.4, 8],
+  bark: [412, 0.36, 0.17, 1, 0.5],
+  thatch: [392, 0.52, 0.34, 1, 0.5],
+  canvas: [366, 0.36, 0.72, 1, 0.5],
+  'faded green': [1256, 0.3, 0.46, 0.95, 0.35],
+  tarred: [452, 0.4, 0.05, 1, 0.45],
 };
 // Of some of them: how much the grain of the wood shows, or the streaks left by rain.
-const GRAIN = { oak: 1, driftwood: 1, charred: 0.8, weathered: 0.4, 'faded blue': 0.45, whitewash: 0.22, 'red paint': 0.22, 'buoy red': 0.3, bone: 0.3 };
+const GRAIN = { oak: 1, driftwood: 1, charred: 0.8, weathered: 0.4, 'faded blue': 0.45, whitewash: 0.22, 'red paint': 0.22, 'buoy red': 0.3, bone: 0.3, bark: 0.9, lichen: 0.13, thatch: 0.9, canvas: 0.12, 'faded green': 0.4, tarred: 0.7 };
 // What shines by itself: 1 evenly, 2 in glowing spots.
 const ALIGHT = { lamp: 1, embers: 2 };
 

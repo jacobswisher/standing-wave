@@ -2,7 +2,7 @@ import { pouch, tally } from './buried.js';
 import { hours } from './hours.js';
 import { trace, width, wrap } from './letters.js';
 import { css, film } from './light.js';
-import { makePane } from './panes.js';
+import { makePane, needle } from './panes.js';
 import { re, TAU, vacuum } from './psi.js';
 import { TITLE } from './spectra.js';
 
@@ -10,7 +10,7 @@ import { TITLE } from './spectra.js';
 // This module does not wait for three.js, so the words are there while the rest loads.
 
 const dial = document.createElement('canvas'), etch = dial.getContext('2d');
-const panes = Object.fromEntries(['words', 'sun', 'seat', 'kite', 'whistle', 'card', 'pouch', 'ring', 'pointer', 'stick', 'thumb'].map((name) => [name, makePane()]));
+const panes = Object.fromEntries(['words', 'sun', 'seat', 'kite', 'whistle', 'card', 'chart', 'far', 'pouch', 'ring', 'pointer', 'stick', 'thumb'].map((name) => [name, makePane()]));
 const touch = matchMedia('(pointer: coarse)').matches;
 
 let words = [];           // [{ text, y, size }], y in screen heights, size = x-height in px
@@ -152,6 +152,31 @@ function cardSign(light, w, t) {
   });
 }
 
+/** And below that is a needle, which points north. Tap it to see the map. If you want to go somewhere, a drop on the ring around it is where that lies, and how far it is stands below. */
+const CHART = [37, 137, 14], chartLight = () => (hud.charts ? 1 : touch || hud.goal ? 0.6 : 0);
+function chartSign(light, w) {
+  if (!light) { panes.chart.hide(); panes.far.hide(); return; }
+  const [right, y, r] = CHART, { goal } = hud, north = Math.atan2(Math.cos(hud.faces), -Math.sin(hud.faces)); // from straight ahead to the right
+  panes.chart.show(w - right, y, [30, 30, 30, 30], `${light} ${north.toFixed(2)} ${goal?.turn.toFixed(2)}`, (ink, dpr) => {
+    ink.shadowColor = css(film(545, 0.8).map((c) => c * 0.2), 0.75 * light);
+    ink.shadowBlur = 12 * dpr;
+    needle(ink, 0, 0, 0.8 * r, north, (alpha) => css(film(262), light * alpha));
+    ink.beginPath();
+    for (let i = 0; i <= 72; i++) { // it hangs in a ring, which is a little higher at each of the four winds
+      const angle = TAU * i / 72, far = r + 2.2 * Math.exp(14 * (Math.cos(4 * (angle - north)) - 1));
+      ink[i ? 'lineTo' : 'moveTo'](far * Math.sin(angle), -far * Math.cos(angle));
+    }
+    glowing(ink, dpr, light, 1.4, 12);
+    if (!goal) return;
+    ink.beginPath();
+    ink.arc(r * Math.sin(goal.turn), -r * Math.cos(goal.turn), 3.6, 0, TAU);
+    ink.fillStyle = css(film(481, 0.97), Math.min(1, 1.6 * light));
+    ink.fill();
+  });
+  const text = goal ? (goal.far < 1000 ? `${Math.max(10, 10 * Math.round(goal.far / 10))} m` : `${(goal.far / 1000).toFixed(1)} km`) : '';
+  letters(panes.far, text, w - right - width(text) * 6.4 / 2, y + 31, 6.4, 0, goal ? light + 0.2 : 0);
+}
+
 const SMOOTH = 30; // looks a second for what swings about a finger
 function rings(pane, at, reach, t) {
   if (!at) { pane.hide(); return; }
@@ -203,7 +228,8 @@ function draw(ms) {
   letters(panes.seat, hud.holds ? '/' : '_', ...SEAT, 0, seatLight());
   kiteSign(kiteLight(), t);
   letters(panes.whistle, '~', 26, whistleAt(), 14, 0.02 * blown, whistleLight());
-  cardSign(cardLight(), w, t);
+  cardSign(hud.charts ? 0 : cardLight(), w, t);
+  chartSign(chartLight(), w);
   letters(panes.pouch, purse, w - 18 - width(purse) * 13, 42, 13, 0.3 * Math.max(0, glow - 0.8), pouchLight());
   if (mark > 0.02) halo(halo.at = marked ?? halo.at, mark, t);
   else panes.ring.hide();
@@ -284,6 +310,9 @@ export const hud = {
   leads: null,               // where your kite is, if you can lead it, likewise
   flies: 0,                  // 1: you hold its string, 2: you see what it sees
   whistles: false,           // whether you have a whistle
+  charts: false,             // whether you look at the map: then fingers move that, see input.js
+  faces: 0,                  // which way you look, radians
+  goal: null,                // where you want to go: { turn: how far to the right of that, radians, far: m }
   blow() { blown = 1; },
   start() {
     document.title = Array.from({ length: TITLE.length }, (_, j) =>
@@ -299,7 +328,7 @@ export const hud = {
     const lines = touch
       ? ['left thumb to walk', 'right thumb to look', 'tap to dig', 'tap to begin']
       : small ? ['w a s d to walk    shift to run', 'mouse to look', `click to dig    c to sit${kept ? '    f for your finds' : ''}`, 'click to begin']
-        : ['w a s d to walk    mouse to look    shift to run',
+        : ['w a s d to walk    mouse to look    shift to run    tab for the map',
           `click to dig    q to put the detector away    c to sit down${kept ? '    f to look at your finds' : ''}`, 'click to begin'];
     this.say([
       { text: 'standing wave', y: 0.25, size: Math.min(44, innerWidth * 0.048) },
@@ -338,12 +367,13 @@ export const hud = {
     const matrix = [r[0] * 2 / w, r[1] * 2 / w, -u[0] * 2 / h, -u[1] * 2 / h, m[0] - r[0] + u[0], m[1] - r[1] + u[1]];
     dial.style.transform = `matrix(${matrix.map((v) => v.toFixed(4)).join(',')})`;
   },
-  /** Whether a place on the screen is the sun's sign, that of who sits, the kite's, the whistle's, the postcard's, or the pouch's. */
+  /** Whether a place on the screen is the sun's sign, that of who sits, the kite's, the whistle's, the postcard's, the map's, or the pouch's. */
   onSun: (x, y) => sunLight() > 0.1 && x < 72 && y < 62,
   onSeat: (x, y) => seatLight() > 0.1 && x < 72 && y >= 62 && y < 116,
   onKite: (x, y) => kiteLight() > 0.1 && x < 72 && y >= 116 && y < 184,
   onWhistle: (x, y) => whistleLight() > 0.1 && x < 72 && Math.abs(y - whistleAt() + 8) < 24,
-  onCard: (x, y) => cardLight() > 0.1 && x > innerWidth - 76 && y >= 64 && y < 114,
+  onCard: (x, y) => cardLight() > 0.1 && !hud.charts && x > innerWidth - 76 && y >= 64 && y < 114,
+  onChart: (x, y) => chartLight() > 0.1 && x > innerWidth - 76 && y >= 114 && y < (hud.goal ? 180 : 166),
   onPouch: (x, y) => pouchLight() > 0.1 && x > innerWidth - 96 && y < 64,
   point(at) { pointer = at; },
   /** Where that points, −1..1 each way: the middle, if you look about with it. */

@@ -163,6 +163,7 @@ export function makeDigging(camera, hud, sound) {
 
     // up it comes, a tangle of waves that slowly agree on what they are
     const bottom = surface(you, hole) - hole.deep, lookUp = tilting(you, -0.16);
+    mesh.fresh = true;
     yield* over(1.7, (s, dt) => {
       lookUp(s);
       camera.worldToLocal(from.set(hole.x - you.x, bottom, hole.z - you.z));
@@ -172,6 +173,7 @@ export function makeDigging(camera, hud, sound) {
       mesh.scale.setScalar(size * mix(0.25, 1, up));
       show(dt);
     });
+    mesh.fresh = false;
     if (caked) yield* rub(thing, show);
     const words = name(you, thing);
     hud.say(words);

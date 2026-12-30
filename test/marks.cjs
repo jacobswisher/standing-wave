@@ -14,13 +14,13 @@ async function ground() {
   const { MARKS, marksNear, placed, settled, within } = await import('../src/marks.js'), { land, WIND } = await import('../src/world.js'), { kitesNear } = await import('../src/pegs.js');
   const { placesNear } = await import('../src/places.js'), { banksNear } = await import('../src/banks.js'), { wooded } = await import('../src/forest.js');
 
-  const all = marksNear(0, 0, 2400), area = Math.PI * 2.4 ** 2, count = Object.fromEntries(Object.keys(MARKS).map((kind) => [kind, all.filter((one) => one.kind === kind).length]));
-  check('a few of them on every square kilometre, of every kind', all.length / area > 7 && all.length / area < 12 && Object.values(count).every((n) => n > 12), Object.entries(count).map(([kind, n]) => `${n} ${kind}`).join(', '));
-  const lines = all.flatMap((one) => MARKS[one.kind].drawn(one).flatMap(([points]) => points.map((at) => land.survey(...placed(one, at)))));
-  check('on dry and level sand', lines.every(([h, gx, gz]) => h > 0.1 && h < 3.1 && Math.hypot(gx, gz) < 0.32), `${Math.min(...lines.map(([h]) => h)).toFixed(2)} to ${Math.max(...lines.map(([h]) => h)).toFixed(2)} m up`);
+  const all = marksNear(-104, 1256, 2700), count = Object.fromEntries(Object.keys(MARKS).map((kind) => [kind, all.filter((one) => one.kind === kind).length]));
+  check('a few dozen of them on the island, of every kind', all.length > 30 && all.length < 60 && Object.values(count).every(Boolean), Object.entries(count).map(([kind, n]) => `${n} ${kind}`).join(', '));
+  const { shareOf } = await import('../src/isle.js'), high = all.filter(({ x, z }) => shareOf('meadow', x, z) < 0.6), under = (some) => some.flatMap((one) => MARKS[one.kind].drawn(one).flatMap(([points]) => points.map((at) => land.survey(...placed(one, at))))), lines = under(all);
+  check('on dry and level ground, and only in the meadows high up', lines.every(([h, gx, gz]) => h > 0.1 && h < 8 && Math.hypot(gx, gz) < 0.32) && under(high).every(([h]) => h < 3.1), `${Math.min(...lines.map(([h]) => h)).toFixed(2)} to ${Math.max(...lines.map(([h]) => h)).toFixed(2)} m up`);
   const least = Math.min(...all.map(({ key, x, z }) => marksNear(x, z, 60).find((one) => one.key !== key)?.away ?? 60));
   check('under nothing that stands or lies there, and not under each other', least > 24 && all.every(({ x, z, reach }) => !placesNear(x, z, reach + 10).length && !banksNear(x, z, reach + 20).length && !wooded(x, z, 5)), `${least.toFixed(0)} m apart`);
-  const kites = kitesNear(0, 0, 2200), seen = kites.map(({ x, z }) => marksNear(x, z, 48).filter((one) => (one.x - x) * Math.cos(WIND) + (one.z - z) * Math.sin(WIND) < 0));
+  const kites = kitesNear(-104, 1256, 2700), seen = kites.map(({ x, z }) => marksNear(x, z, 48).filter((one) => (one.x - x) * Math.cos(WIND) + (one.z - z) * Math.sin(WIND) < 0));
   const [first, second] = kitesNear(-16.8, 348, 300).map(({ x, z }) => marksNear(x, z, 45)[0]);
   check('most kites have one before them, where you see it from up there', seen.filter((some) => some.length).length > 0.6 * kites.length, `${seen.filter((some) => some.length).length} of ${kites.length}`);
   check('by the first there is a ship, by the second a labyrinth', first?.kind === 'ship' && second?.kind === 'labyrinth', `${first?.away.toFixed(0)} and ${second?.away.toFixed(0)} m off`);

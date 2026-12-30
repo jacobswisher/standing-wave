@@ -1,5 +1,6 @@
 import { banksNear } from './banks.js';
 import { wooded } from './forest.js';
+import { coastal, rests, shareOf } from './isle.js';
 import { lines, REACH, way as path } from './maze.js';
 import { CELL, pegIn } from './pegs.js';
 import { placesNear, slide } from './places.js';
@@ -14,6 +15,7 @@ import { land, WIND } from './world.js';
 const SHUFFLE = 242;             // another number, other people
 const LOW = 0.3, HIGH = 2.7;     // m above the still sea, no lower and no higher lies any of it
 const STEEP = 0.19;
+const MEADOW = 12;               // m, as high as that under a meadow, where grass grows greener over a ditch
 const FREE = 4, APART = 14, QUIET = 26; // m around one: no tree, nothing else worth walking to, no seals
 const BETWEEN = 45;              // m, from the middle of one to that of one near a kite
 const OFTEN = 0.5;               // how often there is another, in a quarter of a cell
@@ -104,7 +106,8 @@ const KINDS = Object.keys(MARKS), total = KINDS.reduce((sum, kind) => sum + MARK
 function fits(x, z, way, [long, wide]) {
   const c = Math.cos(way), s = Math.sin(way), spots = [[0, 0, 0]];
   for (const share of [1, 0.55]) for (let n = 0; n < 10; n++) spots.push([share * long * Math.cos(n * TAU / 10), share * wide * Math.sin(n * TAU / 10)]);
-  if (!spots.every(([a, b]) => { const [h, gx, gz] = land.survey(x + a * c - b * s, z + a * s + b * c); return h > LOW && h < HIGH && Math.hypot(gx, gz) < STEEP; })) return false;
+  const high = coastal(x, z) > 0.5 ? HIGH : shareOf('meadow', x, z) > 0.6 ? MEADOW : 0, low = Math.max(LOW, rests(x, z)[0] + 0.3);
+  if (!spots.every(([a, b]) => { const [h, gx, gz] = land.survey(x + a * c - b * s, z + a * s + b * c); return h > low && h < high && Math.hypot(gx, gz) < STEEP; })) return false;
   if (placesNear(x, z, long + APART).length || banksNear(x, z, long + QUIET).length) return false;
   const apart = long - wide;     // along something long, a few circles
   return (apart > 1 ? [-apart, 0, apart] : [0]).every((a) => !wooded(x + a * c, z + a * s, wide + FREE));
@@ -123,13 +126,13 @@ function settle(i, j, n) {
       const wider = 1 + 0.03 * k, back = WIND + TAU / 2 + 1.2 * wider * (chance(1) - 0.5), far = 13 + 16 * wider * chance(2);
       [x, z] = [peg.x + far * Math.cos(back), peg.z + far * Math.sin(back)];
     } else {                     // each has a quarter of the cell
-      const at = slide([(qi + 0.06 + 0.38 * chance(1)) * CELL, (qj + 0.06 + 0.38 * chance(2)) * CELL], 0.7 + 0.6 * chance(4), [0, 0.12], 25);
+      const from = [(qi + 0.06 + 0.38 * chance(1)) * CELL, (qj + 0.06 + 0.38 * chance(2)) * CELL], at = shareOf('meadow', ...from) > 0.6 ? { x: from[0], z: from[1] } : slide(from, 0.7 + 0.6 * chance(4), [0, 0.12], 25);
       if (!at || Math.abs(at.x / CELL - qi - 0.25) > 0.21 || Math.abs(at.z / CELL - qj - 0.25) > 0.21) continue;
       ({ x, z } = at);
       if (others.some((one) => Math.hypot(one.x - x, one.z - z) < BETWEEN)) continue;
     }
     const [h, gx, gz] = land.survey(x, z), kind = KINDS.find((one) => (left -= MARKS[one].common) < 0), { size, faces } = MARKS[kind];
-    if (h < LOW || h > HIGH) continue;
+    if (h < LOW || h > MEADOW) continue;
     const way = faces === 'sunrise' ? TAU / 4 + 0.16 * (chance(5) - 0.5) : faces === 'sea' ? Math.atan2(-gz, -gx) : TAU * chance(5);
     if (!fits(x, z, way, size)) continue;
     const mound = kind === 'ship' && fits(x, z, way, [SHIP.mound + 0.6, SHIP.mound + 0.6]);
@@ -153,6 +156,8 @@ export function settled(x, z, within) {
   }
   return true;
 }
+
+export { mark as markOf };
 
 /** The marks whose middle is within some metres of (x, z), nearest first, each with `away`. */
 export function marksNear(x, z, within) {

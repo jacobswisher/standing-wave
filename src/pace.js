@@ -1,12 +1,12 @@
 /**
- * Finds the resolution this device can keep up with: `quality`, 1 or less.
+ * Finds the resolution this device can keep up with: `quality`, `finest()` or less, which is 1 or less.
  *
  * Every second or two it looks at the typical frame. If that is too slow, the resolution is
  * cut by as much as would do if pixels were all that costs time. If a cut does not help,
  * something else sets the pace (a 30 Hz power saver, say): it is taken back and left at that.
  * After a good while a higher resolution gets another try, ever more rarely if it fails.
  */
-export function makePace() {
+export function makePace(finest = () => 1) {
   let laps, spent, warm, settled; // the round being timed; whether to go on at all
   let cut, before;                // the last cut, and the typical frame that led to it
   let good, patience, proven;     // good rounds in a row; how many earn a try; what to fall back to
@@ -22,9 +22,9 @@ export function makePace() {
       proven = 0;
     } else if (!slow) {
       before = Infinity;
-      if (pace.quality < 1 && ++good === patience) {
+      if (pace.quality < finest() && ++good === patience) {
         proven = pace.quality;
-        pace.quality = Math.min(1, proven * 1.25);
+        pace.quality = Math.min(finest(), proven * 1.25);
         good = 0;
       }
     } else if (typical > before * 0.93) {
@@ -42,9 +42,9 @@ export function makePace() {
   const pace = {
     quality: 1,
 
-    /** Starts over, for a window of another size. */
+    /** Starts over, for a window of quite another size. */
     restart() {
-      pace.quality = 1;
+      pace.quality = finest();
       patience = 12;
       pace.look();
     },

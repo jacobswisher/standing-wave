@@ -1,8 +1,10 @@
 import { DAY, hours } from './hours.js';
+import { coastal } from './isle.js';
 import { beside, placesNear } from './places.js';
 import { scatter, TAU } from './psi.js';
 import { GLYPHS } from './spectra.js';
 import { weather } from './weather.js';
+import { hasWays } from './ways.js';
 import { land, wrack } from './world.js';
 
 // Who walked here before you. Every day some people go from one place to another. They leave prints
@@ -161,7 +163,7 @@ function* tread(way, name, aside, light, draw) {
     const tx = dx / far, tz = dz / far, turn = out * side * (0.7 + 0.6 * scatter(n * 1.7)), c = Math.cos(turn), sin = Math.sin(turn);
     for (const hind of back ? [0, 1] : [0]) {
       const across = side * (wide - hind * off), qx = x - tz * across - tx * back * hind, qz = z + tx * across - tz * back * hind, over = above(qx, qz);
-      if (over < 0.012) continue;
+      if (over < 0.012 || hasWays(qx, qz)) continue; // nor on needles or grass
       const dry = Math.min(1, Math.max(0, (over - 0.25) / 0.5));
       prints.push({
         x: qx, z: qz, way: [tx * c - tz * sin, tz * c + tx * sin], side, size: size * own, kind: print === BARE && dry === 1 ? SHOE : print, // no toes in dry sand
@@ -179,7 +181,7 @@ function* tread(way, name, aside, light, draw) {
 function halt(way, draw, writes) {
   for (let k = 0; k < 12; k++) {
     const n = Math.floor((0.2 + 0.6 * draw(30 + k)) * way.length), [x, z] = way[n], [h, gx, gz] = land.survey(x, z), steep = Math.hypot(gx, gz);
-    if (h < 0.5 || h > 2.2 || steep > 0.13 || placesNear(x, z, 16).length) continue;
+    if (h < 0.5 || h > 2.2 || steep > 0.13 || coastal(x, z) < 0.5 || placesNear(x, z, 16).length) continue;
     const [px, pz] = way[n - 9], [qx, qz] = way[n + 9], down = ((qx - px) * gx + (qz - pz) * gz) / Math.hypot(qx - px, qz - pz) / steep;
     if (!writes || Math.abs(down) < 0.4) return n;
   }

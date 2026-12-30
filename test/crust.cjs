@@ -249,7 +249,7 @@ async function fingers(browser, url) {
     let locked = null, pad = null;
     Object.defineProperty(document, 'pointerLockElement', { get: () => locked });
     navigator.getGamepads = () => [pad];
-    const hud = { touch: true, rubs: null, writes: false, onSun: () => false, onSeat: () => false, onPouch: () => false, onKite: () => false, onWhistle: () => false, onCard: () => false, point() {}, hold() {}, say() {}, greet() {} }, read = makeInput(hud, () => {});
+    const hud = { touch: true, rubs: null, writes: false, onSun: () => false, onSeat: () => false, onPouch: () => false, onKite: () => false, onWhistle: () => false, onCard: () => false, onChart: () => false, point() {}, hold() {}, say() {}, greet() {} }, read = makeInput(hud, () => {});
     const send = (type, x, y, id = 1, pointerType = 'touch', more = {}) => dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType, clientX: x, clientY: y, bubbles: true, ...more }));
     const look = () => { const { nib, turn, tilt, ahead, aside, dig } = read(1 / 30); return { went: (nib ?? []).filter(({ x, dx }) => x !== undefined || dx !== undefined).length, turn: Math.abs(turn) + Math.abs(tilt), walks: Math.abs(ahead) + Math.abs(aside), digs: Boolean(dig) }; };
     const drag = (x, y, ...more) => { send('pointerdown', x, y, ...more); for (let n = 1; n <= 5; n++) send('pointermove', x + 6 * n, y + 4 * n, ...more); const seen = look(); send('pointerup', x + 30, y + 20, ...more); look(); return seen; };

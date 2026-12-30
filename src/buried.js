@@ -2,12 +2,15 @@ import { banksNear } from './banks.js';
 import { buriedAgain, dark, dregsAt, HEAVY, holds, taken } from './dregs.js';
 import { bygone, chances, GIFTS } from './gifts.js';
 import { hours } from './hours.js';
+import { coastal, isHome, landOf, rests } from './isle.js';
+import { fold, unfold } from './known.js';
 import { rockAt } from './ledges.js';
 import { MARKS, marksNear, placed } from './marks.js';
 import { PLACES, placesNear } from './places.js';
 import { re, scatter, TAU } from './psi.js';
 import { pack, unpack } from './strokes.js';
 import { STORIES, trails } from './trails.js';
+import { hasWays, offWay } from './ways.js';
 import { land } from './world.js';
 
 // What lies in the sand, and how it answers a detector.
@@ -117,6 +120,19 @@ const THINGS = {
     lump: 'something with a hole in it', notes: ['lead. somebody spun wool with it, evening after evening', 'put it on a stick, and it still turns well'] },
   'pilgrim badge': { kind: KEEPER, common: [0, 0], id: [12, 2], strength: 0.9, depth: [6, 20], ring: [520, 0.06],
     lump: 'something flat', notes: ['a scallop, sewn to a hat once. somebody had walked very far', 'lead, and worth nothing. it got somebody across half a continent'] },
+  // these lie in other lands only: see LAID
+  'arrowhead': { kind: KEEPER, common: [0, 0], id: [15, 2], strength: 0.6, depth: [5, 20], ring: [3900, 0.2],
+    lump: 'something with a point', notes: ['bronze. somebody missed', 'it flew over this heath three thousand years ago, and is still sharp'] },
+  'axe head': { kind: KEEPER, common: [0, 0], id: [-4, 2], broken: 0.2, strength: 9, depth: [6, 26], ring: [840, 0.5],
+    lump: 'something heavy', notes: ['it flew off its haft. they heard it land in the ferns, and never found it', 'the wood has grown back since'] },
+  'cow bell': { kind: KEEPER, common: [0, 0], id: [-1, 2], edge: 2, broken: 0.1, strength: 8, depth: [5, 24], ring: [587, 1.9],
+    lump: 'something hollow', notes: ['marta, it says inside. the cow came home without it', 'you can hear the whole meadow in it'] },
+  'ice skate': { kind: KEEPER, common: [0, 0], id: [-5, 2], broken: 0.3, strength: 6, depth: [8, 28], ring: [1240, 0.45],
+    lump: 'something long', notes: ['the marsh froze every winter, in those days', 'only the one. somebody hopped home'], after: ['ice skate', 'and there is the other one'] },
+  'lead seal': { kind: KEEPER, common: [0, 0], id: [18, 2], strength: 1.4, depth: [4, 20], ring: [460, 0.05],
+    lump: 'something flat', notes: ['lead. it closed a sack of salt, and the tax was paid', 'a crown over three waves. nobody opened that sack in secret'] },
+  'pigeon ring': { kind: KEEPER, common: [0, 0], id: [8, 2], strength: 0.35, depth: [1, 9], ring: [5400, 0.15],
+    notes: ['a homing pigeon wore this. it rested here, and flew on', 'somebody stood on a roof in 9, and waited'], years: [1931, 1988] },
   "ship's nail": { kind: KEEPER, common: [0.25, 0.5], id: [28, 2], strength: 1.8, depth: [6, 26], ring: [2050, 0.35],
     lump: 'something long', notes: ['copper, and square. it held a ship together', 'made by hand, one at a time'] },
 
@@ -170,6 +186,7 @@ function pick(chance, names, weigh) {
   return names[Math.max(0, weights.findIndex((weight) => (left -= weight) < 0))];
 }
 
+const FEW = Object.fromEntries(['arrowhead', 'axe head', 'cow bell', 'ice skate', 'lead seal', 'pigeon ring'].map((name) => [name, 0.12])); // how common those are at places where they are known to lie
 const CELL = 3.5;    // metres. At most one thing per cell
 const BED = 0.05;    // m of sand over rock, at least, that something can be lost in
 const SHUFFLE = 255; // another number, another beach
@@ -213,6 +230,27 @@ function company(thing) {
   return hidden ? [thing, more(HIDES, 9, (s) => deep * mix(0.35, 0.8, s))] : [thing];
 }
 
+// What was lost in the lands where the sea does not come: how often, how many times as common a thing is there as on the beach, and how
+// common what lies nowhere else. Most of it lies beside the paths.
+const FISHING = { 'fishing weight': 0, 'fish hook': 0, "ship's nail": 0, 'bottle with a letter': 0, spectacles: 0.6, 'ring pull': 0.6 };
+const LAID = {
+  dunes: [0.06, { ...FISHING, 'iron meteorite': 3, 'gold earring': 2 }, { 'pigeon ring': 4 }],
+  heath: [0.17, { ...FISHING, 'lead ball': 9, horseshoe: 10, 'bronze axe': 8, 'roman brooch': 6, 'brass button': 5, 'tent peg': 3, 'iron meteorite': 3 }, { arrowhead: 3 }],
+  wood: [0.2, { ...FISHING, 'tent peg': 4, horseshoe: 5, 'crown cap': 1.4, 'tealight cup': 3, 'dog tag': 4, compass: 5, whistle: 3, 'toy car': 3, lighter: 3 }, { 'axe head': 3 }],
+  salt: [0.07, { ...FISHING, 'iron meteorite': 24 }, { 'lead seal': 6 }],
+  marsh: [0.14, { 'lead ball': 7, "ship's nail": 5, 'brass button': 3, 'silver penny': 3, 'tent peg': 0 }, { 'ice skate': 3 }],
+  meadow: [0.24, { ...FISHING, horseshoe: 13, 'lead ball': 6, 'silver penny': 7, thimble: 6, 'small bell': 5, 'shoe buckle': 7, 'brass button': 5, coin: 1.8, 'roman brooch': 3 }, { 'cow bell': 3 }],
+};
+const WAYSIDE = 3;   // m
+/** What a place is like for whoever searches it: [how often something was lost there, how much more of what, what else there is]; none: it is a beach. */
+function soil(x, z, height) {
+  if (isHome(x, z)) return null;
+  const land = landOf(x, z), laid = LAID[land], beach = 0.9 * Math.exp(-(((height - 0.4) / 1.5) ** 2));
+  if (!laid || (land === 'dunes' && beach > laid[0])) return null;
+  const [often, more, own] = laid, path = hasWays(x, z) ? 0.36 * Math.exp(-((offWay(x, z) / WAYSIDE) ** 2)) : 0;
+  return [height < rests(x, z)[0] - 0.4 ? 0 : often + path, more, own];
+}
+
 /** What was lost in cell (i, j), if anything. */
 function lost(i, j) {
   const key = `${i},${j}`, draw = drawing(key);
@@ -222,12 +260,14 @@ function lost(i, j) {
   // and wherever there is something to see
   const place = placesNear(at.x, at.z, WIDEST).map(({ kind, away }) => ({ ...PLACES[kind], away })).find(({ away, reach }) => away < reach);
   const rock = rockAt(at.x, at.z);  // between rocks the surf leaves what is heavy: most of all what anglers lose there
-  const often = rock === null ? Math.max(0.9 * Math.exp(-(((height - 0.4) / 1.5) ** 2)), place ? 0.65 : 0) : 1;
+  const ashore = [0.9 * Math.exp(-(((height - 0.4) / 1.5) ** 2)), {}, {}], inland = rock === null ? soil(at.x, at.z, height) : null, [laid, much, own] = inland ?? ashore;
+  const often = rock === null ? Math.max(laid, place ? 0.65 : 0) : 1;
   if (draw(3) > often || height < -0.7 || place?.away < place?.core || (rock !== null && rock > -BED)) return null;
   if (draw(10) < place?.own?.[1]) return lying(place.own[0], at, key, draw);
   if (draw(11) < 0.035 && banksNear(at.x, at.z, 11).length) return lying('seal tag', at, key, draw);
-  const more = (name) => (rock === null ? place?.more[name] ?? 1 : name === 'fish hook' ? 3 : HEAVY[name] ? 2 : 0.35);
-  const thing = lying(pick(draw(4), NAMES, (name) => THINGS[name].common[height < 0.12 ? 1 : 0] * more(name)), at, key, draw);
+  const more = (name) => (rock === null ? (place?.more[name] ?? 1) * (much[name] ?? 1) : name === 'fish hook' ? 3 : HEAVY[name] ? 2 : 0.35);
+  const common = (name) => THINGS[name].common[height < 0.12 && !inland ? 1 : 0] + (own[name] ?? (place?.more[name] ? FEW[name] ?? 0 : 0));
+  const thing = lying(pick(draw(4), NAMES, (name) => common(name) * more(name)), at, key, draw);
   if (rock !== null) thing.deep = Math.min(thing.deep, -rock - 0.02);
   return { ...thing, told: Boolean(place && thing.missed) }; // somebody may tell you what number it has
 }
@@ -308,6 +348,7 @@ export function around(place, reach = 0.8) {
   return found;
 }
 
+const WINDS = ['north', 'north east', 'east', 'south east', 'south', 'south west', 'west', 'north west'];
 /**
  * What somebody still misses at one of the places, if anything: the thing, and what you are told: what
  * it is, which way from there, and what number to look for.
@@ -322,7 +363,7 @@ export function missing({ kind, x, z }) {
     gz += height * s;
   }
   const dx = thing.x - x, dz = thing.z - z, far = Math.hypot(dx, dz), up = (dx * gx + dz * gz) / far / Math.hypot(gx, gz);
-  const whither = up > 0.7 ? 'towards the dunes' : up < -0.7 ? 'towards the sea'
+  const whither = coastal(x, z) < 0.5 || PLACES[kind].up ? `to the ${WINDS[Math.round(8 * Math.atan2(dz, dx) / TAU + 8) % 8]}` : up > 0.7 ? 'towards the dunes' : up < -0.7 ? 'towards the sea'
     : `along the shore, the sea on your ${dz * gx > dx * gz ? 'right' : 'left'}`;
   const steps = 5 * Math.round(far / 1.05 / 5); // as long as they are when you stroll
   return { ...thing, words: [thing.missed, `${steps ? `some ${steps} steps` : 'a step or two'} ${whither}    it should read about ${THINGS[thing.name].id[0]}`] };
@@ -396,13 +437,15 @@ export function describe({ name, notes, turns, years, after: [mate, words] = [],
 // kites: where you have left those that you took along, each as [x, z] (see pegs.js). marks: the keys of what you have seen
 // from above that lies under the beach (see marks.js). dog: how much the dog trusts you, 0..1, whether you have met, how often it
 // has brought you a stick, whether you have ever called it, and where it has shown you a whistle, [x, z, cell] (see dog.js). cards: how many postcards you have kept.
-// met: who of those that live in rock pools you know (see pools.js).
+// met: who of those that live in rock pools you know (see pools.js). seen: the squares of the map that are no longer blank (see known.js).
+// lands: those that you have been to, and whole: those of them that you have seen all of. goal: where you want to go, [x, z, name].
 const KEY = 'standing-wave';
-export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], best: 0, written: [], kites: {}, marks: new Set(), dog: { trust: 0, met: 0, fetched: 0, called: 0, shows: null }, cards: 0, met: [], at: null };
+export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], best: 0, written: [], kites: {}, marks: new Set(), dog: { trust: 0, met: 0, fetched: 0, called: 0, shows: null }, cards: 0, met: [], at: null, seen: unfold(''), lands: ['shore'], whole: [], goal: null };
 try {
-  const { dug, found, kept, places, missed, best, written, kites, marks, dog, cards, met, at, time } = JSON.parse(localStorage.getItem(KEY)) ?? {};
+  const { dug, found, kept, places, missed, best, written, kites, marks, dog, cards, met, at, time, seen, lands, whole, goal } = JSON.parse(localStorage.getItem(KEY)) ?? {};
   hours.time = time ?? hours.time;
-  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], missed: missed ?? [], best: best ?? 0, written: unpack(written ?? []), kites: kites ?? {}, marks: new Set(marks), dog: { ...pouch.dog, ...dog }, cards: cards ?? 0, met: met ?? [], at: at ?? null });
+  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], missed: missed ?? [], best: best ?? 0, written: unpack(written ?? []), kites: kites ?? {}, marks: new Set(marks), dog: { ...pouch.dog, ...dog }, cards: cards ?? 0, met: met ?? [], at: at ?? null,
+    seen: unfold(seen), lands: lands ?? ['shore'], whole: whole ?? [], goal: goal ?? null });
   pouch.kept = kept ?? remember();
 } catch { /* a new pouch, then */ }
 
@@ -442,7 +485,7 @@ export const collection = () => Object.keys(KEPT).filter((name) => KEPT[name].ki
 export function keep({ x, z, yaw, stood }) {
   if (Number.isFinite(x + z + yaw)) pouch.at = { x, z, ...stood, yaw };
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...pouch, dug: [...pouch.dug].filter((key) => !bygone(key) && !buriedAgain(key)), marks: [...pouch.marks], written: pack(pouch.written), time: Math.round(hours.time) }));
+    localStorage.setItem(KEY, JSON.stringify({ ...pouch, dug: [...pouch.dug].filter((key) => !bygone(key) && !buriedAgain(key)), marks: [...pouch.marks], written: pack(pouch.written), seen: fold(pouch.seen), time: Math.round(hours.time) }));
   } catch { /* it lasts until you leave */ }
 }
 

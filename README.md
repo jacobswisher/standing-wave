@@ -1,7 +1,8 @@
 # Standing wave
 
-A walk along an endless shore with a metal detector, in three.js. Sweep the sand, listen, dig. Most
-of what you find is trash. Now and then it is not. Or keep your eyes open, and pick up the glass that the
+A walk over an island with a metal detector, in three.js. Sweep the sand, listen, dig. Most
+of what you find is trash. Now and then it is not. The island is large and has nine kinds of land, from black
+beaches to a pine wood, and a map that is blank until you have been there. Or keep your eyes open, and pick up the glass that the
 sea has polished, a flat stone to skip over the water, or a long stick to write with in the sand. Or take the string of
 a kite that somebody has left there, and see from up there what lies under the beach. And if you give it time, there is a
 dog that comes along. There is no clock, no score and no way to lose.
@@ -14,6 +15,14 @@ sit down in the sand and see who comes, or build a castle there. And whatever yo
 
 <p>
   <img src="docs/kite.jpg" width="99%" alt="Sunrise. An orange kite with a long tail flies over a lagoon, between a purple sky and the golden glow around the sun. Its string runs down to where you stand at the edge of the foam. Pines lean on the dunes, bare trees stand in the shallows, and the water shows them all again.">
+  <img src="docs/wood.jpg" width="99%" alt="In the pine wood before evening. A path winds between tall trunks, ferns reach over it from both sides, and the sun stands behind the trees.">
+  <img src="docs/door.jpg" width="99%" alt="Evening in the great dunes. A green door in its frame stands all by itself on orange, rippled sand, the sun just above it, and its long shadow falls towards you.">
+  <img src="docs/map.jpg" width="99%" alt="A part of the map, on paper with a torn edge. The shore is yellow with blue lagoons, the pine wood green with small trees on it, the heath purple, the black shore grey and the marsh olive with winding creeks. Fine lines show how high the land is, brown ones where paths run. Small engravings show jetties, boats, fires, lighthouses and standing stones. Much of the sheet is still blank, but for a faint coast. Below it says: 48 of 100 parts seen, 68 places.">
+  <img src="docs/salt.jpg" width="99%" alt="Evening on the salt flats. Five heaps of white salt stand in a row on ground that has cracked into plates with raised rims. A little water lies on it, and shows the sun once more.">
+  <img src="docs/mill.jpg" width="99%" alt="A white windmill with a thatched cap and a red door on a hill full of grass and flowers. Behind it the edge of a wood in the haze.">
+  <img src="docs/heath.jpg" width="99%" alt="Sunset on the heath. A ring of standing stones, the largest twice as tall as you, among heather in bloom.">
+  <img src="docs/refuge.jpg" width="99%" alt="After sunset in the marsh. A small dark hut with a red roof stands on stilts above a creek, with stairs that lead up to it. The moon is up, and clouds draw off after rain.">
+  <img src="docs/basalt.jpg" width="99%" alt="Evening on the black shore. Dozens of six-sided columns of basalt stand close together, and rise like stairs beside a lagoon.">
   <img src="docs/grove.jpg" width="99%" alt="Among three pines on the shore. Their bark is broken into plates, the limbs above end in tufts of long needles. Between the trunks rippled sand runs down to a lagoon under a violet sky with streaks of cloud.">
   <img src="docs/dog.jpg" width="99%" alt="Sunset. A black and white dog with tan cheeks trots over dark rocks beside a pool, a stick in its mouth, one ear up and the other flapping. Behind it a lagoon lies golden under the low sun, and a bare tree stands in it.">
   <img src="docs/above.jpg" width="99%" alt="The beach by night, seen from a kite thirty metres up. A small figure in a hat walks over the grey sand in the light of a lamp, with a long shadow behind it. Under the sand beside it shows the dark outline of a ship, and wisps of black sand lie across its bow. Not far off a fire burns between two logs. The surf glows blue along two lagoons, with a bare tree in either.">
@@ -82,6 +91,9 @@ No build step, nothing to install: three.js 0.185.1 (MIT) is in `vendor/`, unmod
 | kneel down at a rock pool, and dip in a finger | look at the water and click, then click where it is to go | tap the water, then tap where it is to go | look at the water, A, then the same again |
 | get up from there | walk on, or C | walk on | walk on |
 | lay out what you kept, roll it up again | F | the pouch in the corner | X |
+| unfold the map, fold it again | Tab or N | the needle in the corner; tap beside the map, or walk on | press the right stick |
+| move it, see it closer | the mouse, and its wheel | one finger, two fingers | right stick, a shoulder button (the trigger below the left one: farther) |
+| have the needle point somewhere | click the map there; click it again for north | tap the map there; tap it again for north | A |
 | make a postcard of what you see | P | the little picture in the corner | right on the cross |
 | keep it, or let it go | click it, or walk on | tap it, or walk on | A, or walk on |
 | put the detector away, take it out | Q | | Y |
@@ -91,6 +103,29 @@ No build step, nothing to install: three.js 0.185.1 (MIT) is in `vendor/`, unmod
 
 A phone shakes in your hand when the detector sings, when the trowel goes in and when a find comes
 out.
+
+## The island
+
+It is 3.7 km from south to north and 3 km from west to east, with 5.5 km² of dry land. To walk straight across takes about 20 minutes, to
+see all of it some hours. It is not stored anywhere. Waves with fixed numbers add up to it, so every hill, tree and lost
+coin is where it was when you come back. Its border is the sea, which gets too deep to go on.
+
+A visit begins on **the shore**, with its lagoons. North of there lie **the great dunes**, more than 20 m high,
+and **the salt flats**, white and level as a table, cracked into plates. Behind the shore stands **the pine wood** with ferns, moss and small
+ponds. South of it the sand turns black: **the black shore** came out of a volcano, and columns of basalt stand on it. Then come
+**the heath**, purple with heather, **the marsh**, where the tide goes in and out along winding creeks between reeds, **the meadows**
+with their flowers, and **the shallows**, white bars in turquoise water. Each has its own ground, plants, places and finds: the wood hides axe heads, the
+marsh ice skates, the salt flats meteorites.
+
+Two slow scales lie across the island, one from south to north and one from west to east, each bent by four waves. Where you
+are on them tells which land you are in (`src/isle.js`). A long standing wave lifts it out of the sea. Ripples, leaf litter,
+cobbles or cracked salt lie on top (`src/soil.js`, `src/floor.js`). On heath, wood and meadow there are paths: they run where one more
+wave is zero (`src/ways.js`).
+
+**The map** is a sheet of paper with nothing on it but a faint coast. What you have seen gets its colours: you see 95 m
+around you on the beach, and three times as far from the top of a dune or through the eyes of a kite. Places you have been to are drawn as tiny engravings
+of themselves. Press the sheet somewhere, and the needle in the corner of your eye points there and tells how far it is. Each
+pixel is worked out from the same waves as the land, once, when you have moved the sheet (`src/chart.js`, `src/known.js`).
 
 ## Detecting
 
@@ -127,7 +162,7 @@ something shines. Most of what is worth keeping comes up like that, and one piec
 promises a little, and no more. Only gold is clean at once.
 
 Whatever is not trash goes into the pouch with its own story. Unroll the cloth on dry sand to look at
-it all: there is a place for each of the 62 kinds worth keeping, and a stitched ring around those still
+it all: there is a place for each of the 68 kinds worth keeping, and a stitched ring around those still
 empty. Pick one up again whenever you like. The compass still points north, the music box still knows its
 tune, a whistle whistles, somebody wrote the letter in the bottle, and some finds have to do with one
 another. Your pouch, and where you stood, are kept in the browser's `localStorage`.
@@ -185,7 +220,7 @@ every wart on it (`src/drip.js`).
 
 ## Rock pools
 
-Here and there a ledge of rock comes out of the sand, right where the tide comes and goes; the nearest is 76 m from where you
+Here and there on the shore a ledge of rock comes out of the sand, right where the tide comes and goes; the nearest is 76 m from where you
 begin. At high water there is nothing to see of it. When the sea goes it leaves some of itself behind, in some thirty basins
 on every ledge, and whoever lives there has about five minutes to themselves.
 
@@ -255,8 +290,8 @@ the sea out of its coat. In that, hair grows where a few short waves meet in ste
 
 ## Places
 
-Wrecks, old jetties, rowing boats, driftwood fires, bell buoys and lighthouses stand along the shore,
-one every 150 m or so, each where land and water suit it. You can walk out on a jetty, hear a bell from
+Wrecks, old jetties, rowing boats, driftwood fires, bell buoys and lighthouses stand along the shore, 121 places in all with those farther
+inland, one every 200 m or so, each where land and water suit it. You can walk out on a jetty, hear a bell from
 200 m away, and see a lighthouse from farther than that. People lost more there than elsewhere, and
 what they lost belongs there: lead shot and old coins around a wreck, hooks and keys under a jetty,
 toys and caps round a fire. It is still mostly trash. But at most of them somebody still misses
@@ -268,6 +303,11 @@ the water. When a wave comes in, the sea stands a few centimetres higher outside
 water presses on the air inside, as much as the bellows of a church organ do. The air leaves through a slit and
 the pipe speaks: as low as it is long, for it holds half a wave of its note (`src/organ.js`). Something lies near each
 of the two that lies nowhere else.
+
+The other lands have places of their own. On the heath stand rings of old stones, and in the meadows windmills, whose sails creak round.
+In the wood somebody has built a den of branches. On the salt flats salt is raked up in heaps, and in the great dunes stands a door, without a
+house, which only opens to whoever has found a key. The columns of basalt can be climbed like stairs, and so can the refuges in marsh and shallows: huts on stilts, for
+those whom the tide has caught out. From up there you see far.
 
 ## Footprints
 
@@ -396,6 +436,17 @@ holds up a camera, since that is what you are doing.
 A card is saved as `standing wave.jpg`, or a phone asks whom to send it to. Inside of claude.ai you are asked first, and
 where it cannot save anything you are told so.
 
+## If it should stand still
+
+A phone runs out of memory now and then, and a graphics driver may hang. So somebody watches the world from a thread of its
+own (`src/watch.js`), is told every second what goes on, and can still write that down when nothing else moves. If there are
+no more frames, the graphics card has to begin anew, and if that does not help, everything does, where you were. The next visit
+is easier on the device: the picture is less fine, and what had just come in when it stopped stays away. After a quarter of an
+hour without a standstill it dares more again.
+
+What is written down is the name of the graphics card, the size of the window, where you stood and what you were doing. It stays
+on your device, except on claude.ai, where the page keeps it in its own storage, for whoever mends it.
+
 ## How the rule is held
 
 One number, `vacuum.amplitude` in `src/psi.js`, scales every ψ in JavaScript and in the shaders.
@@ -413,7 +464,7 @@ northern lights in the finished picture, takes postcards and reads what is on th
 take it all away, plays with the dog until it goes home and holds a ruler to its legs meanwhile, kneels at rock pools, touches whoever lives there and keeps still until they come, flies kites in gusts and in mist, looks for what lies under the beach from above and from where you stand, walks a labyrinth to its middle and tries to cheat in it, watches your shadow walk, sends a quarter of a million rays of light
 through the ripples to see where they land, wades out until the sea lets it go no farther and finds back from everywhere, holds the shadow of each tree against its wood, takes the graphics card away and gives it back, makes sure that all files
 are asked for at once and that no shader is used before it is ready, looks for room
-between the words on windows of six shapes, and compares the land, water and sunlight worked out in JavaScript
+between the words on windows of six shapes, unfolds the map, moves it with one finger and with two and looks whether there is water where it shows water, and compares the land, water and sunlight worked out in JavaScript
 with those in the shaders. All of it takes about a quarter of an hour.
 It cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a plain grey light
 on a tree trunk, whose thickness is then zero.
@@ -427,9 +478,12 @@ wave amplitudes, and the amplitudes are all the app gets.
 |---|---|
 | `src/psi.js` | the source: ψ, plane waves, `Field` (one superposition, same in JS and GLSL) |
 | `src/light.js` | colour, as the interference of two beams: `film(nm, strength)` |
-| `src/world.js` | land (18 waves tuned as a chord), sand ripples, clods, gusts |
+| `src/isle.js` | the island: which land is where, how high each lies, where the sea begins, the creeks of the marsh |
+| `src/world.js` | land (18 waves tuned as a chord, and the island under them), sand ripples, clods, gusts |
+| `src/soil.js`, `src/floor.js`, `src/ways.js` | what the ground of each land is made of; litter, moss, cobbles and cracked salt, painted once; paths |
 | `src/water.js` | tide, sea, surf that breaks and runs up the sand, foam, nets of light on the bed, and where drops of rain fall |
 | `src/ground.js` | the surface of land and sea: light, shadows, reflection, footfall rings, holes |
+| `src/known.js`, `src/chart.js` | what you have seen of the island; the map of it |
 | `src/trails.js` | who walked here before you, which way, and what they did, dropped and wrote there |
 | `src/traces.js`, `src/castle.js` | prints and writing in the sand, yours and theirs, until wind or water takes them; a castle made of it |
 | `src/hours.js` | where sun, moon and stars are, how much light that makes, how wide your eyes open, which nights bring northern lights |
@@ -443,7 +497,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/forest.js`, `src/grove.js` | where trees stand, and what has become of them: pines, alone or in groups, and bare wood where the sea has come |
 | `src/boughs.js`, `src/shoots.js`, `src/limbs.js` | how a tree is built, from its trunk to the last twig; a shoot, needle by needle; and what the graphics card makes of both |
 | `src/trees.js`, `src/afar.js` | how trees look, sway and cast shadows; and pictures of them from all sides, for those far off |
-| `src/grass.js` | marram on the dunes, in tussocks with ears: each leaf a quarter of a wave, bent by the gusts |
+| `src/leaves.js`, `src/plants.js` | marram, heather, ferns, reeds, flowers and glasswort: which grows where, each leaf a quarter of a wave, bent by the gusts; how they look |
 | `src/strewn.js`, `src/gifts.js` | what the sea leaves where the highest waves end, and what it leaves there once in a while; light on its way through glass |
 | `src/comb.js`, `src/skim.js` | picking up what you see, and what becomes of it; a stone in your hand, and throwing it |
 | `src/stone.js`, `src/rings.js` | how a stone flies and skips; the waves it leaves on the water |
@@ -476,6 +530,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/panes.js` | the small canvases that all of that is on, each painted again only once it looks different |
 | `src/walker.js`, `src/input.js`, `src/shake.js` | walking, controls, and what your hand feels |
 | `src/pace.js`, `src/steady.js` | resolution to match the device; and that nothing that goes wrong can stop the world |
+| `src/witness.js`, `src/watch.js` | who watches from a thread of its own whether the world still turns, and has it take things easier after it stood still |
 | `src/slots.js` | what tells copies of one thing apart, birds or grains or blades, of which only those that are there go to the graphics card |
 | `src/main.js`, `src/arrival.js`, `src/later.js` | start-up and the frame loop; what comes in after the first picture, and sums that can wait |
 
@@ -487,7 +542,9 @@ wave amplitudes, and the amplitudes are all the app gets.
   and if it is heavy, into `HEAVY` in `src/dregs.js`, so that storms lay it free.
 - **Somewhere to walk to:** draw it in `tools/forms.mjs` and add it to `standing` there, run
   `npm run spectra`, then describe it in `PLACES` in `src/places.js` (how common, on what ground, what
-  people lost there; what is not `common` only fills gaps and moves nothing else) and in `STANCE` in `src/landmarks.js` (what of it you can bump into).
+  people lost there; what is not `common` only fills gaps and moves nothing else) and in `STANCE` in `src/landmarks.js` (what of it you can bump into). `SEEN` in `src/chart.js` tells from which side the map shows it.
+- **Another kind of land:** `LANDS` and `LIES` in `src/isle.js` say where it is, how high it lies and which waves it has; `src/soil.js` what its ground
+  looks like, `src/leaves.js` what grows there, `LAID` in `src/buried.js` what lies there, `of` in `src/places.js` what stands there, and `NAMES` in `src/known.js` what it is called.
 - **Another tree:** a line in `PINES` or `BARE` in `src/boughs.js`: how far the wind has bent it, how crooked it is, where its boughs
   begin, how wide and how flat its crown is, how steep its boughs are, how thick its trunk.
 - **Something under the beach:** give it an entry in `MARKS` in `src/marks.js`: how common it is, the ground it needs, its lines

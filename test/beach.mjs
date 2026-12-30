@@ -31,7 +31,12 @@ check('most of it is trash', trash > 80 && trash < 90, `${trash.toFixed(1)} % of
 check('some of it is worth keeping, a little is treasure', kept > 8 && treasure > 2 && treasure < 6,
   `${kept.toFixed(1)} % and ${treasure.toFixed(1)} %`);
 
-const names = new Set([...things, ...remains].map(([thing]) => thing.name)), tools = ['coil', 'rod', 'grip', 'pod', 'trowel', 'needle', 'peg'];
+// and some of it lies only in other lands: what is lost beside their paths, their places and their ponds
+const elsewhere = [];
+for (const [x, z] of [[-923, 1189], [-1367, 960], [-1250, 1250], [123, 2406], [-73, 1982], [345, 2145], [-106, 1173], [-469, 1363], [721, 1168], [966, 1144], [1000, 1200], [1115, 1246], [-1610, 1953], [-1237, 2008], [-1190, 2110], [-1136, 2406], [923, 706], [694, 364], [1073, 310]]) {
+  for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) elsewhere.push(...around({ x: x + TILE * i, z: z + TILE * j }, TILE).map((thing) => [thing]));
+}
+const names = new Set([...things, ...remains, ...elsewhere].map(([thing]) => thing.name)), tools = ['coil', 'rod', 'grip', 'pod', 'trowel', 'needle', 'peg'];
 const shapes = Object.keys(FORMS).filter((name) => !tools.includes(name));
 check('everything has a shape, and every shape can be found',
   names.size === shapes.length && shapes.every((name) => names.has(name)), `${names.size} things`);

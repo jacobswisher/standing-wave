@@ -1,6 +1,7 @@
 import { makeFeathers } from './feathers.js';
 import { wooded } from './forest.js';
 import { hours } from './hours.js';
+import { coastal, shareOf } from './isle.js';
 import { placesNear } from './places.js';
 import { re, scatter, TAU } from './psi.js';
 import { HOLE, PRICKS } from './traces.js';
@@ -27,7 +28,7 @@ function dig(i, j) {
   const draw = (n) => scatter(i * 5.77 + j * 11.93 + n * 3.31 + 71);
   if (draw(0) > SHARE) return null;
   const x = CELL * (i + 0.15 + 0.7 * draw(1)), z = CELL * (j + 0.15 + 0.7 * draw(2)), [h, gx, gz] = land.survey(x, z);
-  if (h < LOW || h > HIGH || Math.hypot(gx, gz) > 0.3 || wooded(x, z, 1) || placesNear(x, z, 9).length) return null;
+  if (h < LOW || h > HIGH || Math.hypot(gx, gz) > 0.3 || Math.max(coastal(x, z), shareOf('marsh', x, z)) < draw(18) || wooded(x, z, 1) || placesNear(x, z, 9).length) return null;
   const down = Math.atan2(-gz, -gx), way = down + 1.6 * (draw(3) - 0.5), size = 0.85 + 0.45 * draw(4);
   const tracks = [];
   for (let k = 0; k < 3; k++) {    // ways that it takes, most of them towards the sea

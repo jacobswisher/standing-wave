@@ -1,5 +1,6 @@
+import { coastal, rests, shareOf } from './isle.js';
 import { scatter, TAU } from './psi.js';
-import { land } from './world.js';
+import { land, WIND } from './world.js';
 
 // Places worth walking to: where they are, and what has been lost there. How they look is told in
 // landmarks.js.
@@ -15,7 +16,8 @@ const SHUFFLE = 18121;      // another number, another coast
 // faces, radians from straight downhill, and how much that varies. `reach`: how far around it people lost things, m;
 // `more`: how many times as common those are there; `own`: what lies nowhere else, and its share; nothing lies nearer
 // than `core`. `room`: how far from its middle people set out, m. `words`: what you are told when you first come
-// within `near` metres, `heart`: what else right in the middle of it.
+// within `near` metres, `heart`: what else right in the middle of it, or up there, if you are no farther from it than `aloft`. `of`: in which lands it stands, and how often one of their
+// sites is its own; `up`: it stands on top of the next rise; `wet`: or in the water there; `faces`: which way, over the ground, wherever downhill is.
 export const PLACES = {
   wreck: {
     common: 1.4, height: 0.55, steep: [0, 0.12], turned: [TAU / 4, 0.5], reach: 17, room: 8, near: 10,
@@ -65,8 +67,46 @@ export const PLACES = {
     own: ['harpoon head', 0.06], heart: 'here beat its heart    it was heavier than you are',
     more: { nail: 2, 'fish hook': 3, 'fishing weight': 2, 'lead ball': 4, "ship's nail": 3 },
   },
+  stones: {
+    of: { heath: 0.25 }, up: true, steep: [0, 0.2], faces: 0, reach: 14, room: 9, near: 11,
+    words: ['a ring of stones', 'somebody dragged them up here to see where the sun goes down'],
+    heart: 'the sun goes down between the two that carry the third',
+    more: { arrowhead: 2.5, 'bronze axe': 4, 'roman brooch': 5, 'tent peg': 2, coin: 2 },
+  },
+  mill: {
+    of: { meadow: 0.36 }, up: true, steep: [0, 0.2], faces: WIND + TAU / 2, reach: 16, core: 2.6, room: 6, near: 12,
+    words: ['a windmill', 'it still turns. it has nothing left to grind'],
+    more: { nail: 2, 'rusty bolt': 4, horseshoe: 3, 'cow bell': 2, 'old key': 6, coin: 2, 'silver penny': 2, thimble: 2, 'lead seal': 30 },
+  },
+  den: {
+    of: { wood: 0.55 }, steep: [0, 0.14], turned: [0, TAU / 2], reach: 8, room: 3, near: 5,
+    words: ['a den of sticks', 'whoever built it is much taller by now'],
+    more: { 'toy car': 25, whistle: 16, 'crown cap': 1.5, 'dog tag': 4, 'mouth organ': 8, compass: 5, 'can tab': 2, teaspoon: 8 },
+  },
+  heaps: {
+    of: { salt: 0.34 }, wet: true, steep: [0, 0.1], turned: [0, TAU / 2], reach: 13, core: 1.4, room: 4, near: 9,
+    words: ['heaps of salt', 'raked together one summer, and never fetched'],
+    more: { 'lead seal': 2.5, nail: 2, 'old key': 2, coin: 3 },
+  },
+  columns: {
+    of: { black: 0.42 }, height: 0.25, steep: [0, 0.3], turned: [TAU / 4, 0.6], reach: 13, core: 4, room: 6, near: 8,
+    words: ['stairs of basalt', 'nobody carved them. it cooled slowly, and cracked like honeycomb'],
+    more: { 'fishing weight': 5, 'fish hook': 4, coin: 2, 'gold ring': 2, 'pocket watch': 2 },
+  },
+  door: {
+    of: { dunes: 0.36 }, up: true, steep: [0, 0.22], turned: [0, TAU / 2], reach: 9, room: 2, near: 5,
+    words: ['a door', 'it is locked. somebody must have the key'],
+    more: { 'old key': 60, padlock: 6, 'pigeon ring': 2 },
+  },
+  refuge: {
+    of: { shallows: 0.6, marsh: 0.34 }, height: -0.05, steep: [0, 0.09], turned: [TAU / 2, 0.4], reach: 15, room: 7, near: 9,
+    words: ['a refuge', 'for whoever the tide catches out here'], heart: 'a bench, a blanket, and a book that nobody has finished', aloft: 2.6,
+    more: { 'fishing weight': 2, teaspoon: 6, compass: 8, spectacles: 6, 'old key': 3, 'tealight cup': 5, 'bottle with a letter': 2 },
+  },
 };
-const COMMON = Object.keys(PLACES).filter((kind) => PLACES[kind].common), RARE = Object.keys(PLACES).filter((kind) => !PLACES[kind].common);
+const INLAND = { jetty: true, boat: true, fire: true }; // they stand by ponds and creeks, too; all others want the sea
+const COMMON = Object.keys(PLACES).filter((kind) => PLACES[kind].common), RARE = Object.keys(PLACES).filter((kind) => !PLACES[kind].common && !PLACES[kind].of);
+const LOCAL = Object.keys(PLACES).filter((kind) => PLACES[kind].of);
 const total = COMMON.reduce((sum, kind) => sum + PLACES[kind].common, 0);
 
 /**
@@ -86,15 +126,42 @@ export function slide([x0, z0], height, steep, within) {
   return null;
 }
 
+/** Climbs from (x, z) to the top of the rise there, `within` metres. */
+function climb([x0, z0], within) {
+  let x = x0, z = z0;
+  for (let n = 0; n < 60; n++) {
+    const [h, gx, gz] = land.survey(x, z), grade = Math.hypot(gx, gz);
+    if (grade < 0.012 || Math.hypot(x - x0, z - z0) > within) return { x, z, height: h, slope: [gx, gz] };
+    const by = Math.min(3, 60 * grade) / grade;
+    x += gx * by;
+    z += gz * by;
+  }
+  return null;
+}
+
+/** What stands only in the land there, if it does on this site. */
+function local(from, draw) {
+  for (const [n, kind] of LOCAL.entries()) {
+    const { of, up, wet, height, steep } = PLACES[kind];
+    let often = draw(20 + n);
+    if (!Object.entries(of).some(([land, share]) => often < share && shareOf(land, ...from) > 0.5)) continue;
+    const at = up ? climb(from, 60) : height === undefined ? level(from) : slide(from, height, steep, 0.3 * SPACING);
+    if (at && Math.hypot(...at.slope) < steep[1] && (wet || height !== undefined || at.height > Math.max(0.6, rests(at.x, at.z)[0] + 0.25)) && Object.keys(of).some((land) => shareOf(land, at.x, at.z) > 0.5)) return { ...at, kind };
+  }
+  return null;
+}
+const level = ([x, z]) => { const [height, ...slope] = land.survey(x, z); return { x, z, height, slope }; };
+
 function settle(i, j) {
   const draw = (n) => scatter(i * 3.91 + j * 7.13 + n * 55.3 + SHUFFLE);
   const from = [i, j].map((n, k) => (n + 0.5 + 0.3 * (draw(k) - 0.5)) * SPACING);
   const some = (n) => { let left = draw(n) * total; return COMMON.find((name) => (left -= PLACES[name].common) < 0); };
-  for (const kind of [some(3), some(4), some(5), some(6), ...RARE]) { // what does not fit there is tried with something else
-    const { height, steep } = PLACES[kind], at = slide(from, height, steep, 0.27 * SPACING);
-    if (!at) continue;
-    const [gx, gz] = at.slope, [turned, about] = PLACES[kind].turned;
-    let way = Math.atan2(-gz, -gx) + (draw(8) < 0.5 ? -1 : 1) * turned + about * (2 * draw(9) - 1);
+  const own = local(from, draw);
+  for (const kind of own ? [own.kind] : [some(3), some(4), some(5), some(6), ...RARE]) { // what does not fit there is tried with something else
+    const { height, steep } = PLACES[kind], at = own ?? slide(from, height, steep, 0.27 * SPACING);
+    if (!at || !own && Math.max(coastal(at.x, at.z), INLAND[kind] ? 1 - shareOf('salt', at.x, at.z) : kind === 'wreck' ? shareOf('marsh', at.x, at.z) : 0) < 0.6) continue;
+    const [gx, gz] = at.slope, { faces, turned: [turned, about] = [] } = PLACES[kind];
+    let way = faces ?? Math.atan2(-gz, -gx) + (draw(8) < 0.5 ? -1 : 1) * turned + about * (2 * draw(9) - 1);
     if (kind === 'jetty') {       // it goes out where the water soonest gets deep
       const under = (a) => land.survey(at.x + 17 * Math.cos(a), at.z + 17 * Math.sin(a))[0];
       way = [0, 0.15, -0.15, 0.3, -0.3, 0.5, -0.5].map((a) => way + a).reduce((a, b) => (under(b) < under(a) ? b : a));
@@ -111,6 +178,7 @@ function site(i, j) {
   if (!sites.has(key)) sites.set(key, settle(i, j));
   return sites.get(key);
 }
+export { site as placeOf };
 
 /** Four of the eight places around one, so that asking all of them finds each pair of neighbours once. */
 export const beside = ({ i, j }) => [[1, 0], [0, 1], [1, 1], [1, -1]].flatMap(([di, dj]) => site(i + di, j + dj) ?? []);

@@ -1,5 +1,6 @@
 import { banksNear } from './banks.js';
 import { wooded } from './forest.js';
+import { coastal } from './isle.js';
 import { atOnce } from './later.js';
 import { marksNear, settled } from './marks.js';
 import { placesNear, slide } from './places.js';
@@ -36,7 +37,7 @@ function* settle(i, j) {
     yield;
     const draw = (n) => scatter(i * 6.13 + j * 8.71 + k * 2.93 + n * 37.7 + COAST);
     const at = slide([(i + 0.06 + 0.88 * draw(0)) * CELL, (j + 0.06 + 0.88 * draw(1)) * CELL], LIES, STEEP, 40);
-    if (!at) continue;
+    if (!at || coastal(at.x, at.z) < 1) continue;
     const { x, z, slope: [gx, gz] } = at, way = Math.atan2(-gz, -gx), c = cos(way), s = sin(way), high = (a, b) => land.survey(x + a * c - b * s, z + a * s + b * c)[0];
     const [back, , , front] = [-6, -3, 3, 6].map((a) => high(a, 0)), bent = Math.max(...[-8, -4, 4, 8].map((b) => Math.abs(high(0, b) - LIES)));
     if (back < 0.24 || back > 0.9 || front > -0.2 || bent > Math.min(0.2, best?.bent ?? 1)) continue; // the straightest shore will do best
@@ -56,6 +57,7 @@ function cell(i, j) {
   if (!cells.has(key)) cells.set(key, atOnce(settle(i, j)));
   return cells.get(key);
 }
+export { cell as ledgeOf };
 /** Finds out bit by bit where there are ledges within some metres of (x, z), so that ledgesNear need not. */
 export function* scout(x, z, within) {
   const from = (v) => Math.floor((v - within) / CELL) - 1, to = (v) => Math.floor((v + within) / CELL) + 1;

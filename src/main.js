@@ -7,6 +7,7 @@ import { makeBirds } from './birds.js';
 import { makeBody } from './body.js';
 import { hasDug, keep, missing, pouch } from './buried.js';
 import { makeCastle } from './castle.js';
+import { makeChart } from './chart.js';
 import { makeCloth } from './cloth.js';
 import { makeCombing } from './comb.js';
 import { makeCrabs } from './crabs.js';
@@ -16,13 +17,15 @@ import { makeDog } from './dog.js';
 import { makeDrip } from './drip.js';
 import { dark, out } from './dregs.js';
 import { makeFish } from './fish.js';
+import { makeFloor } from './floor.js';
 import { GIFTS } from './gifts.js';
-import { makeGrass } from './grass.js';
 import { makeGround } from './ground.js';
 import { hud } from './hud.js';
 import { DAY, hours } from './hours.js';
 import { makeInput } from './input.js';
+import { landOf, LANDS, shareOf } from './isle.js';
 import { makeKites } from './kites.js';
+import { isCounted, look, NAMES, share, sight } from './known.js';
 import { makeLandmarks } from './landmarks.js';
 import { until } from './later.js';
 import { css, film } from './light.js';
@@ -32,6 +35,7 @@ import { banks } from './mist.js';
 import { makePace } from './pace.js';
 import { makePen } from './pen.js';
 import { PLACES } from './places.js';
+import { makePlants } from './plants.js';
 import { makePools } from './pools.js';
 import { makePostcards } from './postcard.js';
 import { TAU, vacuum } from './psi.js';
@@ -45,6 +49,7 @@ import { clouds, makeSky, rows } from './sky.js';
 import { shake } from './shake.js';
 import { sights } from './sights.js';
 import { makeSkimming } from './skim.js';
+import { soils } from './soil.js';
 import { makeSound, rehearse } from './sound.js';
 import { squall } from './squall.js';
 import { makeStains } from './stains.js';
@@ -58,8 +63,9 @@ import { makeTrees, pastGLSL } from './trees.js';
 import { ashore, calm, GAZE, makeWalker, WADES } from './walker.js';
 import { drops, foam } from './water.js';
 import { weather } from './weather.js';
+import { makeWitness } from './witness.js';
 import { makeWonder } from './wonder.js';
-import { clods, crumbs, drift, gusts, jag, land, ripples, shared, skyline, wrack } from './world.js';
+import { clods, crumbs, drift, gusts, jag, land, plates, ripples, shared, skyline, wrack } from './world.js';
 
 const MOST_PIXELS = 3.2e6;
 
@@ -119,11 +125,11 @@ async function main() {
   ground.direct.renderOrder = -2; // first, and then what lies on it (see streaks.js)
   const scene = new Scene().add(ground.direct, ground.mirrored, sky), compile = (one) => renderer.compileAsync(one, camera);
   scene.matrixWorldAutoUpdate = false; // see frame()
-  const first = [...scene.children, cast.apart, traces.apart];
+  const floor = makeFloor(), first = [...scene.children, cast.apart, traces.apart, ...floor.meshes];
   first.forEach(compile);
   rehearse();
 
-  const trees = makeTrees(), landmarks = makeLandmarks(), rock = makeRock(), strewn = makeStrewn(), grass = makeGrass(), birds = makeBirds();
+  const trees = makeTrees(), landmarks = makeLandmarks(), rock = makeRock(), strewn = makeStrewn(), plants = makePlants(), birds = makeBirds();
   const crabs = makeCrabs(), seals = makeSeals(), fish = makeFish(), castle = makeCastle(), rain = makeRain(), aurora = makeAurora(), lightning = makeLightning(), rings = makeRings(), dog = makeDog(hud);
   let sound = null, nod = 0, unroll = false;
   const detector = makeDetector(), digging = makeDigging(camera, hud, () => sound), cloth = makeCloth(camera, hud, () => sound);
@@ -134,8 +140,8 @@ async function main() {
   const combing = makeCombing(camera, hud, () => sound, strewn, rings, skim, pen);
   const body = makeBody(pastGLSL), rest = makeRest(hud, () => sound, traces), kites = makeKites(camera, hud, () => sound), stains = makeStains(), streaks = makeStreaks();
   const pools = makePools(camera, hud, () => sound, rock);
-  const wonder = makeWonder(camera, hud, () => sound, stains), drip = makeDrip(camera, hud, () => sound, digging), cards = makePostcards(hud, () => sound);
-  renderer.domElement.after(cards.canvas); // over the world, and under all words
+  const wonder = makeWonder(camera, hud, () => sound, stains), drip = makeDrip(camera, hud, () => sound, digging), cards = makePostcards(hud, () => sound), chart = makeChart(hud, () => sound);
+  renderer.domElement.after(cards.canvas, ...chart.canvases); // over the world, and under all words
   /** You blow the whistle that you have dug up. */
   function blow(t) {
     if (!pouch.found.whistle) return;
@@ -155,8 +161,8 @@ async function main() {
     };
   }
   const held = new Vector3(), placeOf = (mesh) => { camera.localToWorld(held.copy(mesh.position)); return { x: you.x + held.x, y: held.y, z: you.z + held.z }; };
-  const full = () => digging.busy || cloth.busy || combing.busy || kites.busy || pools.busy; // your hands
-  const free = () => hud.quiet && (!full() || pen.idle) && !skim.flies && !kites.above && !drip.busy && !cards.shown; // and nothing else is going on: you can be told something
+  const full = () => digging.busy || cloth.busy || combing.busy || kites.busy || pools.busy || chart.open; // your hands
+  const free = () => hud.quiet && (!full() || pen.idle) && !skim.flies && !kites.above && !drip.busy && !cards.shown && !chart.busy; // and nothing else is going on: you can be told something
   const yours = new Group().add(detector.mesh, digging.mesh, cloth.mesh, camera); // what you hold up hangs on the camera
 
   /** A phone leaves its screen on as long as you walk here, if it can be asked to. */
@@ -182,11 +188,29 @@ async function main() {
     else if (hint.begun !== undefined) stayAwake(); // it forgets when you go elsewhere
   });
 
-  const pace = makePace();
-  addEventListener('resize', pace.restart);
+  /** What is going on, for whoever watches that something does. */
+  const doings = { digs: digging, cloth, combs: combing, 'flies a kite': kites, 'looks into a pool': pools, sits: rest, builds: drip, 'reads the map': chart };
+  function doing() {
+    if (digging.held) return digging.held.fresh ? 'a find comes up' : 'holds a find';
+    for (const what in doings) if (doings[what].busy) return what;
+    return 'walks';
+  }
+  const news = [];              // what you are told as soon as you have an ear for it
+  let frames = 0, longest = 0;
+  const witness = makeWitness(() => {
+    const facts = { x: Math.round(you.x), z: Math.round(you.z), hour: Math.round(hours.time), fine: pace.quality, frames, longest };
+    frames = longest = 0;
+    return facts;
+  }, () => { news.push('last time the world stood still    it takes things easier now'); pace.restart(); });
+  const pace = makePace(() => witness.fine);
 
+  let whole = 0, pulled = 0;    // px, for which its resolution was found; and until when somebody may still be pulling at the window, ms
+  addEventListener('resize', () => { pulled = performance.now() + 250; });
+  /** Sees to it that the picture fits. While its frame slides about, it is only stretched: each new size takes a lot of memory. */
   function resize() {
-    const most = Math.sqrt(MOST_PIXELS / (innerWidth * innerHeight));
+    if (whole && performance.now() < pulled) return;
+    const area = innerWidth * innerHeight, most = Math.sqrt(MOST_PIXELS / area);
+    if (Math.abs(Math.log(area / whole)) > 0.3) { pace.restart(); whole = area; }
     const ratio = Math.min(devicePixelRatio, 2, most) * pace.quality;
     const [w, h] = [innerWidth, innerHeight].map((size) => Math.max(2, Math.round(size * ratio)));
     if (shared.uScreen.value[0] === w && shared.uScreen.value[1] === h) return;
@@ -237,7 +261,8 @@ async function main() {
 
   // A phone may take the graphics card away while you are elsewhere. Until it is back there is nothing, which
   // is black (an empty canvas may be white), and then the world rises again.
-  const { domElement: screen } = renderer;
+  const { domElement: screen } = renderer, gl = renderer.getContext(), named = gl.getExtension('WEBGL_debug_renderer_info');
+  witness.knows({ card: gl.getParameter(named?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER), window: [innerWidth, innerHeight, devicePixelRatio] });
   let gone = 0;
   const wait = () => { gone = setTimeout(() => (document.hidden ? wait() : loop.anew()), 12000); }; // and if it does not come back
   screen.addEventListener('webglcontextlost', () => { screen.style.visibility = 'hidden'; clearTimeout(gone); wait(); });
@@ -248,8 +273,8 @@ async function main() {
   function arrive() {
     const [here] = landmarks.near;
     if (!here || hint.begun === undefined || !free()) return;
-    const { words: [name, more], near, heart } = PLACES[here.kind];
-    if (heart && here.away < 0.9 && felt !== here.key && heard === here.key) {
+    const { words: [name, more], near, heart, aloft } = PLACES[here.kind];
+    if (heart && (aloft ? you.aloft && here.away < aloft : here.away < 0.9) && felt !== here.key && heard === here.key) {
       felt = here.key;
       hud.say([{ text: heart, y: 0.79, size: 10 }], 8);
       return;
@@ -257,7 +282,7 @@ async function main() {
     if (here.away > 4 * near) heard = null;
     if (here.away > near || heard === here.key) return;
     if (!pouch.places.some(([key]) => key === here.key)) {
-      pouch.places.push([here.key, here.kind]);
+      pouch.places.push([here.key, here.kind, Math.round(here.x), Math.round(here.z)]);
       hud.say([{ text: name, y: 0.76, size: 20 }, { text: more, y: 0.84, size: 10 }], 7);
       sound?.arrive();
       return;
@@ -267,6 +292,44 @@ async function main() {
     if (!thing) return;
     if (!pouch.missed.includes(thing.key)) pouch.missed.push(thing.key);
     hud.say(thing.words.map((text, n) => ({ text, y: 0.79 + 0.065 * n, size: 10 })), 11);
+  }
+
+  /** Remembers what you have seen of the island, and tells you when you first come to one of its lands, and when you know all of it. */
+  let glanced = 0, folded = pouch.lands.length > 1 || pouch.goal !== null, strayed = pouch.at && Math.hypot(pouch.at.x - you.x, pouch.at.z - you.z) > 160;
+  function explore(t) {
+    if (Math.abs(t - glanced) < 0.5 || hint.begun === undefined) return;
+    glanced = t;
+    if (look(pouch.seen, you.x, you.z, sight(you.x, you.z, camera.position.y))) chart.grow();
+    if (!free()) return;
+    const here = landOf(you.x, you.z), whole = isCounted() && [here, LANDS[Math.floor(t) % LANDS.length]].find((name) => !pouch.whole.includes(name) && share(pouch.seen, name) > 0.985);
+    if (strayed) {                 // where you were last time is nothing but sea by now
+      strayed = false;
+      hud.say([{ text: 'washed ashore', y: 0.76, size: 20 }, { text: 'this coast used to go on forever. now it is an island', y: 0.84, size: 10 }], 8);
+      sound?.arrive();
+    } else if (!pouch.lands.includes(here) && shareOf(here, you.x, you.z) > 0.72) {
+      const [name, more] = NAMES[here];
+      pouch.lands.push(here);
+      chart.grow();
+      hud.say([{ text: name, y: 0.76, size: 20 }, { text: more, y: 0.84, size: 10 }], 7);
+      sound?.arrive();
+    } else if (whole) {
+      pouch.whole.push(whole);
+      const all = pouch.whole.length === LANDS.length;
+      hud.say([{ text: all ? 'you have seen all of the island' : `${NAMES[whole][0]}    you have seen all of it`, y: 0.7, size: 10 }], 7);
+      sound?.arrive();
+    } else if (!folded && t > hint.begun + 100 && you.pace > 1) {
+      hud.say([{ text: `${hud.touch ? 'tap the needle up there' : 'press tab'} to look at the map`, y: 0.7, size: 10 }], 7);
+      folded = true;
+    }
+  }
+
+  /** A door that has stood there by itself for years opens to whoever has found a key: tells you so, once. */
+  let fits = 0;                    // 1: it opened, 2: and you know why
+  function open() {
+    if (!fits && landmarks.creaks.some(({ what }) => what === 'door')) fits = 1;
+    if (fits !== 1 || !free()) return;
+    hud.say([{ text: 'one of your old keys fits    behind it is more sand', y: 0.7, size: 10 }], 7);
+    fits = 2;
   }
 
   /**
@@ -430,6 +493,8 @@ async function main() {
   function frame() {
     const t = performance.now() / 1000, passed = Math.max(0.001, t - last), dt = Math.min(0.1, passed);
     last = t;
+    frames++;
+    longest = Math.max(longest, passed);
     pace.lap(passed);
     resize();
 
@@ -457,6 +522,9 @@ async function main() {
     else if (unroll && rest.busy) rest.rise();
     else if (unroll && pools.busy) pools.rise();
     else if (unroll) { cloth.toggle(you, digging, (x, z) => (rock.covers(x, z) ? 'there is rock' : castle.covers(x, z) || drip.covers(x, z) ? 'there stands a castle' : null)); unroll = false; }
+    if (wish.chart && (chart.open || !full()) && !kites.above && !cards.shown) { chart.toggle(you); folded = true; }
+    else if (chart.open && (wish.sit || wish.finds || wish.stow || wish.kite || wish.card)) chart.close();
+    if (chart.open && wish.dig) { chart.press(you, wish.dig); wish.dig = undefined; }
     if (wish.blow && !kites.above) blow(t);
     if (wish.dig && cards.press(wish.dig)) wish.dig = undefined;
     else if (wish.sit || wish.finds || wish.stow || wish.blow || wish.kite) cards.drop();
@@ -486,6 +554,7 @@ async function main() {
     wish.stroll = detector.out && you.depth < WADES && !combing.leads && !pools.leads && !kites.leads && !skim.holds && !pen.holds;
     const { ahead, aside } = wish;
     cards.step(Boolean(ahead || aside), dt);
+    chart.step(you, wish.leaf, Boolean(ahead || aside), dt);
     if (digging.still || cloth.busy || rest.still || combing.still || pools.still || kites.still || skim.throws) wish.ahead = wish.aside = 0;
     const solid = trees.near.concat(landmarks.solid, seals.solid), landed = step(wish, dt, t, hours.tide, solid.concat(dog.solid), landmarks.floor);
     if (!Number.isFinite(you.x + you.z + you.yaw + you.pitch + you.eye + you.kneel + you.lean)) Object.assign(you, { x: -16.8, z: 348, yaw: 0.4 }, pouch.at, { pitch: GAZE, eye: null, vx: 0, vz: 0, stride: 0, kneel: 0, lean: 0 }); // never
@@ -504,15 +573,17 @@ async function main() {
     trails.step(you, dt);
     packets.push(...dog.dug, ...trails.dug(you));
     ground.dig(packets, you);
-    for (const field of [ripples, drift, wrack, crumbs, clods, jag, gusts, foam, banks]) field.observe(you.x, you.z, t);
+    for (const field of [ripples, drift, wrack, crumbs, clods, jag, gusts, foam, banks, plates, soils]) field.observe(you.x, you.z, t);
     for (const field of [clouds, rows]) field.observe(0, 0, t);
     drops.observe(you.x, you.z);
+    floor.observe(you.x, you.z);
     arrival.has(kites, () => kites.step(you, dt, t));
     arrival.has(dog, () => dog.step(you, goings(solid), t, dt));
     if (dog.scares) birds.startle(dog.scares.x, dog.scares.z, dog.scares.reach);
     if (dog.rings.length) fish.startle(dog.x, dog.z);
     if (kites.swoops) birds.startle(kites.swoops.x, kites.swoops.z);
     trees.gather(you.x, you.z, t);
+    landmarks.keys = pouch.found['old key'] > 0;
     landmarks.gather(you, t);
     arrival.has(rock, () => rock.gather(you));
     arrival.has(seals, () => seals.step(you, trees.near, t, dt));
@@ -557,7 +628,7 @@ async function main() {
     arrival.has(drip, () => drip.gather(you));
     const covered = (x, z) => cloth.covers(x, z) || castle.covers(x, z) || drip.covers(x, z) || rock.covers(x, z);
     arrival.has(strewn, () => strewn.gather(you, packets, covered, t));
-    arrival.has(grass, () => grass.gather(you, covered, t));
+    arrival.has(plants, () => plants.gather(you, covered, t));
     rain.fall(you, weather.rain);
     camera.updateMatrixWorld();
     arrival.has(pools, () => pools.gather(you, t, dt));
@@ -566,7 +637,7 @@ async function main() {
     detector.shine(camera, (detector.out || busy || drip.busy) && (you.sat < 0.5 || drip.busy) ? hours.night : 0, busy, pen.lamp ?? drip.lamp ?? pools.lamp, dt); // you sit in the dark, unless you build
 
     const rods = shared.uRods.value;
-    const small = [ground.direct, sky, rock.mesh, pools.mesh, castle.mesh, drip.mesh, strewn.mesh, grass.mesh, ...birds.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, dog.flat, kites.flat, stains.mesh, streaks.mesh, yours, rain.mesh, rings.mesh]
+    const small = [ground.direct, sky, rock.mesh, pools.mesh, castle.mesh, drip.mesh, strewn.mesh, plants.mesh, ...birds.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, dog.flat, kites.flat, stains.mesh, streaks.mesh, yours, rain.mesh, rings.mesh]
       .filter(({ visible }) => visible); // they have no reflection
     scene.updateMatrixWorld(); // once for all passes
     const paint = () => {
@@ -584,6 +655,7 @@ async function main() {
       }
       renderer.setClearAlpha(0);
     };
+    arrival.has(chart, () => chart.paint(renderer));
     if (wish.card && vacuum.amplitude > 0.5) photograph(paint, mine);
     paint();
     loop.painted = true;
@@ -593,7 +665,11 @@ async function main() {
     show(gift);
     if (free() && hint.begun !== undefined) kites.tell(you);
     if (free() && hint.begun !== undefined) pools.tell(you);
+    explore(t);
+    hud.faces = you.yaw;
+    hud.goal = pouch.goal && { turn: Math.atan2((pouch.goal[0] - you.x) * Math.cos(you.yaw) - (pouch.goal[1] - you.z) * Math.sin(you.yaw), -(pouch.goal[0] - you.x) * Math.sin(you.yaw) - (pouch.goal[1] - you.z) * Math.cos(you.yaw)), far: Math.hypot(pouch.goal[0] - you.x, pouch.goal[1] - you.z) };
     arrive();
+    open();
     wonder.step(you, hint.begun !== undefined && hud.quiet && !full() && !drip.busy, dt);
     skies();
     storms();
@@ -603,6 +679,7 @@ async function main() {
     if (hint.begun !== undefined && free()) dog.tell();
     linger(t, dt);
     halt(t);
+    if (news.length && hint.begun !== undefined && t > hint.begun + 2 && free()) hud.say([{ text: news.shift(), y: 0.7, size: 10 }], 7);
     admire(t);
     const singing = detector.reading.under > 0.25;
     hud.mark((busy && !pen.idle) || rest.busy || combing.leads || pools.leads || kites.leads || kites.above ? null : hud.touch ? near && near.far < 3.2 && near
@@ -611,9 +688,10 @@ async function main() {
     if (landed && kites.height < 0.5) sound?.step(footfalls[0]);
     sound?.sweep(detector.reading, detector.side);
     if (detector.reading.level > 0.25) shake(28 * detector.reading.level, 1, 240); // you feel it in the grip, too
-    sound?.update(ears, trees.near, landmarks.near, grass, t, hours.night, { ...weather, mist: hours.mist }, kites.heard, kites.height);
+    sound?.update(ears, trees.near, landmarks.near, plants, t, hours.night, { ...weather, mist: hours.mist }, kites.heard, kites.height);
     if (squall.begins) sound?.thunder(squall.flash);
     for (const bell of landmarks.tolls) sound?.toll(bell, ears);
+    for (const one of landmarks.creaks) sound?.creak(one, ears);
     if (landmarks.horn) sound?.horn(landmarks.horn, ears);
     if (!kites.above) for (const tick of pools.ticks) sound?.tick(tick, you);
     for (const bird of birds.calls) sound?.call(bird, ears);
@@ -622,20 +700,32 @@ async function main() {
     for (const what of dog.calls) sound?.dog(what, ears);
     if (sound?.tune === 'whistle') dog.hear(t); // wherever it was blown
     vacuum.amplitude = swell(all);
+    if (t > came + 2) witness.does(doing()); // what the graphics card is asked for, it does a little later
   }
 
   const parties = [
-    [trees, trees.meshes, trees.casts], [detector, [yours]], [body, [body.mesh]], [landmarks, [landmarks.mesh]], [kites, [kites.mesh, kites.flat]], [stains, [stains.mesh]], [streaks, [streaks.mesh]], [strewn, [strewn.mesh]], [grass, [grass.mesh]],
+    [trees, trees.meshes, trees.casts], [detector, [yours]], [body, [body.mesh]], [landmarks, [landmarks.mesh]], [kites, [kites.mesh, kites.flat]], [stains, [stains.mesh]], [streaks, [streaks.mesh]], [strewn, [strewn.mesh]], [plants, [plants.mesh, plants.mirrored]],
     [birds, [...birds.meshes, ...birds.shadows]], [crabs, [crabs.mesh, crabs.shadow]], [seals, [seals.mesh, seals.flat], [seals.groups[0].shadows]],
-    [dog, [dog.mesh, dog.flat], [dog.casts]], [fish, [fish.mesh]], [rings, [rings.mesh]], [rock, [rock.mesh]], [pools, [pools.mesh]], [castle, [castle.mesh]], [drip, [drip.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]], [lightning, lightning.meshes],
+    [dog, [dog.mesh, dog.flat], [dog.casts]], [fish, [fish.mesh]], [rings, [rings.mesh]], [rock, [rock.mesh]], [pools, [pools.mesh]], [castle, [castle.mesh]], [drip, [drip.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]], [lightning, lightning.meshes], [chart, [], [chart.mesh]],
   ];
+  const called = Object.entries({ trees, landmarks, kites, stains, streaks, strewn, plants, birds, crabs, seals, dog, fish, rings, rock, pools, castle, drip, rain, aurora, lightning, chart });
+  let came = 0;                 // when the last of them did
+  /** Whether one of them may come in: not if everything stood still when they did so the last time. You always may, and your detector. */
+  function lets(who) {
+    const [name] = called.find(([, one]) => one === who) ?? [];
+    if (witness.shuns(name)) return false;
+    witness.does(name ? `lets in ${name}` : 'begins');
+    came = performance.now() / 1000;
+    return true;
+  }
   /** Begins, or begins anew on a card that has forgotten everything. */
   async function rise() {
     loop.stop();
     renderer.setClearColor(0, 0);
     for (const [, meshes] of parties) scene.remove(...meshes);
-    arrival = makeArrival(renderer, scene, camera, compile, parties);
+    arrival = makeArrival(renderer, scene, camera, compile, parties, lets);
     await until(Promise.all([...first.map(compile), trees.built]));
+    floor.paint(renderer);
     dawn = 0;
     last = performance.now() / 1000;
     loop.start();
@@ -645,7 +735,7 @@ async function main() {
     if (hud.touch && now > drawn && now - drawn < 10) return false; // some phones redraw their screen 120 times a second: every other time will do
     drawn = now;
     return true;
-  }, () => { keep(you); drip.keep(); });
+  }, () => { keep(you); drip.keep(); }, witness.stands);
   await rise();
 }
 
