@@ -142,9 +142,10 @@ const START = { x: -16.8, z: 348 }, EVENING = 1083, SIZE = [320, 240];
   const views = [];
   for (const gone of [false, true, false]) { await without(gone); views.push(await look()); }
   await page.evaluate(() => { delete performance.now; });
-  const differs = (a, b) => { const from = SIZE[0] * SIZE[1] / 2; return a.slice(from).filter((v, i) => Math.abs(v - b[from + i]) > 25).length / from; }; // of the lower half
+  const half = SIZE[0] * SIZE[1] / 2, bright = views[1].slice(half).reduce((sum, v) => sum + v, 0) / half; // of the lower half; a cloud may be before the sun
+  const differs = (a, b) => a.slice(half).filter((v, i) => Math.abs(v - b[half + i]) > 0.15 * bright).length / half;
   const [seen, still] = [differs(views[0], views[1]), differs(views[0], views[2])];
-  check('prints and castle can be seen', seen > 0.06 && still < 0.25 * seen, `${(100 * seen).toFixed(0)} % of the sand looks different without them, ${(100 * still).toFixed(1)} % by itself`);
+  check('prints and castle can be seen', seen > 0.06 && still < 0.25 * seen, `${(100 * seen).toFixed(0)} % of the sand looks different without them, ${(100 * still).toFixed(1)} % by itself; it is ${bright.toFixed(0)} bright`);
   await page.keyboard.down('Digit0');
   const light = await until(peak, (v) => v === 0);
   check('and without ψ there are none', light === 0, `brightest pixel ${light}/255`);
