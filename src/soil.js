@@ -65,10 +65,13 @@ void soil(vec4 lie, float beach, float grown, vec4 on, float bare) {
     + east.x * mix(${covered(MUD)}, ${covered(CORD)}, grown) + east.y * mix(${covered(TURF)}, ${covered(HAY)}, grown);
   bare *= .92 * (middle.x + middle.y + east.y);        // peat, or earth with a little of what lies beside the path
   earthy = mix(earthy, mix(${colour([405, 0.24, 0.3])}, ${colour([380, 0.2, 0.62])}, on.w), bare);
+  earthy *= uPsi;
   kinds = vec4(west.x + west.y + west.z + east.z, middle.z, east.x, middle.x + middle.y + east.y);
   wooded = middle.y;
 }
-/** Whether there is anything but the shore. */
+// What comes up where it is no sand, and has been dug: 'fresh', 0..1.
+void dug(float fresh) { earthy = mix(earthy, (${colour([420, 0.3, 0.2])} * kinds.w + ${colour([350, 0.1, 0.13])} * kinds.z) * uPsi, .92 * fresh); }
+// Whether there is anything but the shore.
 bool abroad(vec4 lie, float beach) { return beach < .9999 || lie.y * lie.z < .9999; }
 // How much grows where growth() is so high; slow: drift(p).
 float grows(float much, float slow) { return smoothstep(-.35, .45, much + 5. * slow); }

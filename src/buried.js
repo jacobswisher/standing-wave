@@ -3,7 +3,7 @@ import { buriedAgain, dark, dregsAt, HEAVY, holds, taken } from './dregs.js';
 import { bygone, chances, GIFTS } from './gifts.js';
 import { hours } from './hours.js';
 import { coastal, isHome, landOf, rests } from './isle.js';
-import { fold, share, unfold } from './known.js';
+import { fold, unfold } from './known.js';
 import { rockAt } from './ledges.js';
 import { MARKS, marksNear, placed } from './marks.js';
 import { PLACES, placesNear } from './places.js';

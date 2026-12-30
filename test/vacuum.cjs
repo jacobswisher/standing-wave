@@ -275,7 +275,38 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     });
   }
 
-  const scenes = [digging, aloft, greeting, visiting, building, shower, storm, morning, herd]; // four at a time: all at once they keep each other waiting
+  // From one land to the next, at noon, first with ψ and then without. In the last of them you unfold the map.
+  async function travelling() {
+    const { landOf } = await import('../src/isle.js'), { placesNear } = await import('../src/places.js');
+    const { page, loudest, brightest, until } = await open({ dug: [], found: { 'old key': 1 }, kept: [['old key', '3,4']], at: { x: -85, z: 470, yaw: 0 }, time: NOON }, true);
+    const [door, mill, stones] = ['door', 'mill', 'stones'].map((kind) => placesNear(-85, 1200, 3000).find((one) => one.kind === kind)), beside = ({ x, z }) => [x - 7, z];
+    const stops = { shore: [-85, 470], black: [-1000, 420], dunes: beside(door), heath: beside(stones), wood: [-60, 1330], salt: [987, 881], marsh: [-1610, 1953], shallows: [963, 1800], meadow: beside(mill) };
+    for (const [land, [x, z]] of Object.entries(stops)) if (landOf(x, z) !== land) check(`${x} ${z} is in the land it should be`, false, `${landOf(x, z)}, not ${land}`);
+    await until(brightest, (v) => v > 200);
+    await page.keyboard.press('KeyW');
+    await page.waitForFunction(() => globalThis.you, null, { timeout: 120000 });
+    const go = ([x, z]) => page.evaluate(async ([x, z, time]) => {
+      const { shared: { uTime } } = await import('/src/world.js');
+      Object.assign(you, { x, z, yaw: Math.PI });
+      (await import('/src/hours.js')).hours.time = time;
+      for (const from = uTime.value; uTime.value < from + 1.5;) await new Promise((resolve) => setTimeout(resolve, 50));
+    }, [x, z, NOON]);
+    const dim = [], lit = [], loud = [];
+    for (const [land, at] of Object.entries(stops)) { await go(at); if (await brightest() < 120) dim.push(land); }
+    check('in each of the nine lands there is light', !dim.length, dim.join(', '));
+    await page.keyboard.press('Tab');
+    await page.waitForFunction(async () => (await import('/src/hud.js')).hud.charts, null, { timeout: 60000 });
+    await page.waitForTimeout(6000);
+    await page.keyboard.down('Digit0');
+    let light = await until(brightest, (v) => v === 0);
+    check('the map: without ψ every pixel is black', light === 0, `brightest pixel ${light}/255`);
+    await page.keyboard.press('Tab');
+    for (const [land, at] of Object.entries(stops)) { await go(at); if (await brightest()) lit.push(land); if (await loudest() > 1e-5) loud.push(land); }
+    check('and without ψ all nine are black, and silent', !lit.length && !loud.length, `${lit.join(', ')} ${loud.join(', ')}`.trim());
+    await page.close();
+  }
+
+  const scenes = [travelling, digging, aloft, greeting, visiting, building, shower, storm, morning, herd]; // four at a time: all at once they keep each other waiting
   await Promise.all([0, 1, 2, 3].map(async () => { for (let scene; (scene = scenes.shift());) await scene(); }));
   const foreign = requests.filter((r) => !/^data:/.test(r) && !(r === url || /\/(src|vendor)\/[\w.]+\.js$/.test(r)));
   check('only code was loaded', !foreign.length, foreign.join(', ') || `${requests.length} requests`);

@@ -341,6 +341,7 @@ export function makeGround() {
           sheen = soaked * (1. - fresh);
         }
         // sand from below is damp and dark, and little light finds its way into a hole
+        if (fresh > 0.) dug(fresh);
         vec3 light = grains(at, n, direct, lamplit, wet, fresh);
         if (net.z != 1.) light *= 1. + (net.z - 1.) * uBeam * direct / (uBeam * direct + .6 * uFill + .001);
         if (abs(vLand.x - ${LINE}) < .08 && fresh < .9 && vShore.w > .7) { // crumbs of weed and shell, where the highest waves end

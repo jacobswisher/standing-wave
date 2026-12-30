@@ -275,14 +275,18 @@ async function main() {
   }
 
   /** Remembers what you have seen of the island, and tells you when you first come to one of its lands, and when you know all of it. */
-  let glanced = 0, folded = pouch.lands.length > 1 || pouch.goal !== null;
+  let glanced = 0, folded = pouch.lands.length > 1 || pouch.goal !== null, strayed = pouch.at && Math.hypot(pouch.at.x - you.x, pouch.at.z - you.z) > 160;
   function explore(t) {
     if (Math.abs(t - glanced) < 0.5 || hint.begun === undefined) return;
     glanced = t;
     if (look(pouch.seen, you.x, you.z, sight(you.x, you.z, camera.position.y))) chart.grow();
     if (!free()) return;
     const here = landOf(you.x, you.z), whole = isCounted() && [here, LANDS[Math.floor(t) % LANDS.length]].find((name) => !pouch.whole.includes(name) && share(pouch.seen, name) > 0.985);
-    if (!pouch.lands.includes(here) && shareOf(here, you.x, you.z) > 0.72) {
+    if (strayed) {                 // where you were last time is nothing but sea by now
+      strayed = false;
+      hud.say([{ text: 'washed ashore', y: 0.76, size: 20 }, { text: 'this coast used to go on forever. now it is an island', y: 0.84, size: 10 }], 8);
+      sound?.arrive();
+    } else if (!pouch.lands.includes(here) && shareOf(here, you.x, you.z) > 0.72) {
       const [name, more] = NAMES[here];
       pouch.lands.push(here);
       chart.grow();

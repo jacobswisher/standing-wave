@@ -216,7 +216,15 @@ export function makeInput(hud, begin) {
     return went;
   }
   return function read(dt) {
-    const [x, y, turning, tilting] = pad(), axis = (plus, minus) => held.has(plus) - held.has(minus);
+    let [x, y, turning, tilting] = pad();
+    const axis = (plus, minus) => held.has(plus) - held.has(minus), open = charts();
+    if (open) {                    // the right stick moves the ring on the map, and what else would hurry you brings it closer, or away
+      const closer = axis('hurry', 'run');
+      if (closer && !leaf.x) Object.assign(leaf, { x: innerWidth / 2, y: innerHeight / 2 });
+      leaf.by *= Math.exp(1.4 * dt * closer);
+      if (turning || tilting) { leaf.locked = true; leaf.dx += 520 * dt * turning; leaf.dy += 520 * dt * tilting; }
+      turning = tilting = 0;
+    }
     settles = holds() && (locked() || turning || tilting) ? 0.6 : Math.max(0, settles - dt);
     const went = written(turning, tilting, dt), looks = writes() || settles ? 0 : 1, eyes = went ? 0 : 1; // the right stick either looks or rubs
     let ahead = axis('ahead', 'back') - y, aside = axis('right', 'left') + x;
@@ -230,11 +238,11 @@ export function makeInput(hud, begin) {
     const wish = {
       ahead: ahead / over, aside: aside / over, run,
       vacuum: held.has('vacuum') || fingers.size > 2, // "0", or three fingers
-      hurry: held.has('hurry'), kite: held.has('kite') || tugged,
+      hurry: held.has('hurry') && !open, kite: held.has('kite') || tugged,
       turn: looks * (look.turn + dt * (1.7 * axis('turnLeft', 'turnRight') - 2.6 * eyes * turning * Math.abs(turning))),
       tilt: looks * (look.tilt - 1.8 * dt * eyes * tilting * Math.abs(tilting)),
       nib: went,
-      dig: take('dig'), sit: take('sit'), stow: take('stow'), finds: take('finds'), mute: take('mute'), blow: take('blow'), card: take('card'), chart: take('chart'), leaf: charts() ? leaf : null, // once per press, and where on the screen
+      dig: take('dig'), sit: take('sit'), stow: take('stow'), finds: take('finds'), mute: take('mute'), blow: take('blow'), card: take('card'), chart: take('chart'), leaf: open ? leaf : null, // once per press, and where on the screen
     };
     look.turn = look.tilt = 0;
     leaf = still();
