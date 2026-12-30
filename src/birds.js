@@ -72,7 +72,7 @@ export function makeBirds() {
   const gulls = Array.from({ length: GULLS }, (_, n) => ({ ...bird(n), mode: 'air', until: 0, wet: 0, call: 4 + 5 * n, look: 0, drift: [0, 0], lift: 0, perch: null }));
   const flock = { mode: 'away', next: 0, fled: 0, birds: Array.from({ length: FLOCK }, (_, n) => ({ ...bird(n + 20), air: false, trip: null })) };
   const many = makeFeathers('gull', GULLS), small = makeFeathers('sanderling', FLOCK), at = new Vector3();
-  let you, near, trees, now = 0, dice = 0, begun = false, visits = 0;
+  let you, near, trees, washed = [], now = 0, dice = 0, begun = false, visits = 0;
 
   const chance = () => scatter(dice++ * 1.618 + 0.7);
   const call = (kind, { x, y, z }) => birds.calls.push({ kind, dx: x - you.x, dz: z - you.z, away: Math.hypot(x - you.x, y - you.eye, z - you.z) });
@@ -174,7 +174,7 @@ export function makeBirds() {
   /** Where it sits, or would: in the world; null if that is not there any more. */
   function seat({ key, point, x, z, tree }) {
     if (tree) {
-      const top = trees.includes(tree) && topOf(tree, now);
+      const top = (trees.includes(tree) || washed.includes(tree)) && topOf(tree, now);
       return top && [top[0] + you.x, top[1], top[2] + you.z];
     }
     if (!key) return [x, land.at(x - you.x, z - you.z)[0], z];
@@ -188,7 +188,7 @@ export function makeBirds() {
   function choose(least) {
     const free = [];
     for (const { kind, key } of near) (PERCHES[kind] ?? []).forEach((point) => free.push({ key, point }));
-    for (const tree of trees) if (tree.away < 95 && topOf(tree, now)) free.push({ key: 'tree', tree });
+    for (const tree of trees.concat(washed)) if (tree.away < 95 && topOf(tree, now)) free.push({ key: 'tree', tree });
     for (let k = 0; k < 5; k++) {      // or on the sand, just above the reach of the waves
       const a = TAU * chance(), r = least + 4 + 34 * chance();
       const spot = slide([you.x + r * Math.cos(a), you.z + r * Math.sin(a)], 0.36 + 0.3 * chance(), [0.01, 0.3], 14);
@@ -458,9 +458,10 @@ export function makeBirds() {
     calls: [],               // since the last frame: [{ kind, dx, dz, away }]
     gulls, flock,
 
-    /** `standing`, `growing`: the places and the trees near you, nearest first. */
-    step(walker, standing, growing, t, dt) {
+    /** `standing`, `growing`: the places and the trees near you, nearest first; `lying`: and what wood has fallen. */
+    step(walker, standing, growing, t, dt, lying = []) {
       [you, near, trees, now] = [walker, standing, growing, t];
+      washed = lying.filter(({ sort }) => sort === 'snag' || sort === 'giant');
       birds.calls = [];
       if (!begun) for (const gull of gulls) { // some of them sit there already when you come
         gull.until = t + 5 + 9 * gull.n;

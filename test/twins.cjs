@@ -62,7 +62,7 @@ const { chromium } = require('playwright');
     // The shadows of trees, which are drawn as the lamp sees them: dark where the light through the middle of a trunk
     // meets the ground, darker than not where it comes through a shoot, and bright where it passes both by. No wind blows.
     const { makeTrees, pastGLSL } = await import('/src/trees.js'), { makeBody } = await import('/src/body.js'), { addUp } = await import('/src/later.js');
-    const { AT, KINDS, RINGS, SHOOTS, timber, WIDE } = await import('/src/boughs.js');
+    const { AT, RINGS, SHOOTS, timber, WIDE } = await import('/src/boughs.js');
     const trees = makeTrees(), MANY = 64, places = { value: new Float32Array(4 * MANY) }, light = new Float32Array(4 * MANY), strip = new three.WebGLRenderTarget(MANY, 1, { type: three.FloatType });
     makeBody();
     while (!shared.uTimber.value) addUp(0.05);
@@ -85,7 +85,7 @@ const { chromium } = require('playwright');
       }
       return out;
     };
-    const { data, height: rows } = timber.texture.image, apart = rows / KINDS * WIDE;
+    const { data, height: rows } = timber.texture.image, apart = rows / timber.forms.length * WIDE;
     Object.assign(off, { trees: 0, trunks: 0, pale: 0, through: 0, shoots: 0, free: 0, dim: 1 });
     trees.shade(renderer); // now it has its map
     for (const lamp of [[0.36, 0.8, -0.48], [-0.76, 0.5, 0.415]]) for (const [x, z] of [[-16.8, 340], [4, 430]]) {

@@ -25,7 +25,7 @@ function tree({ x, z, ground, size, pick, own }, alive, tall) {
 }
 
 /** Whether there is room for one more: nothing else is there, nor will it be in anybody's way. */
-const room = (x, z) => !placesNear(x, z, 12.5).length && !marksNear(x, z, 11).length && !ledgesNear(x, z, 14).length && !banksNear(x, z, 9).length && !kitesNear(x, z, 9).length;
+export const room = (x, z) => !placesNear(x, z, 12.5).length && !marksNear(x, z, 11).length && !ledgesNear(x, z, 14).length && !banksNear(x, z, 9).length && !kitesNear(x, z, 9).length;
 
 // In the wood they stand so close that none finds the light but at the top: they are tall there, and straight.
 const ROWS = 5;                  // of them to a side about every site of the lattice
