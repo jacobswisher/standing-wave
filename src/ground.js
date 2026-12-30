@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Frustum, Matrix4, Mesh, ShaderMaterial } from 'three';
 import { psiGLSL, TAU } from './psi.js';
+import { dimsGLSL, heapsGLSL } from './heaps.js';
 import { lightGLSL, shedGLSL } from './light.js';
 import { airGLSL, hazeGLSL, skyGLSL } from './sky.js';
 import { shadeGLSL } from './shade.js';
@@ -185,7 +186,7 @@ export function makeGround() {
     uniform vec4 uFan;
     uniform vec3 uEye, uLamp;
     uniform float uTide, uBrim;
-    ${sunlitGLSL}
+    ${sunlitGLSL}${heapsGLSL}${dimsGLSL}
     varying vec3 vPos;      // x, z from the observer; y absolute
     varying vec4 vLand;     // height, slope, unresolved variance
     varying vec4 vHaze, vLie; // the shares of the lands, as isle() leaves them
@@ -228,7 +229,7 @@ export function makeGround() {
         if (far < 256.) vLand.x += dug(p).x;
         vDepth = level - vLand.x;
         vPos = vec3(p.x, max(vLand.x, level), p.y);
-        vSunlit = far < 176400. && vDepth < 1.5 ? sunlit(vPos) : 1.;
+        vSunlit = (far < 176400. && vDepth < 1.5 ? sunlit(vPos) : 1.) * dims(vPos);
         vHaze = haze(vPos - uEye, vSunlit);
         gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.);
       }`,
@@ -460,7 +461,7 @@ export function makeGround() {
         swell = rest.y;
         vDepth = max(uTide, rest.x) - vLand.x;
         if (vDepth > -2. * RUN) vDepth += surf(vDepth, late(p, dx, dy).x, length(vec2(dot(vLand.yz, dx), dot(vLand.yz, dy)))).x;
-        vSunlit = dot(p, p) < 176400. && vDepth < .5 ? sunlit(vPos) : 1.;
+        vSunlit = (dot(p, p) < 176400. && vDepth < .5 ? sunlit(vPos) : 1.) * dims(vPos);
         vHaze = haze(vPos - uEye, vSunlit);
         gl_Position = projectionMatrix * viewMatrix * vec4(p.x, 2. * uBrim - vPos.y, p.y, 1.);
       }`,

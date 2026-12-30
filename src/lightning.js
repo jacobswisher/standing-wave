@@ -1,7 +1,8 @@
 import { BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, DynamicDrawUsage, Mesh, OneFactor, OneMinusSrcColorFactor, ShaderMaterial } from 'three';
 import { emission, lightGLSL } from './light.js';
 import { psiGLSL, re, TAU } from './psi.js';
-import { clouds, hazeGLSL, rows } from './sky.js';
+import { heapsGLSL } from './heaps.js';
+import { hazeGLSL } from './sky.js';
 import { squall } from './squall.js';
 import { calm } from './walker.js';
 import { shared } from './world.js';
@@ -158,18 +159,14 @@ export function makeLightning() {
         gl_Position = projectionMatrix * viewMatrix * vec4(uEye + 2500. * vec3(d.x, d.y * uMirror, d.z), 1.);
       }`,
     fragmentShader: /* glsl */ `
-      ${psiGLSL}${lightGLSL}${clouds.glsl}${rows.glsl}
+      ${psiGLSL}${lightGLSL}${heapsGLSL}
       uniform vec3 uGlow;
       uniform float uPixel;
       varying vec4 vLit;
       varying vec3 vAir;
       void main() {
-        // the same clouds as in sky.js: where they are thick, less gets through
-        vec3 d = normalize(vLit.xyz);
-        vec2 q = d.xz / (max(d.y, 0.) + .06);
-        float gap = uPixel * (1. + dot(q, q)), cover = clouds(q, vec2(gap, 0.), vec2(0., gap)).x;
-        float comb = rows(q + vec2(.36, .93) * cover * .16, vec2(gap, 0.), vec2(0., gap)).x;
-        float light = vLit.w * exp(-.55 * cover - .5 * comb);
+        vec4 heap = heaps(normalize(vLit.xyz), uPixel);
+        float light = vLit.w * (1.6 - 1.1 * heap.x + 1.3 * heap.z) * (1. - .8 * heap.w);   // their feet are the darkest
         vec3 air = encode(vAir);
         gl_FragColor = vec4((encode(vAir + light * (.17 * uGlow + .13 * film(300., .4))) - air) / (1. - air), 0.);
       }`,
