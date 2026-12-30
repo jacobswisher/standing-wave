@@ -147,6 +147,18 @@ export const SONGS = {
   },
   // Large wings, close by.
   wings: { loud: 0.4, carries: 14, hisses: 0.42, skew: 0.4, notes: (own) => times(6 + 2 * own(1), (n) => [n * (0.36 + 0.05 * own(2)), 0.27, 1, 1, 1, 0.95 - 0.1 * n]) },
+  // You would take it for a hoarse dog.
+  roe: {
+    loud: 0.14, carries: 90, share: [1, 0.9, 0.95, 0.7, 0.5, 0.3, 0.2, 0.1], skew: 0.3, hollow: true,
+    notes: (own) => { const pitch = 330 + 70 * own(1); return times(1 + 2.6 * own(2), (k) => times(9, (n) => { const s = n / 9; return [(1 + 0.35 * own(3)) * k + 0.021 * n, 0.019, pitch * (1.15 - 0.4 * s), pitch * (1.2 - 0.4 * s), pitch * (1.05 - 0.4 * s), (1 - 0.18 * k) * Math.min(1, 0.4 + 4 * s) * (1 - 0.75 * s * s)]; })).flat(); },
+  },
+  // Off they go: hind feet, forefeet, and a leap.
+  hooves: {
+    loud: 0.3, carries: 17, share: [1, 0.9, 0.7, 0.6, 0.4, 0.25], skew: 0.16,
+    notes: (own) => { let at = 0; return times(9 + 4 * own(1), (n) => { const from = at, fades = 0.9 ** n; at += 0.36 + 0.05 * own(5 + n); return [[from, 0.06, 125, 88, 62, 0.8 * fades], [from + 0.055, 0.05, 118, 84, 60, 0.6 * fades], [from + 0.19, 0.06, 140, 96, 66, fades]]; }).flat(); },
+  },
+  // Both hind feet, on hollow ground.
+  thump: { loud: 0.5, carries: 16, share: [1, 0.9, 0.75, 0.6, 0.4, 0.3, 0.15], skew: 0.14, notes: (own) => times(1 + 1.7 * own(1), (n) => [0.34 * n, 0.13, 132, 84, 55, 1 - 0.25 * n]) },
 };
 
 /** A song, worked out: how long it lasts, s, and how high and how loud it is, point by point. `chance`: 0..1, which of all it could be. */

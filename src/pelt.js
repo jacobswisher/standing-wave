@@ -137,7 +137,7 @@ vec3 dense(vec3 p, inout vec3 n) { vec3 lay; return bent(p, .6, n, lay); }
 `;
 
 /** Waves that run through it in all directions, `along` it so much more slowly, their lengths up to so much apart. */
-const wander = (count, from, seed, along = 1, apart = 0.25) => Array.from({ length: count }, (_, n) => {
+export const wander = (count, from, seed, along = 1, apart = 0.25) => Array.from({ length: count }, (_, n) => {
   const x = 2 * scatter(7.7 * n + seed) - 1, a = TAU * (n * 0.618 + 0.13 * seed), k = from * (1 + apart * (2 * scatter(3.1 * n + 2 * seed) - 1)), flat = Math.sqrt(1 - x * x);
   return `vec3(${[along * k * x, k * flat * Math.cos(a), k * flat * Math.sin(a)].map((v) => v.toFixed(1)).join(', ')})`;
 });
