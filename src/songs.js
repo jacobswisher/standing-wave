@@ -124,6 +124,29 @@ export const SONGS = {
     loud: 0.3, carries: 8, hisses: 1.5, skew: 0.4,
     notes: (own) => { const pace = 0.046 + 0.012 * own(1), many = 14 + 18 * own(2); return times(many, (n) => [pace * n, 0.7 * pace, 1, 1, 1, Math.min(1, 0.3 + n / 6)]); },
   },
+
+  // And those of waders.js, who do not sing. A goose, one would say, with a cold.
+  flamingo: {
+    loud: 0.07, carries: 75, share: [1, 0.9, 0.95, 0.7, 0.45, 0.3, 0.16, 0.08], skew: 0.35,
+    notes: (own) => { const pitch = 285 + 75 * own(1); return times(1 + 2.4 * own(2), (n) => [[0.6 * n, 0.16, 0.9 * pitch, 1.1 * pitch, 1.05 * pitch, 0.75], [0.6 * n + 0.19, 0.27, 1.26 * pitch, 1.3 * pitch, 0.9 * pitch, 1]]).flat(); },
+  },
+  // What they tell each other while they eat.
+  gaggle: {
+    loud: 0.035, carries: 32, share: [1, 0.8, 0.7, 0.45, 0.2], skew: 0.4,
+    notes: (own) => { const pitch = 195 + 70 * own(1); let at = 0; return times(3 + 6 * own(2), (n) => { const from = at; at += 0.15 + 0.24 * own(5 + n); return [from, 0.09 + 0.05 * own(20 + n), pitch, pitch * (1.04 + 0.12 * own(30 + n)), 0.9 * pitch, 0.5 + 0.5 * own(40 + n)]; }); },
+  },
+  // A gate that nobody has oiled for years: a tone that breaks off forty times a second.
+  heron: {
+    loud: 0.11, carries: 65, share: [1, 0.85, 0.95, 0.8, 0.6, 0.42, 0.25, 0.12], skew: 0.3,
+    notes: (own) => { const pitch = 330 + 60 * own(1), many = 13 + 5 * own(2); return times(many, (n) => { const s = n / many; return [0.025 * n, 0.023, pitch * (1.05 + 0.2 * Math.sin(Math.PI * s) - 0.25 * s), pitch * (1.1 + 0.2 * Math.sin(Math.PI * s) - 0.25 * s), pitch * (1 - 0.25 * s), Math.min(1, 0.35 + 3 * s) * (1 - 0.6 * s * s)]; }); },
+  },
+  // It has no voice, but two boards.
+  stork: {
+    loud: 0.1, carries: 60, share: [1, 0.7, 0.55, 0.4, 0.3, 0.12], skew: 0.2, hollow: true,
+    notes: (own) => { const board = 640 + 180 * own(1), many = 24 + 7 * own(2); let at = 0; return times(many, (n) => { const from = at, s = n / many; at += 0.125 - 0.055 * Math.sin(Math.PI * Math.min(1, 1.2 * s)); return [from, 0.03, board * 1.1, board, board * 0.94, (0.6 + 0.4 * Math.sin(Math.PI * s)) * (0.85 + 0.15 * own(50 + n))]; }); },
+  },
+  // Large wings, close by.
+  wings: { loud: 0.4, carries: 14, hisses: 0.42, skew: 0.4, notes: (own) => times(6 + 2 * own(1), (n) => [n * (0.36 + 0.05 * own(2)), 0.27, 1, 1, 1, 0.95 - 0.1 * n]) },
 };
 
 /** A song, worked out: how long it lasts, s, and how high and how loud it is, point by point. `chance`: 0..1, which of all it could be. */

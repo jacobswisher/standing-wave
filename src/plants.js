@@ -124,7 +124,7 @@ function herb(x, z, own, { shares, pond, flowers }) {
   if (where === 'salt') return under < -0.02 && own(3) < 0.55 * ramp(0.985, 0.8, shares[n]) + 0.5 * ramp(0.1, 0.4, -under) ? one('samphire') : null;
   if (offWay(x, z) < 0.75 + 0.4 * own(8)) return null;
   if (under > -0.25 && under < 0.55 && grown(x + 371, z - 214) > 0.25 + 0.5 * own(3)) return one('reed', 0.75 + 0.25 * ramp(-0.25, 0.1, under));
-  if (under > -0.02) return null;
+  if (under > -0.02 || h < 0.24 + 0.1 * own(8)) return null; // nothing of all that likes to stand in water, nor where the tide gets to
   if (where === 'heath') return own(3) < 0.05 + 0.95 * much ? one('heather', 0.7 + 0.3 * much) : own(4) < 0.12 ? one('grass', 0.8, 0) : null;
   if (where === 'wood') {
     const stands = grown(1.7 * x + 90, 1.7 * z + 40);  // ferns grow in company

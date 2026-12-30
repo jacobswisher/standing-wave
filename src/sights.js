@@ -22,6 +22,13 @@ const GROUNDS = {
   salt: ['the salt flats', 'salt'], marsh: ['the marsh', 'mud'], meadow: ['the meadows', 'grass'], shallows: ['sandbanks', 'sand'],
 };
 
+// Those who stand on long legs: how tall they are, m; what there is to say about one, and about several; what if they fly, and if they do anything else worth telling
+const TALL = {
+  flamingo: { tall: 1.35, one: ['a flamingo', 'as pink as what it eats'], more: ['flamingos', 'as pink as what they eat'], flies: 'beneath their wings they are like embers', dances: 'they dance, and i do not know for whom' },
+  heron: { tall: 0.95, one: ['a heron', 'it has all the time in the world'], flies: 'it knows a place where nobody comes', strikes: 'the fish thought it was a reed' },
+  stork: { tall: 1.05, one: ['a stork', 'it walks as if the meadow were its own'], more: ['storks', 'they walk as if the meadow were theirs'], flies: 'off to where nobody walks', soars: 'round and round, and never a beat of a wing', clatters: 'it says everything with its bill' },
+};
+
 const spot = new Vector3();
 const a = (name) => (/^something|^spectacles|^petrified/.test(name) ? name : `${/^[aeio]/.test(name) ? 'an' : 'a'} ${name}`);
 
@@ -42,7 +49,7 @@ function when() {
  * The line for what `camera` sees, `more`, for a smaller one below it, and how much it is `worth`: 0 if there is nothing special.
  * What else it wants is whatever could be in the picture: see main.js. Lengths in m, and places are offsets from you.
  */
-export function sights({ camera, you, above, still, holds, finds, places, marks, trees = [], seals, dog, gulls, flock, crabs, pools, castles, played, kites, lights, insects = [], glows: glowing = [], agree = 0, blooms = [] }) {
+export function sights({ camera, you, above, still, holds, finds, places, marks, trees = [], seals, dog, gulls, flock, crabs, pools, castles, played, kites, lights, insects = [], glows: glowing = [], agree = 0, blooms = [], waders = [] }) {
   const { elements } = camera.projectionMatrix, all = [];
   const inside = () => spot.z < 1 && Math.abs(spot.x) < EDGE && Math.abs(spot.y) < EDGE;
   /** How much of what is so large and has its middle there lies within the picture, along one of its sides. */
@@ -139,6 +146,12 @@ export function sights({ camera, you, above, still, holds, finds, places, marks,
   if (crabs) add('a ghost crab', still ? 'it takes me for a rock' : 'it saw me long before i saw it', 9, 0.028, shows(crabs.dx, land.at(crabs.dx, crabs.dz)[0] + 0.04, crabs.dz, 0.14));
   const [gull = 0] = gulls.map(({ x, y, z }) => shows(x, y, z, 0.45)).sort((one, other) => other - one);
   add('a gull', 'it wonders whether i have brought something to eat', 8, 0.045, gull);
+  for (const [kind, { tall, one, more = one, ...does }] of Object.entries(TALL)) {
+    const some = waders.filter((bird) => bird.kind === kind && bird.away < 260).map((bird) => [shows(bird.dx, bird.y + 0.25, bird.dz, tall, bird.mode === 'flies' || bird.mode === 'soars' ? 0 : tall), bird]).filter(([share]) => share > 0.006);
+    if (!some.length) continue;
+    const doing = ['strikes', 'clatters', 'flies', 'soars'].find((what) => does[what] && some.filter(([, { mode }]) => mode === what).length >= 0.5 * some.length), [name, words] = some.length > 1 ? more : one;
+    add(name, some.some(([, { dances }]) => dances) ? does.dances : does[doing] ?? words, 12, 0.02, Math.max(...some.map(([share]) => share)) * Math.min(3, Math.sqrt(some.length)));
+  }
   const pecking = flock.map(({ x, y, z }) => shows(x, y, z, 0.2)).filter((share) => share > 0.008);
   if (pecking.length > 4) add('sanderlings', 'after every wave, and back again', 8, 0.008, Math.max(...pecking) * 5);
 
@@ -165,9 +178,9 @@ export function sights({ camera, you, above, still, holds, finds, places, marks,
   all.sort((one, other) => other.worth - one.worth);
   const [first, second] = all, time = above ? ', from my kite' : ` ${when()}`, fits = (line) => (line.length <= 38 ? line : null);
   if (!first) return { line: `${nothing()}${time}`, more: 'wish you were here', worth: 0 };
-  const sky = all.find(({ kind }) => kind === 'sky'), place = all.find(({ kind }) => kind === 'place');
+  const [sky, place, thing] = ['sky', 'place', 'thing'].map((what) => all.find(({ kind }) => kind === what)), lives = thing && !(place?.worth > thing.worth) && thing.worth > 0.5 * first.worth;
   const line = first.kind === 'mine' ? first.name
-    : sky && place && sky.name !== 'the green flash' ? fits(`${sky.name} over ${place.name}`)
+    : sky && (lives || place) && sky.name !== 'the green flash' ? fits(lives ? `${thing.name} under ${sky.name}` : `${sky.name} over ${place.name}`)
       : (second && second.kind !== 'mine' && second.worth > 0.62 * first.worth && second.name !== first.name && fits(`${first.name} and ${second.name}${time}`))
         || (first.kind === 'sky' && first.name !== 'northern lights' ? first.name : fits(`${first.name}${time}`));
   return { line: line ?? first.name, more: (sky ?? first).more, worth: first.worth };

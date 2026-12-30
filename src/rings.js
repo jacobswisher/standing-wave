@@ -3,7 +3,7 @@ import {
 } from 'three';
 import { lightGLSL } from './light.js';
 import { dimsGLSL, heapsGLSL } from './heaps.js';
-import { exposed } from './isle.js';
+import { exposed, rests } from './isle.js';
 import { psiGLSL, scatter } from './psi.js';
 import { airGLSL, hazeGLSL } from './sky.js';
 import { makeSlots, send } from './slots.js';
@@ -16,6 +16,7 @@ import { land, shared, view } from './world.js';
 // moment, drops in the air.
 
 const MANY = 28, LIFE = 6;        // that are drawn; s
+const LIGHT = 0.2, STEPS = 12;    // how strong it has to be for drops to fly, and foam to show; how many weaker ones there are at a time
 const HUMP = 0.11;                // m, how wide the heap is that it leaves
 const FASTEST = 0.76;             // m/s, of waves that are worth drawing
 const CELLS = 12, DROPS = 7;      // of the sheet that they lie on; drops of a splash
@@ -41,10 +42,12 @@ uniform vec3 uEye;
 uniform float uTide;
 attribute vec2 corner;
 attribute vec4 ring;      // where, from you; its age, s; how strong
+attribute float brim;     // how high a pond stands there, m; far below the tide if there is none
 // How high the water stands there, and how deep it is.
 vec2 level(vec2 p) {
   vec2 dx = vec2(.02, 0.), dy = dx.yx;
-  float still = uTide - land(p, dx, dy).x, high = 0.;
+  float ground = land(p, dx, dy).x, still = uTide - ground, high = 0.;
+  if (brim > uTide) return vec2(brim, brim - ground); // no swell gets there
   SEAWARD(vec2(0., 1.), rolls)
   if (still > -2. * RUN) high = surf(still, late(p, dx, dy).x, .02).x + (still > 0. ? sea(p, dx, dy).x * settled(still) : 0.);
   return vec2(uTide + high, still + high);
@@ -96,7 +99,7 @@ const rings = new ShaderMaterial({
       vec3 light = .5 * (glance(v, normalize(vec3(-(slope + rough) * way.x, 1., -(slope + rough) * way.y)))
                        + glance(v, normalize(vec3(-(slope - rough) * way.x, 1., -(slope - rough) * way.y))));
       // where it fell there is foam for a moment, and by night all that is stirred lights up
-      float white = min(1., 1.3 * vRing.y) * exp(-1.9 * t) * packet(1., 1. - 60. * r * r / (1. + 7. * t)), dusk = smoothstep(.75, .25, uFill);
+      float white = min(1., 1.3 * vRing.y) * smoothstep(${LIGHT.toFixed(2)}, .4, vRing.y) * exp(-1.9 * t) * packet(1., 1. - 60. * r * r / (1. + 7. * t)), dusk = smoothstep(.75, .25, uFill);
       if (white > .02) white = foam(vPos.xz, white, length(dFdx(vOff)) + length(dFdy(vOff))).x;
       light = mix(light, film(300., .46) * (.5 * uFill + .85 * uBeam), white);
       light += dusk * uSparkle * (1.6 * white + 5. * high * (.6 + .4 * psi(1., k * r).x));
@@ -162,7 +165,7 @@ export function makeRings() {
     mesh.add(one);
     return one;
   });
-  const slots = makeSlots(flat.geometry, MANY, { ring: 4 }), thrown = makeSlots(high.geometry, MANY + SPRAY, { ring: 4 }), all = [], spume = [];
+  const slots = makeSlots(flat.geometry, MANY, { ring: 4, brim: 1 }), thrown = makeSlots(high.geometry, MANY + SPRAY, { ring: 4, brim: 1 }), all = [], spume = [];
   let looked = 0, was = 0;
 
   /** Where one of the great waves has just fallen over, somewhere before your eyes, drops fly. Next to such a place there are likely to be others. */
@@ -182,10 +185,12 @@ export function makeRings() {
 
   return {
     mesh,
-    all,                           // newest first: [{ x, z, at, force }]
-    /** Something falls into the water at a place in the world, and drops fly. */
+    all,                           // newest first: [{ x, z, at, force, pond }]
+    /** Something falls into the water at a place in the world, and drops fly. Or it is only a step, and there are but rings. */
     touch(x, z, at, force) {
-      all.unshift({ x, z, at, force });
+      const steps = force < LIGHT ? all.filter((one) => one.force < LIGHT) : [];
+      if (steps.length >= STEPS) all.splice(all.indexOf(steps.at(-1)), 1); // they leave room for what is more
+      all.unshift({ x, z, at, force, pond: rests(x, z)[0] });
       all.length = Math.min(all.length, MANY);
     },
     /** `others`: what has stirred it without a splash. */
@@ -193,11 +198,11 @@ export function makeRings() {
       const seen = view();
       let count = 0, splashes = 0;
       breakers(you, t);
-      for (const list of [all, others, spume]) for (const { x, z, at, force, along = [0, 0] } of list) {
+      for (const list of [all, others, spume]) for (const { x, z, at, force, along = [0, 0], pond = -9 } of list) {
         const age = t - at, dx = x + age * along[0] - you.x, dz = z + age * along[1] - you.z;
         if (age < 0 || age > LIFE || !seen(dx, dz, FASTEST * age + 0.5)) continue;
-        if (list !== spume && count < MANY) slots.ring.setXYZW(count++, dx, dz, age, force);
-        if (list !== others && age < 0.42 + 0.3 * force) thrown.ring.setXYZW(splashes++, dx, dz, age, force);
+        if (list !== spume && count < MANY) { slots.ring.setXYZW(count, dx, dz, age, force); slots.brim.setX(count++, pond); }
+        if (list !== others && force >= LIGHT && age < 0.42 + 0.3 * force) { thrown.ring.setXYZW(splashes, dx, dz, age, force); thrown.brim.setX(splashes++, pond); }
       }
       if (count) send(slots, count);
       if (splashes) send(thrown, splashes);

@@ -10,7 +10,8 @@ Evening comes after a few minutes, by night the surf glows, some nights bring no
 and some mornings mist. Showers pass over and leave rainbows. Now and then a thunderstorm goes by in the distance, and
 leaves black sand on the beach, where heavy things lie. Along the way there are places worth walking
 to, birds, fish in the shallows, seals on the beach, and the footprints of whoever was here before you. Every land has its own voices,
-butterflies fly in the meadows by day, and fireflies glow there by night. At low tide there are
+butterflies fly in the meadows by day, and fireflies glow there by night. Flamingos wade on the salt flats, herons fish at the ponds, and storks
+walk among the flowers. At low tide there are
 pools on the rocks, and somebody lives in them. Or
 sit down in the sand and see who comes, or build a castle there. And whatever you see, you can take with you as a postcard.
 
@@ -23,7 +24,9 @@ sit down in the sand and see who comes, or build a castle there. And whatever yo
   <img src="docs/fallen.jpg" width="99%" alt="In the pine wood before evening. A pine has been thrown by the wind. Its long trunk lies among ferns, and at its end stand the roots, with the plate of earth that they tore out.">
   <img src="docs/door.jpg" width="99%" alt="Evening in the great dunes. A green door in its frame stands all by itself on orange, rippled sand, the sun just above it, and its long shadow falls towards you.">
   <img src="docs/map.jpg" width="99%" alt="A part of the map, on paper with a torn edge. The shore is yellow with blue lagoons, the pine wood green with small trees on it, the heath purple, the black shore grey and the marsh olive with winding creeks. Fine lines show how high the land is, brown ones where paths run. Small engravings show jetties, boats, fires, lighthouses and standing stones. Much of the sheet is still blank, but for a faint coast. Below it says: 48 of 100 parts seen, 68 places.">
+  <img src="docs/flamingos.jpg" width="99%" alt="Sunset on the salt flats. Sixteen flamingos wade through shallow violet water that mirrors the clouds, most of them with their heads in it. Behind them the moon stands in the middle of a double rainbow, with five heaps of salt below it and two bare trees.">
   <img src="docs/salt.jpg" width="99%" alt="Evening on the salt flats. Five heaps of white salt stand in a row on ground that has cracked into plates with raised rims. A little water lies on it, and shows the sun once more.">
+  <img src="docs/meadow.jpg" width="99%" alt="A meadow before evening, full of daisies, poppies, cornflowers, buttercups and knapweed. A white stork with black wing tips and red legs walks through them. Behind it stand pines, a pond with reeds and a white windmill.">
   <img src="docs/mill.jpg" width="99%" alt="A white windmill with a thatched cap and a red door on a hill full of grass and flowers. Behind it the edge of a wood in the haze.">
   <img src="docs/heath.jpg" width="99%" alt="Sunset on the heath. A ring of standing stones, the largest twice as tall as you, among heather in bloom.">
   <img src="docs/refuge.jpg" width="99%" alt="After sunset in the marsh. A small dark hut with a red roof stands on stilts above a creek, with stairs that lead up to it. The moon is up, and clouds draw off after rain.">
@@ -371,6 +374,13 @@ chorus goes round a pond like a wave. Each has its own place, and is there again
 heart if you keep still. There are no recordings: a song is a tone whose pitch and strength follow two curves, one for each of its notes, and no two
 songs of a bird are the same (`src/songs.js`, `src/voices.js`).
 
+**Flamingos** stand in the brine of the salt flats, a flock at a time, and eat with their heads upside down. Now and then all of them stretch their necks, turn
+their heads from side to side and flash their wings, and that goes through the flock as a wave, four metres in a second. **Herons** stand at the edge of the water,
+alone, until a fish forgets that they are there. **Storks** walk through the meadows, clap their bills, and around noon some of them let the warm air carry
+them up in circles. When you come near, they look up, then they walk away from you, and at last they take off against the wind, all of them one after the other, and come
+down somewhere else. Go slowly and stand still for a while, or sit down, and you get to see them from much closer. A foot that is on the ground stays exactly where it is while the bird walks
+on over it, so nobody slides. A wing is three bones and forty feathers, and each beat runs out along it as a wave (`src/waders.js`, `src/stilts.js`).
+
 **Butterflies** fly from flower to flower where the sun shines, six kinds, each where it likes to live. Watch one land: it sits exactly on the
 flower, and sways with it. On the wings of the blue ones nothing is blue. Thin layers throw the light back, and from every side you look, another
 colour of it agrees. The eyes on a peacock's wings are Newton's rings. They flee from whoever walks. But sit down in the meadow and keep still, and
@@ -532,7 +542,7 @@ does the same at noon, dusk and midnight, in a shower, in a thunderstorm, in mis
 and with the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock
 shapes, literal colours and dice, surveys the beach, follows every hint and every trail, looks for a quicker way
 than people took, walks into everything solid from all sides, keeps an ear on each pipe of a dozen organs,
-chases the birds, the crabs and the seals, sits still until they come back, listens who sings in which land and at what hour, follows butterflies from flower to flower, waits until fireflies strike as one, watches the sun set, lets clouds pass before it, holds a gamepad, turns round with a compass in hand, counts the seconds from a lightning to its thunder, digs in black sand, does without all that sways and turns for whoever wants less motion, measures the rainbow, the glory and the
+chases the birds, the crabs and the seals, sits still until they come back, listens who sings in which land and at what hour, walks up to flamingos, herons and storks and looks at their feet, follows butterflies from flower to flower, waits until fireflies strike as one, watches the sun set, lets clouds pass before it, holds a gamepad, turns round with a compass in hand, counts the seconds from a lightning to its thunder, digs in black sand, does without all that sways and turns for whoever wants less motion, measures the rainbow, the glory and the
 northern lights in the finished picture, takes postcards and reads what is on them, empties a pocket coin by coin, rubs three dozen lumps bare, picks up glass, listens to a shell, throws a starfish back, skips stones, writes in the sand, builds castles, and lets waves, rain, feet and hands
 take it all away, plays with the dog until it goes home and holds a ruler to its legs meanwhile, kneels at rock pools, touches whoever lives there and keeps still until they come, flies kites in gusts and in mist, looks for what lies under the beach from above and from where you stand, walks a labyrinth to its middle and tries to cheat in it, watches your shadow walk, sends a quarter of a million rays of light
 through the ripples to see where they land, wades out until the sea lets it go no farther and finds back from everywhere, stands among the breakers and listens to them, holds the shadow of each tree against its wood, looks under every fallen trunk and balances along on some, takes the graphics card away and gives it back, makes sure that all files
@@ -585,7 +595,8 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/marks.js`, `src/maze.js` | what lies under the beach and where; a labyrinth, and the one way through it |
 | `src/stains.js`, `src/wonder.js` | how that shows from above; seeing it, coming to it, and walking for a good wind |
 | `src/birds.js`, `src/feathers.js` | what gulls and sanderlings do, and how they look: a wave runs out along each wing |
-| `src/songs.js`, `src/voices.js` | how each of fourteen birds, frogs and grasshoppers sings; who of them lives where, and when it is their hour |
+| `src/waders.js`, `src/stilts.js` | what flamingos, herons and storks do; how they look, from their toes to the last feather |
+| `src/songs.js`, `src/voices.js` | how each of eighteen birds, frogs and grasshoppers sounds; who of them lives where, and when it is their hour |
 | `src/insects.js` | butterflies, and what makes them blue; fireflies, and how they come to agree |
 | `src/crabs.js` | ghost crabs: where they dig, when they dare come out, and how they run |
 | `src/fish.js` | little fish: a wave runs down each body, and pushes it along |
