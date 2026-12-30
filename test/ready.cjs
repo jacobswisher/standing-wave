@@ -16,7 +16,7 @@ const check = (name, ok, detail = '') => {
   const page = await (await browser.newContext({ viewport: { width: 200, height: 430 }, hasTouch: true, isMobile: true })).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  const main = readFileSync(join(__dirname, '../src/main.js'), 'utf8').replace('const hint = makeHint();', (line) => `${line} Object.assign(globalThis, { you, hours, hud, dog, digging, seals, rock, birth: () => arrival });`);
+  const main = readFileSync(join(__dirname, '../src/main.js'), 'utf8').replace('const hint = makeHint();', (line) => `${line} Object.assign(globalThis, { you, hours, hud, dog, digging, seals, rock, birth: () => arrival, everybody: () => parties });`);
   await page.route('**/src/main.js', (route) => route.fulfill({ contentType: 'text/javascript', body: main }));
   await page.route('**/src/pace.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'let n = 0; export const makePace = () => ({ get quality() { return globalThis.doing && ++n % 90 > 45 ? 0.2 : 0.16; }, restart() {}, look() {}, lap() {} });' })); // the picture itself does not matter here
   await page.addInitScript(() => {
@@ -69,7 +69,7 @@ const check = (name, ok, detail = '') => {
     before('drawElementsInstanced', (mode, count, type, from, copies) => draws(mode, count, copies));
   });
   await page.goto(url);
-  await page.waitForFunction(() => globalThis.birth?.()?.here.size >= 23, null, { timeout: 110000 });
+  await page.waitForFunction(() => globalThis.birth?.()?.here.size === everybody().length, null, { timeout: 110000 });
   /** What programs are there of which `which` is true: how long they are, and the first of their numbers. */
   const those = (which) => page.evaluate(([which]) => {
     const gl = document.querySelector('canvas').getContext('webgl2'), test = new Function('all', `return ${which}`);

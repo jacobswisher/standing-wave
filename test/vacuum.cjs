@@ -153,7 +153,7 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
       return (await until(state, (now) => now.rubs || now.time > time + seconds)).rubs;
     };
     await press(0.7);              // this one only starts the walk
-    const lump = await until(() => press(3.6), Boolean);
+    const lump = await until(() => press(7), Boolean); // (it takes 3.2 s to come up, and another press in the meantime would knock the crust off)
     const words = (some) => until(() => page.evaluate(async () => (await import('/src/hud.js')).hud.quiet), (quiet) => quiet !== some);
     check('something comes up in a crust, and you are told what to do', Boolean(lump) && await words(true) === false);
     await page.keyboard.down('Digit0');
