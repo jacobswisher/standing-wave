@@ -9,7 +9,7 @@ import { drops, foam, late, nets, RUN, water } from './water.js';
 import { tracesGLSL } from './traces.js';
 import { SOAK } from './weather.js';
 import { sharesGLSL } from './isle.js';
-import { clods, crumbs, drift, frame, jag, land, LINE, plates, ripples, shared, sunlitGLSL, wrack } from './world.js';
+import { clods, crumbs, drift, frame, jag, land, LINE, ripples, seamGLSL, shared, sunlitGLSL, wrack } from './world.js';
 
 // Land and sea are one surface: whichever wave stands higher. The mesh carries no shape of
 // its own, only (ring, spoke) parameters: a fan, spread from the observer over the view.
@@ -233,7 +233,7 @@ export function makeGround() {
         gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.);
       }`,
     fragmentShader: /* glsl */ `
-      ${psiGLSL}${lightGLSL}${airGLSL}${skyGLSL}${water.glsl}${foam.glsl}${drops.glsl}${tracesGLSL}${ripples.glsl}${drift.glsl}${wrack.glsl}${crumbs.glsl}${clods.glsl}${plates.glsl}${dugGLSL}${soilGLSL}
+      ${psiGLSL}${lightGLSL}${airGLSL}${skyGLSL}${water.glsl}${foam.glsl}${drops.glsl}${tracesGLSL}${ripples.glsl}${drift.glsl}${wrack.glsl}${crumbs.glsl}${clods.glsl}${seamGLSL}${dugGLSL}${soilGLSL}
       uniform vec3 uEye, uLamp, uSparkle;
       uniform float uBeam, uTide, uTime;
       uniform vec2 uStorm;
@@ -281,10 +281,10 @@ export function makeGround() {
           slope += firm * mix(.018, .007, kinds.z / firm) * smoothstep(40., 25., dist) * clamp(vec2(d.x * dy.y - d.y * dx.y, d.y * dx.x - d.x * dy.x) / (abs(turn) < 1e-9 ? 1e-9 : turn), -40., 40.);
         }
         if (kinds.y > .02 && dist < 90.) {
-          vec4 sum = plates(p + 5. * slow.yz, dx, dy);
-          float edge = smoothstep(-.24, -.5, sum.x);
-          sandy *= 1. + kinds.y * (.16 * edge - .1 + .12 * (on.w - .5));
-          slope -= kinds.y * .22 * edge * (1. - edge) * sum.yz;
+          vec3 to = seam(p + 5. * slow.yz);
+          float wide = .05 + .5 * (length(dx) + length(dy)), off = to.z + .05 * (on.w - .5), edge = exp(-off * off / (wide * wide)) * .05 / wide;
+          sandy *= 1. + kinds.y * (.3 * edge - .09 + .16 * (on.w - .5));
+          slope -= kinds.y * .036 * edge * off / (wide * wide) * to.xy;
         }
         return slope;
       }

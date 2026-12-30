@@ -69,7 +69,22 @@ export const clods = new Field('clods', [0.105, 0.081, 0.062, 0.048, 0.037, 0.02
 export const jag = new Field('jag', [mode(0.017, 0.36, 0.5), mode(0.011, 0.22, 2.7, { phase: 2 }), mode(0.007, 0.13, 4.6, { phase: 4 })]);
 
 // The plates that a crust of salt grows in: three waves that cross stand like the cells of a honeycomb.
-export const plates = new Field('plates', [0, 1, 2].map((n) => mode(0.5, 1.9 - 0.12 * n, 0.4 + n * TAU / 3 + 0.06 * n, { phase: 1.3 * n })));
+const [oneWay, another] = [mode(0.5, 1.95, 0.4), mode(0.5, 1.7, 2.42, { phase: 1.3 })], sums = (key) => -oneWay[key] - another[key];
+export const plates = new Field('plates', [oneWay, another, { ...oneWay, kx: sums('kx'), kz: sums('kz'), phase: sums('phase') }]); // (none of them ever gets ahead of the others)
+const ways = plates.modes.map(({ kx, kz }) => `vec2(${kx.toFixed(6)}, ${kz.toFixed(6)})`);
+/** Where they meet: in the valleys of that sum. */
+export const seamGLSL = /* glsl */ `
+uniform float platesPhase[3];
+// The way across the seam next to p, and how far it is there, m; more than 9 where there is none.
+vec3 seam(vec2 p) {
+  const vec2 a = ${ways[0]}, b = ${ways[1]}, c = ${ways[2]};
+  vec3 at = vec3(dot(p, a), dot(p, b), dot(p, c)) + vec3(platesPhase[0], platesPhase[1], platesPhase[2]), high = .5 * cos(at), steep = -.5 * sin(at);
+  vec3 bent = -(high.x * vec3(a.x * a.x, a.x * a.y, a.y * a.y) + high.y * vec3(b.x * b.x, b.x * b.y, b.y * b.y) + high.z * vec3(c.x * c.x, c.x * c.y, c.y * c.y));
+  float turn = .5 * atan(2. * bent.y, bent.x - bent.z + 1e-6), most = .5 * (bent.x + bent.z) + length(vec2(.5 * (bent.x - bent.z), bent.y));
+  vec2 across = vec2(cos(turn), sin(turn));       // the way it is bent most
+  return vec3(across, high.x + high.y + high.z < -.2 ? dot(across, steep.x * a + steep.y * b + steep.z * c) / most : 9.9);
+}
+`;
 
 // Gusts: waves in the wind, which run over the land with it, about as fast as you do. The grass
 // bends under them, and you hear them go by. The wind blows whither the dunes and ripples lean.

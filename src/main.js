@@ -18,7 +18,6 @@ import { dark, out } from './dregs.js';
 import { makeFish } from './fish.js';
 import { makeFloor } from './floor.js';
 import { GIFTS } from './gifts.js';
-import { makeGrass } from './grass.js';
 import { makeGround } from './ground.js';
 import { hud } from './hud.js';
 import { DAY, hours } from './hours.js';
@@ -33,6 +32,7 @@ import { banks } from './mist.js';
 import { makePace } from './pace.js';
 import { makePen } from './pen.js';
 import { PLACES } from './places.js';
+import { makePlants } from './plants.js';
 import { makePools } from './pools.js';
 import { makePostcards } from './postcard.js';
 import { TAU, vacuum } from './psi.js';
@@ -125,7 +125,7 @@ async function main() {
   first.forEach(compile);
   rehearse();
 
-  const trees = makeTrees(), landmarks = makeLandmarks(), rock = makeRock(), strewn = makeStrewn(), grass = makeGrass(), birds = makeBirds();
+  const trees = makeTrees(), landmarks = makeLandmarks(), rock = makeRock(), strewn = makeStrewn(), plants = makePlants(), birds = makeBirds();
   const crabs = makeCrabs(), seals = makeSeals(), fish = makeFish(), castle = makeCastle(), rain = makeRain(), aurora = makeAurora(), lightning = makeLightning(), rings = makeRings(), dog = makeDog(hud);
   let sound = null, nod = 0, unroll = false;
   const detector = makeDetector(), digging = makeDigging(camera, hud, () => sound), cloth = makeCloth(camera, hud, () => sound);
@@ -560,7 +560,7 @@ async function main() {
     arrival.has(drip, () => drip.gather(you));
     const covered = (x, z) => cloth.covers(x, z) || castle.covers(x, z) || drip.covers(x, z) || rock.covers(x, z);
     arrival.has(strewn, () => strewn.gather(you, packets, covered, t));
-    arrival.has(grass, () => grass.gather(you, covered, t));
+    arrival.has(plants, () => plants.gather(you, covered, t));
     rain.fall(you, weather.rain);
     camera.updateMatrixWorld();
     arrival.has(pools, () => pools.gather(you, t, dt));
@@ -569,7 +569,7 @@ async function main() {
     detector.shine(camera, (detector.out || busy || drip.busy) && (you.sat < 0.5 || drip.busy) ? hours.night : 0, busy, pen.lamp ?? drip.lamp ?? pools.lamp, dt); // you sit in the dark, unless you build
 
     const rods = shared.uRods.value;
-    const small = [ground.direct, sky, rock.mesh, pools.mesh, castle.mesh, drip.mesh, strewn.mesh, grass.mesh, ...birds.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, dog.flat, kites.flat, stains.mesh, streaks.mesh, yours, rain.mesh, rings.mesh]
+    const small = [ground.direct, sky, rock.mesh, pools.mesh, castle.mesh, drip.mesh, strewn.mesh, plants.mesh, ...birds.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, dog.flat, kites.flat, stains.mesh, streaks.mesh, yours, rain.mesh, rings.mesh]
       .filter(({ visible }) => visible); // they have no reflection
     scene.updateMatrixWorld(); // once for all passes
     const paint = () => {
@@ -614,7 +614,7 @@ async function main() {
     if (landed && kites.height < 0.5) sound?.step(footfalls[0]);
     sound?.sweep(detector.reading, detector.side);
     if (detector.reading.level > 0.25) shake(28 * detector.reading.level, 1, 240); // you feel it in the grip, too
-    sound?.update(ears, trees.near, landmarks.near, grass, t, hours.night, { ...weather, mist: hours.mist }, kites.heard, kites.height);
+    sound?.update(ears, trees.near, landmarks.near, plants, t, hours.night, { ...weather, mist: hours.mist }, kites.heard, kites.height);
     if (squall.begins) sound?.thunder(squall.flash);
     for (const bell of landmarks.tolls) sound?.toll(bell, ears);
     if (landmarks.horn) sound?.horn(landmarks.horn, ears);
@@ -628,7 +628,7 @@ async function main() {
   }
 
   const parties = [
-    [trees, trees.meshes, trees.casts], [detector, [yours]], [body, [body.mesh]], [landmarks, [landmarks.mesh]], [kites, [kites.mesh, kites.flat]], [stains, [stains.mesh]], [streaks, [streaks.mesh]], [strewn, [strewn.mesh]], [grass, [grass.mesh]],
+    [trees, trees.meshes, trees.casts], [detector, [yours]], [body, [body.mesh]], [landmarks, [landmarks.mesh]], [kites, [kites.mesh, kites.flat]], [stains, [stains.mesh]], [streaks, [streaks.mesh]], [strewn, [strewn.mesh]], [plants, [plants.mesh, plants.mirrored]],
     [birds, [...birds.meshes, ...birds.shadows]], [crabs, [crabs.mesh, crabs.shadow]], [seals, [seals.mesh, seals.flat], [seals.groups[0].shadows]],
     [dog, [dog.mesh, dog.flat], [dog.casts]], [fish, [fish.mesh]], [rings, [rings.mesh]], [rock, [rock.mesh]], [pools, [pools.mesh]], [castle, [castle.mesh]], [drip, [drip.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]], [lightning, lightning.meshes],
   ];
