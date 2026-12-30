@@ -15,7 +15,9 @@ sit down in the sand and see who comes, or build a castle there. And whatever yo
 
 <p>
   <img src="docs/kite.jpg" width="99%" alt="Sunrise. An orange kite with a long tail flies over a lagoon, between a purple sky and the golden glow around the sun. Its string runs down to where you stand at the edge of the foam. Pines lean on the dunes, bare trees stand in the shallows, and the water shows them all again.">
+  <img src="docs/drift.jpg" width="99%" alt="Sunset on the beach. The foot of a washed-up tree, all its roots still on it, lies on rippled sand before a lagoon and throws a long violet shadow.">
   <img src="docs/wood.jpg" width="99%" alt="In the pine wood before evening. A path winds between tall trunks, ferns reach over it from both sides, and the sun stands behind the trees.">
+  <img src="docs/fallen.jpg" width="99%" alt="In the pine wood before evening. A pine has been thrown by the wind. Its long trunk lies among ferns, and at its end stand the roots, with the plate of earth that they tore out.">
   <img src="docs/door.jpg" width="99%" alt="Evening in the great dunes. A green door in its frame stands all by itself on orange, rippled sand, the sun just above it, and its long shadow falls towards you.">
   <img src="docs/map.jpg" width="99%" alt="A part of the map, on paper with a torn edge. The shore is yellow with blue lagoons, the pine wood green with small trees on it, the heath purple, the black shore grey and the marsh olive with winding creeks. Fine lines show how high the land is, brown ones where paths run. Small engravings show jetties, boats, fires, lighthouses and standing stones. Much of the sheet is still blank, but for a faint coast. Below it says: 48 of 100 parts seen, 68 places.">
   <img src="docs/salt.jpg" width="99%" alt="Evening on the salt flats. Five heaps of white salt stand in a row on ground that has cracked into plates with raised rims. A little water lies on it, and shows the sun once more.">
@@ -111,7 +113,7 @@ see all of it some hours. It is not stored anywhere. Waves with fixed numbers ad
 coin is where it was when you come back. Its border is the sea, which gets too deep to go on.
 
 A visit begins on **the shore**, with its lagoons. North of there lie **the great dunes**, more than 20 m high,
-and **the salt flats**, white and level as a table, cracked into plates. Behind the shore stands **the pine wood** with ferns, moss and small
+and **the salt flats**, white and level as a table, cracked into plates. Behind the shore stands **the pine wood** with ferns, moss, fallen trees and small
 ponds. South of it the sand turns black: **the black shore** came out of a volcano, and columns of basalt stand on it. Then come
 **the heath**, purple with heather, **the marsh**, where the tide goes in and out along winding creeks between reeds, **the meadows**
 with their flowers, and **the shallows**, white bars in turquoise water. Each has its own ground, plants, places and finds: the wood hides axe heads, the
@@ -336,6 +338,10 @@ that waves have bent. The furrows in the bark run where eight waves around the t
 make a shoot, a thousand shoots a tree, and when a gust comes through, you hear it sigh: behind every needle the air breaks
 into eddies, the faster the harder it blows.
 
+What a storm has thrown lies in the wood, a plate of earth still in its roots. Older trunks wear moss, and of some there is only a
+stump, with a ring for every year. Along the coast lie those that the sea has brought: bare, grey, split along the grain, their
+roots worn to stubs. A trunk is stiff and the land is not, so it rests where that is highest under it. Step over one, or walk along on it.
+
 Six gulls circle over the shore and settle on masts, posts and sand until you come too close. A flock of
 sanderlings runs down after each wave to peck, and up again before the next. Follow them and they run
 ahead of you; press them and they fly a stretch along the shore. At nightfall the flock leaves and the
@@ -462,7 +468,7 @@ than people took, walks into everything solid from all sides, keeps an ear on ea
 chases the birds, the crabs and the seals, sits still until they come back, watches the sun set, holds a gamepad, turns round with a compass in hand, counts the seconds from a lightning to its thunder, digs in black sand, does without all that sways and turns for whoever wants less motion, measures the rainbow, the glory and the
 northern lights in the finished picture, takes postcards and reads what is on them, empties a pocket coin by coin, rubs three dozen lumps bare, picks up glass, listens to a shell, throws a starfish back, skips stones, writes in the sand, builds castles, and lets waves, rain, feet and hands
 take it all away, plays with the dog until it goes home and holds a ruler to its legs meanwhile, kneels at rock pools, touches whoever lives there and keeps still until they come, flies kites in gusts and in mist, looks for what lies under the beach from above and from where you stand, walks a labyrinth to its middle and tries to cheat in it, watches your shadow walk, sends a quarter of a million rays of light
-through the ripples to see where they land, wades out until the sea lets it go no farther and finds back from everywhere, holds the shadow of each tree against its wood, takes the graphics card away and gives it back, makes sure that all files
+through the ripples to see where they land, wades out until the sea lets it go no farther and finds back from everywhere, holds the shadow of each tree against its wood, looks under every fallen trunk and balances along on some, takes the graphics card away and gives it back, makes sure that all files
 are asked for at once and that no shader is used before it is ready, looks for room
 between the words on windows of six shapes, unfolds the map, moves it with one finger and with two and looks whether there is water where it shows water, and compares the land, water and sunlight worked out in JavaScript
 with those in the shaders. All of it takes about a quarter of an hour.
@@ -496,6 +502,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/aurora.js` | northern lights: curtains that hang from a curve drawn by ψ |
 | `src/forest.js`, `src/grove.js` | where trees stand, and what has become of them: pines, alone or in groups, and bare wood where the sea has come |
 | `src/boughs.js`, `src/shoots.js`, `src/limbs.js` | how a tree is built, from its trunk to the last twig; a shoot, needle by needle; and what the graphics card makes of both |
+| `src/trunks.js`, `src/logs.js` | how fallen wood is built; where it lies, how it rests on the ground, and where you can step on it |
 | `src/trees.js`, `src/afar.js` | how trees look, sway and cast shadows; and pictures of them from all sides, for those far off |
 | `src/leaves.js`, `src/plants.js` | marram, heather, ferns, reeds, flowers and glasswort: which grows where, each leaf a quarter of a wave, bent by the gusts; how they look |
 | `src/strewn.js`, `src/gifts.js` | what the sea leaves where the highest waves end, and what it leaves there once in a while; light on its way through glass |
@@ -546,7 +553,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 - **Another kind of land:** `LANDS` and `LIES` in `src/isle.js` say where it is, how high it lies and which waves it has; `src/soil.js` what its ground
   looks like, `src/leaves.js` what grows there, `LAID` in `src/buried.js` what lies there, `of` in `src/places.js` what stands there, and `NAMES` in `src/known.js` what it is called.
 - **Another tree:** a line in `PINES` or `BARE` in `src/boughs.js`: how far the wind has bent it, how crooked it is, where its boughs
-  begin, how wide and how flat its crown is, how steep its boughs are, how thick its trunk.
+  begin, how wide and how flat its crown is, how steep its boughs are, how thick its trunk. If it lies, a line in `LAIN` in `src/trunks.js`.
 - **Something under the beach:** give it an entry in `MARKS` in `src/marks.js`: how common it is, the ground it needs, its lines
   (each with how wide and how much darker or paler), what is said there and what lies there.
 - **Something to read in the sand:** give it a line in `STORIES` in `src/trails.js` (what is said or written there,

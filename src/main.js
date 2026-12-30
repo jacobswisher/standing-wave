@@ -557,6 +557,7 @@ async function main() {
     chart.step(you, wish.leaf, Boolean(ahead || aside), dt);
     if (digging.still || cloth.busy || rest.still || combing.still || pools.still || kites.still || skim.throws) wish.ahead = wish.aside = 0;
     const stands = trees.near.concat(landmarks.solid, seals.solid), landed = step(wish, dt, t, hours.tide, stands.concat(trees.solid(true), dog.solid), (x, z) => Math.max(landmarks.floor(x, z), trees.floor(x, z)));
+    if (landed) footfalls[0].trunk = you.aloft && trees.floor(0, 0) > landmarks.floor(0, 0);
     const solid = stands.concat(trees.solid());
     if (!Number.isFinite(you.x + you.z + you.yaw + you.pitch + you.eye + you.kneel + you.lean)) Object.assign(you, { x: -16.8, z: 348, yaw: 0.4 }, pouch.at, { pitch: GAZE, eye: null, vx: 0, vz: 0, stride: 0, kneel: 0, lean: 0 }); // never
     skim.step(you, solid, dt, t);

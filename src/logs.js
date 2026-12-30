@@ -4,7 +4,7 @@ import { groveAt, room } from './grove.js';
 import { coastal, lands, LANDS, rests } from './isle.js';
 import { slide } from './places.js';
 import { scatter, TAU } from './psi.js';
-import { LAIN, SORTS } from './trunks.js';
+import { LAIN, lifted, SORTS } from './trunks.js';
 import { offWay } from './ways.js';
 import { land } from './world.js';
 
@@ -22,16 +22,17 @@ export const FAR = 190;          // m, no farther off are any drawn
 /** One of a list of [what, share]. */
 const pick = (list, s) => { let left = s; return (list.find(([, share]) => (left -= share) < 0) ?? list.at(-1))[0]; };
 
-/** Lays something so long from (x, z) on, in a direction, that sinks in a bit: how high its near end then lies, m, and how much it rises on a metre; or null, if too much of it would hang in the air. */
-function rest(x, z, way, long, hangs, sinks) {
-  const c = Math.cos(way), s = Math.sin(way), many = 11, high = Array.from({ length: many }, (_, n) => land.survey(x + long * n / (many - 1) * c, z + long * n / (many - 1) * s)[0]), heavy = 4;
+/** Lays a trunk so long from (x, z) on, in a direction, that sinks in a bit: how high its near end then lies, m, and how much it rises on a metre; or null, if too much of it would hang in the air. */
+function rest(x, z, way, long, sort, hangs, sinks) {
+  const c = Math.cos(way), s = Math.sin(way), many = 11, heavy = 4;
+  const lies = Array.from({ length: many }, (_, n) => land.survey(x + long * n / (many - 1) * c, z + long * n / (many - 1) * s)[0]), high = lies.map((h, n) => h - lifted(sort, n / (many - 1)) * long);
   let rests = [-Infinity];         // on two places, one on either side of where it is in balance: on those between which it lies highest
   for (let a = 0; a <= heavy; a++) for (let b = heavy + 1; b < many; b++) {
     const rise = (high[b] - high[a]) / (b - a), at = high[a] + rise * (heavy - a);
     if (at > rests[0]) rests = [at, rise];
   }
   const [at, rise] = rests, most = Math.max(...high.map((h, n) => at + rise * (n - heavy) - h)), pitch = rise * (many - 1) / long;
-  return most > hangs || Math.abs(pitch) > 0.5 ? null : { ground: at - rise * heavy - Math.min(0.3 * most, sinks), pitch, low: Math.min(...high) };
+  return most > hangs || Math.abs(pitch) > 0.5 ? null : { ground: at - rise * heavy - Math.min(0.3 * most, sinks), pitch, low: Math.min(...lies) };
 }
 
 /** How near something comes to a line that begins at (x, z), m. */
@@ -40,9 +41,12 @@ function off(px, pz, x, z, way, long) {
   return Math.hypot(px - x - a * c, pz - z - a * s);
 }
 
+/** How far what its roots hold stands out from its butt, as a share of its length. */
+const spread = (sort) => (sort === 'stump' ? 0 : LAIN[sort].plate ?? 0.6 * (LAIN[sort].roots[1] ?? 0));
+
 /** Whether it has room there: no tree, no path, and nothing worth walking to is in its way. */
 function free(x, z, way, long, sort) {
-  const c = Math.cos(way), s = Math.sin(way), broad = LAIN[sort].thick[0] * long, [many, reach] = LAIN[sort].roots, wide = Math.max(broad, many && sort !== 'stump' ? 0.6 * reach * long : 0);
+  const c = Math.cos(way), s = Math.sin(way), broad = LAIN[sort].thick[0] * long, wide = Math.max(broad, spread(sort) * long);
   if (!room(x + long / 2 * c, z + long / 2 * s) || !room(x, z)) return false;
   for (let d = 0; d <= long; d += 1.4) if (offWay(x + d * c, z + d * s) < 1.7 + broad) return false;
   const ci = Math.round(x / TREES), cj = Math.round(z / TREES);
@@ -63,9 +67,10 @@ function drop(i, j) {
   for (let n = 0; n < (inside ? 9 : 5); n++) {
     const along = inside ? TAU * draw(20 + n) : Math.atan2(place.slope[0], -place.slope[1]) + (draw(9) < 0.5 ? Math.PI : 0) + 1.1 * (draw(20 + n) - 0.5) * (1 + n / 3);
     const [x, z] = inside ? [place.x + 3 * n * Math.cos(2.4 * n), place.z + 3 * n * Math.sin(2.4 * n)] : [place.x - long / 2 * Math.cos(along), place.z - long / 2 * Math.sin(along)];
-    const lies = sort === 'stump' ? { ground: land.survey(x, z)[0] - 0.03, pitch: 0, low: land.survey(x, z)[0] } : rest(x, z, along, long, inside ? 0.3 : 0.16, thick * left * long);
+    const [here, dx, dz] = land.survey(x, z), steep = Math.hypot(dx, dz);
+    const lies = sort === 'stump' ? steep < 0.4 && { ground: here - 0.02, pitch: steep, low: here } : rest(x, z, along, long, sort, inside ? 0.3 : 0.16, thick * left * long);
     if (!lies || inside && lands(x, z)[WOOD] < 0.5 || lies.low < (inside ? Math.max(rests(x, z)[0] + 0.1, 0.4) : least - 0.12) || !free(x, z, along, long, sort)) continue;
-    return { x, z, ...lies, survey: land.survey(x, z)[0], sort, kind: KINDS + SORTS.indexOf(sort), lies: true, alive: false, tall: long, turned: along, flips: draw(10) < 0.5 ? -1 : 1, own, pick: draw(11), moss: moss * (0.55 + 0.45 * draw(12)), wind: 0 };
+    return { x, z, ...lies, survey: here, sort, kind: KINDS + SORTS.indexOf(sort), lies: true, alive: false, tall: long, turned: sort === 'stump' ? Math.atan2(dz, dx) : along, flips: draw(10) < 0.5 ? -1 : 1, own, pick: draw(11), moss: moss * (0.55 + 0.45 * draw(12)), wind: 0 };
   }
   return null;
 }
@@ -103,7 +108,7 @@ function on(log, px, pz) {
 export function topOf(log, px, pz) {
   if (!timber.texture) return -Infinity;
   const { a, b, trunk: [x, y, z, thick] } = on(log, px, pz);
-  if (log.sort === 'stump') return Math.hypot(a - x, b - z) < thick ? y * log.tall : -Infinity;
+  if (log.sort === 'stump') return Math.hypot(a - x, b - z) < thick ? (y + a * log.pitch) * log.tall : -Infinity;
   const aside = b - z;
   return a < 0 || a > 1 || Math.abs(aside) > 0.96 * thick ? -Infinity : (y + Math.sqrt(thick * thick - aside * aside) + a * log.pitch) * log.tall;
 }
@@ -111,8 +116,8 @@ export function topOf(log, px, pz) {
 /** What of it is in the way of whoever cannot climb, as [x, z, girth]…, offsets from its near end, m; `roots`: only those that stand up. */
 export function solidOf(log, roots) {
   if (!timber.texture) return [];
-  const { line } = timber.forms[log.kind], c = Math.cos(log.turned), s = Math.sin(log.turned), { roots: [many, reach] } = LAIN[log.sort], place = (x, z, girth) => [(x * c - z * log.flips * s) * log.tall, (x * s + z * log.flips * c) * log.tall, girth * log.tall];
-  const plate = many && log.sort !== 'stump' ? [place(0, line[0][2], 0.55 * reach)] : [];
+  const { line } = timber.forms[log.kind], c = Math.cos(log.turned), s = Math.sin(log.turned), wide = spread(log.sort), place = (x, z, girth) => [(x * c - z * log.flips * s) * log.tall, (x * s + z * log.flips * c) * log.tall, girth * log.tall];
+  const plate = !wide ? [] : [-0.75, -0.38, 0, 0.38, 0.75].map((n) => place(0.004, line[0][2] + n * wide, 0.3 * wide));
   if (roots) return plate;
   if (log.sort === 'stump') return [place(line[0][0], line[0][2], line[3][3])];
   return plate.concat(Array.from({ length: Math.ceil(log.tall / 0.5) }, (_, n, all = Math.ceil(log.tall / 0.5)) => { const [x, , z, thick] = line[Math.round((n + 0.5) / all * (line.length - 1))]; return place(x, z, thick + 0.02); }));

@@ -1,7 +1,11 @@
 // Looks at all fallen wood on the island: whether it lies on the ground, where it belongs, and in nobody's way.
+import { register } from 'node:module';
+
+const three = new URL('../vendor/three.module.min.js', import.meta.url).href; // what the import map in index.html tells a browser
+register(`data:text/javascript,${encodeURIComponent(`export const resolve = (name, context, next) => (name === 'three' ? { url: '${three}', shortCircuit: true } : next(name, context));`)}`);
 globalThis.matchMedia = () => ({ matches: false });
 const load = (name) => import(`../src/${name}.js`);
-const [{ logAt, solidOf, topOf }, { groveAt }, { SPACING }, { landOf, coastal }, { offWay, hasWays }, { land }, { placesNear }, { fell, timber }] = await Promise.all(['logs', 'grove', 'forest', 'isle', 'ways', 'world', 'places', 'boughs'].map(load));
+const [{ logAt, solidOf, topOf }, { groveAt }, { SPACING }, { landOf, coastal }, { offWay, hasWays }, { land }, { placesNear }, { BOUGHS, fell, timber }, { LAIN }] = await Promise.all(['logs', 'grove', 'forest', 'isle', 'ways', 'world', 'places', 'boughs', 'trunks'].map(load));
 
 const results = [];
 function check(name, passed, detail = '') {
@@ -9,6 +13,7 @@ function check(name, passed, detail = '') {
   console.log(`${passed ? 'ok  ' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`);
 }
 
+check('none has more roots and boughs than there is room for', Object.values(LAIN).every(({ roots, boughs }) => roots[0] + boughs[0] <= BOUGHS), Object.entries(LAIN).map(([name, { roots, boughs }]) => `${name} ${roots[0] + boughs[0]}`).join(', '));
 for (const _ of fell());           // how each of them is built
 const all = [];
 for (let i = -50; i <= 44; i++) for (let j = -10; j <= 68; j++) { const log = logAt(i, j); if (log) all.push(log); }
@@ -45,5 +50,32 @@ check('and none is buried, but for a top of a pine', under > 0.03, `the least of
 check('none lies in a tree, on a path or at a place', near > 0.3 && path > 1.4 && place > 12, `${near.toFixed(2)} m, ${path.toFixed(1)} m, ${place.toFixed(0)} m`);
 const lying = all.filter(({ sort }) => sort !== 'stump');
 check('over nearly all of them you can step somewhere', lying.filter(({ over }) => over < 0.45).length > 0.97 * lying.length, `${lying.filter(({ over }) => over >= 0.45).length} of ${lying.length} you have to walk around`);
+
+// walk against them, as the game does: over a trunk, along on one, and against the earth that hangs in its roots
+const { makeWalker, EYE } = await load('walker'), { makeTrees } = await load('trees'), DT = 1 / 40, trees = makeTrees();
+function walk(from, yaw, seconds) {
+  const { you, step } = makeWalker({ ...from, yaw });
+  let high = 0, aloft = 0;
+  trees.gather(you.x, you.z, 0);
+  for (let t = 0; t < seconds; t += DT) {
+    trees.gather(you.x, you.z, t);
+    step({ ahead: 1, aside: 0, turn: 0, tilt: 0 }, DT, t, 0, trees.near.concat(trees.solid(true)), trees.floor);
+    if (you.aloft) { high = Math.max(high, you.eye - EYE); aloft += DT; }
+  }
+  return { you, high, aloft };
+}
+/** A place on such a trunk: a share of its length along it, and so many metres to its side. */
+const beside = (log, a, b) => ({ x: log.x + a * log.tall * Math.cos(log.turned) - b * Math.sin(log.turned), z: log.z + a * log.tall * Math.sin(log.turned) + b * Math.cos(log.turned) });
+const reached = (log, { x, z }) => [((x - log.x) * Math.cos(log.turned) + (z - log.z) * Math.sin(log.turned)) / log.tall, (z - log.z) * Math.cos(log.turned) - (x - log.x) * Math.sin(log.turned)];
+const some = (sort, many = 6) => all.filter((log) => log.sort === sort).filter((_, n, list) => n % Math.ceil(list.length / many) === 0);
+const over = ['pole', 'snag', 'log', 'giant', 'thrown'].map((sort) => {
+  const tries = some(sort).map((log) => { const { you, aloft } = walk(beside(log, 0.78, 2.5), Math.atan2(-Math.sin(log.turned), Math.cos(log.turned)), 2.6), [, b] = reached(log, you); return { across: b < -1, aloft }; });
+  return { sort, tries: tries.length, across: tries.filter((one) => one.across && one.aloft > 0.02).length };
+});
+check('you can step over a trunk', over.every(({ tries, across }) => across === tries), over.map(({ sort, tries, across }) => `${sort} ${across} of ${tries}`).join(', '));
+const balance = some('thrown').map((log) => { const { you, aloft } = walk(beside(log, 1.06, 0), Math.atan2(Math.cos(log.turned), Math.sin(log.turned)), 1.2 + log.tall / 3); return [aloft, ...reached(log, you), log.tall]; });
+check('or walk along on it', balance.filter(([aloft]) => aloft > 1.2).length > 0.6 * balance.length, balance.map(([aloft]) => `${aloft.toFixed(1)} s`).join(', '));
+const plates = some('thrown', 8).map((log) => { const { you } = walk(beside(log, -0.25, 0.3), Math.atan2(-Math.cos(log.turned), -Math.sin(log.turned)), 3); const [a, b] = reached(log, you); return a > 0.01 && Math.abs(b) < 0.06 * log.tall ? 1 : 0; });
+check('but not through the earth in its roots', plates.every((through) => !through), `${plates.length} tries`);
 check('whoever does not climb finds them solid', all.every((log) => solidOf(log).length && solidOf(log).flat().every(Number.isFinite)));
 process.exit(results.every(Boolean) ? 0 : 1);

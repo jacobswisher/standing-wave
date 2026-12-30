@@ -7,7 +7,7 @@ import { ALIVE, AT, fell, KINDS, RINGS, SHOOTS, timber } from './boughs.js';
 import { SPACING } from './forest.js';
 import { groveAt } from './grove.js';
 import { later } from './later.js';
-import { BLOWS, dressGLSL, limbGLSL, MIRRORED, shootGLSL, skins, squares, treeGLSL } from './limbs.js';
+import { BLOWS, dressGLSL, limbGLSL, MIRRORED, same, shootGLSL, skins, squares, treeGLSL, treesGLSL } from './limbs.js';
 import { lightGLSL, shedGLSL } from './light.js';
 import { FAR as LYING, logsNear, solidOf, topOf as top } from './logs.js';
 import { im, psiGLSL, re, TAU, vacuum } from './psi.js';
@@ -28,6 +28,7 @@ const SHADY = 95;                // m, no farther are shadows cast
 const MOST = 170;                // trees at once
 const CLOSE = [28, 42], CROWD = 17; // m, up to where you see the tree itself, and beyond which a picture of it: the closer, the more there are than so many within that
 const ABOUT = 118;               // m, within which it matters where they are at any moment
+const LYING_MOST = 40;           // trunks that lie, at once
 const THINS = 150;               // m, from where on others hide one of a wood
 // The farther off, the fewer lines and shoots are drawn of a tree, up to how far off, m; what is left of the shoots is larger.
 const NEAR = 16, LEAST = 0.13;   // m, up to where all of them are; the share that is left of them in the end
@@ -85,12 +86,13 @@ const CASTS = /* glsl */ `
     gl_Position = vec4(canopy(vec2(dot(d, right), dot(d, cross(uLamp, right)))), clamp(vBehind / 200., -1., 1.), 1.);
   }`;
 
-const limbs = new ShaderMaterial({
+/** Bark, or bare wood. What `lies` has ends, moss and earth, and a program of its own, so that a tree which stands need not carry all that. */
+const wood = (lies) => new ShaderMaterial({
   uniforms: shared, side: DoubleSide,
   vertexShader: /* glsl */ `
-    ${psiGLSL}${hazeGLSL}${mirrorGLSL}${treeGLSL}${limbGLSL}
+    ${psiGLSL}${hazeGLSL}${mirrorGLSL}${treesGLSL(lies)}${limbGLSL}
     varying vec3 vPos, vNormal;
-    varying vec4 vHaze, vBark;     // around it, along it, how thick it is, m; how far up the tree
+    varying vec4 vHaze, vBark;     // around it, along it, how thick it is, m; how far up the tree. Earth that its roots hold: across it, up on it; and below 0
     varying vec3 vLight;           // how much of the lamp's light may get there; and of the sky's (above 1: on a cut, and the more the nearer to its middle); whether it is bare wood (below 0: how much moss)
     void main() {
       vec3 n;
@@ -103,11 +105,14 @@ const limbs = new ShaderMaterial({
       vBark = vec4(TAU * grid.w, (grid.x < ${RINGS.trunk.toFixed(1)} ? p.y : 3.6 * length(p - middle.xyz)) * root.w + own.w, max(thick * root.w, .004), p.y);
       float shade = through(p, inside, wide.xyz), deep = smoothstep(1.5, .3, dot(inside, inside));
       vLight = vec3(mix(state.y, state.z, clamp(p.y, 0., 1.)) * mix(mix(shade, 1., .8 * dead), 1., abs(state.w)), 1. - (.62 - .5 * dead) * deep, dead);
-      if (lies() > .5) {
+      if (lies()) {
         vec3 first = timber(own.x, 0.).xyz;
         float cap = grid.x < .5 || abs(grid.x - ${(RINGS.trunk - 1).toFixed(1)}) < .5 ? 1. : 0., has = step(own.x, ${(KINDS + SORTS.findIndex((sort) => !LAIN[sort].bark) - 0.5).toFixed(1)});
         vNormal = turned(normalize(vec3(n.x - state.z * n.y, n.yz)));
-        vBark = vec4(TAU * grid.w, distance(p, first) * root.w + own.w, max(thick * root.w, .004), .4 * length(p.xz));
+        vec4 sort = laid();
+        bool holds = grid.x < 4.5 && sort.w > .5;
+        vBark = vec4(TAU * grid.w, distance(p, first) * root.w + own.w, max(thick * root.w, .004), sort.z * length(p.xz));
+        if (holds) vBark = vec4(root.w * (p.z + .8 * p.x) + own.w, root.w * (p.y - .6 * p.x), vBark.z, -1.);
         vLight = vec3(state.y, 1. + cap, mix(1., state.x, has));
       }
       vHaze = haze(vPos - uEye, vLight.x);
@@ -115,6 +120,7 @@ const limbs = new ShaderMaterial({
     }`,
   fragmentShader: /* glsl */ `
     ${psiGLSL}${lightGLSL}${airGLSL}${mirrorGLSL}
+    const bool LIES = ${lies};
     uniform vec3 uEye, uLamp;
     uniform float uBeam, uPixel, uTide;
     ${shedGLSL}${pastGLSL}
@@ -129,7 +135,7 @@ const limbs = new ShaderMaterial({
       for (int i = 0; i < 8; i++) {
         vec3 k = AROUND[i];
         k.y *= grain;
-        vec2 q = vec2(k.x / r, k.y), w = psi((i > 4 ? .28 : 1.) * smoothstep(2., .7, dot(abs(q), foot)), k.x * at.x + k.y * at.y + k.z);
+        vec2 q = vec2(k.x / r, k.y), w = psi((i > 4 ? .42 : 1.) * smoothstep(2., .7, dot(abs(q), foot)), k.x * at.x + k.y * at.y + k.z);
         sum += w.x;
         slope -= w.y * q;
       }
@@ -140,15 +146,33 @@ const limbs = new ShaderMaterial({
       float steep = length(slope) + 12., seen = max(wide, dot(abs(slope), foot) / steep) + 1e-6, off = sum / (steep * seen), in_ = wide / seen * exp(-off * off);
       return vec3(in_, 2. * off * in_ / (steep * seen) * slope);
     }
+    /** Crumbs of about one size: waves from all sides, about as long as each other. Value, and slope; samples are 'gap' apart. */
+    vec3 crumbs(vec2 q, float k, float own, float bent, float gap) {
+      vec3 sum = vec3(0.);
+      for (int i = 0; i < 5; i++) {
+        float n = float(i), turn = 2.4 * n + own, each = k * (.82 + .4 * fract(.618 * n + own));
+        vec2 way = each * vec2(cos(turn), sin(turn)), z = psi(exp(-.35 * gap * gap * each * each), dot(way, q) + 7.3 * own + 1.7 * n + bent);
+        sum += vec3(z.x, -z.y * way);
+      }
+      return .63 * sum;
+    }
     void main() {
       vec3 v = vPos - uEye, n = normalize(vNormal);
-      float away = length(v), dead = max(0., vLight.z), mossy = max(0., -vLight.z), up = vBark.w, cut_ = step(1.001, vLight.y);
+      float away = length(v), dead = max(0., vLight.z), up = vBark.w;
       v /= away;
       // bark: plates between furrows, longer than wide; old and grey below, thin and red farther up. Bare wood has cracks along the grain
-      float r = vBark.z, pixel = uPixel * away, fine = smoothstep(.016, .004, pixel) * (1. - cut_), old = smoothstep(.45, .1, up), dark = 0., tone = 0.;
+      float r = vBark.z, pixel = uPixel * away, old = smoothstep(.45, .1, up), dark = 0., tone = 0.;
+      float mossy = LIES ? max(0., -vLight.z) : 0., cut_ = LIES ? step(1.001, vLight.y) : 0., earth = LIES ? smoothstep(0., -.4, up) : 0., fine = smoothstep(.016, .004, pixel) * (1. - cut_);
       // around it and along it: a place, how far the next pixel is, and how steep it is there
-      vec2 q = vec2(vBark.x + dead * .35 * vBark.y, vBark.y), right = dFdx(q) * vec2(r, 1.), up_ = dFdy(q) * vec2(r, 1.), foot = abs(right) + abs(up_), rise = vec2(0.);
-      if (fine > 0.) {
+      vec2 q = vec2(vBark.x + dead * .35 * vBark.y, vBark.y), metres = vec2(earth > .5 ? 1. : r, 1.), right = dFdx(q) * metres, up_ = dFdy(q) * metres, foot = abs(right) + abs(up_), rise = vec2(0.);
+      if (earth > .5) {              // clods
+        float gap = max(foot.x, foot.y);
+        vec3 a = crumbs(q, 26., .7, 0., gap), b = crumbs(q, 70., 2.2, .8 * a.x, gap), c = crumbs(q, 190., 4.4, .8 * b.x, gap);
+        float small = .4 * a.x + .45 * b.x + .5 * c.x;
+        dark = smoothstep(.1, -1.2, small);
+        tone = .6 * small + .5 * (psi(1., 6.1 * q.x + 2.9 * q.y + .8 * small).x + psi(1., 7.3 * q.y - 3.7 * q.x + 2. + .8 * small).x);
+        rise = .012 * a.yz + .007 * b.yz + .0034 * c.yz;
+      } else if (fine > 0.) {
         float small = min(1., r / .1 + .25), deep = fine * small * mix(mix(.004, .012, old), .003, dead);
         vec2 slope, finer;
         float sum = furrows(q, r, mix(1., .14, dead), foot, slope), opens = .5 + .5 * psi(1., 5. * q.y + 2. * q.x + 2. * sum).x;
@@ -180,26 +204,38 @@ const limbs = new ShaderMaterial({
       vec3 sx = dFdx(vPos), sy = dFdy(vPos), ax = cross(sy, n), ay = cross(n, sx);
       float det = dot(sx, ax);
       n = normalize(abs(det) * n - sign(det) * (dot(rise, right) * ax + dot(rise, up_) * ay) + 1e-9 * n);
-      vec3 coat = dead > .5
-        ? film(382. - 10. * tone, .1 + .02 * tone) * (1. + .12 * tone) * mix(.82, 1.12, smoothstep(.1, .7, up))
-        : film(mix(430., 410., old) + 6. * tone, mix(.42, .24, old)) * mix(.62, .56, old) * (1. + .16 * tone);
-      coat *= 1. - mix(.5, .8, max(old, dead)) * dark;
-      if (cut_ > .5) coat = film(384., .14) * (.74 + .13 * smoothstep(.003, .001, pixel) * cos(${(2 * Math.PI / 0.0075).toFixed(1)} * r + 2.5 * cos(3. * vBark.x))) * mix(1., .8, mossy); // rings, one a year
-      if (mossy > 0.) {              // moss sits on top, where the rain stays
-        float much = smoothstep(.1, .8, n.y + psi(.3, 5.3 * q.y + 2. * q.x).x + psi(.22, 13. * q.y - 3. * q.x + 1.).x - 1.1 * (1. - mossy));
-        coat = mix(coat, film(826., .6) * (.4 + .1 * tone + .1 * psi(1., 41. * q.y + 9. * q.x).x), .92 * much);
+      float worn_ = (1. - mix(.5, .8, max(old, dead)) * dark) * (dead > .5 ? (1. + .12 * tone) * mix(.82, 1.12, smoothstep(.1, .7, up)) : 1.);
+      vec3 coat = worn_ * (dead > .5 ? film(382. - 10. * tone, .1 + .02 * tone) : film(mix(430., 410., old) + 6. * tone, mix(.42, .24, old)) * mix(.62, .56, old) * (1. + .16 * tone)), shady = coat;
+      // pale as it is, bare wood has the colour of the light: in the shade that is the sky's, as on the sand
+      if (dead > .5) shady = mix(coat, worn_ * film(590. + 80. * uHour.x, mix(.3, .1, uHour.x)) * mix(1.35, .95, uHour.x), (1. - uWeather.x) * (1. - .55 * uHour.x));
+      if (cut_ > .5) {               // rings, one a year, and good years and bad ones; the heart is darker; and it has split as it dried
+        float share = 2. - vLight.y, uneven = 1.4 * cos(3. * vBark.x + 1.) + .8 * cos(5. * vBark.x);
+        float rings = .1 * smoothstep(.003, .001, pixel) * cos(${(2 * Math.PI / 0.0065).toFixed(1)} * r + uneven) + .07 * smoothstep(.012, .004, pixel) * cos(${(2 * Math.PI / 0.031).toFixed(1)} * r + .4 * uneven);
+        float split = packet(700., cos(vBark.x - 2.1)) + packet(420., cos(vBark.x - 4.4)) + packet(900., cos(vBark.x - .4));
+        coat = film(mix(402., 384., smoothstep(.45, .62, share)), .16) * (.62 + .12 * smoothstep(.45, .62, share) + rings) * (1. - .6 * min(1., split) * smoothstep(.05, .3, share)) * mix(1., .8, mossy);
+      }
+      if (earth > 0.) coat = mix(coat, film(420., .3) * (.23 + .05 * tone) * (1. - .4 * dark), earth);
+      else if (mossy > 0.) {         // moss sits on top, where the rain stays
+        vec2 on = r * vec2(cos(vBark.x), sin(vBark.x));
+        float where = cut_ > .5 ? psi(.45, 11. * on.x + 5. * on.y + vBark.y).x + psi(.3, 17. * on.y - 9. * on.x).x - .35 : psi(.3, 5.3 * q.y + 2. * q.x).x + psi(.22, 13. * q.y - 3. * q.x + 1.).x;
+        float much = smoothstep(.1, .8, n.y + where + .12 * tone - 1.1 * (1. - mossy));
+        coat = mix(coat, film(826., .6) * (.36 + .09 * tone + .08 * psi(1., 2.3 * tone + 19. * q.y + 3. * q.x).x), .92 * much);
       }
       // the tide has left it dark and green as far as it comes
       float wet = smoothstep(.34, .1, vPos.y - uTide);
-      coat *= mix(vec3(1.), film(838., .3) * .55, wet);
+      vec3 soaked = mix(vec3(1.), film(838., .3) * .55, wet);
+      coat *= soaked;
+      shady *= soaked;
       float facing = dot(n, uLamp), open = vLight.x;
       if (open * uBeam > .0005 && facing > 0. && away < 90.) open *= past(vPos + .02 * n);
-      vec3 light = coat * (uFill * min(1., vLight.y) * (.42 + .2 * n.y) + uBeam * open * 1.05 * max(0., facing));
+      vec3 light = (dead > .5 ? shady : coat) * uFill * min(1., vLight.y) * (.42 + .2 * n.y) + coat * uBeam * open * 1.05 * max(0., facing);
       float dusk = smoothstep(.75, .25, uFill);
       if (dusk > 0.) light += coat * (8. * dusk * shed(vPos, n) + 1.6 * torch(vPos, n));
       gl_FragColor = vec4(encode(mix(vHaze.rgb, light, vHaze.a)) + dither(gl_FragCoord.xy), 1.);
     }`,
 });
+
+const limbs = wood(false), fallen = wood(true);
 
 const crowns = new ShaderMaterial({
   uniforms: shared, side: DoubleSide, alphaToCoverage: true,
@@ -304,6 +340,7 @@ export function makeTrees() {
     return { mesh, slots, most, far, count: 0 };
   };
   const drawn = [LIMBS.map((sort) => stand(skins(sort), limbs, sort)), CROWNS.map((sort) => stand(squares(sort.shoots), crowns, sort))], afar = makeAfar(LIMBS[1], HORIZON);
+  const laid = drawn[0].map(({ mesh }, n) => stand(same(mesh.geometry), fallen, { ...LIMBS[n], most: LYING_MOST }));
   const shades = SHADES.map((sort) => {
     const pair = [stand(skins(LIMBS[sort.limbs]), casts[0], sort), stand(squares(Math.ceil(SHOOTS * sort.shoots)), casts[1], sort)];
     pair[1].mesh.onBeforeRender = () => { shared.uKept.value = sort.shoots; };
@@ -439,7 +476,7 @@ export function makeTrees() {
   /** Plants those that you see, and lets those cast shadows whose shadows you see. */
   function look(t) {
     const seen = view(), lies = lay(here);
-    for (const sort of drawn.flat()) forget(sort);
+    for (const sort of [...drawn.flat(), ...laid]) forget(sort);
     if (timber.texture) {
       if (lies) choose(t, seen, lies);
       for (const tree of trees.near) {
@@ -454,10 +491,10 @@ export function makeTrees() {
     if (timber.texture) for (const log of trees.lying) {
       if (!seen(...log.middle, log.reach + 0.5, 0, log.height + 2.5)) continue;
       ready(log, t);
-      const sort = drawn[0].find(({ far, count, most }) => log.away < far && count < most);
+      const sort = laid.find(({ far, count, most }) => log.away < far && count < most);
       if (sort) put(sort, log);
     }
-    for (const sort of drawn.flat()) show(sort);
+    for (const sort of [...drawn.flat(), ...laid]) show(sort);
   }
 
   /** The sun it has, and how much of it stands there: far trees grow out of the haze as you come closer. */
@@ -470,7 +507,7 @@ export function makeTrees() {
   const scene = new Scene().add(...shades.flat().map(({ mesh }) => mesh)), camera = new Camera(), shoots = makeShoots();
   let painted = false;
   const trees = {
-    meshes: [...drawn.flat().map(({ mesh }) => mesh), afar.mesh], casts: [...shades.flat().map(({ mesh }) => mesh), shoots.mesh, ...afar.studies], near: [], gather, look,
+    meshes: [...[...drawn.flat(), ...laid].map(({ mesh }) => mesh), afar.mesh], casts: [...shades.flat().map(({ mesh }) => mesh), shoots.mesh, ...afar.studies], near: [], gather, look,
     lying: [], floor,             // what has fallen (see logs.js), nearest first; and what you could step onto of it
     /** What lies in the way of whoever does not climb, or, with `roots`, what nobody can climb: [{ dx, dz, girth }]. */
     solid: (roots) => trees.lying.filter(({ away }) => away < 30).flatMap((log) => solidOf(log, roots).map(([a, b, girth]) => ({ dx: log.dx + a, dz: log.dz + b, girth }))),
