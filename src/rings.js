@@ -2,7 +2,9 @@ import {
   BufferAttribute, CustomBlending, DoubleSide, Group, InstancedBufferGeometry, Mesh, OneFactor, ShaderMaterial, SrcAlphaFactor,
 } from 'three';
 import { lightGLSL } from './light.js';
-import { psiGLSL } from './psi.js';
+import { dimsGLSL, heapsGLSL } from './heaps.js';
+import { exposed } from './isle.js';
+import { psiGLSL, scatter } from './psi.js';
 import { airGLSL, hazeGLSL } from './sky.js';
 import { makeSlots, send } from './slots.js';
 import { foam, late, water } from './water.js';
@@ -17,6 +19,7 @@ const MANY = 28, LIFE = 6;        // that are drawn; s
 const HUMP = 0.11;                // m, how wide the heap is that it leaves
 const FASTEST = 0.76;             // m/s, of waves that are worth drawing
 const CELLS = 12, DROPS = 7;      // of the sheet that they lie on; drops of a splash
+const LOOKS = 300, FAR = 44, SPRAY = 56; // places a second at which breakers are looked for; m; splashes of theirs at a time
 
 function sheet(cells, low) {
   const geometry = new InstancedBufferGeometry(), corners = [], index = [];
@@ -42,6 +45,7 @@ attribute vec4 ring;      // where, from you; its age, s; how strong
 vec2 level(vec2 p) {
   vec2 dx = vec2(.02, 0.), dy = dx.yx;
   float still = uTide - land(p, dx, dy).x, high = 0.;
+  SEAWARD(vec2(0., 1.), rolls)
   if (still > -2. * RUN) high = surf(still, late(p, dx, dy).x, .02).x + (still > 0. ? sea(p, dx, dy).x * settled(still) : 0.);
   return vec2(uTide + high, still + high);
 }
@@ -105,16 +109,18 @@ const rings = new ShaderMaterial({
 const spray = new ShaderMaterial({
   ...over,
   vertexShader: /* glsl */ `
-    ${levelGLSL}
+    ${levelGLSL}${heapsGLSL}
+    uniform vec3 uLamp;
+    ${dimsGLSL}
     varying vec2 vAt;
     varying vec4 vHaze;
     varying vec3 vRing;
     void main() {
       vec2 off = ring.xy - uEye.xz, aside = vec2(-off.y, off.x) / (length(off) + 1e-3);
       vAt = corner * vec2(.34, .5) * (.4 + .6 * ring.w);
-      vRing = vec3(ring.zw, 1.);
       vec3 p = vec3(ring.xy + aside * vAt.x, 0.).xzy;
       p.y = level(ring.xy).x + vAt.y;
+      vRing = vec3(ring.zw, dims(p));
       vHaze = haze(p - uEye, 1.);
       gl_Position = before(p);
     }`,
@@ -127,17 +133,21 @@ const spray = new ShaderMaterial({
     varying vec3 vRing;
     void main() {
       float t = vRing.x, strong = .4 + .6 * vRing.y, fine = length(fwidth(vAt)), cover = 0.;
+      // what breakers throw up is finer, and most of it mist
+      vec2 rim = vAt / (strong * vec2(.34, .5));
+      float falls = smoothstep(1.4, 1.6, vRing.y), puff = .1 + .3 * t, mist = .34 * falls * smoothstep(0., .16, t) / (1. + 2. * t) * smoothstep(1., .6, abs(rim.x)) * smoothstep(1., .7, rim.y);
       for (int i = 0; i < ${DROPS}; i++) {   // each on its own arc
-        float n = float(i), up = strong * (1.55 + .75 * cos(2.4 * n + 9. * vRing.y)), out_ = strong * .62 * cos(1.9 * n + 1.);
-        vec2 at = vec2(out_ * t + .04 * out_, up * t - 4.9 * t * t), d = vAt - at, go = vec2(out_, up - 9.8 * t);
-        float size = .011 + .006 * cos(3.7 * n), long_ = size * (1. + .5 * length(go)), wide = max(size, .6 * fine);
+        float n = float(i), up = strong * (1.55 + .75 * cos(2.4 * n + 9. * vRing.y)), out_ = strong * (.62 - .2 * falls) * cos(1.9 * n + 1.);
+        vec2 at = vec2(out_ * t + .04 * out_ + .3 * falls * cos(2.7 * n + 5. * vRing.y), up * t - 4.9 * t * t), d = vAt - at, go = vec2(out_, up - 9.8 * t);
+        cover += mist * packet(1., 1. - dot(d, d) / (puff * puff));
+        float size = (.011 + .006 * cos(3.7 * n)) * (1. - .55 * falls), long_ = size * (1. + (.5 - .3 * falls) * length(go)), wide = max(size, .6 * fine);
         go = normalize(go + 1e-4);
         float along = dot(d, go) / max(long_, .6 * fine), aside = dot(d, vec2(-go.y, go.x)) / wide;
         cover += size / wide * packet(1., 1. - .7 * (along * along + aside * aside));
       }
       cover = min(1., cover) * step(0., vAt.y) * smoothstep(.62, .3, t / strong);
       if (cover < .01) discard;
-      vec3 light = film(300., .4) * (.62 * uFill + .9 * uBeam) + smoothstep(.75, .25, uFill) * 1.5 * uSparkle;
+      vec3 light = film(280., .48) * (.62 * uFill + uBeam * vRing.z) + smoothstep(.75, .25, uFill) * 1.5 * uSparkle;
       gl_FragColor = vec4(encode(mix(vHaze.rgb, light, vHaze.a)) * cover, 1. - cover);
     }`,
 });
@@ -152,7 +162,23 @@ export function makeRings() {
     mesh.add(one);
     return one;
   });
-  const slots = makeSlots([flat, high].map(({ geometry }) => geometry), MANY, { ring: 4 }), all = [];
+  const slots = makeSlots(flat.geometry, MANY, { ring: 4 }), thrown = makeSlots(high.geometry, MANY + SPRAY, { ring: 4 }), all = [], spume = [];
+  let looked = 0, was = 0;
+
+  /** Where one of the great waves has just fallen over, somewhere before your eyes, drops fly. Next to such a place there are likely to be others. */
+  function breakers(you, t) {
+    const ahead = exposed(you.x - 14 * Math.sin(you.yaw), you.z - 14 * Math.cos(you.yaw)) > 0.1;
+    for (let left = ahead ? Math.min(20, LOOKS * (t - was)) : 0; left > 0; left--) {
+      const draw = (k) => scatter(0.618 * looked + k), near = looked++ % 3 && spume[Math.floor(draw(0.5) * spume.length)];
+      const far = 3 + (FAR - 3) * draw(0.31), way = you.yaw + 1.5 * (draw(0.77) - 0.5);
+      const [x, z] = near && t - near.at < 1 ? [near.x + 7 * (draw(0.31) - 0.5), near.z + 7 * (draw(0.77) - 0.5)] : [you.x - far * Math.sin(way), you.z - far * Math.cos(way)];
+      if (water.at(x - you.x, z - you.z)[2] < 0.75) continue;
+      const [, gx, gz] = land.sand(x - you.x, z - you.z), steep = Math.hypot(gx, gz) + 0.02;
+      spume.unshift({ x, z, at: t, force: 1.6 + 1.8 * draw(0.13), along: [3 * gx / steep, 3 * gz / steep] }); // it flies on with the wave
+      spume.length = Math.min(spume.length, SPRAY);
+    }
+    was = t;
+  }
 
   return {
     mesh,
@@ -166,13 +192,15 @@ export function makeRings() {
     step(you, others, t) {
       const seen = view();
       let count = 0, splashes = 0;
-      for (const list of [all, others]) for (const { x, z, at, force } of list) {
-        const age = t - at, dx = x - you.x, dz = z - you.z;
-        if (age < 0 || age > LIFE || count === MANY || !seen(dx, dz, FASTEST * age + 0.5)) continue;
-        slots.ring.setXYZW(count++, dx, dz, age, force);
-        if (list === all && age < 0.7) splashes = count;
+      breakers(you, t);
+      for (const list of [all, others, spume]) for (const { x, z, at, force, along = [0, 0] } of list) {
+        const age = t - at, dx = x + age * along[0] - you.x, dz = z + age * along[1] - you.z;
+        if (age < 0 || age > LIFE || !seen(dx, dz, FASTEST * age + 0.5)) continue;
+        if (list !== spume && count < MANY) slots.ring.setXYZW(count++, dx, dz, age, force);
+        if (list !== others && age < 0.42 + 0.3 * force) thrown.ring.setXYZW(splashes++, dx, dz, age, force);
       }
       if (count) send(slots, count);
+      if (splashes) send(thrown, splashes);
       flat.geometry.instanceCount = count;
       flat.visible = count > 0;
       high.geometry.instanceCount = splashes;

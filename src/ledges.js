@@ -1,6 +1,6 @@
 import { banksNear } from './banks.js';
 import { wooded } from './forest.js';
-import { coastal } from './isle.js';
+import { coastal, exposed } from './isle.js';
 import { atOnce } from './later.js';
 import { marksNear, settled } from './marks.js';
 import { placesNear, slide } from './places.js';
@@ -12,6 +12,7 @@ import { land } from './world.js';
 //
 // Their beds were laid down flat, one on the other, and have been tilted since. So they stick out one behind the other,
 // each with a steep side towards the land: a wave with a steep side. Longer waves bend it, and beds widen, narrow and end.
+// There are none where great waves would wash over them: nothing that lives in a pool could stay.
 
 const CELL = 170;                 // m
 const LIES = 0.05;                // m above the still sea, the middle of one
@@ -37,7 +38,7 @@ function* settle(i, j) {
     yield;
     const draw = (n) => scatter(i * 6.13 + j * 8.71 + k * 2.93 + n * 37.7 + COAST);
     const at = slide([(i + 0.06 + 0.88 * draw(0)) * CELL, (j + 0.06 + 0.88 * draw(1)) * CELL], LIES, STEEP, 40);
-    if (!at || coastal(at.x, at.z) < 1) continue;
+    if (!at || coastal(at.x, at.z) < 1 || exposed(at.x, at.z) > 0.01) continue;
     const { x, z, slope: [gx, gz] } = at, way = Math.atan2(-gz, -gx), c = cos(way), s = sin(way), high = (a, b) => land.survey(x + a * c - b * s, z + a * s + b * c)[0];
     const [back, , , front] = [-6, -3, 3, 6].map((a) => high(a, 0)), bent = Math.max(...[-8, -4, 4, 8].map((b) => Math.abs(high(0, b) - LIES)));
     if (back < 0.24 || back > 0.9 || front > -0.2 || bent > Math.min(0.2, best?.bent ?? 1)) continue; // the straightest shore will do best

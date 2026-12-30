@@ -6,7 +6,7 @@ import { airGLSL, hazeGLSL, skyGLSL } from './sky.js';
 import { shadeGLSL } from './shade.js';
 import { growthGLSL, nearGLSL, soilGLSL } from './soil.js';
 import { pastGLSL } from './trees.js';
-import { drops, foam, late, nets, RUN, water } from './water.js';
+import { drops, foam, late, nets, RUN, torn, water } from './water.js';
 import { tracesGLSL } from './traces.js';
 import { SOAK } from './weather.js';
 import { sharesGLSL } from './isle.js';
@@ -212,13 +212,16 @@ export function makeGround() {
     vertexShader: /* glsl */ `
       ${fanGLSL}${water.glsl}${late.glsl}${dugGLSL}
       varying vec4 vShore;    // of the still water: how deep it is, how late its waves come in, how high it stands; and how much of the swell comes in
+      varying vec4 vOffing;   // and of the open sea's waves
       void main() {
         vec2 dx, dy, p = fan(dx, dy);
         vLand = land(p, dx, dy);
         grow(p, dx, dy);
         vec2 rest = rests(vLie, vBeach);
         float level = max(uTide, rest.x), far = dot(p, p);
-        swell = rest.y;
+        SEAWARD(rest, rolls)
+        vOffing = offing;
+        apart = max(length(dx), length(dy));
         vShore = vec4(level - vLand.x, 0., level, swell);
         if (vShore.x > -1.) vShore.y = late(p, dx, dy).x;
         if (vShore.x > -2. * RUN) {
@@ -234,7 +237,7 @@ export function makeGround() {
         gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.);
       }`,
     fragmentShader: /* glsl */ `
-      ${psiGLSL}${lightGLSL}${airGLSL}${skyGLSL}${water.glsl}${foam.glsl}${drops.glsl}${tracesGLSL}${ripples.glsl}${drift.glsl}${wrack.glsl}${crumbs.glsl}${clods.glsl}${seamGLSL}${dugGLSL}${soilGLSL}
+      ${psiGLSL}${lightGLSL}${airGLSL}${skyGLSL}${water.glsl}${foam.glsl}${torn.glsl}${drops.glsl}${tracesGLSL}${ripples.glsl}${drift.glsl}${wrack.glsl}${crumbs.glsl}${clods.glsl}${seamGLSL}${dugGLSL}${soilGLSL}
       uniform vec3 uEye, uLamp, uSparkle;
       uniform float uBeam, uTide, uTime;
       uniform vec2 uStorm;
@@ -243,7 +246,7 @@ export function makeGround() {
       uniform sampler2D uReflection;
       uniform vec2 uScreen;
       varying vec3 vPos;
-      varying vec4 vLand, vHaze, vLie, vShore;
+      varying vec4 vLand, vHaze, vLie, vShore, vOffing;
       varying float vDepth, vSunlit, vBeach;
       varying vec2 vGrown;
 
@@ -379,10 +382,13 @@ export function makeGround() {
         // The mesh is too coarse for small waves, so the waterline is found again per pixel.
         vec4 s = vec4(0.), swash = vec4(0.);
         swell = vShore.w;
+        offing = vOffing;
+        apart = max(length(dx), length(dy));
         float depth = vDepth, stirred = 0., gap = length(vec2(dFdx(vShore.x), dFdy(vShore.x)));
         if (vShore.x > -2. * RUN) {
           swash = surf(vShore.x, vShore.y, gap, length(vLand.yz));
-          s.xyz = vec3(vShore.z + swash.x, -swash.y * vLand.yz);
+          if (offing.x > .1 && vShore.x > 0. && swash.z > .01) swash.z = mix(swash.z, torn(p, swash.z, vShore.y, apart), smoothstep(0., .3, vShore.x));
+          s.xyz = vec3(vShore.z + swash.x, rolling - swash.y * vLand.yz);
           if (vShore.x > 0.) {
             float rest = settled(vShore.x);
             if (rest > .012) s += sea(p, dx, dy) * vec4(vec3(rest), rest * rest);
@@ -418,6 +424,8 @@ export function makeGround() {
           clear = exp(-path * vec3(.9, .42, .34));
         }
         light = mix(film(640., .7) * .22 * uFill, light, clear);
+        thin *= smoothstep(.12, .55, length(s.yz));
+        if (thin > .01) light += thin * (.45 + .55 * uHour.x) * film(785. - 70. * uHour.x, .75) * (.16 * uFill + .33 * uBeam * open * (.3 + .7 * smoothstep(-.3, .9, dot(v, uLamp)))); // through the crest of a wave
         // And a sheet of water, or the shine it left, throws back what is above it.
         float skin = depth > 0. ? 1. : .9 * swash.w;
         if (skin > .01) {
@@ -432,10 +440,11 @@ export function makeGround() {
         }
         if (swash.z > .01) {
           vec2 uphill = vLand.yz / (length(vLand.yz) + .01);  // foam rides up and down with the wave
-          vec3 white = foam(p - .7 * uphill * swash.x / RUN, swash.z, length(dx) + length(dy));
-          vec3 n = normalize(vec3(-.0022 * white.y, 1., -.0022 * white.z));
-          float lit = open * (1. + (dot(n, uLamp) - uLamp.y) / (uLamp.y + .3)), dusk = smoothstep(.75, .25, uFill);
-          vec3 shine = film(300., .46) * (.5 * uFill + .85 * uBeam * lit);
+          vec3 white = foam(p - .7 * uphill * clamp(swash.x / RUN, -2., 2.), swash.z, length(dx) + length(dy));
+          vec2 bumps = .0022 * white.yz + min(1., 2. * offing.x) * (s.yz + lumps);
+          vec3 n = normalize(vec3(-bumps.x, 1., -bumps.y));
+          float lit = open * max(0., 1. + (dot(n, uLamp) - uLamp.y) / (uLamp.y + .3)), dusk = smoothstep(.75, .25, uFill);
+          vec3 shine = film(300., .46) * (.5 * uFill * (.4 + .6 * n.y) + .85 * uBeam * lit);
           if (dusk > 0.) shine += film(300., .46) * (5. * dusk * shed(vPos, n) + 1.4 * torch(vPos, n));
           light = mix(light, shine, white.x);
           light += uSparkle * white.x * (.35 + .65 * swash.z);
@@ -458,7 +467,8 @@ export function makeGround() {
         grow(p, dx, dy);
         vPos = vec3(p.x, vLand.x, p.y);
         vec2 rest = rests(vLie, vBeach);
-        swell = rest.y;
+        SEAWARD(rest, rolls)
+        apart = max(length(dx), length(dy));
         vDepth = max(uTide, rest.x) - vLand.x;
         if (vDepth > -2. * RUN) vDepth += surf(vDepth, late(p, dx, dy).x, length(vec2(dot(vLand.yz, dx), dot(vLand.yz, dy)))).x;
         vSunlit = (dot(p, p) < 176400. && vDepth < .5 ? sunlit(vPos) : 1.) * dims(vPos);

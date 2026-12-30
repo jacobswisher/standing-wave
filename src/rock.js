@@ -277,7 +277,9 @@ const sunkMaterial = (own) => new ShaderMaterial({
     ${sunlitGLSL}
     void main() {
       vec2 p = (modelMatrix * vec4(position, 1.)).xz, none = vec2(0.);
-      float still = uTide - land(p, none, none).x, level = uTide + surf(still, late(p, none, none).x, 0.).x;
+      float still = uTide - land(p, none, none).x;
+      SEAWARD(vec2(0., 1.), rolls)
+      float level = uTide + surf(still, late(p, none, none).x, 0.).x;
       if (still > 0.) level += sea(p, none, none).x * settled(still);
       vPos = vec3(p.x, level, p.y);
       vOn = vec3(position.xz, still);
