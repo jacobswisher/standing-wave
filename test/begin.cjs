@@ -73,6 +73,25 @@ const check = (name, ok, detail = '') => {
     return [all.length, all.filter((text, n) => all.indexOf(text) < n).map((text) => [...new Set(text.match(/\bu[A-Z]\w+/g))].join(' '))];
   });
   check('nothing is compiled twice, before you see it and when you do', made > 40 && !twice.length, twice.join(' | ') || `${made} programs`);
+  // the map: what you see goes onto it, and a key unfolds it
+  await page.evaluate(async () => { const [{ pouch }, { hud }] = await Promise.all([import('/src/buried.js'), import('/src/hud.js')]); pouch.lands = []; pouch.seen.fill(0); Object.assign(globalThis, { pouch, hud }); });
+  const known = await page.waitForFunction(() => pouch.lands.includes('shore') && pouch.seen.filter(Boolean).length > 20, null, { timeout: 60000 }).then(() => true, () => false);
+  check('you are told where you are, and it is remembered', known);
+  await page.evaluate(() => pouch.seen.fill(1));
+  await page.keyboard.press('Tab');
+  /** How much of the largest sheet over the world is neither paper nor empty, 0..1. */
+  const inked = () => page.evaluate(() => {
+    const [sheet] = [...document.querySelectorAll('canvas ~ canvas')].filter(({ style }) => style.display !== 'none').sort((a, b) => b.width * b.height - a.width * a.height), { width, height } = sheet, { data } = sheet.getContext('2d').getImageData(0, 0, width, height);
+    let blue = 0;
+    for (let n = 0; n < data.length; n += 4) blue += data[n + 3] > 250 && data[n + 2] > data[n] + 25;
+    return hud.charts ? blue / (width * height) : -1;
+  });
+  let water = 0;
+  for (let n = 0; n < 120 && water < 0.1; n++) { await page.waitForTimeout(500); water = await inked(); }
+  check('a key unfolds the map, and there is water about the island', water > 0.1 && water < 0.6, `${(100 * water).toFixed(0)} % of the sheet`);
+  await page.keyboard.press('Tab');
+  await page.waitForTimeout(300);
+  check('and folds it again', await page.evaluate(() => !hud.charts));
   await page.evaluate(() => {
     globalThis.card = document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context');
     globalThis.card.loseContext();

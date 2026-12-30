@@ -178,6 +178,7 @@ function site(i, j) {
   if (!sites.has(key)) sites.set(key, settle(i, j));
   return sites.get(key);
 }
+export { site as placeOf };
 
 /** Four of the eight places around one, so that asking all of them finds each pair of neighbours once. */
 export const beside = ({ i, j }) => [[1, 0], [0, 1], [1, 1], [1, -1]].flatMap(([di, dj]) => site(i + di, j + dj) ?? []);

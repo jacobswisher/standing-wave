@@ -89,7 +89,7 @@ export function makeWonder(camera, hud, sound, stains) {
         wondered.add(here.key);
         hud.say([{ text: 'so many nails    from up high you would see why', y: 0.7, size: 10 }], 7);
       } else if (!pouch.places.some(([key]) => key === here.key)) {
-        pouch.places.push([here.key, here.kind]);
+        pouch.places.push([here.key, here.kind, Math.round(here.x), Math.round(here.z)]);
         const [name, more] = MARKS[here.kind].words;
         hud.say([{ text: name, y: 0.76, size: 20 }, { text: more, y: 0.84, size: 10 }], 8);
         sound()?.arrive();

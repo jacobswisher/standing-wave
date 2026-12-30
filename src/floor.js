@@ -1,5 +1,5 @@
 import {
-  AddEquation, BufferAttribute, BufferGeometry, Camera, CustomBlending, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MaxEquation, Mesh, OneFactor, PlaneGeometry, RepeatWrapping, Scene, ShaderMaterial, WebGLRenderTarget,
+  AddEquation, BufferAttribute, BufferGeometry, Camera, CustomBlending, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MaxEquation, Mesh, OneFactor, RepeatWrapping, Scene, ShaderMaterial, WebGLRenderTarget,
 } from 'three';
 import { psiGLSL, scatter, TAU } from './psi.js';
 import { shared } from './world.js';
@@ -66,7 +66,7 @@ const paint = new ShaderMaterial({
 // Waves that go into the tile a whole number of times, the longer the higher.
 const lumps = new ShaderMaterial({
   uniforms: { uPsi: shared.uPsi }, depthTest: false, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor,
-  vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+  vertexShader: 'varying vec2 vAt; void main() { vAt = .5 + .5 * position.xy; gl_Position = vec4(position.xy, 0., 1.); }',
   fragmentShader: /* glsl */ `
     ${psiGLSL}
     varying vec2 vAt;
@@ -112,9 +112,16 @@ function strokes() {
 const WRAP = 64; // m; all tiles go into it a whole number of times
 Object.assign(shared, { uFloor: { value: null }, uTiled: { value: [0, 0] } });
 
+/** One triangle, which covers more than the whole of a picture: x and y are 1 at its rims. */
+export function everywhere() {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+  return geometry;
+}
+
 /** Returns { meshes, paint(renderer) }: that puts the picture where every shader finds it. */
 export function makeFloor() {
-  const drawn = new Mesh(strokes(), paint), under = new Mesh(new PlaneGeometry(2, 2), lumps);
+  const drawn = new Mesh(strokes(), paint), under = new Mesh(everywhere(), lumps);
   drawn.frustumCulled = under.frustumCulled = false;
   const map = new WebGLRenderTarget(PIXELS, PIXELS, { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, depthBuffer: false, wrapS: RepeatWrapping, wrapT: RepeatWrapping, anisotropy: 4 });
   return {

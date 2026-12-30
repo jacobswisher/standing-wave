@@ -25,6 +25,7 @@ export function makeArrival(renderer, scene, camera, compile, parties) {
   /** Draws one triangle of everything that belongs to them, also of what does not show yet. The frame wipes it away. */
   function introduce(meshes) {
     const were = [];
+    if (!meshes.length) return;
     aside.add(...meshes);
     aside.traverse((one) => were.push([one, one.visible, one.geometry, one.geometry?.drawRange.count, one.geometry?.instanceCount]));
     for (const [one, , geometry] of were) {
@@ -64,7 +65,7 @@ export function makeArrival(renderer, scene, camera, compile, parties) {
       if (next) {
         const [who, meshes] = next;
         introduce(meshes);
-        scene.add(...meshes);
+        if (meshes.length) scene.add(...meshes);
         here.add(who);
         waiting.shift();
         next = null;

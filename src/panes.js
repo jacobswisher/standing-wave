@@ -40,3 +40,19 @@ export function makePane() {
     },
   };
 }
+
+/** A needle: a wave on a string with a knot in its middle. The half that points north is dark. */
+export function needle(ink, x, y, reach, turn, colour) {
+  for (const north of [false, true]) {
+    ink.beginPath();
+    for (let n = 0; n <= 24; n++) {
+      const s = Math.PI * (n / 24 - 0.5) + (north ? 0 : Math.PI), side = 0.21 * reach * Math.sin(2 * s), up = reach * Math.cos(s);
+      ink[n ? 'lineTo' : 'moveTo'](x + side * Math.cos(turn) + up * Math.sin(turn), y + side * Math.sin(turn) - up * Math.cos(turn));
+    }
+    ink.closePath();
+    if (north) { ink.fillStyle = colour(0.95); ink.fill(); }
+    ink.lineWidth = 1.2;
+    ink.strokeStyle = colour(0.95);
+    ink.stroke();
+  }
+}

@@ -157,6 +157,8 @@ export function settled(x, z, within) {
   return true;
 }
 
+export { mark as markOf };
+
 /** The marks whose middle is within some metres of (x, z), nearest first, each with `away`. */
 export function marksNear(x, z, within) {
   const near = [], from = (v) => Math.floor((v - within) / CELL), to = (v) => Math.floor((v + within) / CELL);

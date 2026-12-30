@@ -57,6 +57,7 @@ function cell(i, j) {
   if (!cells.has(key)) cells.set(key, atOnce(settle(i, j)));
   return cells.get(key);
 }
+export { cell as ledgeOf };
 /** Finds out bit by bit where there are ledges within some metres of (x, z), so that ledgesNear need not. */
 export function* scout(x, z, within) {
   const from = (v) => Math.floor((v - within) / CELL) - 1, to = (v) => Math.floor((v + within) / CELL) + 1;

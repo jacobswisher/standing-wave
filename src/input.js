@@ -7,11 +7,11 @@ const KEYS = {
   KeyW: 'ahead', ArrowUp: 'ahead', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', KeyD: 'right',
   ArrowLeft: 'turnLeft', ArrowRight: 'turnRight', ShiftLeft: 'run', ShiftRight: 'run',
   Digit0: 'vacuum', Numpad0: 'vacuum', KeyT: 'hurry',
-  KeyE: 'dig', Space: 'dig', Enter: 'dig', KeyC: 'sit', KeyQ: 'stow', KeyF: 'finds', KeyK: 'kite', KeyM: 'mute', KeyB: 'blow', KeyP: 'card',
+  KeyE: 'dig', Space: 'dig', Enter: 'dig', KeyC: 'sit', KeyQ: 'stow', KeyF: 'finds', KeyK: 'kite', KeyM: 'mute', KeyB: 'blow', KeyP: 'card', Tab: 'chart', KeyN: 'chart',
 };
 // Of a gamepad, in the order in which every browser numbers them: A B X Y, the shoulders, the triggers, the two in the
 // middle, both sticks pressed, and up, down, left and right on its cross
-const BUTTONS = ['dig', 'run', 'finds', 'stow', 'hurry', 'hurry', 'run', 'dig', 'vacuum', 'mute', 'run', 'sit', 'kite', 'sit', 'blow', 'card'];
+const BUTTONS = ['dig', 'run', 'finds', 'stow', 'hurry', 'hurry', 'run', 'dig', 'vacuum', 'mute', 'run', 'chart', 'kite', 'sit', 'blow', 'card'];
 const STICK = 56; // px of thumb travel for full speed
 const BRIEF = 0.35; // s: who holds something longer has not just clicked on it
 
@@ -22,6 +22,13 @@ export function makeInput(hud, begin) {
   let leads = false, since = 0, tugged = false; // whether the nib is on your kite, and since when, ms; whether its key was pressed since the last frame
   let settles = 0;               // s, for which a hand that has just rubbed something bare may swing on without turning your head
   let nib = null, wipes = false, path = []; // the finger that writes, whether two of them wipe, and where they went since the last frame: see `written`
+  // The fingers on the map; and how they have moved it since the last frame, px, how many times larger they have made it, and about where
+  const grips = new Map(), charts = () => going && hud.charts, still = () => ({ dx: 0, dy: 0, by: 1, x: 0, y: 0, locked: false });
+  let leaf = still();
+  const middleOf = () => {
+    const all = [...grips.values()], [x, y] = ['x', 'y'].map((k) => all.reduce((sum, one) => sum + one[k], 0) / all.length);
+    return { x, y, far: all.reduce((sum, one) => sum + Math.hypot(one.x - x, one.y - y), 0) / all.length };
+  };
   const writes = () => going && hud.writes, holds = () => going && hud.rubs;
   const rubs = ({ clientX: x, clientY: y }) => holds() && Math.hypot(x - hud.rubs.x, y - hud.rubs.y) < hud.rubs.r;
   const locked = () => document.pointerLockElement !== null;
@@ -30,7 +37,7 @@ export function makeInput(hud, begin) {
     return going && hud.leads && Math.hypot(x - hud.leads.x, y - hud.leads.y) < hud.leads.r;
   };
   const hold = (what) => { held.add(what); tugged ||= what === 'kite'; };
-  const middle = { x: 0, y: 0 }, once = new Set(['dig', 'sit', 'stow', 'finds', 'mute', 'blow', 'card']);
+  const middle = { x: 0, y: 0 }, once = new Set(['dig', 'sit', 'stow', 'finds', 'mute', 'blow', 'card', 'chart']);
   /** The first press only starts the walk. Later ones do `what`, at some place on the screen. */
   const press = (what, at = middle) => {
     if (going && what) pressed.set(what, at);
@@ -39,7 +46,7 @@ export function makeInput(hud, begin) {
   };
   const placeOf = ({ clientX: x, clientY: y }) => ({ x: 2 * x / innerWidth - 1, y: 1 - 2 * y / innerHeight });
   /** What a click or tap there means: a sign in the corner, or else dig. */
-  const signAt = ({ clientX: x, clientY: y }) => (hud.onPouch(x, y) ? 'finds' : hud.onSeat(x, y) ? 'sit' : hud.onWhistle(x, y) ? 'blow' : hud.onCard(x, y) ? 'card' : null);
+  const signAt = ({ clientX: x, clientY: y }) => (hud.onPouch(x, y) ? 'finds' : hud.onSeat(x, y) ? 'sit' : hud.onWhistle(x, y) ? 'blow' : hud.onCard(x, y) ? 'card' : hud.onChart(x, y) ? 'chart' : null);
   const pressAt = (e) => press(signAt(e) ?? 'dig', placeOf(e));
   const turn = (dx, dy, rate) => { look.turn -= dx * rate; look.tilt -= dy * rate; };
 
@@ -51,13 +58,18 @@ export function makeInput(hud, begin) {
     if (what !== 'vacuum' && !e.repeat) press(once.has(what) && what);
   });
   addEventListener('keyup', (e) => held.delete(KEYS[e.code]));
-  addEventListener('blur', () => { held.clear(); fingers.clear(); stick = drag = nib = null; wipes = false; path.push({ down: false }); hud.hold(null); });
+  addEventListener('blur', () => { held.clear(); fingers.clear(); grips.clear(); stick = drag = nib = null; wipes = false; path.push({ down: false }); hud.hold(null); });
 
   addEventListener('pointerdown', (e) => {
     travelled = 0;
     pressing = { x: e.clientX, y: e.clientY };
     if (going && hud.onSun(e.clientX, e.clientY)) { hurrying = e.pointerId; held.add('hurry'); return; }
     if (going && hud.onKite(e.clientX, e.clientY)) { kiting = e.pointerId; hold('kite'); return; }
+    if (charts() && !locked() && !signAt(e)) {
+      if (e.pointerType === 'touch') fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, at: e.timeStamp, wrote: grips.size > 0 }); // (no tap, if there is another)
+      grips.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      return;
+    }
     const wrote = writes() && (locked() || !signAt(e));
     if (e.pointerType === 'touch') fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, at: e.timeStamp, wrote });
     if (wrote) {
@@ -89,6 +101,7 @@ export function makeInput(hud, begin) {
   addEventListener('mousemove', (e) => {
     // some report a wild jump right after locking
     if (!locked() || Math.hypot(e.movementX, e.movementY) > 300) return;
+    if (charts()) { leaf.locked = true; leaf.dx += e.movementX; leaf.dy += e.movementY; return; }
     if (nib !== null) travelled += Math.hypot(e.movementX, e.movementY);
     if (writes() || holds() || leads) path.push({ dx: e.movementX, dy: e.movementY, down: nib !== null && !wipes, wipes });
     else turn(e.movementX, e.movementY, 0.0022);
@@ -100,6 +113,14 @@ export function makeInput(hud, begin) {
       pressing = { x: e.clientX, y: e.clientY };
     }
     if (e.pointerType === 'mouse') hud.point({ x: e.clientX, y: e.clientY });
+    const grip = grips.get(e.pointerId);
+    if (grip) {
+      const before = middleOf();
+      Object.assign(grip, { x: e.clientX, y: e.clientY });
+      const { x, y, far } = middleOf();
+      Object.assign(leaf, { dx: leaf.dx + x - before.x, dy: leaf.dy + y - before.y, x, y, by: leaf.by * (grips.size > 1 && before.far > 8 ? far / before.far : 1) });
+      return;
+    }
     if (nib === e.pointerId || (e.pointerType === 'mouse' && (writes() || (!drag && rubs(e))))) { // a browser may have bundled several into one
       const all = e.getCoalescedEvents?.() ?? [];
       for (const one of all.length ? all : [e]) path.push({ ...placeOf(one), down: nib !== null && !wipes, wipes });
@@ -114,6 +135,7 @@ export function makeInput(hud, begin) {
   });
   const release = (e) => {
     fingers.delete(e.pointerId);
+    grips.delete(e.pointerId);
     pressing = null;
     if (nib === e.pointerId) { nib = null; wipes = false; path.push({ down: false }); }
     if (hurrying === e.pointerId) { hurrying = null; held.delete('hurry'); }
@@ -130,12 +152,15 @@ export function makeInput(hud, begin) {
     else press();
   });
   addEventListener('pointercancel', release);
+  addEventListener('wheel', ({ deltaY, deltaMode, clientX, clientY }) => {
+    if (charts()) Object.assign(leaf, { by: leaf.by * Math.exp(-deltaY * [0.0016, 0.05, 0.5][deltaMode]), x: clientX, y: clientY, locked: locked() });
+  }, { passive: true });
   document.documentElement.addEventListener('pointerleave', () => hud.point(null));
 
   addEventListener('click', (e) => {
     if (e.pointerType === 'touch' || hud.touch || travelled > 6 || (leads && e.timeStamp - since > 1000 * BRIEF) || (writes() && (locked() || (refused && !signAt(e))))) return;
     if (locked()) return press('dig');
-    if (refused) return pressAt(e);
+    if (refused || charts()) return pressAt(e);
     press();
     try { document.body.requestPointerLock()?.catch?.(() => {}); } catch { refused = true; }
   });
@@ -209,9 +234,10 @@ export function makeInput(hud, begin) {
       turn: looks * (look.turn + dt * (1.7 * axis('turnLeft', 'turnRight') - 2.6 * eyes * turning * Math.abs(turning))),
       tilt: looks * (look.tilt - 1.8 * dt * eyes * tilting * Math.abs(tilting)),
       nib: went,
-      dig: take('dig'), sit: take('sit'), stow: take('stow'), finds: take('finds'), mute: take('mute'), blow: take('blow'), card: take('card'), // once per press, and where on the screen
+      dig: take('dig'), sit: take('sit'), stow: take('stow'), finds: take('finds'), mute: take('mute'), blow: take('blow'), card: take('card'), chart: take('chart'), leaf: charts() ? leaf : null, // once per press, and where on the screen
     };
     look.turn = look.tilt = 0;
+    leaf = still();
     tugged = false;
     return wish;
   };

@@ -7,6 +7,7 @@ import { makeBirds } from './birds.js';
 import { makeBody } from './body.js';
 import { hasDug, keep, missing, pouch } from './buried.js';
 import { makeCastle } from './castle.js';
+import { makeChart } from './chart.js';
 import { makeCloth } from './cloth.js';
 import { makeCombing } from './comb.js';
 import { makeCrabs } from './crabs.js';
@@ -22,7 +23,9 @@ import { makeGround } from './ground.js';
 import { hud } from './hud.js';
 import { DAY, hours } from './hours.js';
 import { makeInput } from './input.js';
+import { landOf, LANDS, shareOf } from './isle.js';
 import { makeKites } from './kites.js';
+import { isCounted, look, NAMES, share, sight } from './known.js';
 import { makeLandmarks } from './landmarks.js';
 import { until } from './later.js';
 import { css, film } from './light.js';
@@ -136,8 +139,8 @@ async function main() {
   const combing = makeCombing(camera, hud, () => sound, strewn, rings, skim, pen);
   const body = makeBody(pastGLSL), rest = makeRest(hud, () => sound, traces), kites = makeKites(camera, hud, () => sound), stains = makeStains(), streaks = makeStreaks();
   const pools = makePools(camera, hud, () => sound, rock);
-  const wonder = makeWonder(camera, hud, () => sound, stains), drip = makeDrip(camera, hud, () => sound, digging), cards = makePostcards(hud, () => sound);
-  renderer.domElement.after(cards.canvas); // over the world, and under all words
+  const wonder = makeWonder(camera, hud, () => sound, stains), drip = makeDrip(camera, hud, () => sound, digging), cards = makePostcards(hud, () => sound), chart = makeChart(hud, () => sound);
+  renderer.domElement.after(cards.canvas, ...chart.canvases); // over the world, and under all words
   /** You blow the whistle that you have dug up. */
   function blow(t) {
     if (!pouch.found.whistle) return;
@@ -157,8 +160,8 @@ async function main() {
     };
   }
   const held = new Vector3(), placeOf = (mesh) => { camera.localToWorld(held.copy(mesh.position)); return { x: you.x + held.x, y: held.y, z: you.z + held.z }; };
-  const full = () => digging.busy || cloth.busy || combing.busy || kites.busy || pools.busy; // your hands
-  const free = () => hud.quiet && (!full() || pen.idle) && !skim.flies && !kites.above && !drip.busy && !cards.shown; // and nothing else is going on: you can be told something
+  const full = () => digging.busy || cloth.busy || combing.busy || kites.busy || pools.busy || chart.open; // your hands
+  const free = () => hud.quiet && (!full() || pen.idle) && !skim.flies && !kites.above && !drip.busy && !cards.shown && !chart.busy; // and nothing else is going on: you can be told something
   const yours = new Group().add(detector.mesh, digging.mesh, cloth.mesh, camera); // what you hold up hangs on the camera
 
   /** A phone leaves its screen on as long as you walk here, if it can be asked to. */
@@ -259,7 +262,7 @@ async function main() {
     if (here.away > 4 * near) heard = null;
     if (here.away > near || heard === here.key) return;
     if (!pouch.places.some(([key]) => key === here.key)) {
-      pouch.places.push([here.key, here.kind]);
+      pouch.places.push([here.key, here.kind, Math.round(here.x), Math.round(here.z)]);
       hud.say([{ text: name, y: 0.76, size: 20 }, { text: more, y: 0.84, size: 10 }], 7);
       sound?.arrive();
       return;
@@ -269,6 +272,31 @@ async function main() {
     if (!thing) return;
     if (!pouch.missed.includes(thing.key)) pouch.missed.push(thing.key);
     hud.say(thing.words.map((text, n) => ({ text, y: 0.79 + 0.065 * n, size: 10 })), 11);
+  }
+
+  /** Remembers what you have seen of the island, and tells you when you first come to one of its lands, and when you know all of it. */
+  let glanced = 0, folded = pouch.lands.length > 1 || pouch.goal !== null;
+  function explore(t) {
+    if (Math.abs(t - glanced) < 0.5 || hint.begun === undefined) return;
+    glanced = t;
+    if (look(pouch.seen, you.x, you.z, sight(you.x, you.z, camera.position.y))) chart.grow();
+    if (!free()) return;
+    const here = landOf(you.x, you.z), whole = isCounted() && [here, LANDS[Math.floor(t) % LANDS.length]].find((name) => !pouch.whole.includes(name) && share(pouch.seen, name) > 0.985);
+    if (!pouch.lands.includes(here) && shareOf(here, you.x, you.z) > 0.72) {
+      const [name, more] = NAMES[here];
+      pouch.lands.push(here);
+      chart.grow();
+      hud.say([{ text: name, y: 0.76, size: 20 }, { text: more, y: 0.84, size: 10 }], 7);
+      sound?.arrive();
+    } else if (whole) {
+      pouch.whole.push(whole);
+      const all = pouch.whole.length === LANDS.length;
+      hud.say([{ text: all ? 'you have seen all of the island' : `${NAMES[whole][0]}    you have seen all of it`, y: 0.7, size: 10 }], 7);
+      sound?.arrive();
+    } else if (!folded && t > hint.begun + 100 && you.pace > 1) {
+      hud.say([{ text: `${hud.touch ? 'tap the needle up there' : 'press tab'} to look at the map`, y: 0.7, size: 10 }], 7);
+      folded = true;
+    }
   }
 
   /** A door that has stood there by itself for years opens to whoever has found a key: tells you so, once. */
@@ -468,6 +496,9 @@ async function main() {
     else if (unroll && rest.busy) rest.rise();
     else if (unroll && pools.busy) pools.rise();
     else if (unroll) { cloth.toggle(you, digging, (x, z) => (rock.covers(x, z) ? 'there is rock' : castle.covers(x, z) || drip.covers(x, z) ? 'there stands a castle' : null)); unroll = false; }
+    if (wish.chart && (chart.open || !full()) && !kites.above && !cards.shown) { chart.toggle(you); folded = true; }
+    else if (chart.open && (wish.sit || wish.finds || wish.stow || wish.kite || wish.card)) chart.close();
+    if (chart.open && wish.dig) { chart.press(you, wish.dig); wish.dig = undefined; }
     if (wish.blow && !kites.above) blow(t);
     if (wish.dig && cards.press(wish.dig)) wish.dig = undefined;
     else if (wish.sit || wish.finds || wish.stow || wish.blow || wish.kite) cards.drop();
@@ -497,6 +528,7 @@ async function main() {
     wish.stroll = detector.out && you.depth < WADES && !combing.leads && !pools.leads && !kites.leads && !skim.holds && !pen.holds;
     const { ahead, aside } = wish;
     cards.step(Boolean(ahead || aside), dt);
+    chart.step(you, wish.leaf, Boolean(ahead || aside), dt);
     if (digging.still || cloth.busy || rest.still || combing.still || pools.still || kites.still || skim.throws) wish.ahead = wish.aside = 0;
     const solid = trees.near.concat(landmarks.solid, seals.solid), landed = step(wish, dt, t, hours.tide, solid.concat(dog.solid), landmarks.floor);
     if (!Number.isFinite(you.x + you.z + you.yaw + you.pitch + you.eye + you.kneel + you.lean)) Object.assign(you, { x: -16.8, z: 348, yaw: 0.4 }, pouch.at, { pitch: GAZE, eye: null, vx: 0, vz: 0, stride: 0, kneel: 0, lean: 0 }); // never
@@ -597,6 +629,7 @@ async function main() {
       }
       renderer.setClearAlpha(0);
     };
+    arrival.has(chart, () => chart.paint(renderer));
     if (wish.card && vacuum.amplitude > 0.5) photograph(paint, mine);
     paint();
     loop.painted = true;
@@ -606,6 +639,9 @@ async function main() {
     show(gift);
     if (free() && hint.begun !== undefined) kites.tell(you);
     if (free() && hint.begun !== undefined) pools.tell(you);
+    explore(t);
+    hud.faces = you.yaw;
+    hud.goal = pouch.goal && { turn: Math.atan2((pouch.goal[0] - you.x) * Math.cos(you.yaw) - (pouch.goal[1] - you.z) * Math.sin(you.yaw), -(pouch.goal[0] - you.x) * Math.sin(you.yaw) - (pouch.goal[1] - you.z) * Math.cos(you.yaw)), far: Math.hypot(pouch.goal[0] - you.x, pouch.goal[1] - you.z) };
     arrive();
     open();
     wonder.step(you, hint.begun !== undefined && hud.quiet && !full() && !drip.busy, dt);
@@ -642,7 +678,7 @@ async function main() {
   const parties = [
     [trees, trees.meshes, trees.casts], [detector, [yours]], [body, [body.mesh]], [landmarks, [landmarks.mesh]], [kites, [kites.mesh, kites.flat]], [stains, [stains.mesh]], [streaks, [streaks.mesh]], [strewn, [strewn.mesh]], [plants, [plants.mesh, plants.mirrored]],
     [birds, [...birds.meshes, ...birds.shadows]], [crabs, [crabs.mesh, crabs.shadow]], [seals, [seals.mesh, seals.flat], [seals.groups[0].shadows]],
-    [dog, [dog.mesh, dog.flat], [dog.casts]], [fish, [fish.mesh]], [rings, [rings.mesh]], [rock, [rock.mesh]], [pools, [pools.mesh]], [castle, [castle.mesh]], [drip, [drip.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]], [lightning, lightning.meshes],
+    [dog, [dog.mesh, dog.flat], [dog.casts]], [fish, [fish.mesh]], [rings, [rings.mesh]], [rock, [rock.mesh]], [pools, [pools.mesh]], [castle, [castle.mesh]], [drip, [drip.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]], [lightning, lightning.meshes], [chart, [], [chart.mesh]],
   ];
   /** Begins, or begins anew on a card that has forgotten everything. */
   async function rise() {

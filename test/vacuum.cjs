@@ -14,7 +14,7 @@ const check = (name, ok, detail = '') => {
 };
 
 // Ways to smuggle in something that is not a wave.
-const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|decodeAudioData|createMediaElementSource|new Image|new Audio\b|fillText|strokeText|fontFamily|innerHTML|textContent|Math\.random|new Color|\w+(Box|Sphere|Plane|Circle|Cylinder|Cone|Torus|Ring)Geometry|Mesh(Basic|Standard|Physical|Lambert|Phong|Normal|Toon)Material)\b|['"`]#[0-9a-f]{3,8}['"`]|https?:\/\//;
+const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|decodeAudioData|createMediaElementSource|new Image|new Audio\b|fillText|strokeText|fontFamily|innerHTML|textContent|Math\.random|new Color|\w*(Box|Sphere|Plane|Circle|Cylinder|Cone|Torus|Ring)Geometry|Mesh(Basic|Standard|Physical|Lambert|Phong|Normal|Toon)Material)\b|['"`]#[0-9a-f]{3,8}['"`]|https?:\/\//;
 
 (async () => {
   const src = join(__dirname, '../src');
