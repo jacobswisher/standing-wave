@@ -493,7 +493,7 @@ Hold **0** and it goes to zero: the page must turn black and silent, words and p
     npm install && npx playwright install chromium
     npm test
 
-does the same at noon, dusk and midnight, in a shower, in a thunderstorm, in mist, beside a burning fire with a dog, up at a kite, at a castle of sand, with a find in hand
+does the same at noon, dusk and midnight, in a shower, in a thunderstorm, in mist, among breakers, beside a burning fire with a dog, up at a kite, at a castle of sand, with a find in hand
 and with the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock
 shapes, literal colours and dice, surveys the beach, follows every hint and every trail, looks for a quicker way
 than people took, walks into everything solid from all sides, keeps an ear on each pipe of a dozen organs,

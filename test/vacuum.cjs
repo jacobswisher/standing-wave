@@ -248,6 +248,12 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
   // On a dune over the first morning's mist, with the sun at your back.
   const morning = () => weathering('in the mist', { x: 4, z: 384, yaw: 0 }, 1900, async () => (await import('/src/hours.js')).hours.mist > 0.9);
 
+  // On the open coast, while a great wave falls over before you.
+  const breaking = () => weathering('among breakers', { x: 940, z: 129.5, yaw: -0.69 }, NOON, async () => {
+    const { water } = await import('/src/water.js');
+    return [6, 9, 12, 15].some((far) => water.at(0.64 * far, -0.77 * far)[2] > 0.6);
+  });
+
   // On black sand, while the storm that left it draws off with a last lightning, over and over.
   async function storm() {
     const { lightnings, squalls } = await import('../src/squall.js'), { streaksOf } = await import('../src/dregs.js'), [passes] = squalls(1083, 2000);
@@ -306,7 +312,7 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     await page.close();
   }
 
-  const scenes = [travelling, digging, aloft, greeting, visiting, building, shower, storm, morning, herd]; // four at a time: all at once they keep each other waiting
+  const scenes = [travelling, digging, aloft, greeting, visiting, building, shower, storm, morning, breaking, herd]; // four at a time: all at once they keep each other waiting
   await Promise.all([0, 1, 2, 3].map(async () => { for (let scene; (scene = scenes.shift());) await scene(); }));
   const foreign = requests.filter((r) => !/^data:/.test(r) && !(r === url || /\/(src|vendor)\/[\w.]+\.js$/.test(r)));
   check('only code was loaded', !foreign.length, foreign.join(', ') || `${requests.length} requests`);

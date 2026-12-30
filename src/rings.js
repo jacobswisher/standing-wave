@@ -135,7 +135,7 @@ const spray = new ShaderMaterial({
       float t = vRing.x, strong = .4 + .6 * vRing.y, fine = length(fwidth(vAt)), cover = 0.;
       // what breakers throw up is finer, and most of it mist
       vec2 rim = vAt / (strong * vec2(.34, .5));
-      float falls = smoothstep(1., 1.6, vRing.y), puff = .1 + .3 * t, mist = .34 * falls * smoothstep(0., .16, t) / (1. + 2. * t) * smoothstep(1., .6, abs(rim.x)) * smoothstep(1., .7, rim.y);
+      float falls = smoothstep(1.4, 1.6, vRing.y), puff = .1 + .3 * t, mist = .34 * falls * smoothstep(0., .16, t) / (1. + 2. * t) * smoothstep(1., .6, abs(rim.x)) * smoothstep(1., .7, rim.y);
       for (int i = 0; i < ${DROPS}; i++) {   // each on its own arc
         float n = float(i), up = strong * (1.55 + .75 * cos(2.4 * n + 9. * vRing.y)), out_ = strong * (.62 - .2 * falls) * cos(1.9 * n + 1.);
         vec2 at = vec2(out_ * t + .04 * out_ + .3 * falls * cos(2.7 * n + 5. * vRing.y), up * t - 4.9 * t * t), d = vAt - at, go = vec2(out_, up - 9.8 * t);

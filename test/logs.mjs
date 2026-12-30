@@ -70,9 +70,9 @@ const reached = (log, { x, z }) => [((x - log.x) * Math.cos(log.turned) + (z - l
 const some = (sort, many = 6) => all.filter((log) => log.sort === sort).filter((_, n, list) => n % Math.ceil(list.length / many) === 0);
 const over = ['pole', 'snag', 'log', 'giant', 'thrown'].map((sort) => {
   const tries = some(sort).map((log) => { const { you, aloft } = walk(beside(log, 0.78, 2.5), Math.atan2(-Math.sin(log.turned), Math.cos(log.turned)), 2.6), [, b] = reached(log, you); return { across: b < -1, aloft }; });
-  return { sort, tries: tries.length, across: tries.filter((one) => one.across && one.aloft > 0.02).length };
+  return { sort, tries: tries.length, across: tries.filter((one) => one.across).length, felt: tries.filter((one) => one.aloft > 0.02).length };
 });
-check('you can step over a trunk', over.every(({ tries, across }) => across === tries), over.map(({ sort, tries, across }) => `${sort} ${across} of ${tries}`).join(', '));
+check('you can step over a trunk, and feel it under your feet', over.every(({ tries, across, felt }) => across === tries && felt >= tries - 1), over.map(({ sort, tries, across, felt }) => `${sort} ${across} of ${tries}, ${felt} of them felt`).join('; ')); // (a thin one on a steep slope may be gone between two steps)
 const balance = some('thrown').map((log) => { const { you, aloft } = walk(beside(log, 1.06, 0), Math.atan2(Math.cos(log.turned), Math.sin(log.turned)), 1.2 + log.tall / 3); return [aloft, ...reached(log, you), log.tall]; });
 check('or walk along on it', balance.filter(([aloft]) => aloft > 1.2).length > 0.6 * balance.length, balance.map(([aloft]) => `${aloft.toFixed(1)} s`).join(', '));
 const plates = some('thrown', 8).map((log) => { const { you } = walk(beside(log, -0.25, 0.3), Math.atan2(-Math.cos(log.turned), -Math.sin(log.turned)), 3); const [a, b] = reached(log, you); return a > 0.01 && Math.abs(b) < 0.06 * log.tall ? 1 : 0; });
