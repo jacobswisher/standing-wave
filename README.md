@@ -442,6 +442,16 @@ holds up a camera, since that is what you are doing.
 A card is saved as `standing wave.jpg`, or a phone asks whom to send it to. Inside of claude.ai you are asked first, and
 where it cannot save anything you are told so.
 
+## Without a net
+
+Where it has an address of its own, such as on GitHub Pages, the world keeps itself on your device: once all of it is there, two and a
+half megabytes, it opens without a net. A phone or a computer can then put it among its other things. In Chrome that is
+"Install app" in the menu, on an iPhone "Add to Home Screen". There it fills the whole screen.
+
+All that is kept is of one version (`sw.js`). A newer one is fetched beside it, every file is compared with what the list says of it, and
+only when all of them are right does the newer one take over, on your next visit. Its picture among your things is a sum of seven
+waves (`tools/icon.mjs`). Only the name below that is written by the phone. Within claude.ai a page cannot keep itself.
+
 ## If it should stand still
 
 A phone runs out of memory now and then, and a graphics driver may hang. So somebody watches the world from a thread of its
@@ -538,6 +548,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/walker.js`, `src/input.js`, `src/shake.js` | walking, controls, and what your hand feels |
 | `src/pace.js`, `src/steady.js` | resolution to match the device; and that nothing that goes wrong can stop the world |
 | `src/witness.js`, `src/watch.js` | who watches from a thread of its own whether the world still turns, and has it take things easier after it stood still |
+| `src/offline.js`, `sw.js`, `manifest.webmanifest`, `icons/` | that all of it is kept on the device, and how a phone puts it among its other things |
 | `src/slots.js` | what tells copies of one thing apart, birds or grains or blades, of which only those that are there go to the graphics card |
 | `src/main.js`, `src/arrival.js`, `src/later.js` | start-up and the frame loop; what comes in after the first picture, and sums that can wait |
 
@@ -572,4 +583,4 @@ wave amplitudes, and the amplitudes are all the app gets.
   goes into `parties` in `src/main.js`, and long sums into `later()`. Many of a kind get `makeSlots()`, what lies over
   the picture gets a `makePane()`, and a mesh that is not turned or moved has `matrixAutoUpdate = false`.
 - **Another file in `src/`:** give it a `modulepreload` line in `index.html`, so that nobody waits for it.
-- Then `npm test`.
+- Then `npm run offline`, which tells `sw.js` what has changed (to try it out: http://localhost:5173/?keep), and `npm test`.

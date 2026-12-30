@@ -32,6 +32,7 @@ import { css, film } from './light.js';
 import { makeLightning } from './lightning.js';
 import { heldTo } from './metal.js';
 import { banks } from './mist.js';
+import { renew, settle } from './offline.js';
 import { makePace } from './pace.js';
 import { makePen } from './pen.js';
 import { PLACES } from './places.js';
@@ -170,6 +171,7 @@ async function main() {
 
   const { you, footfalls, step } = makeWalker(ashore(pouch.at ?? { x: -16.8, z: 348, yaw: 0.4 }));
   const hint = makeHint();
+  renew(() => hint.begun !== undefined).catch(mishap);
   const input = makeInput(hud, function begin(first) {
     if (first) {
       hud.hush();
@@ -510,7 +512,10 @@ async function main() {
     squall.step(hours.time, dt);
     arrival.has(lightning, lightning.step);
 
-    if (arrival.step(passed)) pace.look(); // it may have taken all that for slowness
+    if (arrival.step(passed)) {
+      pace.look();              // it may have taken all that for slowness
+      settle().then((first) => { if (first) news.push('all of this is on your device now    it opens without a net, too'); }).catch(mishap);
+    }
     if (pen.holds && (wish.sit || wish.stow)) { pen.back(); wish.stow = undefined; }
     else if (wish.sit && pools.busy) pools.rise();
     else if (wish.sit && !full()) rest.toggle(you, digging);
