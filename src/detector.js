@@ -27,12 +27,13 @@ const AWAY = { aside: 0.9, reach: 0.9, lift: -0.5, hand: [0.5, 1.9, 0.5] };
 const LAID = { aside: 0.5, reach: 1.5, lift: 0, hand: [0.56, 0.9, -0.02], laid: 1 }; // beside you in the sand, while you sit
 const PUSHED = { aside: 1.3, reach: 1.3, lift: 0, hand: [0.8, 0.9, -0.12], laid: 1 }; // and out of the way of what you build there
 const LIES = 0.075;            // m, how high the grip is over the sand then
+const PALM = [0.088, 0.06, 0], CUFF = [0.35, 0.12, 0]; // m, on the grip: where your hand is, and where your elbow rests
 
 const SILENCE = { x: 0, y: 0, level: 0, under: 0, id: 0, deep: 0 };
 
 export function makeDetector() {
   const [coil, rod, grip, pod] = ['coil', 'rod', 'grip', 'pod'].map((name) => cast(name));
-  const along = new Vector3(), up = new Vector3(), foot = new Vector3(), hand = new Vector3();
+  const along = new Vector3(), up = new Vector3(), foot = new Vector3(), hand = new Vector3(), palm = Object.assign(new Vector3(), { elbow: new Vector3() });
   const pose = { ...structuredClone(AWAY), laid: 0, dry: 0 }, lamp = { from: new Vector3(), onto: new Vector3() };
   let swing = 0, x = 0, z = -FAR; // the coil, from where you stand
 
@@ -90,13 +91,15 @@ export function makeDetector() {
       const sin = Math.sin(you.yaw), cos = Math.cos(you.yaw);
       hand.set(right * cos + back * sin, you.eye - 0.75 * you.kneel - below + gait, back * cos - right * sin);
       if (pose.laid > 0.001) hand.y += pose.laid * (land.at(hand.x, hand.z)[0] + LIES - hand.y);
-      detector.hands = [goal === OTHER ? hand : null, goal === SEARCH || goal === CARRY || goal === ASIDE ? hand : null];
       foot.set(0, 0.036, 0).applyQuaternion(coil.quaternion).add(coil.position);
       rod.position.copy(foot);
       rod.scale.x = foot.distanceTo(hand);
       rod.face(along.subVectors(hand, foot), up.set(0, 1, 0));
       grip.position.copy(hand);
       grip.quaternion.copy(rod.quaternion);
+      palm.set(...PALM).applyQuaternion(grip.quaternion).add(hand);
+      palm.elbow.set(...CUFF).applyQuaternion(grip.quaternion).add(hand);
+      detector.hands = [goal === OTHER ? palm : null, goal === SEARCH || goal === CARRY || goal === ASIDE ? palm : null];
 
       // the box with the display sits on the rod and looks you in the eye
       pod.position.set(-0.2, 0.075, 0).applyQuaternion(rod.quaternion).add(hand);

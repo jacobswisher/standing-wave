@@ -1,7 +1,7 @@
 import { AddEquation, BufferAttribute, CustomBlending, DoubleSide, InstancedBufferGeometry, OneFactor, ShaderMaterial, ZeroFactor } from 'three';
 import { grainsGLSL } from './ground.js';
 import { lightGLSL, shedGLSL } from './light.js';
-import { psiGLSL, scatter, TAU } from './psi.js';
+import { psiGLSL, re, scatter, TAU } from './psi.js';
 import { shadeGLSL } from './shade.js';
 import { airGLSL, hazeGLSL } from './sky.js';
 import { nearGLSL } from './soil.js';
@@ -12,10 +12,10 @@ import { land, mirrorGLSL, shared, WIND } from './world.js';
 // a quarter of a wave long. How far depends on the gust that is running over it, and that turns up its pale side, too. What a stalk
 // carries, and how a frond is cut, is drawn by waves that run across it. (Which plants there are, and where, is told in plants.js.)
 
-const KINDS = { leaf: 1, stalk: 2, frond: 3, flower: 4, spike: 5, plume: 6 };
+const KINDS = { leaf: 1, stalk: 2, frond: 3, flower: 4, spike: 5, plume: 6, stem: 7 }; // (a stem carries a flower, and is green)
 const f = (v, digits = 4) => v.toFixed(digits);
 
-const bendGLSL = /* glsl */ `
+export const bendGLSL = /* glsl */ `
 attribute vec3 grid;      // up the leaf; to its left or right, as often as the number of its kind; half as broad as it is there, m (a flower: less than 0 at its lower edge)
 attribute vec4 blade;     // which way it leans, how far, how long it is, its own phase
 attribute vec2 foot;      // where in the tuft it grows, as a share of how tall that is
@@ -24,7 +24,9 @@ attribute vec4 own;       // the tuft's own phase, how dry it is or what it carr
 attribute vec2 slope;     // of the land there
 uniform vec3 uEye, uLamp;
 uniform vec4 uHabit;      // how far it gives way to the wind, how much of it is dry, up to what 'own.y' it has no stalks, how dark it is between its leaves
+uniform vec4 uBlooms[6];  // of what it can carry, if that is a flower: how large, how many petals, how deep it is cut between them, how large its eye
 uniform float uTime, uPixel;
+int carries() { return int(clamp(own.y * 6., 0., 5.5)); }
 
 /** A point s of the way up, where it heads, and how far off the foot of the tuft it is. */
 vec3 bend(float s, float kind, out vec3 along) {
@@ -51,8 +53,10 @@ export const leaves = (own) => new ShaderMaterial({
     ${psiGLSL}${hazeGLSL}${mirrorGLSL}${bendGLSL}
     uniform vec3 uCoats[4];        // fresh, its pale side, dry, a stalk
     uniform vec3 uHeads[6];        // what it can carry
+    uniform vec3 uEyes[6];         // and the eyes of that
     varying vec3 vPos;
-    varying vec4 vNormal;          // and of what kind it is
+    varying vec4 vNormal;          // and of what kind it is; of a flower, whence the light comes: along it, across it, and onto it
+    varying vec3 vBloom, vEye;     // how many petals, how deep it is cut between them, how large its eye; and the colour of that
     varying vec4 vHaze, vCoat;     // its colour, and the share of a pixel that it covers
     varying vec4 vBlade;           // how far up, how much sun gets there; where across it, and along it
     void main() {
@@ -62,16 +66,28 @@ export const leaves = (own) => new ShaderMaterial({
       vec3 across = normalize(cross(along, ray)), lies = vec3(-sin(blade.x + own.x), 0., cos(blade.x + own.x));
       if (frond > .5) across = normalize(lies + .35 * across * sign(dot(lies, across)));
       float phase = blade.w + own.x, wide = max(half_, .55 * uPixel * length(ray) * max(flower, step(s, .99))), thin = (half_ + 1e-5) / (wide + 1e-5);
-      vPos = at + across * side * wide * uPsi + normalize(cross(across, ray)) * flower * sign(grid.z) * wide * uPsi;
+      vPos = at + across * side * wide * uPsi;
       vNormal = vec4(normalize(vec3(cos(blade.x + own.x), .35, sin(blade.x + own.x)) - .6 * along), kind);
       if (frond > .5) { vec3 n = normalize(cross(across, along)); vNormal.xyz = n * sign(n.y + 1e-4); }
+      vBloom = vEye = vec3(0.);
+      if (flower > .5) {             // it looks up along its stalk and to the sun, a little this way or that, and a little to you
+        vec4 bloom = uBlooms[carries()];
+        vec3 face = normalize(along * .8 + .5 * uLamp - .75 * normalize(ray) + .45 * vec3(cos(3. * phase), 0., sin(3. * phase)));
+        across = normalize(cross(face, ray)); lies = cross(across, face);
+        half_ *= bloom.x * (1. + psi(.18, 9. * phase).x);
+        wide = max(half_, .6 * uPixel * length(ray)); thin = (half_ + 1e-5) / (wide + 1e-5);
+        vPos = at + (across * side + lies * sign(grid.z)) * wide * uPsi;
+        vNormal.xyz = vec3(dot(uLamp, across), dot(uLamp, lies), dot(uLamp, face));
+        vBloom = bloom.yzw; vEye = uEyes[carries()] * uPsi;
+      }
       // pale where the wind turns it over; straw at the tips, where it is dry, and what is dead
       float pale = smoothstep(.5, 1.1, own.w + psi(.22, 3. * phase).x), dead = smoothstep(.72, .8, psi(1., 2.7 * phase).x + .3 * own.y);
       vec3 coat = mix(uCoats[0], uCoats[1], .55 * pale);
       coat = mix(coat, uCoats[2], uHabit.y * max(dead, .75 * smoothstep(.5, 1.05, s + .3 * own.y)));
       if (kind > 1.5 && kind < 2.5) coat = uCoats[3];
-      if (kind > 3.5) coat = uHeads[int(clamp(own.y * 6., 0., 5.5))];
-      bool gone = kind > 1.5 && kind < 2.5 && own.y < uHabit.z || kind > 3.5 && coat.g < .0001;
+      vec3 head = uHeads[carries()];
+      if (kind > 3.5) coat = kind > 6.5 ? uCoats[0] : head;
+      bool gone = kind > 1.5 && kind < 2.5 && own.y < uHabit.z || kind > 3.5 && head.r + head.g < .0001;
       vCoat = vec4(coat * uPsi * (uPsi + psi(.12, 5. * phase).x), mix(1., thin * mix(1., thin, flower), max(flower, smoothstep(.02, .5, s))) + psi(.1, 7. * phase).x);
       vBlade = vec4(s, own.z, side, mix(s, sign(grid.z), flower));
       vHaze = haze(vPos - uEye, own.z);
@@ -83,21 +99,26 @@ export const leaves = (own) => new ShaderMaterial({
     uniform vec4 uHabit;
     uniform float uBeam;
     ${shedGLSL}${pastGLSL}
-    varying vec3 vPos;
+    varying vec3 vPos, vBloom, vEye;
     varying vec4 vNormal, vHaze, vCoat, vBlade;
     void main() {
       vec3 v = normalize(vPos - uEye), n = normalize(vNormal.xyz), coat = vCoat.rgb;
-      float there = vCoat.a, kind = vNormal.w, across = abs(vBlade.z), up = vBlade.w;
-      if (kind > 2.5) {
+      float there = vCoat.a, kind = vNormal.w, across = abs(vBlade.z), up = vBlade.w, facing = dot(n, uLamp);
+      if (kind > 2.5 && kind < 6.5) {
         if (kind < 3.5) {             // a frond is cut into leaflets, which point outwards and up
           float row = 15. * up - .9 * across, soft = fwidth(row), cut = cos(TAU * row);
           there *= max(step(across, .05), mix(smoothstep(-.25, .3, cut + .75 - 1.2 * across), .66, smoothstep(.3, .7, soft)));
           coat *= .82 + .24 * cut * (1. - smoothstep(.2, .5, soft));
-        } else if (kind < 4.5) {      // petals, about an eye
+        } else if (kind < 4.5) {      // petals, about an eye: a wave that runs round it, once for each of them
           vec2 q = vBlade.zw + vec2(1e-4, 0.);
-          float r = length(q);
-          there *= smoothstep(1., .8, r / (.78 + .2 * cos(9. * atan(q.y, q.x))));
-          coat = mix(coat, film(318., .92) * .9 * uPsi, smoothstep(.4, .3, r));
+          float r = length(q), a = atan(q.y, q.x), gap = 1.2 * fwidth(r), soft = smoothstep(.62, .3, .2 * gap * vBloom.x);
+          float petal = mix(.35, cos(vBloom.x * a), soft), rim = 1. - vBloom.y * (.5 - .5 * petal) * (1. + .5 * cos(2. * vBloom.x * a) * soft);
+          there *= smoothstep(gap, -gap, r - .96 * rim);
+          coat *= .62 + .24 * petal + .3 * smoothstep(.1, .9, r);
+          float eye = smoothstep(gap, -gap, r - vBloom.z);
+          coat = mix(coat, vEye * (.8 + .3 * cos(21. * r) * soft), eye);
+          facing = vNormal.z - (.9 - 1.5 * eye) * dot(vNormal.xy, q); // it is a cup, and its eye a knob
+          n = vec3(0., 1., 0.);
         } else if (kind < 5.5) {      // bells, or whatever sits along a stem
           float bell = cos(TAU * (13. * up + .5 * step(0., vBlade.z)));
           there *= smoothstep(1.2, .75, across + .35 * (.5 - .5 * bell));
@@ -109,7 +130,7 @@ export const leaves = (own) => new ShaderMaterial({
         }
       }
       if (uMirror < 0.) { if (there < .35) discard; there = 1.; }
-      float facing = dot(n, uLamp), open = vBlade.y;
+      float open = vBlade.y;
       if (open * uBeam > .0005) open *= past(vPos);
       // light passes through a leaf, best straight ahead; between the leaves it is dim
       float deep = mix(uHabit.w, 1., smoothstep(0., .5, vBlade.x));
@@ -140,6 +161,7 @@ export const darkness = (own) => new ShaderMaterial({
       }
       float far = length(at.xz - q), wide = broad + .0022 * far;
       vDark = .9 / (1. + .7 * far) * smoothstep(13., 9., length(root.xyz - uEye));
+      if (kind > 3.5 && kind < 4.5) wide *= uBlooms[carries()].x;
       vec2 across = normalize(vec2(-way.y, way.x) + .4 * vec2(-along.z, along.x));
       vNormal = normalize(vec3(-ground.y, 1., -ground.z));
       vSunlit = own.z;
@@ -163,17 +185,34 @@ export const darkness = (own) => new ShaderMaterial({
     }`,
 });
 
+/** What is its own about one blade of a part (see `tuft`): which way and how far it leans, how long it is, its phase; and where in the tuft it grows. */
+function limb({ many, of = many, foot: far, long: [all, less, more], lean: [least, outer, any] }, part, b) {
+  const own = (n) => scatter(b * 3.7 + 21.3 * n + 57 * part), out = Math.sqrt((b + 0.5) / of), way = TAU * ((b * 0.618 + 0.29 * part) % 1);
+  return [[way + 1.4 * (own(2) - 0.5), least + outer * out ** 1.5 + any * own(3), (all - less * out) * (1 - more * own(1)), TAU * own(4)], [far * out * Math.cos(way), far * out * Math.sin(way)]];
+}
+
 /**
- * The shape of a tuft, of what `parts` tells: `many` of each; where they grow, as far out as `foot`; how `long` they are: all, how
- * much less so farther out, and how much that differs; how far they `lean`, by the same three; and the `pieces` of one: of
- * which kind, and how broad at each s of the way up, m.
+ * Where the tip of such a stalk is just now, m from the root of its tuft: what `bend` comes to in the shader. `yields`: how far that kind gives way to
+ * the wind, `wind`: how much of it there is.
+ */
+export function tip(parts, part, b, { own, tall, gx, gz }, yields, wind, t) {
+  const [[a, far, long, phase], [fx, fz]] = limb(parts[part], part, b), c = Math.cos(own), s = Math.sin(own), x = tall * (fx * c - fz * s), z = tall * (fx * s + fz * c);
+  const blows = 0.6 * yields * wind, sways = blows + re(0.07 * blows, 5.1 * t + 3 * own + phase);
+  const lx = far * Math.cos(a + own) + sways * Math.cos(WIND), lz = far * Math.sin(a + own) + sways * Math.sin(WIND), lean = Math.hypot(lx, lz), less = Math.min(1, 0.92 / lean), up = tall * long;
+  return [x + up * lx * less, gx * x + gz * z - 0.04 + up * (1 - 0.61685 * (lean * less) ** 2), z + up * lz * less];
+}
+
+/**
+ * The shape of a tuft, of what `parts` tells: `many` of each (as if there were many more `of` them); where they grow, as far out as
+ * `foot`; how `long` they are: all, how much less so farther out, and how much that differs; how far they `lean`, by the same
+ * three; and the `pieces` of one: of which kind, and how broad at each s of the way up, m.
  */
 export function tuft(parts) {
   const grid = [], blade = [], foot = [], index = [];
-  parts.forEach(({ many, foot: far, long: [all, less, more], lean: [least, outer, any], pieces }, part) => {
+  parts.forEach((spec, part) => {
+    const { many, pieces } = spec;
     for (let b = 0; b < many; b++) {
-      const own = (n) => scatter(b * 3.7 + 21.3 * n + 57 * part), out = Math.sqrt((b + 0.5) / many), way = TAU * ((b * 0.618 + 0.29 * part) % 1), long = (all - less * out) * (1 - more * own(1));
-      const one = [way + 1.4 * (own(2) - 0.5), least + outer * out ** 1.5 + any * own(3), long, TAU * own(4)], at = [far * out * Math.cos(way), far * out * Math.sin(way)];
+      const [one, at] = limb(spec, part, b), [, , long] = one;
       for (const [kind, shape] of pieces) shape.forEach(([s, wide], k) => {
         for (const side of [-1, 1]) {
           const n = grid.length / 3;

@@ -59,7 +59,8 @@ vec3 bark(float least, out vec3 facing, out float thick) {
   vec3 out_ = cos(a) * across + sin(a) * cross(ahead, across);
   facing = out_;
   // at the foot it spreads into roots
-  float foot = grid.x < ${(RINGS.trunk - 0.5).toFixed(1)} ? packet(3., 1.) * exp(-26. * max(0., here.y + .02)) : 0.;
+  float foot = grid.x < ${(RINGS.trunk - 0.5).toFixed(1)} ? packet(3., 1.) * exp(-36. * max(0., here.y + .012)) * (.52 + .3 * cos(3. * a + own.w) + .2 * cos(5. * a + 2. * own.w)) : 0.;
+  facing = normalize(out_ + 36. * foot * thick * ahead);
   if (lies()) {                    // of that both ends are in sight
     foot = 0.;
     facing = normalize(out_ - ahead * clamp(.25 * (fract(after.w) - fract(before.w)) / max(1e-5, distance(after.xyz, before.xyz)), -9., 9.));
@@ -73,7 +74,7 @@ vec3 bark(float least, out vec3 facing, out float thick) {
       here.xyz += ahead * end * thick * (1.3 * cos(3. * a + own.w) + 1.1 * cos(5. * a + 2. * own.w) + .8 * cos(8. * a));
     }
   }
-  return here.xyz + max(thick, least) * (1. + foot * (.16 + .1 * cos(3. * a + own.w) + .07 * cos(5. * a + 2. * own.w))) * out_;
+  return here.xyz + max(thick, least) * (1. + foot) * out_;
 }
 `;
 

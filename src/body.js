@@ -125,21 +125,25 @@ export function makeBody(past) {
   const uLit = { value: 1 }, uBack = { value: [0, 1, 0, 0] }, mesh = new Mesh(parts(), figure(past, { uLit, uBack }));
   const slots = makeSlots(mesh.geometry, PARTS, { from: 4, to: 4, coat: 4, flat_: 1 }), { from, to, coat, flat_ } = slots;
   mesh.frustumCulled = false;
-  const holds = [-1, 1].map(() => ({ held: 0, grip: null })); // whether each of your hands holds something, 0..1, and where
+  const holds = [-1, 1].map(() => ({ held: 0, grip: null, rests: 0, elbow: null })); // whether each of your hands holds something, 0..1, and where; and your elbow
+  let knee = [0, 0, 0], arms = 0, lap = 0, whole = 0; // how many parts are arms; with your legs; and in all
 
   /** Moves you on. `hands`: where your left and your right one are, as offsets in the world, if they hold something. */
   function step(you, hands, dt) {
-    const sin = Math.sin(you.yaw), cos = Math.cos(you.yaw);
+    const sin = Math.sin(you.yaw), cos = Math.cos(you.yaw), ease = 1 - Math.exp(-7 * dt);
+    const from = ({ x, y, z }) => [x * cos - z * sin, y, -x * sin - z * cos];
     holds.forEach((one, n) => {
       const hand = hands[n];
-      one.held += (Number(Boolean(hand)) - one.held) * (1 - Math.exp(-7 * dt));
-      if (hand) one.grip = [hand.x * cos - hand.z * sin, hand.y, -hand.x * sin - hand.z * cos];
+      one.held += (Number(Boolean(hand)) - one.held) * ease;
+      one.rests += (Number(Boolean(hand?.elbow)) - one.rests) * ease;
+      if (hand) one.grip = from(hand);
+      if (hand?.elbow) one.elbow = from(hand.elbow);
     });
     pose(you);
   }
 
-  /** Puts every joint where it is now. All of them are [right, up, ahead] of you. `holding`: as `holds`. */
-  function pose(you, holding = holds) {
+  /** Puts every joint where it is now. All of them are [right, up, ahead] of you. `holding`: as `holds`. `armless`: nobody is to see your arms. */
+  function pose(you, holding = holds, armless = false) {
     const sin = Math.sin(you.yaw), cos = Math.cos(you.yaw), brisk = Math.min(1, you.pace / 1.2);
     const { sat } = you, ground = you.eye - EYE, down = Math.min(1, you.kneel / KNEELING) * (1 - sat), [sway, bob] = you.bob;
 
@@ -156,12 +160,14 @@ export function makeBody(past) {
       return [[...foot, 0.05], [...bend(hip, foot, LEG, [0, 0.25 + 0.75 * sat, 0.97 * (1 - sat)]), 0.058], [...hip, 0.088]];
     };
     const arm = (side) => {
-      const [right, up, ahead] = spine(0.7), shoulder = [right + 0.17 * side, up, ahead], { held, grip } = holding[+(side > 0)];
+      const [right, up, ahead] = spine(0.7), shoulder = [right + 0.17 * side, up, ahead], { held, grip, rests, elbow } = holding[+(side > 0)];
       let end = [shoulder[0] + 0.05 * side, up - 0.52, ahead + 0.06 - re(0.24 * brisk, you.stride) * side];
       end = mix(end, [0.1 * side, ground + 0.12, you.lean + 0.42], down);
       end = mix(end, [0.05 * side, ground + 0.27, you.lean + 0.26], sat); // about your knees
       end = mix(end, grip ?? end, held);
-      return [[...end, 0.036], [...bend(shoulder, end, ARM, [0.35 * side, -0.4, -0.85]), 0.042], [...shoulder, 0.062]];
+      let joint = bend(shoulder, end, ARM, [0.35 * side, -0.4, -0.85]);
+      if (elbow) joint = mix(joint, elbow, held * rests);
+      return [[...end, 0.036], [...joint, 0.042], [...shoulder, 0.062]];
     };
     const joints = [
       ...leg(-1), ...leg(1).reverse(), ...arm(-1), ...arm(1).reverse(),
@@ -186,20 +192,23 @@ export function makeBody(past) {
       coat.setXYZW(n, ...wears);
       flat_.setX(n++, flat);
     };
-    const [footL, kneeL, hipL, hipR, kneeR, footR, handL, elbowL, shoulderL, shoulderR, elbowR, handR] = joints;
+    const [footL, kneeL, hipL, hipR, kneeR, footR, handL, elbowL, shoulderL, shoulderR, elbowR, handR] = joints, [a, b, c] = kneeL;
+    knee = [a * cos - c * sin, b + 0.066, -a * sin - c * cos];
+    if (!armless) for (const [hand, elbow, shoulder] of [[handR, elbowR, shoulderR], [handL, elbowL, shoulderL]]) {
+      const wrist = mix(elbow, hand, 0.8);
+      part(shoulder, elbow, 0.064, 0.05, SLEEVE);
+      part(elbow, wrist, 0.05, 0.04, SLEEVE);
+      part(wrist, hand, 0.033, 0.041, SKIN);
+    }
+    arms = n;
     for (const [side, foot, knee, hip] of [[-1, footL, kneeL, hipL], [1, footR, kneeR, hipR]]) {
       part(knee, foot, 0.06, 0.046, TROUSERS);
       part(hip, knee, 0.09, 0.062, TROUSERS);
       const [x, y, z] = foot;
       part([x, y - 0.015, z - 0.05], [x + 0.03 * side, y - 0.02, z + 0.15], 0.043, 0.04, SHOES);
     }
-    for (const [hand, elbow, shoulder] of [[handL, elbowL, shoulderL], [handR, elbowR, shoulderR]]) {
-      const wrist = mix(elbow, hand, 0.8);
-      part(shoulder, elbow, 0.064, 0.05, SLEEVE);
-      part(elbow, wrist, 0.05, 0.04, SLEEVE);
-      part(wrist, hand, 0.033, 0.041, SKIN);
-    }
     part(hipL, hipR, 0.094, 0.094, TROUSERS);
+    lap = n;
     const waist = spine(0.08), breast = spine(0.56);
     for (const side of [-1, 1]) part([waist[0] + 0.05 * side, waist[1], waist[2]], [breast[0] + 0.085 * side, breast[1], breast[2]], 0.105, 0.108, SHIRT);
     part(shoulderL, shoulderR, 0.07, 0.07, SHIRT);
@@ -213,19 +222,26 @@ export function makeBody(past) {
     uBack.value = [right * cos - ahead * sin, up, -right * sin - ahead * cos, right * hips[0] + up * hips[1] + ahead * hips[2]];
     part(spine(1.085), spine(1.095), BRIM, BRIM, STRAW, 0.07);
     part(spine(1.08), spine(1.17), 0.115, 0.1, CROWN, 0.55);
-    mesh.geometry.instanceCount = n;
+    whole = n;
     send(slots, n);
     uLit.value = sunlit(0, ground + 1, 0);
   }
 
   return {
     mesh, step, pose,
+    /** The top of your left knee, as an offset from you. */
+    get knee() { return knee; },
     /** As you stand when you take a picture, with whatever hands are free to hold a camera. So does your shadow in it. */
     aim(you, free) {
       const up = (side) => ({ held: 1, grip: [0.09 * side, you.eye - you.kneel - 0.03, you.lean + 0.05] });
-      pose(you, holds.map((one, n) => (free[n] ? up(2 * n - 1) : one)));
+      pose(you, holds.map((one, n) => (free[n] ? up(2 * n - 1) : one)), true);
     },
-    /** Whether you see it from there. From inside your head you do not. */
-    seen: (you, [x, y, z]) => Math.hypot(x + you.lean * Math.sin(you.yaw), y - you.eye + you.kneel, z + you.lean * Math.cos(you.yaw)) > NIGH,
+    /** Shows what is seen of it from there: all, or, from inside your head, your arms while they hold your detector, and your legs while you sit. */
+    show(you, [x, y, z], holding) {
+      const outside = Math.hypot(x + you.lean * Math.sin(you.yaw), y - you.eye + you.kneel, z + you.lean * Math.cos(you.yaw)) > NIGH;
+      const many = outside ? whole : you.sat > 0.5 ? lap : holding ? arms : 0;
+      mesh.visible = many > 0;
+      mesh.geometry.instanceCount = many;
+    },
   };
 }
