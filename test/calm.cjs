@@ -28,7 +28,11 @@ async function visit(browser, url, reducedMotion) {
     (function look() { path.push([you.yaw, you.pitch, you.kneel, you.lean, camera.rotation.z, you.bob[0], you.bob[1], you.x, you.z]); requestAnimationFrame(look); })();
     globalThis.frames = (n) => new Promise((done) => { (function next() { if (n--) requestAnimationFrame(next); else done(); })(); });
   });
-  const until = (what, seconds = 60) => page.waitForFunction(what, null, { timeout: 1000 * seconds, polling: 50 }).then(() => true, () => false);
+  /** Waits until something is so, for as many frames at most: a busy computer needs longer for each. */
+  const until = async (what, most) => {
+    for (let n = 0; n < most; n += 5) if (await page.evaluate(what)) return true; else await page.evaluate(() => frames(5));
+    return false;
+  };
 
   // a walk
   await page.keyboard.down('KeyW');
@@ -41,10 +45,10 @@ async function visit(browser, url, reducedMotion) {
     const [, gx, gz] = land.survey(thing.x, thing.z), steep = Math.hypot(gx, gz) || 1, up = [gx / steep, gz / steep];
     await page.evaluate(async (at) => { Object.assign(you, at, { vx: 0, vz: 0 }); await frames(14); path.length = 0; }, { x: thing.x + far * up[0], z: thing.z + far * up[1], yaw: Math.atan2(up[0], up[1]), pitch });
     await page.keyboard.press('KeyE');
-    const got = await until(kept, 40);
+    const got = await until(kept, 500);
     const moved = await page.evaluate(() => path.splice(0));
     await page.keyboard.down('KeyW'); // walk on, and it goes into your pocket
-    await until(() => !digging.busy && !combing.busy, 20);
+    await until(() => !digging.busy && !combing.busy, 250);
     await page.keyboard.up('KeyW');
     return { got, moved };
   };
