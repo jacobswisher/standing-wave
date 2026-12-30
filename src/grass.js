@@ -2,10 +2,11 @@ import { AddEquation, BufferAttribute, CustomBlending, DoubleSide, Group, Instan
 import { grainsGLSL } from './ground.js';
 import { lightGLSL, shedGLSL } from './light.js';
 import { placesNear } from './places.js';
-import { Field, mode, psiGLSL, scatter, TAU, vacuum } from './psi.js';
+import { psiGLSL, scatter, TAU, vacuum } from './psi.js';
 import { shadeGLSL } from './shade.js';
 import { airGLSL, hazeGLSL } from './sky.js';
 import { makeSlots, send } from './slots.js';
+import { growth, nearGLSL } from './soil.js';
 import { pastGLSL } from './trees.js';
 import { weather } from './weather.js';
 import { gusts, land, shared, sunlit, view, WIND } from './world.js';
@@ -26,11 +27,6 @@ const SORTS = [
   { blades: 15, segments: 2, stalks: 1, ear: [EAR[0], EAR[2], EAR[4], EAR[6]], most: 1200, far: REACH, broad: 2 },
 ];
 const SHADOWS = { blades: 24, segments: 4, stalks: 3, ear: EAR, most: 110, far: 13 };
-
-/** Where on the dunes there is any: above 0, and the more the higher. */
-const growth = new Field('growth', [
-  mode(0.1, Infinity, 0), mode(0.6, 41, 0.9), mode(0.45, 23, 2.3, { phase: 1 }), mode(0.35, 11, 0.2, { phase: 2 }), mode(0.25, 6.3, 1.7, { phase: 4 }),
-]);
 
 const bladeGLSL = /* glsl */ `
 attribute vec3 grid;      // up the leaf, to its left or right (twice as much for a stalk), and half as broad as it is there, m
@@ -135,13 +131,14 @@ const shadow = new ShaderMaterial({
     ${psiGLSL}${lightGLSL}${airGLSL}
     uniform vec3 uEye, uLamp;
     uniform float uBeam;
-    ${shedGLSL}${grainsGLSL}${pastGLSL}${shadeGLSL}
+    ${shedGLSL}${nearGLSL}${grainsGLSL}${pastGLSL}${shadeGLSL}
     varying vec3 vPos, vNormal;
     varying float vDark, vSunlit;
     void main() {
       vec3 n = normalize(vNormal);
       float direct = max(0., dot(n, uLamp)) * vSunlit;   // what would get there without the blade
       if (direct * uBeam > .0005) direct *= past(vPos) * shade(vPos, .02);
+      soilNear(vPos.xz, 0.);
       gl_FragColor = vec4(encode(grains(vPos, n, .2 * direct, 1., 0., 0.)), vDark * smoothstep(.0, .08, direct * uBeam));
     }`,
 });

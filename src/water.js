@@ -1,3 +1,4 @@
+import { rests } from './isle.js';
 import { TAU, Field, im, mode, re } from './psi.js';
 import { land, shared } from './world.js';
 
@@ -33,13 +34,13 @@ let swells = [0, 0];
 
 /**
  * The swell over `still` metres of water (below 0: sand above the still level), where waves come
- * in `lag` radians late. A wave slows as it gets shallower, so crests crowd together, turn along
+ * in `lag` radians late, and `swell` is the share of it that comes in. A wave slows as it gets shallower, so crests crowd together, turn along
  * the shore, lean forward, break, and run up the sand. Returns how high it stands there, and how
  * much it is breaking, 0..1.
  */
-function surf(still, lag) {
+function surf(still, lag, swell) {
   const d = Math.max(0, still), own = CROWD * (Math.sqrt(d + ROOT) - Math.sqrt(ROOT)) + lag;
-  const theta = own + swells[0], high = RUN * (0.7 + 0.3 * Math.cos(SETS * own + swells[1])) / (1 + 2 * d);
+  const theta = own + swells[0], high = swell * RUN * (0.7 + 0.3 * Math.cos(SETS * own + swells[1])) / (1 + 2 * d);
   const bent = theta + PEAK * Math.sin(theta) + LEAN * (Math.cos(theta) - 1);
   // over sand the front is the water's edge, and gets there as long before the crest as it stays after
   const near = 1 - Math.min(1, d / 0.06) ** 2 * (3 - 2 * Math.min(1, d / 0.06));
@@ -50,13 +51,20 @@ function surf(still, lag) {
 }
 
 export const water = {
+  /** Still water at a place in the world: its level, the tide's or that of a pond, and how much of the swell comes in. */
+  rests(x, z) {
+    const [pond, swell] = rests(x, z);
+    return [Math.max(shared.uTide.value, pond), swell];
+  },
+
   /** The surface at an offset from the observer: [height, how much is breaking there]. */
   at(x, z, ground) {
-    const rock = land.rock(x, z), still = shared.uTide.value - (rock || ground === undefined ? land.sand(x, z)[0] : ground); // (rock does not hold it up)
-    let level = shared.uTide.value, breaking = 0;
+    const rock = land.rock(x, z), [here, there] = shared.uPlace.value, [rest, swell] = water.rests(here + x, there + z);
+    let level = rest, breaking = 0;
+    const still = level - (rock || ground === undefined ? land.sand(x, z)[0] : ground); // (rock does not hold it up)
     if (still > -2 * RUN) {                             // farther up no wave gets
-      const [high, breaks] = surf(still, late.at(x, z)[0]);
-      level += high + (still > 0 ? sea.at(x, z)[0] * still / (still + STILL) : 0);
+      const [high, breaks] = surf(still, late.at(x, z)[0], swell);
+      level += high + (still > 0 ? swell * sea.at(x, z)[0] * still / (still + STILL) : 0);
       breaking = breaks;
     }
     if (!rock) return [level, breaking];
@@ -76,15 +84,16 @@ export const water = {
 ${sea.glsl}
 uniform vec2 uSwell;
 const float RUN = ${RUN};
+float swell = 1.; // how much of it comes in there: to be told before surf() and settled() are asked
 // Share of the open sea's waves that is left over so much still water.
-float settled(float still) { return max(still, 0.) / (max(still, 0.) + ${STILL}); }
+float settled(float still) { return swell * max(still, 0.) / (max(still, 0.) + ${STILL}); }
 
 // The same surf() again. 'gap' is how much 'still' differs between neighbouring samples, 'steep' the slope of the
 // land. x: height, y: its change with 'still', z: foam, w: the film of water left on the sand.
 vec4 surf(float still, float lag, float gap, float steep) {
   float d = max(still, 0.), root = sqrt(d + ${ROOT});
   float own = ${CROWD}. * (root - ${Math.sqrt(ROOT).toFixed(6)}) + lag, crowd = ${CROWD / 2} / root * step(0., still);
-  float theta = own + uSwell.x, high = RUN * (.7 + .3 * cos(${SETS} * own + uSwell.y)) / (1. + 2. * d);
+  float theta = own + uSwell.x, high = swell * RUN * (.7 + .3 * cos(${SETS} * own + uSwell.y)) / (1. + 2. * d);
   float seen = exp(-.25 * gap * gap * crowd * crowd);
   float bent = theta + ${PEAK} * sin(theta) + ${LEAN} * (cos(theta) - 1.);
   vec2 z = psi(.5 * high, bent) * seen;
@@ -92,7 +101,7 @@ vec4 surf(float still, float lag, float gap, float steep) {
   float tilt = -z.y * (1. + ${PEAK} * cos(theta) - ${LEAN} * sin(theta)) * crowd;
 
   // how long before the crest the water gets to a place above the still level, and after it leaves again
-  float top = uPsi * high, dry = acos(clamp(2. * max(0., -still) / max(top, 1e-5) - 1., -1., 1.));
+  float top = max(uPsi * high, 1e-5), dry = acos(clamp(2. * max(0., -still) / top - 1., -1., 1.));
 
   // the front throws up foam, which thins out until the next wave. Over sand it is the water's edge
   float since = mod(bent + (still < 0. ? dry : mix(${(TAU / 2).toFixed(5)}, ${LEAD}, smoothstep(0., .06, still))), TAU);

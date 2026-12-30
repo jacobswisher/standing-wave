@@ -1,5 +1,6 @@
+import { isleGLSL, lay } from './isle.js';
 import { LIGHTS } from './light.js';
-import { Field, mode, re, TAU } from './psi.js';
+import { Field, mode, re, TAU, vacuum } from './psi.js';
 
 // One chord, used twice: these ratios set the wavelengths of the land, and the pitches you
 // hear while crossing it (see sound.js).
@@ -8,8 +9,9 @@ export const CHORD = [
 ];
 const LONGEST = 200; // metres, for ratio 1
 
+/** How much of them there is in a place, and how high they stand there, is told in isle.js. */
 export const landWaves = new Field('landWaves', [
-  mode(5.4, Infinity, 0), // a wave without crests: the mean height
+  mode(5.4, Infinity, 0), // a wave without crests: how high they stand along the shore
   ...CHORD.map((ratio, n) => mode(
     1.9 * Math.min(1, ratio ** -1.12),
     LONGEST / ratio,
@@ -66,6 +68,9 @@ export const clods = new Field('clods', [0.105, 0.081, 0.062, 0.048, 0.037, 0.02
   mode(0.036 * wavelength, wavelength, 2.4 * n + 1, { phase: 1.7 * n * n })));
 export const jag = new Field('jag', [mode(0.017, 0.36, 0.5), mode(0.011, 0.22, 2.7, { phase: 2 }), mode(0.007, 0.13, 4.6, { phase: 4 })]);
 
+// The plates that a crust of salt grows in: three waves that cross stand like the cells of a honeycomb.
+export const plates = new Field('plates', [0, 1, 2].map((n) => mode(0.5, 1.9 - 0.12 * n, 0.4 + n * TAU / 3 + 0.06 * n, { phase: 1.3 * n })));
+
 // Gusts: waves in the wind, which run over the land with it, about as fast as you do. The grass
 // bends under them, and you hear them go by. The wind blows whither the dunes and ripples lean.
 export const WIND = 1.2; // radians, its heading
@@ -80,7 +85,21 @@ const folded = ([h, gx, gz]) => {
   return [h - FOLD.depth * Math.sin(h * q) / q, gx * steep, gz * steep];
 };
 
-const LONG = landWaves.modes.map((m, i) => ({ m, i })).filter(({ m }) => Math.hypot(m.kx, m.kz) < TAU / 50); // m
+// The long waves come first: all of more than 50 m
+const ALL = landWaves.modes.length, SHORT = landWaves.modes.findIndex(({ kx, kz }) => Math.hypot(kx, kz) > TAU / 50);
+const LONG = landWaves.modes.map((m, i) => ({ m, i })).slice(1, SHORT);
+
+const here = [0, 0]; // where the observer is
+landWaves.observe = (x, z, t) => {
+  Field.prototype.observe.call(landWaves, x, z, t);
+  here[0] = x;
+  here[1] = z;
+};
+/** What the island makes of the waves [value, slopes], the long and the short, at a place in the world. */
+function shaped(x, z, a, [l, lx, lz], [s, sx, sz]) {
+  const lie = lay(x, z), much = lie[3], little = lie[6];
+  return folded([a * lie[0] + much * l + little * s, a * lie[1] + much * lx + lie[4] * l + little * sx + lie[7] * s, a * lie[2] + much * lz + lie[5] * l + little * sz + lie[8] * s]);
+}
 
 export const land = {
   /**
@@ -95,41 +114,53 @@ export const land = {
     return rock ? [rock.high, rock.gx, rock.gz] : land.sand(x, z);
   },
   /** The same of the sand alone, even where it is under rock. */
-  sand: (x, z) => folded(landWaves.at(x, z)),
+  sand: (x, z) => shaped(here[0] + x, here[1] + z, vacuum.amplitude, landWaves.at(x, z, 1, SHORT), landWaves.at(x, z, SHORT)),
   /** The same at a place in the world, whoever observes it. */
-  survey: (x, z) => folded(landWaves.survey(x, z)),
+  survey: (x, z) => shaped(x, z, 1, landWaves.survey(x, z, 1, SHORT), landWaves.survey(x, z, SHORT)),
   glsl: /* glsl */ `
-${landWaves.glsl}
+uniform float landWavesPhase[${ALL}];
+${landWaves.part('longWaves', 1, SHORT)}
+${landWaves.part('shortWaves', SHORT)}
+${isleGLSL}
 const float FOLD = ${(Math.PI / FOLD.height).toFixed(7)};
 float fold(float h) { return h - ${FOLD.depth} * sin(h * FOLD) / FOLD; }
 vec4 land(vec2 p, vec2 dx, vec2 dy) {
-  vec4 h = landWaves(p, dx, dy);
+  vec3 high, much, little;
+  isle(p, max(length(dx), length(dy)), true, high, much, little);
+  vec4 l = longWaves(p, dx, dy), s = shortWaves(p, dx, dy);
+  vec4 h = vec4(uPsi * high + much.x * l.xyz + little.x * s.xyz + vec3(0., much.yz * l.x + little.yz * s.x), much.x * much.x * l.w + little.x * little.x * s.w);
   float steep = 1. - ${FOLD.depth} * cos(h.x * FOLD);
   return vec4(fold(h.x), h.yz * steep, h.w * steep * steep);
 }
-// Height alone, from the waves longer than 50 m.
-float landFar(vec2 p) {
+// The waves longer than 50 m alone.
+float farWaves(vec2 p) {
   float h = 0., theta;
 ${LONG.map(({ m, i }) =>
     `  theta = dot(p, vec2(${m.kx.toFixed(7)}, ${m.kz.toFixed(7)})) + landWavesPhase[${i}];
   h += psi(${m.a.toFixed(7)}, theta + ${m.skew.toFixed(3)} * sin(theta)).x;`).join('\n')}
-  return fold(h);
+  return h;
 }`,
 };
 
-export const TOP = 17.15; // m, above every dune
+export const TOP = 27; // m, above every hill
 
+const LOOKS = 170; // m, how far you look for what could stand in the light
 /** Is a dune between the lamp and a point at an offset from the observer? 1: no, 0: yes. As the shader below. */
 export function sunlit(x, y, z) {
-  const [lx, ly, lz] = shared.uLamp.value, low = Math.hypot(lx, lz), rise = ly / low;
+  const [lx, ly, lz] = shared.uLamp.value, low = Math.hypot(lx, lz), rise = ly / low, wx = lx / low, wz = lz / low;
+  if (y + (rise - 0.05) * 5 >= TOP) return 1;
+  // what the island makes of the waves changes so slowly that it is enough to know it here and there, and how it changes in either place
+  const ends = [0, LOOKS].map((d) => { const lie = lay(here[0] + x + wx * d, here[1] + z + wz * d, false); return [0, 3].map((k) => [lie[k], LOOKS * (lie[k + 1] * wx + lie[k + 2] * wz)]); });
+  const between = (k, s) => { const [a, da] = ends[0][k], [b, db] = ends[1][k], r = 1 - s; return r * r * ((1 + 2 * s) * a + s * da) + s * s * ((3 - 2 * s) * b - r * db); };
   let cover = -1;
   for (let d = 5; d < 175 && y + (rise - 0.05) * d < TOP; d *= 1.8) {
+    const px = x + wx * d, pz = z + wz * d;
     let h = 0;
     for (const { m, i } of LONG) {
-      const theta = m.kx * (x + lx / low * d) + m.kz * (z + lz / low * d) + landWaves.phases.value[i];
+      const theta = m.kx * px + m.kz * pz + landWaves.phases.value[i];
       h += re(m.a, theta + m.skew * Math.sin(theta));
     }
-    cover = Math.max(cover, (folded([h, 0, 0])[0] - y - rise * d) / (0.05 * d + 0.15));
+    cover = Math.max(cover, (folded([vacuum.amplitude * between(0, d / LOOKS) + between(1, d / LOOKS) * h, 0, 0])[0] - y - rise * d) / (0.05 * d + 0.15));
   }
   return 0.5 - 0.5 * Math.sin(Math.min(1.57, Math.max(-1.57, 1.57 * cover)));
 }
@@ -138,8 +169,19 @@ export function sunlit(x, y, z) {
 export const sunlitGLSL = /* glsl */ `
 float sunlit(vec3 p) {
   float cover = -1., low = length(uLamp.xz), rise = uLamp.y / low;
-  for (float d = 5.; d < 175. && p.y + (rise - .05) * d < ${TOP}; d *= 1.8) {
-    cover = max(cover, (landFar(p.xz + uLamp.xz / low * d) - p.y - rise * d) / (.05 * d + .15));
+  if (p.y + (rise - .05) * 5. >= ${TOP.toFixed(2)}) return 1.;
+  vec2 way = uLamp.xz / low, a = vec2(${lay(0, 400)[0].toFixed(5)}, 1.), b = a, da = vec2(0.), db = vec2(0.);
+  if (!isHome(p.xz + uPlace) || !isHome(p.xz + ${LOOKS.toFixed(1)} * way + uPlace)) {
+    vec3 high, much, little;
+    isle(p.xz, 0., false, high, much, little);
+    a = vec2(high.x, much.x); da = ${LOOKS.toFixed(1)} * vec2(dot(high.yz, way), dot(much.yz, way));
+    isle(p.xz + ${LOOKS.toFixed(1)} * way, 0., false, high, much, little);
+    b = vec2(high.x, much.x); db = ${LOOKS.toFixed(1)} * vec2(dot(high.yz, way), dot(much.yz, way));
+  }
+  for (float d = 5.; d < 175. && p.y + (rise - .05) * d < ${TOP.toFixed(2)}; d *= 1.8) {
+    float s = d / ${LOOKS.toFixed(1)}, r = 1. - s;
+    vec2 lies = r * r * ((1. + 2. * s) * a + s * da) + s * s * ((3. - 2. * s) * b - r * db);
+    cover = max(cover, (fold(uPsi * lies.x + lies.y * farWaves(p.xz + way * d)) - p.y - rise * d) / (.05 * d + .15));
   }
   return .5 - .5 * sin(clamp(1.57 * cover, -1.57, 1.57));
 }
@@ -147,8 +189,8 @@ float sunlit(vec3 p) {
 
 // Still water shows the world upside down about its own level, and nothing of what is under it.
 export const mirrorGLSL = /* glsl */ `
-uniform float uMirror, uTide;
-float mirrored(float y) { return uMirror > 0. ? y : 2. * uTide - max(y, uTide); }
+uniform float uMirror, uBrim;
+float mirrored(float y) { return uMirror > 0. ? y : 2. * uBrim - max(y, uBrim); }
 `;
 
 let sides = null; // four planes about what the camera sees, as [a, b, c, d]: a x + b y + c z + d > 0 inside
@@ -202,8 +244,10 @@ export const shared = {
   uPupil: { value: 1 },           // how wide your eyes are open
   uRods: { value: [0, 0, 0, 0] }, // the one colour they see in the dark, and how much they do
   uMirror: { value: 1 },          // −1 while drawing the world's reflection
-  uTide: { value: 0 },            // level of the still water
+  uTide: { value: 0 },            // level of the still sea
+  uBrim: { value: 0 },            // that of the water about you, which is where the mirror lies
   uPixel: { value: 0.002 },       // radians one pixel covers
+  uPlace: { value: here },        // where you are in the world, m
   ...landWaves.uniforms, ...ripples.uniforms, ...drift.uniforms, ...wrack.uniforms, ...crumbs.uniforms, ...gusts.uniforms,
-  ...clods.uniforms, ...jag.uniforms,
+  ...clods.uniforms, ...jag.uniforms, ...plates.uniforms,
 };

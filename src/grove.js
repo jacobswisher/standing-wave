@@ -1,11 +1,13 @@
 import { banksNear } from './banks.js';
 import { ALIVE, KINDS, room as roomOf } from './boughs.js';
-import { treeAt } from './forest.js';
+import { SPACING, treeAt, WOOD } from './forest.js';
+import { lands, rests } from './isle.js';
 import { ledgesNear } from './ledges.js';
 import { marksNear } from './marks.js';
 import { kitesNear } from './pegs.js';
 import { placesNear } from './places.js';
 import { scatter, TAU } from './psi.js';
+import { glades, offWay } from './ways.js';
 import { land, WIND } from './world.js';
 
 // What has become of the trees. The sea has risen since they began to grow. Where it reaches them there is only bare wood,
@@ -25,7 +27,26 @@ function tree({ x, z, ground, size, pick, own }, alive, tall) {
 /** Whether there is room for one more: nothing else is there, nor will it be in anybody's way. */
 const room = (x, z) => !placesNear(x, z, 12.5).length && !marksNear(x, z, 11).length && !ledgesNear(x, z, 14).length && !banksNear(x, z, 9).length && !kitesNear(x, z, 9).length;
 
-function settle(i, j) {
+// In the wood they stand so close that none finds the light but at the top: they are tall there, and straight.
+const ROWS = 5;                  // of them to a side about every site of the lattice
+/** Those of the wood about a site of the lattice. */
+function stand(i, j) {
+  const found = [], most = Math.max(...[-0.5, 0.5].flatMap((a) => [-0.5, 0.5].map((b) => lands(SPACING * (i + a), SPACING * (j + b))[WOOD])));
+  if (most < 0.1) return found;
+  for (let a = 0; a < ROWS; a++) for (let b = 0; b < ROWS; b++) {
+    const u = ROWS * i + a, w = ROWS * j + b, draw = (n) => scatter(u * 6.13 + w * 14.71 + n * 5.9);
+    const x = SPACING * (i - 0.5 + (a + 0.5 + 0.8 * (draw(1) - 0.5)) / ROWS), z = SPACING * (j - 0.5 + (b + 0.5 + 0.8 * (draw(2) - 0.5)) / ROWS), share = lands(x, z)[WOOD], open = glades.survey(x, z)[0];
+    if (share < 0.12 + 0.6 * draw(3) || open > 0.62 + 0.25 * (draw(4) - 0.5) || offWay(x, z) < 2.1 || draw(5) < 0.12) continue;
+    const [h, gx, gz] = land.survey(x, z), above = h - Math.max(rests(x, z)[0], 0.13), s = draw(6), edge = Math.min(1, share * 1.2, 1.35 - open);
+    if (above < 0.25 || Math.hypot(gx, gz) > 0.7 || found.some((one) => Math.hypot(one.x - x, one.z - z) < 3.1) || !room(x, z)) continue;
+    const young = s < 0.16, light = 1 - edge; // where there is more light, they are broader
+    found.push({ ...tree({ x, z, ground: h, size: s, pick: young ? 0.9 : [0.05, 0.05, 0.65, 0.25][Math.floor(4 * draw(7) ** (1 + light))], own: TAU * draw(8) }, true, young ? 2.5 + 14 * s : (10.5 + 6 * draw(9)) * (0.62 + 0.38 * edge)), wood: true });
+  }
+  return found;
+}
+
+/** Whoever grows at that site, and those in its lee. */
+function lone(i, j) {
   const site = treeAt(i, j);
   if (!site) return [];
   const { x, z, ground, size, pick, own } = site, draw = (n) => scatter(own * 11.3 + n * 7.7), alive = ground > SALT[0] + (SALT[1] - SALT[0]) * draw(0);
@@ -39,6 +60,11 @@ function settle(i, j) {
     found.push(tree({ x: ax, z: az, ground: h, size: s, pick: s < 0.35 ? 0.9 : draw(70 + n), own: TAU * draw(90 + n) }, true, (5.2 + 4.6 * size) * (0.3 + 0.62 * s))); // the young ones are bushy
   }
   return found;
+}
+
+function settle(i, j) {
+  const found = lone(i, j);
+  return found.concat(stand(i, j).filter(({ x, z }) => found.every((one) => Math.hypot(one.x - x, one.z - z) > 3.1)));
 }
 
 const groves = new Map();

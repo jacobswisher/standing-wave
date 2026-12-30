@@ -16,6 +16,7 @@ import { makeDog } from './dog.js';
 import { makeDrip } from './drip.js';
 import { dark, out } from './dregs.js';
 import { makeFish } from './fish.js';
+import { makeFloor } from './floor.js';
 import { GIFTS } from './gifts.js';
 import { makeGrass } from './grass.js';
 import { makeGround } from './ground.js';
@@ -45,6 +46,7 @@ import { clouds, makeSky, rows } from './sky.js';
 import { shake } from './shake.js';
 import { sights } from './sights.js';
 import { makeSkimming } from './skim.js';
+import { soils } from './soil.js';
 import { makeSound, rehearse } from './sound.js';
 import { squall } from './squall.js';
 import { makeStains } from './stains.js';
@@ -59,7 +61,7 @@ import { ashore, calm, GAZE, makeWalker, WADES } from './walker.js';
 import { drops, foam } from './water.js';
 import { weather } from './weather.js';
 import { makeWonder } from './wonder.js';
-import { clods, crumbs, drift, gusts, jag, land, ripples, shared, skyline, wrack } from './world.js';
+import { clods, crumbs, drift, gusts, jag, land, plates, ripples, shared, skyline, wrack } from './world.js';
 
 const MOST_PIXELS = 3.2e6;
 
@@ -119,7 +121,7 @@ async function main() {
   ground.direct.renderOrder = -2; // first, and then what lies on it (see streaks.js)
   const scene = new Scene().add(ground.direct, ground.mirrored, sky), compile = (one) => renderer.compileAsync(one, camera);
   scene.matrixWorldAutoUpdate = false; // see frame()
-  const first = [...scene.children, cast.apart, traces.apart];
+  const floor = makeFloor(), first = [...scene.children, cast.apart, traces.apart, ...floor.meshes];
   first.forEach(compile);
   rehearse();
 
@@ -504,9 +506,10 @@ async function main() {
     trails.step(you, dt);
     packets.push(...dog.dug, ...trails.dug(you));
     ground.dig(packets, you);
-    for (const field of [ripples, drift, wrack, crumbs, clods, jag, gusts, foam, banks]) field.observe(you.x, you.z, t);
+    for (const field of [ripples, drift, wrack, crumbs, clods, jag, gusts, foam, banks, plates, soils]) field.observe(you.x, you.z, t);
     for (const field of [clouds, rows]) field.observe(0, 0, t);
     drops.observe(you.x, you.z);
+    floor.observe(you.x, you.z);
     arrival.has(kites, () => kites.step(you, dt, t));
     arrival.has(dog, () => dog.step(you, goings(solid), t, dt));
     if (dog.scares) birds.startle(dog.scares.x, dog.scares.z, dog.scares.reach);
@@ -636,6 +639,7 @@ async function main() {
     for (const [, meshes] of parties) scene.remove(...meshes);
     arrival = makeArrival(renderer, scene, camera, compile, parties);
     await until(Promise.all([...first.map(compile), trees.built]));
+    floor.paint(renderer);
     dawn = 0;
     last = performance.now() / 1000;
     loop.start();

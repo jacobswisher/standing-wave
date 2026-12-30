@@ -1,7 +1,7 @@
 import {
   Camera, DoubleSide, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, RGFormat, Scene, ShaderMaterial, WebGLRenderTarget,
 } from 'three';
-import { CLOSE, makeAfar } from './afar.js';
+import { makeAfar } from './afar.js';
 import { bodyGLSL } from './body.js';
 import { ALIVE, AT, fell, RINGS, SHOOTS, timber } from './boughs.js';
 import { SPACING } from './forest.js';
@@ -24,6 +24,9 @@ const HORIZON = 330;             // m, no site nearer than this is ever missed
 const REACH = Math.ceil(HORIZON / SPACING) + 1; // lattice sites looked up each way
 const SHADY = 95;                // m, no farther are shadows cast
 const MOST = 170;                // trees at once
+const CLOSE = [28, 42], CROWD = 17; // m, up to where you see the tree itself, and beyond which a picture of it: the closer, the more there are than so many within that
+const ABOUT = 118;               // m, within which it matters where they are at any moment
+const THINS = 150;               // m, from where on others hide one of a wood
 // The farther off, the fewer lines and shoots are drawn of a tree, up to how far off, m; what is left of the shoots is larger.
 const NEAR = 16, LEAST = 0.13;   // m, up to where all of them are; the share that is left of them in the end
 const LIMBS = [
@@ -104,7 +107,7 @@ const limbs = new ShaderMaterial({
   fragmentShader: /* glsl */ `
     ${psiGLSL}${lightGLSL}${airGLSL}${mirrorGLSL}
     uniform vec3 uEye, uLamp;
-    uniform float uBeam, uPixel;
+    uniform float uBeam, uPixel, uTide;
     ${shedGLSL}${pastGLSL}
     varying vec3 vPos, vNormal, vLight;
     varying vec4 vHaze, vBark;
@@ -309,7 +312,7 @@ export function makeTrees() {
   };
 
   /** Lists the trees around the observer at (x, z) in `near`, nearest first. */
-  let from = [Infinity, 0], all = [], here = [0, 0];
+  let from = [Infinity, 0], all = [], here = [0, 0], close = CLOSE[1];
   const middle = { x: NaN, y: 0, z: 0 };
   function gather(x, z, t) {
     here = [x, z];
@@ -318,10 +321,12 @@ export function makeTrees() {
       all = [];
       const ci = Math.round(x / SPACING), cj = Math.round(z / SPACING);
       for (let i = ci - REACH; i <= ci + REACH; i++) for (let j = cj - REACH; j <= cj + REACH; j++) all.push(...groveAt(i, j));
-      const far = (tree) => Math.hypot(tree.x - x, tree.z - z);
-      all = all.filter((tree) => far(tree) < HORIZON + 8);
-      afar.plant(all.filter((tree) => tree.alive && far(tree) > 20).sort((a, b) => far(a) - far(b)), x, z);
+      for (const tree of all) tree.far = Math.hypot(tree.x - x, tree.z - z);
+      afar.plant(all.filter(({ alive, far, wood, own }) => alive && far > CLOSE[0] - 14 && far < HORIZON + 8 && !(wood && own < 0.62 * TAU * (far - THINS) / (HORIZON - THINS))).sort((a, b) => a.far - b.far), x, z);
+      close = Math.min(CLOSE[1], Math.max(CLOSE[0], CLOSE[1] * Math.sqrt(CROWD / (1 + all.filter(({ alive, far }) => alive && far < CLOSE[1]).length))));
+      all = all.filter(({ alive, far }) => far < (alive ? ABOUT : HORIZON) + 8);
     }
+    shared.uClose.value += Math.max(-0.12, Math.min(0.12, close - shared.uClose.value));
     afar.follow(x, z, Math.max(0.08, 0.5 + 0.5 * weather.fair + 0.55 * weather.gloom));
     const found = [], risen = vacuum.amplitude > 0.9999;
     for (const tree of all) {
@@ -390,7 +395,7 @@ export function makeTrees() {
     if (timber.texture) {
       if (lies) choose(t, seen, lies);
       for (const tree of trees.near) {
-        if (tree.alive && tree.away > CLOSE || !seen(tree.dx, tree.dz, tree.reach + 1, 0, tree.height + tree.rise)) continue;
+        if (tree.alive && tree.away > shared.uClose.value || !seen(tree.dx, tree.dz, tree.reach + 1, 0, tree.height + tree.rise)) continue;
         ready(tree, t);
         for (const sorts of drawn) {
           const sort = sorts.find(({ far, count, most }) => tree.away < far && count < most);

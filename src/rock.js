@@ -6,6 +6,7 @@ import { lightGLSL, shedGLSL } from './light.js';
 import { psiGLSL, vacuum } from './psi.js';
 import { shadeGLSL, standIn } from './shade.js';
 import { airGLSL, hazeGLSL, skyGLSL } from './sky.js';
+import { nearGLSL } from './soil.js';
 import { pastGLSL } from './trees.js';
 import { drops, late, nets, RUN, water } from './water.js';
 import { land, shared, sunlitGLSL, view } from './world.js';
@@ -151,6 +152,7 @@ vec3 surfaceOf(vec2 q, vec3 p, vec4 here, vec2 slope, float open, float under, f
   vec2 world = turned(slope);
   vec3 n = normalize(vec3(-world.x, 1., -world.y));
   float direct = open * max(0., dot(n, uLamp)), shaded = clamp(1. + 3.4 * hollow, .52, 1.1);
+  soilNear(p.xz, 0.);
   vec3 light = grains(p, n, direct, 1., moist, 0.);
   light = mix(vec3(dot(light, vec3(.3, .59, .11))), light, .55 + .45 * sandy) * coat * mix(shaded, 1., .6 * direct); // rock is not as many-coloured as sand
   return light * (1. + (net - 1.) * uBeam * direct / (uBeam * direct + .6 * uFill + .001));
@@ -181,7 +183,7 @@ const rockMaterial = (own) => new ShaderMaterial({
     uniform float uBeam, uTide, uTime;
     uniform vec2 uStorm, uScreen;
     uniform sampler2D uReflection;
-    ${nets.glsl}${shedGLSL}${pastGLSL}${grainsGLSL}${coilGLSL}${wakeGLSL}${shadeGLSL}${surfaceGLSL}
+    ${nets.glsl}${shedGLSL}${pastGLSL}${nearGLSL}${grainsGLSL}${coilGLSL}${wakeGLSL}${shadeGLSL}${surfaceGLSL}
     varying vec3 vPos;
     varying vec4 vHaze;
     varying vec2 vOn;
@@ -287,7 +289,7 @@ const sunkMaterial = (own) => new ShaderMaterial({
     ${psiGLSL}${lightGLSL}${airGLSL}
     uniform vec3 uEye, uLamp;
     uniform float uBeam, uTide, uTime;
-    ${drops.glsl}${nets.glsl}${shedGLSL}${pastGLSL}${grainsGLSL}${coilGLSL}${shadeGLSL}${surfaceGLSL}
+    ${drops.glsl}${nets.glsl}${shedGLSL}${pastGLSL}${nearGLSL}${grainsGLSL}${coilGLSL}${shadeGLSL}${surfaceGLSL}
     varying vec3 vPos;
     varying vec4 vHaze;
     varying vec3 vOn;

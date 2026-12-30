@@ -3,11 +3,13 @@ import { psiGLSL, TAU } from './psi.js';
 import { lightGLSL, shedGLSL } from './light.js';
 import { airGLSL, hazeGLSL, skyGLSL } from './sky.js';
 import { shadeGLSL } from './shade.js';
+import { growthGLSL, nearGLSL, soilGLSL } from './soil.js';
 import { pastGLSL } from './trees.js';
 import { drops, foam, late, nets, RUN, water } from './water.js';
 import { tracesGLSL } from './traces.js';
 import { SOAK } from './weather.js';
-import { clods, crumbs, drift, frame, jag, land, LINE, ripples, shared, sunlitGLSL, wrack } from './world.js';
+import { sharesGLSL } from './isle.js';
+import { clods, crumbs, drift, frame, jag, land, LINE, plates, ripples, shared, sunlitGLSL, wrack } from './world.js';
 
 // Land and sea are one surface: whichever wave stands higher. The mesh carries no shape of
 // its own, only (ring, spoke) parameters: a fan, spread from the observer over the view.
@@ -70,7 +72,8 @@ vec4 dug(vec2 p) {
 /**
  * The light that comes back from sand at p facing n: the more sun a slope catches, the shorter the path
  * difference. direct, open: shares of the sun's light and of your lamp's that get there; wet, fresh
- * (just dug): 0..1. Needs lightGLSL, shedGLSL, uLamp and uBeam.
+ * (just dug): 0..1. What else the ground there is made of has to be told before (see soil.js).
+ * Needs lightGLSL, shedGLSL, soilGLSL or nearGLSL, uLamp and uBeam.
  */
 export const grainsGLSL = /* glsl */ `
 // Its colour, where so much of the light is the sun's: the path difference runs from none to full of it, in nm.
@@ -92,9 +95,9 @@ vec3 grains(vec3 p, vec3 n, float direct, float open, float wet, float fresh) {
   float deep = mix(mix(.3, .58 - .11 * uHour.x, uHour.w), .2, uWeather.x);
   vec3 coat = grainCoat(hue.y, none, full, deep);
   if (lit.x < .99 * lit.y) coat = mix(grainCoat(hue.x, none, full, deep), coat, lit.x / lit.y); // half in the shade, it is half of either
-  vec3 light = coat * (uFill * (.12 + .42 * fill) + uBeam * lit.x);
+  vec3 light = (coat * sandy + earthy) * (uFill * (.12 + .42 * fill) + uBeam * lit.x);
   float dusk = smoothstep(.75, .25, uFill);       // what shines by itself shows as the sky darkens
-  if (dusk > 0.) light += film(372., .55) * (8. * dusk * shed(p, n) + 2.2 * open * torch(p, n));
+  if (dusk > 0.) light += (film(372., .55) * sandy + earthy) * (8. * dusk * shed(p, n) + 2.2 * open * torch(p, n));
   return light * (1. - .45 * max(wet, fresh));
 }
 `;
@@ -150,13 +153,14 @@ float damp(float slow) { return smoothstep(0., 1., 1.5 * uWeather.w - .25 - 9. *
  * the share of the beam that still gets there, unless something else stands in its way, too. Needs lightGLSL, uLamp, uBeam and uTide.
  */
 export const shadedGLSL = /* glsl */ `
-${tracesGLSL}${ripples.glsl}${drift.glsl}${shedGLSL}${grainsGLSL}${wrinklesGLSL}${pastGLSL}${shadeGLSL}
+${tracesGLSL}${ripples.glsl}${drift.glsl}${shedGLSL}${nearGLSL}${grainsGLSL}${wrinklesGLSL}${pastGLSL}${shadeGLSL}
 vec3 shaded(vec3 p, vec2 slope, float left, out float wet) {
   if (left * uBeam > .0005) left *= past(p) * shade(p, .02);
   vec2 dx = dFdx(p.xz), dy = dFdy(p.xz);
   vec4 slow = drift(p.xz, dx, dy);
+  soilNear(p.xz, slow.x);
   wet = max(packet(120., cos(clamp(uTide - p.y + ${RUN}, -1., 0.))), .72 * damp(slow.x));
-  slope += .6 * slow.yz + traces(p.xz, dx, dy, length(p.xz)).yz + (1. - .85 * wet) * wrinkles(p.xz, slow, dx, dy);
+  slope += .6 * slow.yz + traces(p.xz, dx, dy, length(p.xz)).yz + kinds.x * (1. - .85 * wet) * wrinkles(p.xz, slow, dx, dy);
   vec3 n = normalize(vec3(-slope.x, 1., -slope.y));
   return grains(p, n, left * max(0., dot(n, uLamp)), 1., wet, 0.);
 }
@@ -176,16 +180,24 @@ export function makeGround() {
 
   // What the land and its reflection share.
   const fanGLSL = /* glsl */ `
-    ${psiGLSL}${hazeGLSL}${land.glsl}
+    ${psiGLSL}${hazeGLSL}${land.glsl}${sharesGLSL}${growthGLSL}
     attribute vec2 grid;
     uniform vec4 uFan;
     uniform vec3 uEye, uLamp;
-    uniform float uTide;
+    uniform float uTide, uBrim;
     ${sunlitGLSL}
     varying vec3 vPos;      // x, z from the observer; y absolute
     varying vec4 vLand;     // height, slope, unresolved variance
-    varying vec4 vHaze;
-    varying float vDepth, vSunlit;
+    varying vec4 vHaze, vLie; // the shares of the lands, as isle() leaves them
+    varying float vDepth, vSunlit, vBeach;
+    varying vec2 vGrown;      // how high growth() is, and how far the next path
+    // What there is to know of the land at p, once land() has been there.
+    void grow(vec2 p, vec2 dx, vec2 dy) {
+      vLie = lie;
+      vBeach = beached;
+      vGrown = vec2(0., 99.);
+      if (beached < .9999 || lie.y * lie.z < .9999) vGrown = vec2(growth(p, dx, dy).x, offWay(p, dx, dy));
+    }
     // Where a corner of the mesh is, and the steps to its neighbours.
     vec2 fan(out vec2 dx, out vec2 dy) {
       float heading = uFan.x + uFan.y * (grid.y - .5);
@@ -198,12 +210,15 @@ export function makeGround() {
     side: DoubleSide, uniforms,
     vertexShader: /* glsl */ `
       ${fanGLSL}${water.glsl}${late.glsl}${dugGLSL}
-      varying vec2 vShore;    // depth of the still water, and how late its waves come in
+      varying vec4 vShore;    // of the still water: how deep it is, how late its waves come in, how high it stands; and how much of the swell comes in
       void main() {
         vec2 dx, dy, p = fan(dx, dy);
         vLand = land(p, dx, dy);
-        vShore = vec2(uTide - vLand.x, 0.);
-        float level = uTide, far = dot(p, p);
+        grow(p, dx, dy);
+        vec2 rest = rests(vLie, vBeach);
+        float level = max(uTide, rest.x), far = dot(p, p);
+        swell = rest.y;
+        vShore = vec4(level - vLand.x, 0., level, swell);
         if (vShore.x > -1.) vShore.y = late(p, dx, dy).x;
         if (vShore.x > -2. * RUN) {
           float gap = length(vec2(dot(vLand.yz, dx), dot(vLand.yz, dy)));
@@ -218,7 +233,7 @@ export function makeGround() {
         gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.);
       }`,
     fragmentShader: /* glsl */ `
-      ${psiGLSL}${lightGLSL}${airGLSL}${skyGLSL}${water.glsl}${foam.glsl}${drops.glsl}${tracesGLSL}${ripples.glsl}${drift.glsl}${wrack.glsl}${crumbs.glsl}${clods.glsl}${dugGLSL}
+      ${psiGLSL}${lightGLSL}${airGLSL}${skyGLSL}${water.glsl}${foam.glsl}${drops.glsl}${tracesGLSL}${ripples.glsl}${drift.glsl}${wrack.glsl}${crumbs.glsl}${clods.glsl}${plates.glsl}${dugGLSL}${soilGLSL}
       uniform vec3 uEye, uLamp, uSparkle;
       uniform float uBeam, uTide, uTime;
       uniform vec2 uStorm;
@@ -227,9 +242,9 @@ export function makeGround() {
       uniform sampler2D uReflection;
       uniform vec2 uScreen;
       varying vec3 vPos;
-      varying vec4 vLand, vHaze;
-      varying vec2 vShore;
-      varying float vDepth, vSunlit;
+      varying vec4 vLand, vHaze, vLie, vShore;
+      varying float vDepth, vSunlit, vBeach;
+      varying vec2 vGrown;
 
       // Share of the lamp's light that gets past what lies about your feet: the detector, and heaps of
       // dug sand, on which p may lie 'own' metres high.
@@ -256,6 +271,24 @@ export function makeGround() {
         return sum;
       }
 
+      // How rough it is, as its slope: lumps of turf and heather; the crust of salt, which grows in plates, and lifts where they meet.
+      vec2 rough(vec2 p, vec4 slow, vec4 on, vec2 dx, vec2 dy, float dist) {
+        vec2 slope = vec2(0.);
+        float firm = kinds.z + kinds.w;
+        if (firm > .02 && dist < 40.) {
+          vec2 d = vec2(dFdx(on.w), dFdy(on.w));          // as high as this pixel's neighbours are
+          float turn = dx.x * dy.y - dx.y * dy.x;
+          slope += firm * mix(.018, .007, kinds.z / firm) * smoothstep(40., 25., dist) * clamp(vec2(d.x * dy.y - d.y * dx.y, d.y * dx.x - d.x * dy.x) / (abs(turn) < 1e-9 ? 1e-9 : turn), -40., 40.);
+        }
+        if (kinds.y > .02 && dist < 90.) {
+          vec4 sum = plates(p + 5. * slow.yz, dx, dy);
+          float edge = smoothstep(-.24, -.5, sum.x);
+          sandy *= 1. + kinds.y * (.16 * edge - .1 + .12 * (on.w - .5));
+          slope -= kinds.y * .22 * edge * (1. - edge) * sum.yz;
+        }
+        return slope;
+      }
+
       // (A phone has few registers. What needs many of them, the shadows, comes first. open: the share of the sun's that nothing keeps off.)
       vec3 sand(vec3 at, vec2 dx, vec2 dy, float wet, float dist, vec3 net, out float open) {
         vec3 from = at + vec3(net.x, 0., net.y);
@@ -276,7 +309,16 @@ export function makeGround() {
         pit.xyz += trod.xyz;
         vec4 slow = drift(at.xz, dx, dy);
         vec2 slope = vLand.yz + slow.yz * .6 + pit.yz;
-        if (dist < 110.) slope += (1. - .9 * fresh) * (1. - .85 * wet) * (1. - .9 * min(1., trod.w)) * wrinkles(at.xz, slow, dx, dy);
+        if (abroad(vLie, vBeach)) {
+          float large;
+          vec4 on = cover(at.xz, large);
+          soil(vLie, vBeach, grows(vGrown.x, slow.x) * smoothstep(-.02, .1, -vShore.x), on, trodden(vGrown.y, length(dx) + length(dy))); // (nothing grows under water)
+          earthy *= .6 + .8 * large;
+          wet *= 1. - .8 * kinds.y;
+          direct *= 1. - .72 * wooded * smoothstep(50., 110., dist); // so far off no shadow of a tree is drawn
+          slope += (1. - fresh) * rough(at.xz, slow, on, dx, dy, dist);
+        }
+        if (dist < 110. && kinds.x > 0.) slope += kinds.x * (1. - .9 * fresh) * (1. - .85 * wet) * (1. - .9 * min(1., trod.w)) * wrinkles(at.xz, slow, dx, dy);
         if (near < 14.) slope += .5 * wake(at.xz, 2.6, .28);
         vec3 n = normalize(vec3(-slope.x, 1., -slope.y));
         // while the sun is low it only reaches the rim of a hole
@@ -301,7 +343,7 @@ export function makeGround() {
         // sand from below is damp and dark, and little light finds its way into a hole
         vec3 light = grains(at, n, direct, lamplit, wet, fresh);
         if (net.z != 1.) light *= 1. + (net.z - 1.) * uBeam * direct / (uBeam * direct + .6 * uFill + .001);
-        if (abs(vLand.x - ${LINE}) < .08 && fresh < .9) { // crumbs of weed and shell, where the highest waves end
+        if (abs(vLand.x - ${LINE}) < .08 && fresh < .9 && vShore.w > .7) { // crumbs of weed and shell, where the highest waves end
           float off = abs(vLand.x - wrack(at.xz, dx, dy).x) * 95.;
           if (off < 3.14) {
             // thicker here than there; slivers of weed lie one way or the other, and what is left of shells is smaller still
@@ -334,13 +376,14 @@ export function makeGround() {
 
         // The mesh is too coarse for small waves, so the waterline is found again per pixel.
         vec4 s = vec4(0.), swash = vec4(0.);
+        swell = vShore.w;
         float depth = vDepth, stirred = 0., gap = length(vec2(dFdx(vShore.x), dFdy(vShore.x)));
         if (vShore.x > -2. * RUN) {
           swash = surf(vShore.x, vShore.y, gap, length(vLand.yz));
-          s.xyz = vec3(uTide + swash.x, -swash.y * vLand.yz);
+          s.xyz = vec3(vShore.z + swash.x, -swash.y * vLand.yz);
           if (vShore.x > 0.) {
             float rest = settled(vShore.x);
-            s += sea(p, dx, dy) * vec4(vec3(rest), rest * rest);
+            if (rest > .012) s += sea(p, dx, dy) * vec4(vec3(rest), rest * rest);
           }
           if (near < 14.) {
             vec2 rings = .55 * wake(p, 1.1, 1.3);
@@ -368,7 +411,7 @@ export function makeGround() {
         vec3 light = vec3(0.), clear = vec3(0.);
         float open = vSunlit;
         if ((1. - step(0., depth) * fresnel(v.y, 1.33)) * exp(-.34 * path) > .02) {
-          float wet = packet(120., cos(clamp(vShore.x + RUN, -1., 0.)));
+          float wet = packet(120., cos(clamp(vShore.x + RUN * swell, -1., 0.)));
           light = sand(vPos + .7 * path * vec3(v.x, 0., v.z), dx, dy, wet, dist, net, open);
           clear = exp(-path * vec3(.9, .42, .34));
         }
@@ -410,26 +453,31 @@ export function makeGround() {
       void main() {
         vec2 dx, dy, p = fan(dx, dy);
         vLand = land(p, dx, dy);
+        grow(p, dx, dy);
         vPos = vec3(p.x, vLand.x, p.y);
-        vDepth = uTide - vLand.x;
+        vec2 rest = rests(vLie, vBeach);
+        swell = rest.y;
+        vDepth = max(uTide, rest.x) - vLand.x;
         if (vDepth > -2. * RUN) vDepth += surf(vDepth, late(p, dx, dy).x, length(vec2(dot(vLand.yz, dx), dot(vLand.yz, dy)))).x;
         vSunlit = dot(p, p) < 176400. && vDepth < .5 ? sunlit(vPos) : 1.;
         vHaze = haze(vPos - uEye, vSunlit);
-        gl_Position = projectionMatrix * viewMatrix * vec4(p.x, 2. * uTide - vPos.y, p.y, 1.);
+        gl_Position = projectionMatrix * viewMatrix * vec4(p.x, 2. * uBrim - vPos.y, p.y, 1.);
       }`,
     fragmentShader: /* glsl */ `
       ${psiGLSL}${lightGLSL}${airGLSL}
       uniform vec3 uLamp;
-      uniform float uBeam, uTide;
-      ${shedGLSL}${grainsGLSL}
+      uniform float uBeam, uBrim;
+      ${shedGLSL}${soilGLSL}${grainsGLSL}
       varying vec3 vPos;
-      varying vec4 vLand, vHaze;
-      varying float vDepth, vSunlit;
+      varying vec4 vLand, vHaze, vLie;
+      varying float vDepth, vSunlit, vBeach;
+      varying vec2 vGrown;
       void main() {
         // the shore you stand on slopes down to the water, and its wet sand shows what is beyond, not itself
-        if (vDepth > 0. || (vPos.y - uTide < ${RUN} && dot(vLand.yz, vPos.xz) < 0.)) discard;
+        if (vDepth > 0. || (vPos.y - uBrim < ${RUN} && dot(vLand.yz, vPos.xz) < 0.)) discard;
         vec3 n = normalize(vec3(-vLand.y, 1., -vLand.z));
-        float wet = max(.72 * uWeather.w, packet(120., cos(clamp(uTide - vPos.y + ${RUN}, -1., 0.))));
+        float wet = max(.72 * uWeather.w, packet(120., cos(clamp(uBrim - vPos.y + ${RUN}, -1., 0.))));
+        if (abroad(vLie, vBeach)) soil(vLie, vBeach, grows(vGrown.x, 0.), vec4(.3, .3, .3, .5), 0.);
         vec3 light = grains(vPos, n, max(0., dot(n, uLamp)) * vSunlit, 0., wet, 0.);
         gl_FragColor = vec4(encode(mix(vHaze.rgb, light, vHaze.a)) + dither(gl_FragCoord.xy), 1.);
       }`,
