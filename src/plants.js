@@ -24,7 +24,8 @@ const FROND = [[0, 0.003], [0.14, 0.004], [0.24, 0.07], [0.38, 0.105], [0.55, 0.
 
 // Of each: how tall it is, m, at least and at most; up to how far off it is drawn how (so many at once, m, how much broader, to make up
 // for what is left out), and its shadow; from where on there are fewer of them; how it gives way to the wind, how much of it is dry, up to which
-// of them there are no stalks, how dark it is between its leaves; its colours: fresh, the pale side, dry, stalks; and what it carries.
+// of them there are no stalks, how dark it is between its leaves; its colours: fresh, the pale side, dry, stalks; and what it carries. If that
+// are flowers, their `blooms`: how large they are, how many petals, how deep they are cut between them, and how large and of what colour the eye is.
 const NONE = [0, 0, 0];
 const SPECIES = {
   marram: {
@@ -39,11 +40,12 @@ const SPECIES = {
     tall: [0.3, 0.56], sorts: [[90, 8, 1], [320, 19, 1.5], [900, 44, 2.6]], shadow: [60, 9], thins: [13, 26], habit: [0.8, 0.55, -1, 0.36], loud: 0.5,
     coats: [[832, 0.52, 0.62], [836, 0.3, 0.7], [352, 0.8, 0.6], [372, 0.55, 0.62]],
     // nothing; daisies, buttercups, cornflowers, poppies, knapweed
-    heads: [NONE, [300, 0.12, 3], [316, 0.94, 1.15], [640, 0.9, 0.85], [472, 0.98, 0.78], [560, 0.86, 0.8]],
+    heads: [NONE, [300, 0.12, 3], [892, 1, 0.95], [598, 0.94, 1.15], [486, 1, 0.95], [530, 0.8, 1.15]],
+    blooms: [[0, 0, 0, 0, NONE], [1.25, 17, 0.34, 0.34, [906, 0.99, 0.9]], [0.8, 5, 0.22, 0.28, [880, 0.95, 0.55]], [1.05, 9, 0.52, 0.26, [540, 0.9, 0.6]], [1.75, 4, 0.16, 0.27, [560, 0.2, 0.05]], [0.95, 15, 0.5, 0.4, [536, 0.95, 0.6]]],
     parts: (level, broad) => [
       { many: at(level, 44, 20, 9, 14), foot: 1, long: [1.05, 0.1, 0.45], lean: [0.08, 0.16, 0.5], pieces: [['leaf', blade(0.0021 * broad, at(level, 4, 3, 2, 2), 1.6)]] },
       { many: at(level, 6, 3, 1, 0), foot: 0.9, long: [1.45, 0, 0.35], lean: [0.04, 0, 0.25], pieces: [['stalk', [[0, 0.0007 * broad], [0.72, 0.0006 * broad], [0.86, 0.0042 * broad], [1, 0.0008]]]] },
-      { many: at(level, 5, 4, 2, 3), foot: 0.85, long: [1.3, 0, 0.45], lean: [0.03, 0, 0.3], pieces: [['stalk', [[0, 0.0009 * broad], [1, 0.0007 * broad]]], ['flower', [[1, -0.02 * broad ** 0.6], [1, 0.02 * broad ** 0.6]]]] },
+      { many: at(level, 8, 5, 3, 3), foot: 0.85, long: [1.3, 0, 0.45], lean: [0.03, 0, 0.3], pieces: [['stem', [[0, 0.0011 * broad], [1, 0.0008 * broad]]], ['flower', [[1, -0.025 * broad ** 0.6], [1, 0.025 * broad ** 0.6]]]] },
     ],
   },
   heather: {
@@ -161,8 +163,9 @@ function sprout({ spacing, what, salt }, i, j) {
 
 export function makePlants() {
   const mesh = new Group(), mirrored = new Group();
-  const kinds = Object.fromEntries(Object.entries(SPECIES).map(([name, { sorts, shadow: [dark, close], habit, coats, heads, parts, mirrored: twice, thins: [thins, over], loud }]) => {
-    const look = { uHabit: { value: habit }, uCoats: { value: coats.flatMap(colour) }, uHeads: { value: Array.from({ length: 6 }, (_, k) => colour(heads[k % heads.length])).flat() } };
+  const kinds = Object.fromEntries(Object.entries(SPECIES).map(([name, { sorts, shadow: [dark, close], habit, coats, heads, blooms = [[0, 0, 0, 0, NONE]], parts, mirrored: twice, thins: [thins, over], loud }]) => {
+    const six = (of) => ({ value: Array.from({ length: 6 }, (_, k) => of(k)).flat() }), bloom = (k) => blooms[k % blooms.length];
+    const look = { uHabit: { value: habit }, uCoats: { value: coats.flatMap(colour) }, uHeads: six((k) => colour(heads[k % heads.length])), uBlooms: six((k) => bloom(k).slice(0, 4)), uEyes: six((k) => colour(bloom(k)[4])) };
     const drawn = leaves(look), below = darkness(look), make = ([most, far, broad = 1], level) => {
       const shape = tuft(parts(level, broad)), slots = makeSlots(shape, most, { root: 4, own: 4, slope: 2 }), one = new Mesh(shape, level < 3 ? drawn : below);
       one.frustumCulled = one.matrixAutoUpdate = one.visible = false;

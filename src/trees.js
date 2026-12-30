@@ -124,12 +124,12 @@ const wood = (lies) => new ShaderMaterial({
     ${psiGLSL}${lightGLSL}${airGLSL}${mirrorGLSL}
     const bool LIES = ${lies};
     uniform vec3 uEye, uLamp;
-    uniform float uBeam, uPixel, uTide;
+    uniform float uBeam, uPixel, uTide, uMoss;
     ${shedGLSL}${pastGLSL}
     varying vec3 vPos, vNormal, vLight;
     varying vec4 vHaze, vBark;
     // Waves that run around it and along it: how many of them, radians to a metre, and their phase.
-    const vec3 AROUND[8] = vec3[8](vec3(4., 17., .4), vec3(-6., 14., 2.1), vec3(7., -19., 4.4), vec3(-9., 12., 1.3), vec3(3., 27., 5.2), vec3(19., 47., 3.3), vec3(-26., 71., .9), vec3(34., -58., 2.7));
+    const vec3 AROUND[8] = vec3[8](vec3(4., 7., .4), vec3(-6., 5.6, 2.1), vec3(7., -8., 4.4), vec3(-9., 4.6, 1.3), vec3(3., 11.5, 5.2), vec3(19., 21., 3.3), vec3(-26., 31., .9), vec3(34., -26., 2.7));
     /** Their sum, and its slope around it and along it, 1/m; without those too fine for a pixel that covers 'foot', m. 'grain': how much they are drawn out along it. */
     float furrows(vec2 at, float r, float grain, vec2 foot, out vec2 slope) {
       float sum = 0.;
@@ -177,13 +177,13 @@ const wood = (lies) => new ShaderMaterial({
       } else if (fine > 0.) {
         float small = min(1., r / .1 + .25), deep = fine * small * mix(mix(.004, .012, old), .003, dead);
         vec2 slope, finer;
-        float sum = furrows(q, r, mix(1., .14, dead), foot, slope), opens = .5 + .5 * psi(1., 5. * q.y + 2. * q.x + 2. * sum).x;
+        float sum = furrows(q, r, mix(1., .33, dead), foot, slope), opens = .5 + .5 * psi(1., 5. * q.y + 2. * q.x + 2. * sum).x;
         float wide = mix(mix(.004, .013, old) * (.4 + .6 * opens), .006 * opens * opens, dead) * small;
         vec3 furrow = cut(sum, slope, wide, foot) * smoothstep(.22, .1, foot.x / r);
         dark = furrow.x;
         rise = furrow.yz;
         if (dead < .5) { // the plates are cracked, too
-          float other = furrows(2. * q + 1.7, r, 1., 2. * foot, finer);
+          float other = furrows(2. * q + 1.7, r, 2.6, 2. * foot, finer);
           vec3 crack = .6 * cut(other, 2. * finer, .4 * wide, foot) * smoothstep(.11, .05, foot.x / r);
           rise = rise * (1. - crack.x) + crack.yz * (1. - dark);
           dark = 1. - (1. - dark) * (1. - crack.x);
@@ -208,6 +208,14 @@ const wood = (lies) => new ShaderMaterial({
       n = normalize(abs(det) * n - sign(det) * (dot(rise, right) * ax + dot(rise, up_) * ay) + 1e-9 * n);
       float worn_ = (1. - mix(.5, .8, max(old, dead)) * dark) * (dead > .5 ? (1. + .12 * tone) * mix(.82, 1.12, smoothstep(.1, .7, up)) : 1.);
       vec3 coat = worn_ * (dead > .5 ? film(382. - 10. * tone, .1 + .02 * tone) : film(mix(430., 410., old) + 6. * tone, mix(.42, .24, old)) * mix(.62, .56, old) * (1. + .16 * tone)), shady = coat;
+      if (!LIES && dead < .5) {      // from afar all that is one darker tone, with streaks in it
+        float streak = psi(.5, 3. * q.x + 1.1 * q.y + .8).x + psi(.35, 7. * q.x - 2.3 * q.y + 2.).x + psi(.3, 11. * q.x + 3.1 * q.y + 4.1).x, low = 12. * up;
+        coat *= 1. - (.2 * old - .2 * streak) * (1. - .75 * fine);
+        // it is dim at its foot, where needles lie against it; and in the wood moss grows up on its north side
+        coat = mix(coat, film(412., .24) * .3, smoothstep(.2, .02, low - .09 * streak)) * mix(.42, 1., smoothstep(-.05, .3, low));
+        float moss = uMoss * smoothstep(.35, 1.1, n.x + .35 * streak + .12 * tone + .5 - .55 * low);
+        coat = mix(coat, film(826., .6) * (.3 + .07 * tone + .05 * streak), .85 * moss);
+      }
       // pale as it is, bare wood has the colour of the light: in the shade that is the sky's, as on the sand
       if (dead > .5) shady = mix(coat, worn_ * film(590. + 80. * uHour.x, mix(.3, .1, uHour.x)) * mix(1.35, .95, uHour.x), (1. - uWeather.x) * (1. - .55 * uHour.x));
       if (cut_ > .5) {               // rings, one a year, and good years and bad ones; the heart is darker; and it has split as it dried
@@ -230,7 +238,7 @@ const wood = (lies) => new ShaderMaterial({
       shady *= soaked;
       float facing = dot(n, uLamp), open = vLight.x;
       if (open * uBeam > .0005 && facing > 0. && away < 90.) open *= past(vPos + .02 * n);
-      vec3 light = (dead > .5 ? shady : coat) * uFill * min(1., vLight.y) * (.42 + .2 * n.y) + coat * uBeam * open * 1.05 * max(0., facing);
+      vec3 light = (dead > .5 ? shady : coat) * uFill * min(1., vLight.y) * (.42 + .2 * n.y + .1 * facing) + coat * uBeam * open * 1.05 * max(0., facing);
       float dusk = smoothstep(.75, .25, uFill);
       if (dusk > 0.) light += coat * (8. * dusk * shed(vPos, n) + 1.6 * torch(vPos, n));
       gl_FragColor = vec4(encode(mix(vHaze.rgb, light, vHaze.a)) + dither(gl_FragCoord.xy), 1.);

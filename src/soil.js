@@ -1,4 +1,4 @@
-import { isHome, sharesGLSL, whereabouts } from './isle.js';
+import { isHome, shareOf, sharesGLSL, whereabouts } from './isle.js';
 import { floorGLSL } from './floor.js';
 import { film } from './light.js';
 import { Field, mode } from './psi.js';
@@ -16,7 +16,7 @@ export const growth = new Field('growth', [
   mode(0.1, Infinity, 0), mode(0.6, 41, 0.9), mode(0.45, 23, 2.3, { phase: 1 }), mode(0.35, 11, 0.2, { phase: 2 }), mode(0.25, 6.3, 1.7, { phase: 4 }),
 ]);
 
-Object.assign(shared, growth.uniforms, { uLands: { value: new Float32Array(15) } }); // whereabouts() where you are: each, and how it changes along x and z
+Object.assign(shared, growth.uniforms, { uLands: { value: new Float32Array(15) }, uMoss: { value: 0 } }); // whereabouts() where you are: each, and how it changes along x and z; and how much of a wood it is
 
 const NEAR = 60;                 // m; as far as this what you do can be told from there
 export const soils = {
@@ -26,6 +26,7 @@ export const soils = {
     ways.observe(x, z, t);
     const { value } = shared.uLands;
     [shared.uBrim.value] = water.rests(x, z);
+    shared.uMoss.value = shareOf('wood', x, z);
     if ([-NEAR, NEAR].every((by) => isHome(x + by, z + by))) { value[12] = 2; return; } // nothing but shore
     const here = whereabouts(x, z), east = whereabouts(x + 1, z), south = whereabouts(x, z + 1);
     here.forEach((one, n) => value.set([one, east[n] - one, south[n] - one], 3 * n));
