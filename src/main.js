@@ -195,12 +195,13 @@ async function main() {
     for (const what in doings) if (doings[what].busy) return what;
     return 'walks';
   }
-  let stopped = false, frames = 0, longest = 0;
+  const news = [];              // what you are told as soon as you have an ear for it
+  let frames = 0, longest = 0;
   const witness = makeWitness(() => {
     const facts = { x: Math.round(you.x), z: Math.round(you.z), hour: Math.round(hours.time), fine: pace.quality, frames, longest };
     frames = longest = 0;
     return facts;
-  }, () => { stopped = true; pace.restart(); });
+  }, () => { news.push('last time the world stood still    it takes things easier now'); pace.restart(); });
   const pace = makePace(() => witness.fine);
 
   let whole = 0, pulled = 0;    // px, for which its resolution was found; and until when somebody may still be pulling at the window, ms
@@ -679,10 +680,7 @@ async function main() {
     if (hint.begun !== undefined && free()) dog.tell();
     linger(t, dt);
     halt(t);
-    if (stopped && hint.begun !== undefined && t > hint.begun + 2 && free()) {
-      hud.say([{ text: 'last time the world stood still    it takes things easier now', y: 0.7, size: 10 }], 7);
-      stopped = false;
-    }
+    if (news.length && hint.begun !== undefined && t > hint.begun + 2 && free()) hud.say([{ text: news.shift(), y: 0.7, size: 10 }], 7);
     admire(t);
     const singing = detector.reading.under > 0.25;
     hud.mark((busy && !pen.idle) || rest.busy || combing.leads || pools.leads || kites.leads || kites.above ? null : hud.touch ? near && near.far < 3.2 && near
@@ -713,11 +711,11 @@ async function main() {
   ];
   const called = Object.entries({ trees, landmarks, kites, stains, streaks, strewn, plants, birds, crabs, seals, dog, fish, rings, rock, pools, castle, drip, rain, aurora, lightning, chart });
   let came = 0;                 // when the last of them did
-  /** Whether one of them may come in: not if everything stood still when they did so the last time. */
+  /** Whether one of them may come in: not if everything stood still when they did so the last time. You always may, and your detector. */
   function lets(who) {
-    const [name] = called.find(([, one]) => one === who) ?? ['you'];
+    const [name] = called.find(([, one]) => one === who) ?? [];
     if (witness.shuns(name)) return false;
-    witness.does(`lets in ${name}`);
+    witness.does(name ? `lets in ${name}` : 'begins');
     came = performance.now() / 1000;
     return true;
   }

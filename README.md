@@ -436,6 +436,17 @@ holds up a camera, since that is what you are doing.
 A card is saved as `standing wave.jpg`, or a phone asks whom to send it to. Inside of claude.ai you are asked first, and
 where it cannot save anything you are told so.
 
+## If it should stand still
+
+A phone runs out of memory now and then, and a graphics driver may hang. So somebody watches the world from a thread of its
+own (`src/watch.js`), is told every second what goes on, and can still write that down when nothing else moves. If there are
+no more frames, the graphics card has to begin anew, and if that does not help, everything does, where you were. The next visit
+is easier on the device: the picture is less fine, and what had just come in when it stopped stays away. After a quarter of an
+hour without a standstill it dares more again.
+
+What is written down is the name of the graphics card, the size of the window, where you stood and what you were doing. It stays
+on your device, except on claude.ai, where the page keeps it in its own storage, for whoever mends it.
+
 ## How the rule is held
 
 One number, `vacuum.amplitude` in `src/psi.js`, scales every ψ in JavaScript and in the shaders.

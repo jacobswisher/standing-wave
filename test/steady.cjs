@@ -85,14 +85,15 @@ const check = (name, ok, detail = '') => {
   const visit = async () => {
     const one = await others.newPage();
     await one.addInitScript(() => { globalThis.claude = { use: async (what) => (what === 'db' ? { doc: (path) => ({ set: async (stop) => { globalThis.told = [path, stop]; } }) } : null) }; }); // as on claude.ai
-    await one.route('**/src/main.js', (route) => route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(__dirname, '../src/main.js'), 'utf8').replace('const pace = makePace(', '$&globalThis.fine = ').replace('const hint = makeHint();', '$& globalThis.hud = hud;') }));
+    await one.route('**/src/main.js', (route) => route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(__dirname, '../src/main.js'), 'utf8').replace('const pace = makePace(', '$&globalThis.fine = ').replace('const hint = makeHint();', '$& globalThis.here = () => called.filter(([, one]) => arrival?.here.has(one)).map(([name]) => name);') }));
     await one.goto(url);
-    await one.waitForFunction(() => globalThis.fine && globalThis.hud, null, { timeout: 60000 });
+    await one.waitForFunction(() => globalThis.fine && globalThis.here, null, { timeout: 60000 });
     return one;
   };
   const stuck = await visit(), first = await stuck.evaluate(() => globalThis.fine());
-  await stuck.waitForTimeout(3000);
-  stuck.evaluate(() => { for (;;); }).catch(() => {});
+  const hangs = stuck.waitForEvent('console', { predicate: (message) => message.text() === 'hangs', timeout: 60000 });
+  await stuck.evaluate(() => { setInterval(() => { if (here().includes('landmarks')) for (console.log('hangs');;); }, 5); });
+  await hangs;
   await page.waitForTimeout(6000);
   await stuck.close();
   const next = await visit(), easier = await next.waitForFunction(() => globalThis.fine() < 1, null, { timeout: 20000 }).then(() => next.evaluate(() => globalThis.fine()), () => 1);
@@ -100,6 +101,8 @@ const check = (name, ok, detail = '') => {
   const [path, stop] = await next.evaluate(() => globalThis.told ?? ['', {}]);
   check('and whoever mends it is told what was going on, and nothing about you', /^stops\/\d+$/.test(path) && stop.doing && stop.quiet >= 3
     && Object.keys(stop).every((what) => ['began', 'hidden', 'doing', 'card', 'window', 'x', 'z', 'hour', 'fine', 'frames', 'longest', 'still', 'quiet'].includes(what)), JSON.stringify(stop));
+  await next.waitForFunction(() => here().length > 2, null, { timeout: 60000 });
+  check('what had just come in stays away', stop.doing === 'lets in landmarks' && !await next.evaluate(() => here().includes('landmarks')), `${stop.doing}, now there are ${(await next.evaluate(() => here())).join(', ')}`);
   await next.close({ runBeforeUnload: false });
   const last = await visit();
   await last.waitForTimeout(3000);
