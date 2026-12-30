@@ -1,9 +1,10 @@
 import {
-  AddEquation, BufferAttribute, Camera, CustomBlending, HalfFloatType, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, Scene, ShaderMaterial,
+  AddEquation, BufferAttribute, Camera, CustomBlending, HalfFloatType, InstancedBufferGeometry, LinearFilter, Mesh, OneFactor, Scene, ShaderMaterial,
   UnsignedByteType, WebGLRenderTarget,
 } from 'three';
 import { pouch } from './buried.js';
 import { psiGLSL } from './psi.js';
+import { floats } from './shade.js';
 import { makeSlots, send } from './slots.js';
 import { FURROW, POKE } from './strokes.js';
 import { PAW, SHOE, STROKE } from './trails.js';
@@ -38,16 +39,17 @@ vec4 traces(vec2 p, vec2 dx, vec2 dy, float far) {
   if (far > ${REACH - SLACK}.) return vec4(0.);
   p += uTraceAt;
   float r = length(p) + 1e-4, s = ${(K / 2).toFixed(6)} / (r + ${NEAR}.);
-  vec2 bend = p / (r * (r + ${NEAR}.));
-  return textureGrad(uTraces, s * p + .5, s * (dx - p * dot(bend, dx)), s * (dy - p * dot(bend, dy))) * smoothstep(${REACH - SLACK}., ${(0.6 * REACH).toFixed(1)}, far);
+  vec2 bend = p / (r * (r + ${NEAR}.)), a = s * (dx - p * dot(bend, dx)), b = s * (dy - p * dot(bend, dy)), long_ = dot(a, a) > dot(b, b) ? a : b;
+  // a pixel is longer than it is wide, and covers two or three samples, hardly ever more: from up at a kite, and then they even out
+  float many = ${(SIZE / 4).toFixed(1)} * length(long_), even = smoothstep(${REACH - SLACK}., ${(0.6 * REACH).toFixed(1)}, far) / (1. + many * many * many * many);
+  return .5 * even * (textureLod(uTraces, s * p + .5 - .25 * long_, 0.) + textureLod(uTraces, s * p + .5 + .25 * long_, 0.));
 }
 `;
 
 export function makeTraces(renderer) {
-  const fine = ['EXT_color_buffer_float', 'EXT_color_buffer_half_float'].some((name) => renderer.extensions.has(name));
+  const fine = floats(renderer);
   const map = new WebGLRenderTarget(fine ? SIZE : 1, fine ? SIZE : 1, {
-    type: fine ? HalfFloatType : UnsignedByteType, depthBuffer: false,
-    generateMipmaps: fine, minFilter: fine ? LinearMipmapLinearFilter : LinearFilter, anisotropy: 4,
+    type: fine ? HalfFloatType : UnsignedByteType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter,
   });
   shared.uTraces.value = map.texture;
 

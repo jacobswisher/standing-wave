@@ -482,7 +482,16 @@ no more frames, the graphics card has to begin anew, and if that does not help, 
 is easier on the device: the picture is less fine, and what had just come in when it stopped stays away. After a quarter of an
 hour without a standstill it dares more again.
 
-What is written down is the name of the graphics card, the size of the window, where you stood and what you were doing. It stays
+Two things are likely to stop a phone, and `test/ready.cjs` walks about to see that neither happens:
+
+- A graphics card puts work off. It takes the program for a rock when it is given one, but finishes it no sooner than when the first
+  rock is to be seen, and once more when it is to be seen in the water or as a shadow. So nobody comes in before each of their
+  programs has drawn a triangle into every kind of picture (`src/arrival.js`).
+- Some (Mali-G710 and G715, as in the Pixel 7 and 8) are reported to break down if they are told again and again to make smaller
+  copies of a picture that has just been drawn, as shadows need them ([chromium 40279678](https://issues.chromium.org/issues/40279678)).
+  So the world draws those copies itself (`src/copies.js`).
+
+What is written down is the name of the graphics card, the size of the window, where you stood, what you were doing, for how long, and how far the last frame had got. It stays
 on your device, except on claude.ai, where the page keeps it in its own storage, for whoever mends it.
 
 ## How the rule is held
@@ -501,7 +510,7 @@ chases the birds, the crabs and the seals, sits still until they come back, watc
 northern lights in the finished picture, takes postcards and reads what is on them, empties a pocket coin by coin, rubs three dozen lumps bare, picks up glass, listens to a shell, throws a starfish back, skips stones, writes in the sand, builds castles, and lets waves, rain, feet and hands
 take it all away, plays with the dog until it goes home and holds a ruler to its legs meanwhile, kneels at rock pools, touches whoever lives there and keeps still until they come, flies kites in gusts and in mist, looks for what lies under the beach from above and from where you stand, walks a labyrinth to its middle and tries to cheat in it, watches your shadow walk, sends a quarter of a million rays of light
 through the ripples to see where they land, wades out until the sea lets it go no farther and finds back from everywhere, stands among the breakers and listens to them, holds the shadow of each tree against its wood, looks under every fallen trunk and balances along on some, takes the graphics card away and gives it back, makes sure that all files
-are asked for at once and that no shader is used before it is ready, looks for room
+are asked for at once, that no shader is used before it is ready and that none is new to the graphics card once you walk, looks for room
 between the words on windows of six shapes, unfolds the map, moves it with one finger and with two and looks whether there is water where it shows water, and compares the land, water and sunlight worked out in JavaScript
 with those in the shaders. All of it takes about a quarter of an hour.
 It cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a plain grey light
@@ -558,7 +567,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/places.js`, `src/landmarks.js` | what stands where along the shore, and how it looks, burns, shines, floats and rings |
 | `src/organ.js` | the pipes of a sea organ, and how waves blow them |
 | `src/forms.js`, `src/sheets.js`, `src/metal.js` | finds, tools, landmarks, shells and birds: standing waves on a sheet; metals are coloured by how much of a light wave each reflects |
-| `src/body.js`, `src/shade.js` | your shadow, joint by joint, and you as your kite sees you; the shadows of the dog, and of the landmark or the seals next to you |
+| `src/body.js`, `src/shade.js`, `src/copies.js` | your shadow, joint by joint, and you as your kite sees you; the shadows of the dog, and of the landmark or the seals next to you; and smaller copies of a picture, for whoever needs it less sharp |
 | `src/buried.js` | what lies where, the wave the coil gets back, what you have found |
 | `src/detector.js`, `src/dig.js`, `src/trowel.js` | sweeping, digging, holding a find up |
 | `src/crust.js` | the crust of sand on it, and how that comes off under your finger |
@@ -603,7 +612,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 - **Chance:** `scatter(n)`, never dice.
 - **For phones:** `haze()` belongs in the vertex shader, and `view()` tells what need not be drawn. In
   `src/ground.js` every pixel counts: put what is rare behind an `if`. Whatever is not needed for the first picture
-  goes into `parties` in `src/main.js`, and long sums into `later()`. Many of a kind get `makeSlots()`, what lies over
+  goes into `parties` in `src/main.js`, with a `standIn()` for what is only built when you come near, and long sums into `later()`. Many of a kind get `makeSlots()`, what lies over
   the picture gets a `makePane()`, and a mesh that is not turned or moved has `matrixAutoUpdate = false`.
 - **Another file in `src/`:** give it a `modulepreload` line in `index.html`, so that nobody waits for it.
 - Then `npm run offline`, which tells `sw.js` what has changed (to try it out: http://localhost:5173/?keep), and `npm test`.

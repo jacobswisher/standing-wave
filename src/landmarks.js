@@ -3,11 +3,10 @@ import { STANDING } from './forms.js';
 import { hours } from './hours.js';
 import { atOnce, later } from './later.js';
 import { emission, film, lightGLSL, LIGHTS } from './light.js';
-import { face, stand, standing } from './metal.js';
+import { face, stand, standing, stands } from './metal.js';
 import { breathe, PIPES } from './organ.js';
 import { placesNear } from './places.js';
 import { psiGLSL, re, TAU } from './psi.js';
-import { standIn } from './shade.js';
 import { EYE } from './walker.js';
 import { water } from './water.js';
 import { gusts, land, mirrorGLSL, shared, view } from './world.js';
@@ -150,7 +149,7 @@ export function makeLandmarks() {
   let blasts = 0, last = 0;
   smoke.renderOrder = 2;
   flames.renderOrder = 3;
-  group.add(flames, smoke, standIn(standing({ value: [0, 0, 0] })));
+  group.add(flames, smoke, stands());
 
   /** Settles a place into the land: which way is up there, and how high it lies. */
   function settle({ kind, x, z, way }) {

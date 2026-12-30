@@ -83,9 +83,9 @@ export function makeShoots() {
   geometry.setIndex(index);
   const mesh = new Mesh(geometry, paint);
   mesh.frustumCulled = false;
-  const map = new WebGLRenderTarget(across * WIDE, down * HIGH, { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, depthBuffer: false });
+  const kind = { depthBuffer: false }, map = new WebGLRenderTarget(across * WIDE, down * HIGH, { ...kind, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
   return {
-    mesh,
+    mesh, kind,
     paint(renderer) {
       const before = renderer.getClearAlpha();
       renderer.setClearAlpha(0); // where nothing is painted, nothing is there

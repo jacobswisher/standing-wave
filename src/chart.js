@@ -189,7 +189,7 @@ export function makeChart(hud, sound) {
     // its first row is the northernmost, as in any picture
     vertexShader: 'varying vec2 vAt; void main() { vAt = vec2(-position.y, position.x); gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: fragment,
   });
-  const quad = new Mesh(everywhere(), material), stage = new Scene().add(quad), camera = new Camera(), target = new WebGLRenderTarget(4, 4, { depthBuffer: false });
+  const quad = new Mesh(everywhere(), material), stage = new Scene().add(quad), camera = new Camera(), kind = { depthBuffer: false }, target = new WebGLRenderTarget(4, 4, kind);
   quad.frustumCulled = false;
 
   let there = 0, wanted = false;   // how far it has come up, 0..1
@@ -384,7 +384,7 @@ export function makeChart(hud, sound) {
 
   const chart = {
     canvases: [pane.canvas, mine.canvas],
-    mesh: quad,
+    mesh: quad, kind,
     get open() { return wanted; },
     /** Whether it is before you, or on its way. */
     get busy() { return there > 0; },

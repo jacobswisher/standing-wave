@@ -334,7 +334,7 @@ const sunkMaterial = (own) => new ShaderMaterial({
 export function makeRock() {
   const group = new Group(), there = new Map(), mine = { value: 0 }, nothing = { uShape: { value: null }, uTurn: { value: [1, 0] }, uMine: mine };
   let here = null, looked = null, knows = false; // you; where ledges have been looked for last; and whether any of that has come to an end
-  group.add(...[rockMaterial, sunkMaterial].map((make) => standIn(make(nothing), false)));
+  group.add(...[rockMaterial, sunkMaterial].map((make) => standIn(make(nothing), { position: 3 })));
 
   /** Makes of what has been worked out what the graphics card needs, bit by bit. */
   function* build(site) {

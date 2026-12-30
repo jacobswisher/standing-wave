@@ -1,4 +1,5 @@
-import { BufferAttribute, BufferGeometry, Camera, DoubleSide, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, Scene, ShaderMaterial, UnsignedByteType, Vector3, WebGLRenderTarget } from 'three';
+import { BufferAttribute, BufferGeometry, Camera, DoubleSide, HalfFloatType, Mesh, Scene, ShaderMaterial, UnsignedByteType, Vector3, WebGLRenderTarget } from 'three';
+import { copiesGLSL, makeCopies } from './copies.js';
 import { shared } from './world.js';
 
 // The shadows of the things near you that are too intricate to be worked out per pixel: maps of them as seen from the sun
@@ -20,30 +21,30 @@ vec3 fromLamp(vec3 d) {
 
 /** Needs uLamp and uAcross. */
 export const shadeGLSL = /* glsl */ `
-${frameGLSL}
+${frameGLSL}${copiesGLSL}
 uniform vec4 uShadeAt[2]; // the middle of what casts each of them
 uniform vec4 uShadeSize;  // half the width and the height of each map; none: 0
-uniform sampler2D uShade, uShadeToo;
+uniform sampler2D uShade, uShadeToo; // see copies.js
 // What a map tells about q, without the steps between its samples: of the four that are nearest each way, every one counts
 // for as much as is left of a hump of a wave two of them off.
-vec2 evenly(sampler2D one, vec2 q, float samples, float level) {
-  float wide = exp2(floor(level)) / samples;
+vec2 evenly(sampler2D one, float size, vec2 q, float level) {
+  float wide = exp2(floor(level)) / size;
   vec2 at = q / wide - .5, f = fract(at), c = cos(.25 * TAU * f), s = sin(.25 * TAU * f), share = .25 * (2. + c - s);
   vec2 a = (at - f - .5 + (1. + c) / (2. + c - s)) * wide, b = (at - f + 1.5 + (1. - c) / (2. - c + s)) * wide;
-  return mix(mix(textureLod(one, b, level).xy, textureLod(one, vec2(a.x, b.y), level).xy, share.x),
-    mix(textureLod(one, vec2(b.x, a.y), level).xy, textureLod(one, a, level).xy, share.x), share.y);
+  return mix(mix(copies(one, size, b, level).xy, copies(one, size, vec2(a.x, b.y), level).xy, share.x),
+    mix(copies(one, size, vec2(b.x, a.y), level).xy, copies(one, size, a, level).xy, share.x), share.y);
 }
 // Share of the lamp's light that gets past it to what is d from its middle, and at least so far behind it, m; so many
 // samples: to its edge, and to each of a coarse map of it.
 float shadeOf(sampler2D one, vec3 d, vec2 size, float samples, float coarse, float behind) {
   vec3 at = fromLamp(d);
   if (any(greaterThan(abs(at.xy), size))) return 1.;
-  vec2 q = .5 + .5 * at.xy / size, near = textureLod(one, q, coarse).xy;
+  vec2 q = .5 + .5 * at.xy / size, near = copyOf(one, 2. * samples, q, coarse).xy;
   if (near.x < .001) return 1.;
   // sun and moon are discs: the farther a shadow falls, the softer it is
   float soft = log2(1. + .009 * max(0., at.z - near.y / near.x) * samples / sqrt(size.x * size.y));
-  vec2 s = textureLod(one, q, soft + 1.).xy;       // all or nothing, unless an edge is near
-  if (s.x > .002 && s.x < .998) s = evenly(one, q, 2. * samples, soft);
+  vec2 s = copies(one, 2. * samples, q, soft + 1.).xy; // all or nothing, unless an edge is near
+  if (s.x > .002 && s.x < .998) s = evenly(one, 2. * samples, q, soft);
   return 1. - s.x * smoothstep(.2 * behind, behind, at.z - s.y / max(s.x, .001));
 }
 // And past all of them to p, or past all but the first. (What casts one must not shade itself where the light grazes it;
@@ -74,26 +75,26 @@ export const casting = (where = '(modelMatrix * vec4(position * uPsi, 1.)).xyz',
 });
 
 /**
- * Stands in for things that come later, so that what draws them is compiled before you set out. Three makes another
- * program of it for shapes that have other attributes than these.
+ * Stands in for things that come later, so that the graphics card is ready for them before you set out: see arrival.js.
+ * `points`: what is known about every point of theirs, and how many numbers that is, just as they will have it. There are three
+ * points, all in one place. (Of fewer nothing is ever drawn, and then the card has not learned a thing.)
  */
-export function standIn(material, normals = true) {
-  const nothing = () => new BufferAttribute(new Float32Array(3), 3), mesh = new Mesh(new BufferGeometry(), material);
-  mesh.geometry.setAttribute('position', nothing());
-  if (normals) mesh.geometry.setAttribute('normal', nothing());
+export function standIn(material, points = { position: 3, normal: 3 }) {
+  const mesh = new Mesh(new BufferGeometry(), material);
+  for (const [name, size] of Object.entries(points)) mesh.geometry.setAttribute(name, new BufferAttribute(new Float32Array(3 * size), size));
   mesh.visible = false;
   return mesh;
 }
 
+/** Whether there can be pictures of numbers that are not only 0 to 255. */
+export const floats = (renderer) => ['EXT_color_buffer_float', 'EXT_color_buffer_half_float'].some((name) => renderer.extensions.has(name));
+
 export function makeShade(renderer) {
-  const fine = ['EXT_color_buffer_float', 'EXT_color_buffer_half_float'].some((name) => renderer.extensions.has(name));
+  const fine = floats(renderer), kind = { type: fine ? HalfFloatType : UnsignedByteType, samples: fine ? 4 : 0 };
   const maps = SIZES.map((size, n) => {
-    const target = new WebGLRenderTarget(fine ? size : 1, fine ? size : 1, {
-      type: fine ? HalfFloatType : UnsignedByteType, samples: fine ? 4 : 0,
-      generateMipmaps: fine, minFilter: fine ? LinearMipmapLinearFilter : LinearFilter,
-    });
-    shared[['uShade', 'uShadeToo'][n]].value = target.texture;
-    return { target, drawn: { mesh: null, lamp: new Vector3(), psi: 0, size: [0, 0] } }; // what is on it
+    const target = new WebGLRenderTarget(fine ? size : 1, fine ? size : 1, kind), copies = fine && makeCopies(size, kind);
+    shared[['uShade', 'uShadeToo'][n]].value = (copies ? copies.sheet : target).texture;
+    return { target, copies, drawn: { mesh: null, lamp: new Vector3(), psi: 0, size: [0, 0] } }; // what is on it
   });
   const scene = new Scene(), camera = new Camera(), middle = new Vector3(), half = new Vector3(), axis = new Vector3();
   renderer.domElement.addEventListener('webglcontextrestored', () => { for (const { drawn } of maps) drawn.mesh = null; });
@@ -104,7 +105,7 @@ export function makeShade(renderer) {
    * not turned. `box`: what there is of it; `own`: it brings along what draws it.
    */
   function cast(nth, { mesh, still, box = mesh?.geometry.boundingBox, own = false } = {}) {
-    const { target, drawn } = maps[nth], sizes = shared.uShadeSize.value;
+    const { target, copies, drawn } = maps[nth], sizes = shared.uShadeSize.value;
     const show = (size) => { [sizes[2 * nth], sizes[2 * nth + 1]] = size; };
     show([0, 0]);
     if (!mesh || !fine) return;
@@ -129,7 +130,8 @@ export function makeShade(renderer) {
     renderer.setRenderTarget(target);
     renderer.render(scene, camera);
     scene.children.length = 0;
+    copies.draw(renderer, target.texture);
   }
-  cast.apart = standIn(plain); // never in the world, but to be compiled with it
-  return cast;
+  // what kinds of pictures that are; and what draws them, never in the world, but to be compiled with it
+  return Object.assign(cast, { kind, apart: standIn(plain), copies: fine ? [[maps[0].copies.mesh, maps[0].copies.kind]] : [] });
 }

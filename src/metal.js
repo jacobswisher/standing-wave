@@ -3,7 +3,7 @@ import { bodyGLSL } from './body.js';
 import { FORMS, STANDING } from './forms.js';
 import { lightGLSL, shedGLSL } from './light.js';
 import { psiGLSL, scatter, TAU } from './psi.js';
-import { shadeGLSL } from './shade.js';
+import { shadeGLSL, standIn } from './shade.js';
 import { triangles, weave } from './sheets.js';
 import { airGLSL, hazeGLSL } from './sky.js';
 import { land, mirrorGLSL, shared, sunlitGLSL } from './world.js';
@@ -272,6 +272,11 @@ const material = ({ uTurn = { value: [1, 0, 0, 1] }, uAlight }) => ((shore, smal
 }))((strings, ...values) => (uAlight ? String.raw({ raw: strings }, ...values) : ''), (strings, ...values) => (uAlight ? '' : String.raw({ raw: strings }, ...values)));
 
 const lying = material({}), held = material({ uTurn: heldTo });
+const POINT = { position: 3, normal: 3, index: 3, loss: 3, coat: 3, cover: 4 }; // what there is to know about every point of a thing
+/** Stands in for the first of them that comes up in a crust: see crust.js. */
+export const caked = () => standIn(held, { ...POINT, crust: 1 });
+/** And for whatever stands about on the shore. */
+export const stands = () => standIn(standing({ value: [0, 0, 0] }), { ...POINT, grain: 4, alight: 1 });
 const frame = new Matrix4(), X = new Vector3(), Y = new Vector3(), Z = new Vector3();
 
 /** Turns something's x axis one way and its y axis as nearly as possible another. */

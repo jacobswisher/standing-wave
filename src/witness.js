@@ -32,6 +32,8 @@ export function makeWitness(facts, stopped) {
     },
     /** What there is to tell once. */
     knows: tell,
+    /** How far a frame has got. It is told only where the world has stood still before. */
+    at(step) { if (careful) tell({ step }); },
     /** For so many seconds there has been no frame, though somebody is watching. */
     stands(still) {
       if (still || stood) tell({ still, doing });
