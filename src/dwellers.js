@@ -6,7 +6,6 @@ import { psiGLSL, scatter, TAU } from './psi.js';
 import { hazeGLSL } from './sky.js';
 import { makeSlots, send } from './slots.js';
 import { nets } from './water.js';
-import { standIn } from './shade.js';
 import { shared } from './world.js';
 
 // How those who live in rock pools look (who lives where, and what they do there, is told in pools.js). They are tubes and skins,
@@ -432,9 +431,10 @@ const material = () => new ShaderMaterial({
 
 /** `most`: how many of each kind there can be, { kind: number }, or [number, and so many more of its plainer form]. */
 export function makeDwellers(most) {
-  const look = material(), group = new Group().add(standIn(look)), kinds = {};
+  const look = material(), group = new Group(), kinds = {};
   for (const [name, all] of Object.entries(most)) [all].flat().forEach((many, plain) => {
-    later(function* () {
+    const come = name === 'limpet' ? (work) => atOnce(work()) : later; // one is there from the first, so that what draws them all can be made ready
+    come(function* () {
       const geometry = yield* MADE[name](!plain), slots = makeSlots(geometry, many, { place: 4, turn: 4, state: 4, own: 4 }), mesh = new Mesh(geometry, look);
       mesh.frustumCulled = mesh.matrixAutoUpdate = mesh.visible = false;
       mesh.renderOrder = 1.4;      // over rock that is seen through the sea

@@ -1,6 +1,8 @@
 // That nothing stops the world: not a sound that fails, not a frame that fails, not a clock that jumps, and not a browser that
 // forgets to ask for the next frame. And if there is no going on, it begins anew where you were, but not over and over.
 const { chromium } = require('playwright');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
 
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -66,6 +68,10 @@ const check = (name, ok, detail = '') => {
   const still = await page.evaluate(async () => { const { uTime } = shared, was = uTime.value; await new Promise((done) => setTimeout(done, 700)); return uTime.value === was; });
   check('if the browser forgets to ask for a frame, somebody else does', still && await goesOn(), still ? '' : 'it never stood still');
 
+  const shaken = page.evaluate(() => new Promise((done) => document.querySelector('canvas').addEventListener('webglcontextlost', () => { globalThis.forgets = false; done(true); }, { once: true })));
+  await page.evaluate(() => { globalThis.forgets = true; });
+  check('if that does not help, the graphics card begins anew', await Promise.race([shaken, page.waitForTimeout(20000).then(() => false)]) && await goesOn(60));
+
   await page.evaluate(() => { globalThis.old = true; globalThis.fails = Infinity; });
   const anew = await page.waitForFunction(() => !globalThis.old, null, { timeout: 30000, polling: 200 }).then(() => true, () => false);
   const at = await page.evaluate(() => JSON.parse(localStorage.getItem('standing-wave')).at);
@@ -73,6 +79,32 @@ const check = (name, ok, detail = '') => {
   await page.evaluate(() => { globalThis.old = true; globalThis.fails = Infinity; });
   await page.waitForTimeout(5000);
   check('but not over and over', await page.evaluate(() => globalThis.old));
+
+  // Everything stands still, for good, and you leave. The next visit knows, and takes things easier.
+  const others = await browser.newContext({ viewport: { width: 300, height: 240 }, hasTouch: true });
+  const visit = async () => {
+    const one = await others.newPage();
+    await one.addInitScript(() => { globalThis.claude = { use: async (what) => (what === 'db' ? { doc: (path) => ({ set: async (stop) => { globalThis.told = [path, stop]; } }) } : null) }; }); // as on claude.ai
+    await one.route('**/src/main.js', (route) => route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(__dirname, '../src/main.js'), 'utf8').replace('const pace = makePace(', '$&globalThis.fine = ').replace('const hint = makeHint();', '$& globalThis.hud = hud;') }));
+    await one.goto(url);
+    await one.waitForFunction(() => globalThis.fine && globalThis.hud, null, { timeout: 60000 });
+    return one;
+  };
+  const stuck = await visit(), first = await stuck.evaluate(() => globalThis.fine());
+  await stuck.waitForTimeout(3000);
+  stuck.evaluate(() => { for (;;); }).catch(() => {});
+  await page.waitForTimeout(6000);
+  await stuck.close();
+  const next = await visit(), easier = await next.waitForFunction(() => globalThis.fine() < 1, null, { timeout: 20000 }).then(() => next.evaluate(() => globalThis.fine()), () => 1);
+  check('if everything stands still for good, the next visit takes things easier', first === 1 && easier < 0.9, `${first}, then ${easier}`);
+  const [path, stop] = await next.evaluate(() => globalThis.told ?? ['', {}]);
+  check('and whoever mends it is told what was going on, and nothing about you', /^stops\/\d+$/.test(path) && stop.doing && stop.quiet >= 3
+    && Object.keys(stop).every((what) => ['began', 'hidden', 'doing', 'card', 'window', 'x', 'z', 'hour', 'fine', 'frames', 'longest', 'still', 'quiet'].includes(what)), JSON.stringify(stop));
+  await next.close({ runBeforeUnload: false });
+  const last = await visit();
+  await last.waitForTimeout(3000);
+  check('and one that ends as it should is held against nobody', await last.evaluate(() => globalThis.fine()) === easier);
+
   await browser.close();
   server.close();
   process.exit(results.every(Boolean) ? 0 : 1);

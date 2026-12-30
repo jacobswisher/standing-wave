@@ -18,9 +18,10 @@ const check = (name, ok, detail = '') => {
     if (path.startsWith('vendor/')) { if (path.includes('module')) needed.add('vendor/three.core.min.js'); continue; }
     for (const [, from] of read(path).matchAll(/from '([^']+)'/g)) needed.add(from === 'three' ? 'vendor/three.module.min.js' : `src/${from.slice(2)}`);
   }
+  const apart = [...needed].filter((path) => path.startsWith('src/')).flatMap((path) => [...read(path).matchAll(/new Worker\(new URL\('\.\/([^']+)'/g)].map(([, from]) => `src/${from}`)); // they have a thread of their own
   const forgotten = [...needed].filter((path) => !asked.includes(path)), idle = asked.filter((path) => !needed.has(path));
   check('the page asks for every module at once, and for no other', !forgotten.length && !idle.length && new Set(asked).size === asked.length, [...forgotten, ...idle].join(', ') || `${asked.length} of them`);
-  const unused = readdirSync(join(root, 'src')).filter((file) => !needed.has(`src/${file}`));
+  const unused = readdirSync(join(root, 'src')).filter((file) => !needed.has(`src/${file}`) && !apart.includes(`src/${file}`));
   check('and there is none that nobody needs', !unused.length, unused.join(', '));
 
   const { serve } = await import('../tools/serve.mjs'), { server, url } = await serve(), browser = await chromium.launch(), errors = [];

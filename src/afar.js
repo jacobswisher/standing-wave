@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, Camera, DoubleSide, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, Scene, ShaderMaterial, WebGLRenderTarget,
+  BufferAttribute, Camera, DoubleSide, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, Scene, ShaderMaterial, Vector2, WebGLRenderTarget,
 } from 'three';
 import { ALIVE, AT, SHOOTS, timberGLSL } from './boughs.js';
 import { BLOWS, dressGLSL, limbGLSL, shootGLSL, skins, squares, treeGLSL } from './limbs.js';
@@ -41,7 +41,7 @@ const paint = (needs, where, wants, coat) => new ShaderMaterial({
       ${where}
       vFaces = vec3(.5 + .5 * vec2(dot(n, right), n.y), sky);
       vTile = vec2(dot(p - middle.xyz, right) / ${f(WIDE)}, (p.y - ${f(MID)}) / ${f(HALF)});
-      gl_Position = vec4(2. * tile(vTile, own.x, looks.z, uWhat) - 1., -.5 * dot(p, to), 1.);
+      gl_Position = vec4((2. * looks.z + 1. + vTile.x) / ${f(SIDES)} - 1., vTile.y, -.5 * dot(p, to), 1.);
     }`,
   fragmentShader: /* glsl */ `
     ${psiGLSL}${lightGLSL}${wants}
@@ -171,17 +171,18 @@ export function makeAfar(limbs, far) {
   /** Looks up how much of the sun's light gets to one of them, when you are at (x, z). */
   const shine = (tree, x, z) => { tree.shone = [0.4, tree.tall].map((up) => sunlit(tree.x - x, tree.ground + up, tree.z - z)); };
 
-  /** All of every kind, from every side. */
-  const studies = painters().map((material, n) => {
-    const shape = n ? squares(SHOOTS) : skins(limbs), many = SIDES * ALIVE, at = makeSlots(shape, many, { root: 4, own: 4, state: 4, looks: 3 });
-    for (let i = 0; i < many; i++) {
-      const side = i % SIDES, way = TAU * side / SIDES;
-      at.root.setXYZW(i, 0, 0, 0, 1);
-      at.own.setXYZW(i, Math.floor(i / SIDES), 1, 0, 0);
-      at.state.setXYZW(i, 0, 1, 1, 1);
-      at.looks.setXYZ(i, Math.cos(way), Math.sin(way), side);
+  /** All of one kind, from every side. */
+  const sides = [], studies = painters().map((material, n) => {
+    const shape = n ? squares(SHOOTS) : skins(limbs), at = makeSlots(shape, SIDES, { root: 4, own: 4, state: 4, looks: 3 });
+    for (let side = 0; side < SIDES; side++) {
+      const way = TAU * side / SIDES;
+      at.root.setXYZW(side, 0, 0, 0, 1);
+      at.own.setXYZW(side, 0, 1, 0, 0);
+      at.state.setXYZW(side, 0, 1, 1, 1);
+      at.looks.setXYZ(side, Math.cos(way), Math.sin(way), side);
     }
-    shape.instanceCount = many;
+    shape.instanceCount = SIDES;
+    sides.push(at);
     const study = new Mesh(shape, material);
     study.frustumCulled = false;
     return study;
@@ -216,20 +217,26 @@ export function makeAfar(limbs, far) {
       }
       if (some) send(suns, shown.length);
     },
-    /** Paints the pictures. */
+    /** Paints the pictures, one kind after the other on a sheet that is given back: a phone may not have room for all of them so finely at once. */
     paint(renderer) {
-      const before = renderer.getClearAlpha(), psi = shared.uPsi.value, scene = new Scene().add(...studies), camera = new Camera();
-      target ??= new WebGLRenderTarget(SIDES * PIXELS[0], 2 * ALIVE * PIXELS[1], { samples: 4, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
+      const before = renderer.getClearAlpha(), psi = shared.uPsi.value, scene = new Scene().add(...studies), camera = new Camera(), at = new Vector2();
+      const wide = SIDES * PIXELS[0], [, high] = PIXELS, rows = 2 * ALIVE, sheet = new WebGLRenderTarget(wide, high, { samples: 4 });
+      target ??= new WebGLRenderTarget(wide, rows * high, { depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
+      renderer.initRenderTarget(target);
       shared.uPsi.value = 1;           // (they may be painted while the world still rises)
       renderer.setClearAlpha(0);
-      renderer.setRenderTarget(target);
-      renderer.clear();
-      renderer.autoClear = false;
-      for (const what of [0, 1]) {
-        for (const { material } of studies) material.uniforms.uWhat.value = what;
+      for (let row = 0; row < rows; row++) {
+        for (const { material } of studies) material.uniforms.uWhat.value = Math.floor(row / ALIVE);
+        for (const all of sides) {
+          for (let side = 0; side < SIDES; side++) all.own.setX(side, row % ALIVE);
+          send(all, SIDES);
+        }
+        renderer.setRenderTarget(sheet);
         renderer.render(scene, camera);
+        target.texture.generateMipmaps = row === rows - 1; // once all of them are there
+        renderer.copyTextureToTexture(sheet.texture, target.texture, null, at.set(0, row * high));
       }
-      renderer.autoClear = true;
+      sheet.dispose();
       renderer.setClearAlpha(before);
       shared.uPsi.value = psi;
       shared.uAfar.value = target.texture;

@@ -63,6 +63,7 @@ import { makeTrees, pastGLSL } from './trees.js';
 import { ashore, calm, GAZE, makeWalker, WADES } from './walker.js';
 import { drops, foam } from './water.js';
 import { weather } from './weather.js';
+import { makeWitness } from './witness.js';
 import { makeWonder } from './wonder.js';
 import { clods, crumbs, drift, gusts, jag, land, plates, ripples, shared, skyline, wrack } from './world.js';
 
@@ -187,11 +188,28 @@ async function main() {
     else if (hint.begun !== undefined) stayAwake(); // it forgets when you go elsewhere
   });
 
-  const pace = makePace();
-  addEventListener('resize', pace.restart);
+  /** What is going on, for whoever watches that something does. */
+  const doings = { digs: digging, cloth, combs: combing, 'flies a kite': kites, 'looks into a pool': pools, sits: rest, builds: drip, 'reads the map': chart };
+  function doing() {
+    if (digging.held) return digging.held.fresh ? 'a find comes up' : 'holds a find';
+    for (const what in doings) if (doings[what].busy) return what;
+    return 'walks';
+  }
+  let stopped = false, frames = 0, longest = 0;
+  const witness = makeWitness(() => {
+    const facts = { x: Math.round(you.x), z: Math.round(you.z), hour: Math.round(hours.time), fine: pace.quality, frames, longest };
+    frames = longest = 0;
+    return facts;
+  }, () => { stopped = true; pace.restart(); });
+  const pace = makePace(() => witness.fine);
 
+  let whole = 0, pulled = 0;    // px, for which its resolution was found; and until when somebody may still be pulling at the window, ms
+  addEventListener('resize', () => { pulled = performance.now() + 250; });
+  /** Sees to it that the picture fits. While its frame slides about, it is only stretched: each new size takes a lot of memory. */
   function resize() {
-    const most = Math.sqrt(MOST_PIXELS / (innerWidth * innerHeight));
+    if (whole && performance.now() < pulled) return;
+    const area = innerWidth * innerHeight, most = Math.sqrt(MOST_PIXELS / area);
+    if (Math.abs(Math.log(area / whole)) > 0.3) { pace.restart(); whole = area; }
     const ratio = Math.min(devicePixelRatio, 2, most) * pace.quality;
     const [w, h] = [innerWidth, innerHeight].map((size) => Math.max(2, Math.round(size * ratio)));
     if (shared.uScreen.value[0] === w && shared.uScreen.value[1] === h) return;
@@ -242,7 +260,8 @@ async function main() {
 
   // A phone may take the graphics card away while you are elsewhere. Until it is back there is nothing, which
   // is black (an empty canvas may be white), and then the world rises again.
-  const { domElement: screen } = renderer;
+  const { domElement: screen } = renderer, gl = renderer.getContext(), named = gl.getExtension('WEBGL_debug_renderer_info');
+  witness.knows({ card: gl.getParameter(named?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER), window: [innerWidth, innerHeight, devicePixelRatio] });
   let gone = 0;
   const wait = () => { gone = setTimeout(() => (document.hidden ? wait() : loop.anew()), 12000); }; // and if it does not come back
   screen.addEventListener('webglcontextlost', () => { screen.style.visibility = 'hidden'; clearTimeout(gone); wait(); });
@@ -473,6 +492,8 @@ async function main() {
   function frame() {
     const t = performance.now() / 1000, passed = Math.max(0.001, t - last), dt = Math.min(0.1, passed);
     last = t;
+    frames++;
+    longest = Math.max(longest, passed);
     pace.lap(passed);
     resize();
 
@@ -657,6 +678,10 @@ async function main() {
     if (hint.begun !== undefined && free()) dog.tell();
     linger(t, dt);
     halt(t);
+    if (stopped && hint.begun !== undefined && t > hint.begun + 2 && free()) {
+      hud.say([{ text: 'last time the world stood still    it takes things easier now', y: 0.7, size: 10 }], 7);
+      stopped = false;
+    }
     admire(t);
     const singing = detector.reading.under > 0.25;
     hud.mark((busy && !pen.idle) || rest.busy || combing.leads || pools.leads || kites.leads || kites.above ? null : hud.touch ? near && near.far < 3.2 && near
@@ -677,6 +702,7 @@ async function main() {
     for (const what of dog.calls) sound?.dog(what, ears);
     if (sound?.tune === 'whistle') dog.hear(t); // wherever it was blown
     vacuum.amplitude = swell(all);
+    if (t > came + 2) witness.does(doing()); // what the graphics card is asked for, it does a little later
   }
 
   const parties = [
@@ -684,12 +710,22 @@ async function main() {
     [birds, [...birds.meshes, ...birds.shadows]], [crabs, [crabs.mesh, crabs.shadow]], [seals, [seals.mesh, seals.flat], [seals.groups[0].shadows]],
     [dog, [dog.mesh, dog.flat], [dog.casts]], [fish, [fish.mesh]], [rings, [rings.mesh]], [rock, [rock.mesh]], [pools, [pools.mesh]], [castle, [castle.mesh]], [drip, [drip.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]], [lightning, lightning.meshes], [chart, [], [chart.mesh]],
   ];
+  const called = Object.entries({ trees, landmarks, kites, stains, streaks, strewn, plants, birds, crabs, seals, dog, fish, rings, rock, pools, castle, drip, rain, aurora, lightning, chart });
+  let came = 0;                 // when the last of them did
+  /** Whether one of them may come in: not if everything stood still when they did so the last time. */
+  function lets(who) {
+    const [name] = called.find(([, one]) => one === who) ?? ['you'];
+    if (witness.shuns(name)) return false;
+    witness.does(`lets in ${name}`);
+    came = performance.now() / 1000;
+    return true;
+  }
   /** Begins, or begins anew on a card that has forgotten everything. */
   async function rise() {
     loop.stop();
     renderer.setClearColor(0, 0);
     for (const [, meshes] of parties) scene.remove(...meshes);
-    arrival = makeArrival(renderer, scene, camera, compile, parties);
+    arrival = makeArrival(renderer, scene, camera, compile, parties, lets);
     await until(Promise.all([...first.map(compile), trees.built]));
     floor.paint(renderer);
     dawn = 0;
@@ -701,7 +737,7 @@ async function main() {
     if (hud.touch && now > drawn && now - drawn < 10) return false; // some phones redraw their screen 120 times a second: every other time will do
     drawn = now;
     return true;
-  }, () => { keep(you); drip.keep(); });
+  }, () => { keep(you); drip.keep(); }, witness.stands);
   await rise();
 }
 
