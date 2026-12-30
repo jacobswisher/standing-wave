@@ -27,7 +27,7 @@ const check = (name, ok, detail = '') => {
       const nearest = (waders, you, kind) => waders.groups.filter((group) => group.kind === kind).sort((a, b) => Math.hypot(a.x - you.x, a.z - you.z) - Math.hypot(b.x - you.x, b.z - you.z))[0];
       /** Lets them live about somebody for so many seconds, and tells what went wrong. */
       function live(waders, you, hour, seconds, act = () => {}) {
-        const did = { slides: 0, legs: 0, jumps: 0, invalid: 0, modes: {}, high: 0, songs: {}, most: 0, spent: 0, frames: 0 }, last = new Map();
+        const did = { slides: 0, legs: 0, jumps: 0, invalid: 0, modes: {}, high: 0, songs: {}, most: 0, spent: [], frames: 0 }, last = new Map();
         for (let k = 0; k < seconds / DT; k++) {
           t += DT;
           hours.time = hour;
@@ -38,7 +38,7 @@ const check = (name, ok, detail = '') => {
           shared.uEye.value = [0, you.eye, 0];
           const from = performance.now();
           waders.step(you, [], null, t, DT);
-          did.spent += performance.now() - from;
+          did.spent.push(performance.now() - from);
           did.frames++;
           for (const { kind } of waders.calls) did.songs[kind] = (did.songs[kind] ?? 0) + 1;
           let many = 0;
@@ -200,7 +200,7 @@ const check = (name, ok, detail = '') => {
   check('from afar with fewer feathers, but as large', Object.values(seen).every(({ near, close, far, afar }) => close === 0 && far > 0 && Math.abs(afar / near.some - 1) < 0.45), Object.values(seen).map(({ near, afar }) => `${(100 * afar / near.some).toFixed(0)} %`).join(', '));
   check('and nothing without ψ', Object.values(seen).every(({ without }) => without === 0));
   check('rings run over the brine, too, which is above the tide', others.ripples > 250 && others.above > 0.02, `${(100 * others.deep).toFixed(0)} cm deep, ${(100 * others.above).toFixed(0)} cm above the tide, ${others.ripples} pixels`);
-  const spent = Math.max(...Object.values(all).map(({ calm }) => calm.spent / calm.frames));
+  const spent = Math.max(...Object.values(all).map(({ calm }) => calm.spent.sort((a, b) => a - b)[calm.frames >> 1])); // (of most frames: other tests run beside this one, and get in its way now and then)
   check('they cost little', spent < 2.5, `${spent.toFixed(2)} ms a frame`);
   await browser.close();
   server.close();
