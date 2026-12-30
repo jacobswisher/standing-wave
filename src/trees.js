@@ -359,8 +359,9 @@ export function makeTrees() {
     const { slots } = sort, n = sort.count++;
     slots.root.setXYZW(n, one.dx, one.height, one.dz, one.tall * one.grown);
     slots.own.setXYZW(n, one.kind, Math.cos(one.turned), Math.sin(one.turned), one.own);
-    if (one.lies) slots.state.setXYZW(n, -one.moss, one.sun[0], one.pitch, one.flips * Math.max(0.01, one.cast));
-    else slots.state.setXYZW(n, bends(one), one.sun[0], one.sun[1], one.flips * Math.max(0.01, one.cast));
+    const cast = one.flips * Math.max(0.01, one.cast ?? 0); // whoever has just come may not have been asked yet: see lay()
+    if (one.lies) slots.state.setXYZW(n, -one.moss, one.sun[0], one.pitch, cast);
+    else slots.state.setXYZW(n, bends(one), one.sun[0], one.sun[1], cast);
   };
   const show = (sort) => {
     sort.mesh.geometry.instanceCount = sort.count;

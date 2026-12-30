@@ -42,6 +42,15 @@ const check = (name, ok, detail = '') => {
     }
     const { getContext } = HTMLCanvasElement.prototype;
     HTMLCanvasElement.prototype.getContext = function (kind, ...all) { if (/webgl/.test(kind)) globalThis.screenful = this; return getContext.call(this, kind, ...all); };
+    globalThis.odd = [];         // whatever it is given that is no number: what a card makes of that nobody knows
+    const numbers = (name, list, from = 0, many = list.length - from) => {
+      if (!globalThis.doing || !(Array.isArray(list) || list instanceof Float32Array)) return;
+      for (let n = from; n < from + many; n++) if (typeof list[n] === 'number' && !Number.isFinite(list[n])) { odd.push(`${name}, the ${n - from}. of ${many}, ${globalThis.doing}`); return; }
+    };
+    before('bufferData', (where, list) => numbers('points', list));
+    before('bufferSubData', (where, at, list, from, many) => numbers('points', list, from, many || undefined));
+    for (const name of [1, 2, 3, 4].flatMap((n) => [`uniform${n}f`, `uniform${n}fv`]).concat([2, 3, 4].map((n) => `uniformMatrix${n}fv`)))
+      before(name, (at, ...all) => numbers(name, /v$/.test(name) ? all.at(-1) : all));
     before('linkProgram', (program) => drawn.set(program, new Map()));
     before('useProgram', (program) => { using = program; });
     const smooth = new Set(), like = new Set(); // what is made like the screen itself, 8 bits for a colour and four samples for a pixel, is no news to the card either
@@ -108,6 +117,8 @@ const check = (name, ok, detail = '') => {
     return [...all].map(([one, n]) => `${one}: ${n}`);
   });
   check('nor did the page have to wait for it, not even as the picture became finer and less fine', !waited.length, waited.slice(0, 12).join(', '));
+  const odd = await page.evaluate(() => [...new Set(globalThis.odd)]);
+  check('and whatever it is given is a number', !odd.length, odd.slice(0, 6).join(' | '));
   check('no errors', !errors.length, errors.join(' | '));
   await browser.close();
   server.close();

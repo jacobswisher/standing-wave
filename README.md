@@ -482,7 +482,7 @@ no more frames, the graphics card has to begin anew, and if that does not help, 
 is easier on the device: the picture is less fine, and what had just come in when it stopped stays away. After a quarter of an
 hour without a standstill it dares more again.
 
-Three things are likely to stop a phone, and `test/ready.cjs` walks about to see that none of them happens:
+Four things are likely to stop a phone, and `test/ready.cjs` walks about to see that none of them happens:
 
 - A canvas that is given another size has to be made anew, and the page waits until the graphics card has done so. The resolution
   follows what a device can paint in time (`src/pace.js`), so that used to happen in the middle of a walk. Now the canvas stays as
@@ -494,6 +494,8 @@ Three things are likely to stop a phone, and `test/ready.cjs` walks about to see
 - Some (Mali-G710 and G715, as in the Pixel 7 and 8) are reported to break down if they are told again and again to make smaller
   copies of a picture that has just been drawn, as shadows need them ([chromium 40279678](https://issues.chromium.org/issues/40279678)).
   So the world draws those copies itself (`src/copies.js`).
+- What a card makes of a number that is none, nobody can say. Every other tree that came into reach had one like that, for one
+  frame. So the test looks at all the numbers that a card is given.
 
 What is written down is the name of the graphics card, the size of the window, where you stood, what you were doing, for how long,
 and how far the last frame had got. It stays on your device, except on claude.ai, where the page keeps it in its own storage, for
