@@ -1,4 +1,5 @@
-import { Camera, LinearFilter, LinearMipmapLinearFilter, Mesh, Scene, ShaderMaterial, Vector2, WebGLRenderTarget } from 'three';
+import { Camera, Mesh, Scene, ShaderMaterial, Vector2, WebGLRenderTarget } from 'three';
+import { copiesGLSL, makeCopies, makeSheet } from './copies.js';
 import { everywhere } from './floor.js';
 import { weather } from './weather.js';
 import { Field, mode, psiGLSL, scatter, TAU } from './psi.js';
@@ -128,7 +129,8 @@ Object.assign(shared, { uHeap: { value: null }, uHeapNext: { value: null }, uBlo
 
 /** Needs psiGLSL. */
 export const heapsGLSL = /* glsl */ `
-uniform sampler2D uHeap, uHeapNext;   // the sky and what comes after it
+${copiesGLSL}
+uniform sampler2D uHeap, uHeapNext;   // the sky and what comes after it: see copies.js
 uniform vec4 uBlown;                  // how far the wind and you have moved each of them since it was painted
 uniform float uHeapTurn;              // share of the latter
 // What of the clouds you see that way: how much of the sky the heaps cover; how much of that is in the light; how high up it is; and how much
@@ -136,7 +138,7 @@ uniform float uHeapTurn;              // share of the latter
 vec4 heaps(vec3 d, float wide) {
   float up = max(0., d.y), fine = log2(max(1., ${(SIZE / 2).toFixed(1)} * wide / (1. + up)));
   vec3 a = normalize(vec3(d.xz - uBlown.xy * up, up)), b = normalize(vec3(d.xz - uBlown.zw * up, up));
-  return mix(textureLod(uHeap, .5 + ${(RIM / 2).toFixed(4)} * a.xy / (1. + a.z), fine), textureLod(uHeapNext, .5 + ${(RIM / 2).toFixed(4)} * b.xy / (1. + b.z), fine), uHeapTurn);
+  return mix(copies(uHeap, ${SIZE.toFixed(1)}, .5 + ${(RIM / 2).toFixed(4)} * a.xy / (1. + a.z), fine), copies(uHeapNext, ${SIZE.toFixed(1)}, .5 + ${(RIM / 2).toFixed(4)} * b.xy / (1. + b.z), fine), uHeapTurn);
 }
 `;
 /** Needs heapsGLSL and uLamp. */
@@ -151,8 +153,7 @@ float dims(vec3 p) {
 `;
 
 export function makeHeaps(hours) {
-  const target = () => new WebGLRenderTarget(SIZE, SIZE, { depthBuffer: false, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
-  const maps = [target(), target()], stamps = [{ time: 0, at: [0, 0] }, { time: 0, at: [0, 0] }], sheet = new WebGLRenderTarget(PIECE, PIECE, { depthBuffer: false });
+  const maps = [makeSheet(SIZE), makeSheet(SIZE)], less = makeCopies(SIZE, {}, false), stamps = [{ time: 0, at: [0, 0] }, { time: 0, at: [0, 0] }], sheet = new WebGLRenderTarget(PIECE, PIECE, { depthBuffer: false });
   const mesh = new Mesh(everywhere(), paint), scene = new Scene().add(mesh), camera = new Camera(), corner = new Vector2();
   mesh.frustumCulled = false;
   const pieces = []; // but for those in the corners, where there is no sky
@@ -187,8 +188,10 @@ export function makeHeaps(hours) {
     const [i, j] = uniforms.uFrom.value = pieces[next++], { texture } = maps[1 - now];
     renderer.setRenderTarget(sheet);
     renderer.render(scene, camera);
-    texture.generateMipmaps = next === pieces.length;
     renderer.copyTextureToTexture(sheet.texture, texture, null, corner.set(i * PIECE, j * PIECE));
+    if (next < pieces.length) return;
+    less.draw(renderer, texture);
+    renderer.copyTextureToTexture(less.sheet.texture, texture, null, corner.set(SIZE, 0));
   }
   /** How far a map has moved since it was painted. */
   const moved = ({ time, at }, you) => [WIND[0] * (hours.time - time) + at[0] - you.x / OVER, WIND[1] * (hours.time - time) + at[1] - you.z / OVER];
@@ -226,7 +229,7 @@ export function makeHeaps(hours) {
   const shade = (you) => keeps(before(shared.uLamp.value, you), shared.uLamp.value[1]);
 
   const heaps = {
-    mesh, before, shade,
+    mesh, less: less.mesh, before, shade,
     /** All of the sky at once. */
     paint(renderer, you) {
       const target = renderer.getRenderTarget();

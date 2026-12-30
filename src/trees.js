@@ -1,9 +1,10 @@
 import {
-  Camera, DoubleSide, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, RGFormat, Scene, ShaderMaterial, WebGLRenderTarget,
+  Camera, DoubleSide, HalfFloatType, Mesh, RGFormat, Scene, ShaderMaterial, WebGLRenderTarget,
 } from 'three';
 import { makeAfar } from './afar.js';
 import { bodyGLSL } from './body.js';
 import { ALIVE, AT, fell, KINDS, RINGS, SHOOTS, timber } from './boughs.js';
+import { copiesGLSL, makeCopies } from './copies.js';
 import { SPACING } from './forest.js';
 import { groveAt } from './grove.js';
 import { later } from './later.js';
@@ -12,6 +13,7 @@ import { lightGLSL, shedGLSL } from './light.js';
 import { FAR as LYING, logsNear, solidOf, topOf as top } from './logs.js';
 import { im, psiGLSL, re, TAU, vacuum } from './psi.js';
 import { airGLSL, hazeGLSL } from './sky.js';
+import { floats } from './shade.js';
 import { makeShoots, shootsGLSL } from './shoots.js';
 import { makeSlots, send } from './slots.js';
 import { LAIN, SORTS } from './trunks.js';
@@ -52,8 +54,8 @@ vec2 canopy(vec2 at) { return at / (abs(at) + uCanopyWide.xy) * uCanopyWide.zw; 
 `;
 /** Needs psiGLSL and uLamp. */
 export const pastGLSL = /* glsl */ `
-${canopyGLSL}
-uniform sampler2D uCanopy;         // how much of each beam the trees stop, and how far behind that middle
+${canopyGLSL}${copiesGLSL}
+uniform sampler2D uCanopy;         // how much of each beam the trees stop, and how far behind that middle: see copies.js
 ${bodyGLSL}
 // Share of the light arriving at p that neither you nor a tree stand in the way of.
 float past(vec3 p) {
@@ -63,13 +65,13 @@ float past(vec3 p) {
   vec2 at = vec2(dot(d, right), dot(d, cross(uLamp, right))), q = canopy(at);
   float edge = max(abs(q.x), abs(q.y)), behind = -dot(d, uLamp);
   if (edge > .99) return open;
-  vec2 near = textureLod(uCanopy, .5 + .5 * q, 3.).xy;
+  vec2 near = copyOf(uCanopy, ${MAP.toFixed(1)}, .5 + .5 * q, 3.).xy;
   if (near.x < .004) return open;
   // sun and moon are discs: the farther a shadow falls, the softer it is
   vec2 fine = uCanopyWide.xy + abs(at);
   fine = uCanopyWide.xy * uCanopyWide.zw / (fine * fine);
   float soft = log2(1. + ${(0.009 * MAP / 2).toFixed(3)} * max(0., behind - near.y / near.x) * min(fine.x, fine.y));
-  vec2 s = textureLod(uCanopy, .5 + .5 * q, min(4., soft)).xy;
+  vec2 s = copies(uCanopy, ${MAP.toFixed(1)}, .5 + .5 * q, min(4., soft)).xy;
   return open * (1. - s.x * smoothstep(.02, .2, behind - s.y / max(s.x, .001)) * smoothstep(.99, .9, edge));
 }
 `;
@@ -311,6 +313,7 @@ const casts = [
       }`,
   }),
 ];
+const CANOPY = { format: RGFormat, type: HalfFloatType, samples: 4 }; // the kind of map that they are drawn on
 /** What casts the shadows of trees up to so far off, m; so many of them, and so large a share of their shoots. */
 const SHADES = [{ far: 26, most: 14, limbs: 1, shoots: 0.5 }, { far: Infinity, most: 50, limbs: 2, shoots: 0.16 }];
 
@@ -504,10 +507,10 @@ export function makeTrees() {
     tree.grown = Math.sin(TAU / 4 * Math.min(1, ((tree.lies ? LYING : HORIZON) - away) / 40)) ** 2;
   }
 
-  const scene = new Scene().add(...shades.flat().map(({ mesh }) => mesh)), camera = new Camera(), shoots = makeShoots();
+  const scene = new Scene().add(...shades.flat().map(({ mesh }) => mesh)), camera = new Camera(), shoots = makeShoots(), copies = makeCopies(MAP, CANOPY);
   let painted = false;
   const trees = {
-    meshes: [...[...drawn.flat(), ...laid].map(({ mesh }) => mesh), afar.mesh], casts: [...shades.flat().map(({ mesh }) => mesh), shoots.mesh, ...afar.studies], near: [], gather, look,
+    meshes: [...[...drawn.flat(), ...laid].map(({ mesh }) => mesh), afar.mesh], casts: [...shades.flat().map(({ mesh }) => [mesh, CANOPY]), [shoots.mesh, shoots.kind], [copies.mesh, copies.kind], ...afar.studies.map((one) => [one, afar.kind])], near: [], gather, look,
     lying: [], floor,             // what has fallen (see logs.js), nearest first; and what you could step onto of it
     /** What lies in the way of whoever does not climb, or, with `roots`, what nobody can climb: [{ dx, dz, girth }]. */
     solid: (roots) => trees.lying.filter(({ away }) => away < 30).flatMap((log) => solidOf(log, roots).map(([a, b, girth]) => ({ dx: log.dx + a, dz: log.dz + b, girth }))),
@@ -525,14 +528,15 @@ export function makeTrees() {
         painted = true;
       }
       if (!trees.map) {
-        if (!['EXT_color_buffer_float', 'EXT_color_buffer_half_float'].some((name) => renderer.extensions.has(name))) return;
-        trees.map = new WebGLRenderTarget(MAP, MAP, { format: RGFormat, type: HalfFloatType, samples: 4, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
-        shared.uCanopy.value = trees.map.texture;
+        if (!floats(renderer)) return;
+        trees.map = new WebGLRenderTarget(MAP, MAP, CANOPY);
+        shared.uCanopy.value = copies.sheet.texture;
         renderer.domElement.addEventListener('webglcontextrestored', () => { painted = false; });
       }
       if (!trees.stale || !shared.uCanopyAt.value[3]) return;
       renderer.setRenderTarget(trees.map);
       renderer.render(scene, camera);
+      copies.draw(renderer, trees.map.texture);
     },
   };
   return trees;

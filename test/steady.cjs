@@ -92,7 +92,12 @@ const check = (name, ok, detail = '') => {
   };
   const stuck = await visit(), first = await stuck.evaluate(() => globalThis.fine());
   const hangs = stuck.waitForEvent('console', { predicate: (message) => message.text() === 'hangs', timeout: 60000 });
-  await stuck.evaluate(() => { setInterval(() => { if (here().includes('landmarks')) for (console.log('hangs');;); }, 5); });
+  await stuck.evaluate(() => { // the card is not done with them, and a few frames later there are no more
+    const card = WebGL2RenderingContext.prototype, { getSyncParameter } = card;
+    let left = 8;
+    card.getSyncParameter = function (...all) { return here().includes('landmarks') ? this.UNSIGNALED : getSyncParameter.apply(this, all); };
+    (function next() { if (here().includes('landmarks') && !left--) for (console.log('hangs');;); requestAnimationFrame(next); })();
+  });
   await hangs;
   await page.waitForTimeout(6000);
   await stuck.close();
@@ -100,7 +105,7 @@ const check = (name, ok, detail = '') => {
   check('if everything stands still for good, the next visit takes things easier', first === 1 && easier < 0.9, `${first}, then ${easier}`);
   const [path, stop] = await next.evaluate(() => globalThis.told ?? ['', {}]);
   check('and whoever mends it is told what was going on, and nothing about you', /^stops\/\d+$/.test(path) && stop.doing && stop.quiet >= 3
-    && Object.keys(stop).every((what) => ['began', 'hidden', 'doing', 'card', 'window', 'x', 'z', 'hour', 'fine', 'frames', 'longest', 'still', 'quiet'].includes(what)), JSON.stringify(stop));
+    && Object.keys(stop).every((what) => ['began', 'hidden', 'doing', 'step', 'card', 'window', 'x', 'z', 'hour', 'fine', 'frames', 'longest', 'went', 'sized', 'lost', 'still', 'quiet'].includes(what)), JSON.stringify(stop));
   await next.waitForFunction(() => here().length > 2, null, { timeout: 60000 });
   check('what had just come in stays away', stop.doing === 'lets in landmarks' && !await next.evaluate(() => here().includes('landmarks')), `${stop.doing}, now there are ${(await next.evaluate(() => here())).join(', ')}`);
   await next.close({ runBeforeUnload: false });

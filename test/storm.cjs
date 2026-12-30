@@ -151,13 +151,15 @@ async function open(browser, url, pouch) {
 /** A lightning: how bright, when you are told what, and when its thunder comes. */
 async function flash(browser, url) {
   const { lightnings, squalls } = await import('../src/squall.js'), [storm] = squalls(EVENING, 2000), all = lightnings(storm), one = all.filter(({ strikes }) => strikes).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0]; // the nearest
-  const yaw = -(Math.atan2(one.z, one.x) + Math.PI / 2), { page, picture, until } = await open(browser, url, { at: { x: -86, z: 378, yaw }, time: Math.round(one.time - 6) });
+  const yaw = -(Math.atan2(one.z, one.x) + Math.PI / 2), { page, picture, until } = await open(browser, url, { at: { x: -86, z: 378, yaw }, time: Math.round(one.time - 60) });
   await page.evaluate((time) => {
     const { step } = squall;
+    globalThis.began = null;
     squall.step = (...now) => { step(...now); if (squall.begins) globalThis.began = ear?.currentTime; };
-    hours.time = time;
+    hours.time = squall.last = time;  // none of those before it
+    squall.rests = 99;
   }, one.time - 1.5);
-  const seen = await until(() => Boolean(squall.flash));
+  const seen = await until(() => globalThis.began !== null && Boolean(squall.flash));
   // hold it at its brightest, by the light of this evening and by that of midnight
   const told = await page.evaluate(async () => {
     const { flash } = squall;

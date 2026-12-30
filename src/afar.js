@@ -15,7 +15,7 @@ import { mirrorGLSL, shared, sunlit } from './world.js';
 // and how much of the light from all around gets there. So the sun lights the picture as it goes, as if it were the tree.
 
 const SIDES = 8, WIDE = 0.465, LOW = -0.05, HIGH = 1.35; // from so many; and half as wide as a picture, and from where to where it goes, in heights of a tree
-const PIXELS = [160, 240];
+const PIXELS = [160, 240], KIND = { samples: 4 }; // and what kind of sheet they are painted on
 const COMES = 9, THERE = 3;      // m before the tree itself goes: from where on there is a picture, too, and from where on all of it
 const MOST = 3600;
 const MID = (LOW + HIGH) / 2, HALF = (HIGH - LOW) / 2, f = (v) => v.toFixed(5);
@@ -189,7 +189,7 @@ export function makeAfar(limbs, far) {
   });
 
   return {
-    mesh, studies,
+    mesh, studies, kind: KIND,
     /** Those are to be seen from afar from now on, who are all that stand near (x, z), nearest first. */
     plant(trees, x, z) {
       counted = [x, z];
@@ -220,7 +220,7 @@ export function makeAfar(limbs, far) {
     /** Paints the pictures, one kind after the other on a sheet that is given back: a phone may not have room for all of them so finely at once. */
     paint(renderer) {
       const before = renderer.getClearAlpha(), psi = shared.uPsi.value, scene = new Scene().add(...studies), camera = new Camera(), at = new Vector2();
-      const wide = SIDES * PIXELS[0], [, high] = PIXELS, rows = 2 * ALIVE, sheet = new WebGLRenderTarget(wide, high, { samples: 4 });
+      const wide = SIDES * PIXELS[0], [, high] = PIXELS, rows = 2 * ALIVE, sheet = new WebGLRenderTarget(wide, high, KIND);
       target ??= new WebGLRenderTarget(wide, rows * high, { depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
       renderer.initRenderTarget(target);
       shared.uPsi.value = 1;           // (they may be painted while the world still rises)

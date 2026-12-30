@@ -31,7 +31,7 @@ import { makeLandmarks } from './landmarks.js';
 import { until } from './later.js';
 import { css, film } from './light.js';
 import { makeLightning } from './lightning.js';
-import { heldTo } from './metal.js';
+import { caked, heldTo } from './metal.js';
 import { banks } from './mist.js';
 import { renew, settle } from './offline.js';
 import { makePace } from './pace.js';
@@ -127,7 +127,7 @@ async function main() {
   ground.direct.renderOrder = -2; // first, and then what lies on it (see streaks.js)
   const scene = new Scene().add(ground.direct, ground.mirrored, sky), compile = (one) => renderer.compileAsync(one, camera);
   scene.matrixWorldAutoUpdate = false; // see frame()
-  const floor = makeFloor(), heaps = makeHeaps(hours), first = [...scene.children, cast.apart, traces.apart, ...floor.meshes, heaps.mesh];
+  const floor = makeFloor(), heaps = makeHeaps(hours), first = [...scene.children, cast.apart, traces.apart, ...floor.meshes, heaps.mesh, heaps.less];
   first.forEach(compile);
   rehearse();
 
@@ -199,9 +199,9 @@ async function main() {
     return 'walks';
   }
   const news = [];              // what you are told as soon as you have an ear for it
-  let frames = 0, longest = 0;
+  let frames = 0, longest = 0, sized = 0, lost = 0; // how many there were in the last second; how long the longest took; how often the picture has changed its size; and how often the graphics card was lost
   const witness = makeWitness(() => {
-    const facts = { x: Math.round(you.x), z: Math.round(you.z), hour: Math.round(hours.time), fine: pace.quality, frames, longest };
+    const facts = { x: Math.round(you.x), z: Math.round(you.z), hour: Math.round(hours.time), fine: pace.quality, frames, longest, went: Math.round(performance.now() / 1000), sized, lost };
     frames = longest = 0;
     return facts;
   }, () => { news.push('last time the world stood still    it takes things easier now'); pace.restart(); });
@@ -221,6 +221,7 @@ async function main() {
   }
   /** Sets how large the picture is, px, and how much of the world it shows from top to bottom, degrees. */
   function stage(w, h, fov) {
+    sized++;
     renderer.setSize(w, h, false);
     mirror.setSize(w >> 1, h >> 1);
     shared.uScreen.value = [w, h];
@@ -268,7 +269,7 @@ async function main() {
   witness.knows({ card: gl.getParameter(named?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER), window: [innerWidth, innerHeight, devicePixelRatio] });
   let gone = 0;
   const wait = () => { gone = setTimeout(() => (document.hidden ? wait() : loop.anew()), 12000); }; // and if it does not come back
-  screen.addEventListener('webglcontextlost', () => { screen.style.visibility = 'hidden'; clearTimeout(gone); wait(); });
+  screen.addEventListener('webglcontextlost', () => { lost++; screen.style.visibility = 'hidden'; clearTimeout(gone); wait(); });
   screen.addEventListener('webglcontextrestored', () => { screen.style.visibility = ''; clearTimeout(gone); rise().catch((error) => { mishap(error); loop.anew(); }); });
 
   /** Tells you what it is that you have come to, the first time, and every time what is missing there. */
@@ -597,9 +598,11 @@ async function main() {
     arrival.has(seals, () => seals.step(you, trees.near, t, dt));
     const [standing, lying] = [landmarks.shaded, seals.shaded], nearer = lying && !(standing?.away < 2 * lying.away && lying.away > 26) ? lying : standing;
     const nearest = rock.shaded && rock.shaded.away < 0.7 * Math.min(standing?.away ?? 99, lying?.away ?? 99) ? rock.shaded : nearer;
+    witness.at('shadows');
     cast(0, nearest ?? undefined);
     rock.casts(Boolean(nearest) && nearest === rock.shaded);
     cast(1, dog.shaded);
+    witness.at('moves on');
     arrival.has(birds, () => birds.step(you, landmarks.near, trees.near, t, dt, trees.lying));
     arrival.has(crabs, () => crabs.step(you, t, dt, dog.here ? dog : null));
     arrival.has(fish, () => fish.step(you, landmarks.near, t, dt));
@@ -613,6 +616,7 @@ async function main() {
     }
     for (const mark of seals.marks) traces.drag(mark, you);
     traces.tread(dog.marks, you);
+    witness.at('footprints');
     traces.step(you, dt * (1 + 12 * weather.rain), trails, () => crabs.prints);
 
     // whichever way you face, light falls on what you hold, or look down on
@@ -629,7 +633,9 @@ async function main() {
     ground.fan(camera, high ? { yaw: 0, pitch: -1.5, lean: 0 } : you); // from up there you see all around you
     landmarks.look();
     trees.look(t);
+    witness.at('shadows of trees');
     arrival.has(trees, () => trees.shade(renderer));
+    witness.at('gathers');
     arrival.has(stains, () => stains.gather(you, shared.uEye.value, pouch.marks));
     arrival.has(streaks, () => streaks.gather(you));
     castle.gather(you);
@@ -644,18 +650,17 @@ async function main() {
     const busy = full();
     detector.shine(camera, (detector.out || busy || drip.busy) && (you.sat < 0.5 || drip.busy) ? hours.night : 0, busy, pen.lamp ?? drip.lamp ?? pools.lamp, dt); // you sit in the dark, unless you build
 
-    const rods = shared.uRods.value;
-    const small = [ground.direct, sky, rock.mesh, pools.mesh, castle.mesh, drip.mesh, strewn.mesh, plants.mesh, ...birds.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, dog.flat, kites.flat, stains.mesh, streaks.mesh, yours, rain.mesh, rings.mesh]
-      .filter(({ visible }) => visible); // they have no reflection
+    const rods = shared.uRods.value, plain = small.filter(({ visible }) => visible);
     scene.updateMatrixWorld(); // once for all passes
     const paint = () => {
       for (const mirrored of [true, false]) {
+        witness.at(mirrored ? 'mirror' : 'screen');
         shared.uMirror.value = mirrored ? -1 : 1;
         shared.uRods.value = mirrored ? [0, 0, 0, 0] : rods; // eyes come after the water
         shared.uReflection.value = mirrored ? null : mirror.texture;
         shared.uMist.value = [hours.mist, camera.position.y - shared.uTide.value, +mirrored];
         ground.mirrored.visible = mirrored;
-        for (const one of small) one.visible = !mirrored;
+        for (const one of plain) one.visible = !mirrored;
         body.mesh.visible = !mirrored && body.seen(you, shared.uEye.value);
         renderer.setRenderTarget(mirrored ? mirror : null);
         renderer.setClearAlpha(mirrored ? 0 : 1); // where the mirror shows nothing there is sky, which the water knows better
@@ -663,11 +668,13 @@ async function main() {
       }
       renderer.setClearAlpha(0);
     };
+    witness.at('sky');
     arrival.has(chart, () => chart.paint(renderer));
     heaps.step(renderer, dt, you);
     if (wish.card && vacuum.amplitude > 0.5) photograph(paint, mine);
     paint();
     loop.painted = true;
+    witness.at('tells');
 
     hud.meter(detector.reading, detector.screen(camera, innerWidth, innerHeight), dt);
     hint(detector.reading, you.pace, { open: digging.open, busy: full() || kites.above || drip.busy }, t);
@@ -697,6 +704,7 @@ async function main() {
     if (landed && kites.height < 0.5) sound?.step(footfalls[0]);
     sound?.sweep(detector.reading, detector.side);
     if (detector.reading.level > 0.25) shake(28 * detector.reading.level, 1, 240); // you feel it in the grip, too
+    witness.at('sounds');
     sound?.update(ears, trees.near, landmarks.near, plants, t, hours.night, { ...weather, mist: hours.mist }, kites.heard, kites.height);
     if (squall.begins) sound?.thunder(squall.flash);
     for (const bell of landmarks.tolls) sound?.toll(bell, ears);
@@ -710,15 +718,19 @@ async function main() {
     if (sound?.tune === 'whistle') dog.hear(t); // wherever it was blown
     vacuum.amplitude = swell(all);
     if (t > came + 2) witness.does(doing()); // what the graphics card is asked for, it does a little later
+    witness.at('rests');
   }
 
   const parties = [
-    [trees, trees.meshes, trees.casts], [detector, [yours]], [body, [body.mesh]], [landmarks, [landmarks.mesh]], [kites, [kites.mesh, kites.flat]], [stains, [stains.mesh]], [streaks, [streaks.mesh]], [strewn, [strewn.mesh]], [plants, [plants.mesh, plants.mirrored]],
-    [birds, [...birds.meshes, ...birds.shadows]], [crabs, [crabs.mesh, crabs.shadow]], [seals, [seals.mesh, seals.flat], [seals.groups[0].shadows]],
-    [dog, [dog.mesh, dog.flat], [dog.casts]], [fish, [fish.mesh]], [rings, [rings.mesh]], [rock, [rock.mesh]], [pools, [pools.mesh]], [castle, [castle.mesh]], [drip, [drip.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]], [lightning, lightning.meshes], [chart, [], [chart.mesh]],
+    [trees, trees.meshes, trees.casts], [detector, [yours], [[caked(), null]]], [body, [body.mesh]], [landmarks, [landmarks.mesh], [[cast.apart, cast.kind], ...cast.copies]], [kites, [kites.mesh, kites.flat]], [stains, [stains.mesh]], [streaks, [streaks.mesh]], [strewn, [strewn.mesh]], [plants, [plants.mesh, plants.mirrored]],
+    [birds, [...birds.meshes, ...birds.shadows]], [crabs, [crabs.mesh, crabs.shadow]], [seals, [seals.mesh, seals.flat], [[seals.groups[0].shadows, cast.kind]]],
+    [dog, [dog.mesh, dog.flat], [[dog.casts, cast.kind]]], [fish, [fish.mesh]], [rings, [rings.mesh]], [rock, [rock.mesh]], [pools, [pools.mesh]], [castle, [castle.mesh]], [drip, [drip.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]], [lightning, lightning.meshes], [chart, [], [[chart.mesh, chart.kind]]],
   ];
+  const small = [ground.direct, sky, rock.mesh, pools.mesh, castle.mesh, drip.mesh, strewn.mesh, plants.mesh, ...birds.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, dog.flat, kites.flat, stains.mesh, streaks.mesh, yours, rain.mesh, rings.mesh]; // they have no reflection
+  /** Into what kinds of pictures something is drawn: the mirror, and what you see. See arrival.js. */
+  const kinds = (mesh) => (mesh === body.mesh || small.includes(mesh) ? [null] : [{}, null]);
   const called = Object.entries({ trees, landmarks, kites, stains, streaks, strewn, plants, birds, crabs, seals, dog, fish, rings, rock, pools, castle, drip, rain, aurora, lightning, chart });
-  let came = 0;                 // when the last of them did
+  let came = 0;                 // when the graphics card was busy with one of them last
   /** Whether one of them may come in: not if everything stood still when they did so the last time. You always may, and your detector. */
   function lets(who) {
     const [name] = called.find(([, one]) => one === who) ?? [];
@@ -732,7 +744,7 @@ async function main() {
     loop.stop();
     renderer.setClearColor(0, 0);
     for (const [, meshes] of parties) scene.remove(...meshes);
-    arrival = makeArrival(renderer, scene, camera, compile, parties, lets);
+    arrival = makeArrival(renderer, scene, camera, compile, parties, kinds, lets);
     await until(Promise.all([...first.map(compile), trees.built]));
     floor.paint(renderer);
     hours.step(0);

@@ -239,7 +239,10 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     await weathering('at a castle of wet sand', { x, z, yaw }, NOON, async () => {
       const [{ hud }, { shared }] = await Promise.all(['hud', 'world'].map((name) => import(`/src/${name}.js`))), now = shared.uTime.value;
       const finger = (...types) => { for (const type of types) dispatchEvent(new PointerEvent(type, { pointerType: 'touch', pointerId: 7, clientX: innerWidth / 2, clientY: 0.7 * innerHeight })); };
-      if (!hud.seated) { globalThis.down = undefined; for (const type of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(type, { code: 'KeyC' })); }
+      if (!hud.seated) { // (another press too soon, and you stand up again)
+        globalThis.down = undefined;
+        if (!(now < globalThis.sat + 3)) { globalThis.sat = now; for (const type of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(type, { code: 'KeyC' })); }
+      }
       else if (!hud.writes) { if (now > (globalThis.down ??= now) + 2) { finger('pointerdown', 'pointerup'); globalThis.down = now; } } // once you sit
       else if (hud.writes && !globalThis.drips) { finger('pointerdown'); globalThis.drips = performance.now(); }
       return globalThis.drips && performance.now() > drips + 4000;
