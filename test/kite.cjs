@@ -13,8 +13,8 @@ async function wind() {
   const { kitesNear } = await import('../src/pegs.js'), { fly, KNOTS, launch, LINE, windAt } = await import('../src/flight.js');
   const { land, WIND } = await import('../src/world.js'), { placesNear } = await import('../src/places.js'), { banksNear } = await import('../src/banks.js'), { wooded } = await import('../src/forest.js');
 
-  const all = kitesNear(0, 0, 2600), area = Math.PI * 2.6 ** 2, ground = all.map(({ x, z }) => land.survey(x, z));
-  check('here and there a kite is tied down', all.length / area > 3.5 && all.length / area < 5.5, `${(all.length / area).toFixed(1)} on a square kilometre`);
+  const all = kitesNear(-104, 1256, 2700), ground = all.map(({ x, z }) => land.survey(x, z)); // all of the island's
+  check('here and there a kite is tied down', all.length > 12 && all.length < 25, `${all.length} on the island`);
   check('on dry and level sand, and in the way of nothing else', ground.every(([h, gx, gz]) => h > 0.55 && h < 2.1 && Math.hypot(gx, gz) < 0.12)
     && all.every(({ x, z }) => !placesNear(x, z, 33).length && !banksNear(x, z, 59).length && !wooded(x, z, 11) && !wooded(x + 7 * Math.cos(WIND), z + 7 * Math.sin(WIND), 9)));
   const start = { x: -16.8, z: 348, yaw: 0.4 }, up = 0.98, first = kitesNear(start.x, start.z, 200).map(({ x, z }) => {
@@ -251,7 +251,7 @@ async function fingers(browser, url) {
     let locked = null, pad = null;
     Object.defineProperty(document, 'pointerLockElement', { get: () => locked });
     navigator.getGamepads = () => [pad];
-    const no = () => false, hud = { touch: true, rubs: null, writes: false, leads: null, flies: 0, onSun: no, onSeat: no, onPouch: no, onKite: (x, y) => hud.touch && hud.flies > 0 && x < 72 && y < 184, onWhistle: no, onCard: no, point() {}, hold() {}, say() {}, greet() {} };
+    const no = () => false, hud = { touch: true, rubs: null, writes: false, leads: null, flies: 0, onSun: no, onSeat: no, onPouch: no, onKite: (x, y) => hud.touch && hud.flies > 0 && x < 72 && y < 184, onWhistle: no, onCard: no, onChart: no, point() {}, hold() {}, say() {}, greet() {} };
     const read = makeInput(hud, () => {}), begun = performance.now();
     const send = (type, x, y, ms = 0, id = 1, pointerType = 'touch') => { const e = new PointerEvent(type, { pointerId: id, pointerType, clientX: x, clientY: y, bubbles: true }); Object.defineProperty(e, 'timeStamp', { value: begun + ms }); dispatchEvent(e); };
     const look = () => { const { nib, turn, tilt, ahead, aside, dig, kite } = read(1 / 30), went = nib ?? []; return { leads: went.some(({ down }) => down), ends: went.some(({ down }) => down === false), turn: Math.abs(turn) + Math.abs(tilt), walks: Math.abs(ahead) + Math.abs(aside), digs: Boolean(dig), kite }; };

@@ -519,6 +519,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/panes.js` | the small canvases that all of that is on, each painted again only once it looks different |
 | `src/walker.js`, `src/input.js`, `src/shake.js` | walking, controls, and what your hand feels |
 | `src/pace.js`, `src/steady.js` | resolution to match the device; and that nothing that goes wrong can stop the world |
+| `src/witness.js`, `src/watch.js` | who watches from a thread of its own whether the world still turns, and has it take things easier after it stood still |
 | `src/slots.js` | what tells copies of one thing apart, birds or grains or blades, of which only those that are there go to the graphics card |
 | `src/main.js`, `src/arrival.js`, `src/later.js` | start-up and the frame loop; what comes in after the first picture, and sums that can wait |
 

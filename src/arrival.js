@@ -9,9 +9,10 @@ const SHARE = 0.25;               // of the time of a frame, for sums that can w
 
 /**
  * `parties`: what comes in, the most important first: [who, the meshes that show it, what else is drawn for it].
- * `compile` has the graphics card make the programs for a mesh, and promises them.
+ * `compile` has the graphics card make the programs for a mesh, and promises them. `lets(who)`: whether they may come in; it
+ * is asked just before they do.
  */
-export function makeArrival(renderer, scene, camera, compile, parties) {
+export function makeArrival(renderer, scene, camera, compile, parties, lets) {
   const waiting = [...parties], here = new Set(), aside = new Scene();
   let frames = 0, over = false, asked = false, next = null; // the one whose programs are there
 
@@ -27,16 +28,18 @@ export function makeArrival(renderer, scene, camera, compile, parties) {
     const were = [];
     if (!meshes.length) return;
     aside.add(...meshes);
-    aside.traverse((one) => were.push([one, one.visible, one.geometry, one.geometry?.drawRange.count, one.geometry?.instanceCount]));
-    for (const [one, , geometry] of were) {
+    aside.traverse((one) => were.push([one, one.visible, one.frustumCulled, one.geometry, one.geometry?.drawRange.count, one.geometry?.instanceCount]));
+    for (const [one, , , geometry] of were) {
       one.visible = true;
+      one.frustumCulled = false;  // wherever it may be
       if (!geometry) continue;
       geometry.drawRange.count = 3;
       if (geometry.isInstancedBufferGeometry) geometry.instanceCount = 1;
     }
     renderer.render(aside, camera);
-    for (const [one, visible, geometry, count, many] of were) {
+    for (const [one, visible, culled, geometry, count, many] of were) {
       one.visible = visible;
+      one.frustumCulled = culled;
       if (!geometry) continue;
       geometry.drawRange.count = count;
       if (geometry.isInstancedBufferGeometry) geometry.instanceCount = many;
@@ -64,9 +67,11 @@ export function makeArrival(renderer, scene, camera, compile, parties) {
       const before = over;
       if (next) {
         const [who, meshes] = next;
-        introduce(meshes);
-        if (meshes.length) scene.add(...meshes);
-        here.add(who);
+        if (lets(who)) {
+          introduce(meshes);
+          if (meshes.length) scene.add(...meshes);
+          here.add(who);
+        }
         waiting.shift();
         next = null;
         asked = false;
