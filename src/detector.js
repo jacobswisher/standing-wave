@@ -28,7 +28,7 @@ const LAID = { aside: 0.5, reach: 1.5, lift: 0, hand: [0.56, 0.9, -0.02], laid: 
 const PUSHED = { aside: 1.3, reach: 1.3, lift: 0, hand: [0.8, 0.9, -0.12], laid: 1 }; // and out of the way of what you build there
 const LIES = 0.075;            // m, how high the grip is over the sand then
 
-const SILENCE = { x: 0, y: 0, level: 0, id: 0, deep: 0 };
+const SILENCE = { x: 0, y: 0, level: 0, under: 0, id: 0, deep: 0 };
 
 export function makeDetector() {
   const [coil, rod, grip, pod] = ['coil', 'rod', 'grip', 'pod'].map((name) => cast(name));

@@ -1,5 +1,6 @@
 import { Scene } from 'three';
 import { addUp } from './later.js';
+import { mishap } from './steady.js';
 
 // You need not wait for all of the world. Land, sea and sky are there first. Everything else comes in as soon as the
 // graphics card is ready to draw it, while the world still rises out of the dark.
@@ -50,7 +51,7 @@ export function makeArrival(renderer, scene, camera, compile, parties) {
       try { act(); } catch (error) {
         here.delete(who);
         scene.remove(...parties.find(([one]) => one === who)[1]);
-        (globalThis.reportError ?? console.error)(error);
+        mishap(error);
       }
     },
 

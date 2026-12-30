@@ -94,8 +94,9 @@ out.
 
 ## Detecting
 
-Walk, and the coil swings in time with your steps. Stand still, and it goes where you look: find the
-loudest spot and dig. One press is one scoop, some 12 cm deep. If the hole still sings, dig again.
+Walk, and the coil swings in time with your steps. The edge of its field tells you, faintly, that something lies
+within a forearm of it. Stand still, and it goes where you look: find the loudest spot and dig. One press is one
+scoop, some 12 cm deep. If the hole still sings, dig again; if you missed, you are told where it is louder.
 
 The detector works like a real one. Metal answers the coil's wave with a weaker, later copy of it;
 how weak tells size and distance, how late tells the metal. The display shows that answer as a point
@@ -110,7 +111,7 @@ the thing were a coin: a can lies deeper than it says, foil less deep. The numbe
 | 19 and up | bottle caps, brass, lead, copper, silver, cans |
 
 So the numbers cannot tell a ring from a ring pull, and you dig a lot of trash. About 82 % of what is
-buried is trash, 14 % is worth keeping, 4 % is treasure; a signal comes every 20 seconds or so. Rings
+buried is trash, 14 % is worth keeping, 4 % is treasure; a signal comes every 12 seconds or so. Rings
 and fishing weights lie in the wet sand, foil and bottle caps where people sit. The commonest thing is a
 crown cap, one in nine; the rarest that may lie anywhere a bronze axe, one in a thousand.
 
@@ -473,7 +474,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/hud.js`, `src/letters.js`, `src/spectra.js` | words, tab title, pointer, thumb-stick, the detector's display; how a letter is drawn |
 | `src/panes.js` | the small canvases that all of that is on, each painted again only once it looks different |
 | `src/walker.js`, `src/input.js`, `src/shake.js` | walking, controls, and what your hand feels |
-| `src/pace.js` | resolution to match the device |
+| `src/pace.js`, `src/steady.js` | resolution to match the device; and that nothing that goes wrong can stop the world |
 | `src/slots.js` | what tells copies of one thing apart, birds or grains or blades, of which only those that are there go to the graphics card |
 | `src/main.js`, `src/arrival.js`, `src/later.js` | start-up and the frame loop; what comes in after the first picture, and sums that can wait |
 
