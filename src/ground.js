@@ -171,6 +171,7 @@ export function makeGround() {
   const uniforms = Object.assign(shared, {
     uReflection: { value: null },  // the mirrored world, encoded, alpha = something there
     uScreen: { value: [1, 1] },
+    uGlass: { value: [1, 1, 1, 1] }, // how much of its texture the mirrored world takes up, and up to where that may be asked for, as shares of it
     uFootfall: { value: new Float32Array(RINGS_ALIVE * 4) }, // x, z, age, force
     uFeet: { value: 0 },
     uDug: { value: new Float32Array(DUG * 4).fill(1) },
@@ -245,6 +246,7 @@ export function makeGround() {
       ${wakeGLSL}${coilGLSL}${shadeGLSL}
       uniform sampler2D uReflection;
       uniform vec2 uScreen;
+      uniform vec4 uGlass;
       varying vec3 vPos;
       varying vec4 vLand, vHaze, vLie, vShore, vOffing;
       varying float vDepth, vSunlit, vBeach;
@@ -432,7 +434,7 @@ export function makeGround() {
           vec3 n = normalize(vec3(-s.y, 1., -s.z)), r = reflect(v, n);
           r.y = abs(r.y);
           skin *= fresnel(dot(v, n), 1.33);
-          vec4 image = textureLod(uReflection, gl_FragCoord.xy / uScreen + n.xz * .25, 0.);
+          vec4 image = textureLod(uReflection, uGlass.xy * min(gl_FragCoord.xy / uScreen + n.xz * .25, uGlass.zw), 0.);
           vec3 there = image.a * decode(image.rgb / max(image.a, .01));
           if (uStorm.x > 0.) there += (1. - image.a) * decode(image.rgb);    // northern lights hide nothing
           vec3 above = mix(vHaze.rgb, sky(r, s.w), exp(-uMist.x * dot(DENSE, THINS) / max(r.y, .004))); // through mist

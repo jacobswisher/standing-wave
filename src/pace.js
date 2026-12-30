@@ -1,5 +1,8 @@
+const KEY = 'standing-wave fine';
+
 /**
- * Finds the resolution this device can keep up with: `quality`, `finest()` or less, which is 1 or less.
+ * Finds the resolution this device can keep up with: `quality`, `finest()` or less, which is 1 or less. It begins with
+ * what it has found the last time.
  *
  * Every second or two it looks at the typical frame. If that is too slow, the resolution is
  * cut by as much as would do if pixels were all that costs time. If a cut does not help,
@@ -10,6 +13,14 @@ export function makePace(finest = () => 1) {
   let laps, spent, warm, settled; // the round being timed; whether to go on at all
   let cut, before;                // the last cut, and the typical frame that led to it
   let good, patience, proven;     // good rounds in a row; how many earn a try; what to fall back to
+  let kept = 1;                   // what the next visit begins with
+
+  /** Keeps what it has found. */
+  function keep() {
+    if (proven || pace.quality === kept) return;
+    kept = pace.quality;
+    try { localStorage.setItem(KEY, kept.toFixed(3)); } catch { /* so it will have to look for it again */ }
+  }
 
   function judge(slow, typical) {
     if (!warm) {                  // the first round is all start-up noise
@@ -66,10 +77,13 @@ export function makePace(finest = () => 1) {
       if (laps.length < 5 || (laps.length < 50 && spent < 2)) return;
       const typical = laps.sort((a, b) => a - b)[laps.length >> 1];
       judge(typical > 0.021, typical);
+      keep();
       laps = [];
       spent = 0;
     },
   };
   pace.restart();
+  try { kept = Math.min(1, Math.max(0.3, Number(localStorage.getItem(KEY)) || 1)); } catch { /* it has never been here */ }
+  pace.quality = Math.min(pace.quality, kept);
   return pace;
 }

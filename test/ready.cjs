@@ -18,7 +18,7 @@ const check = (name, ok, detail = '') => {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const main = readFileSync(join(__dirname, '../src/main.js'), 'utf8').replace('const hint = makeHint();', (line) => `${line} Object.assign(globalThis, { you, hours, hud, dog, digging, seals, rock, birth: () => arrival });`);
   await page.route('**/src/main.js', (route) => route.fulfill({ contentType: 'text/javascript', body: main }));
-  await page.route('**/src/pace.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export const makePace = () => ({ quality: 0.2, restart() {}, look() {}, lap() {} });' })); // the picture itself does not matter here
+  await page.route('**/src/pace.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'let n = 0; export const makePace = () => ({ get quality() { return globalThis.doing && ++n % 90 > 45 ? 0.2 : 0.16; }, restart() {}, look() {}, lap() {} });' })); // the picture itself does not matter here
   await page.addInitScript(() => {
     localStorage.setItem('standing-wave', JSON.stringify({ dug: ['0,0'], found: { nail: 1, whistle: 1 }, kept: [], dog: { trust: 1, met: 1, fetched: 3, called: 1 }, at: { x: -16.8, z: 348, yaw: 0.4 }, time: 700 }));
     const proto = WebGL2RenderingContext.prototype, shapes = new Map(), drawn = globalThis.drawn = new Map(); // of every program: what it has drawn, and when it did so first
@@ -33,12 +33,27 @@ const check = (name, ok, detail = '') => {
     };
     globalThis.asked = [];
     before('generateMipmap', () => { if (globalThis.doing) asked.push(globalThis.doing); });
+    globalThis.waits = [];       // whatever the page has to wait for until the card has done all it was given before
+    const waits = (what) => { if (globalThis.doing) globalThis.waits.push(`${what} ${globalThis.doing}`); };
+    for (const name of ['checkFramebufferStatus', 'finish', 'getError', 'readPixels', 'clientWaitSync', 'getBufferSubData', 'getParameter', 'getProgramParameter', 'getProgramInfoLog', 'getShaderParameter', 'getShaderInfoLog', 'getActiveUniform', 'getActiveAttrib', 'getUniformLocation', 'getAttribLocation', 'getUniformBlockIndex', 'getActiveUniformBlockParameter', 'getFramebufferAttachmentParameter', 'getInternalformatParameter']) before(name, () => waits(name));
+    for (const side of ['width', 'height']) {
+      const { get, set } = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, side);
+      Object.defineProperty(HTMLCanvasElement.prototype, side, { get, set(size) { if (this.getContext && this === globalThis.screenful) waits(`a new ${side}`); set.call(this, size); } });
+    }
+    const { getContext } = HTMLCanvasElement.prototype;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...all) { if (/webgl/.test(kind)) globalThis.screenful = this; return getContext.call(this, kind, ...all); };
     before('linkProgram', (program) => drawn.set(program, new Map()));
     before('useProgram', (program) => { using = program; });
-    before('bindFramebuffer', function (where, to) { if (where !== this.READ_FRAMEBUFFER) aside = Boolean(to); });
+    const smooth = new Set(), like = new Set(); // what is made like the screen itself, 8 bits for a colour and four samples for a pixel, is no news to the card either
+    let buffer = null, picture = null;
+    before('bindRenderbuffer', (where, to) => { buffer = to; });
+    before('renderbufferStorageMultisample', function (where, samples, format) { if (samples && format === this.RGBA8) smooth.add(buffer); });
+    before('framebufferRenderbuffer', function (where, at, kind, what) { if (at === this.COLOR_ATTACHMENT0 && smooth.has(what)) like.add(picture); });
+    before('bindFramebuffer', function (where, to) { if (where !== this.READ_FRAMEBUFFER) { picture = to; aside = Boolean(to) && !like.has(to); } });
     before('bindVertexArray', (to) => { shape = to; });
     before('enableVertexAttribArray', (n) => points().add(n));
     before('disableVertexAttribArray', (n) => points().delete(n));
+    before('drawBuffers', () => { aside = Boolean(picture) && !like.has(picture); }); // it is bound before it gets its colours
     before('drawArrays', (mode, first, count) => draws(mode, count));
     before('drawElements', (mode, count) => draws(mode, count));
     before('drawArraysInstanced', (mode, first, count, copies) => draws(mode, count, copies));
@@ -87,6 +102,12 @@ const check = (name, ok, detail = '') => {
   check('and nothing on their way was new to the graphics card', !late.length, late.join(' | '));
   const asked = await page.evaluate(() => [...new Set(globalThis.asked)]);
   check('nor was it asked to make smaller copies of a picture, by which some phones are stopped for good', !asked.length, asked.join(', '));
+  const waited = await page.evaluate(() => {
+    const all = new Map();
+    for (const one of globalThis.waits) if (!/with (the map|a card)$/.test(one)) all.set(one, (all.get(one) ?? 0) + 1); // (those you have asked for)
+    return [...all].map(([one, n]) => `${one}: ${n}`);
+  });
+  check('nor did the page have to wait for it, not even as the picture became finer and less fine', !waited.length, waited.slice(0, 12).join(', '));
   check('no errors', !errors.length, errors.join(' | '));
   await browser.close();
   server.close();

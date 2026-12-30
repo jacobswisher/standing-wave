@@ -1,7 +1,7 @@
 // Keeps the whole world on the device, so that it opens without a net: see src/offline.js. All that is kept is of one version. A new
 // one takes over once all of its files have arrived, and each of them is what the list says. `npm run offline` writes the list.
 
-const VERSION = '0b7c436367608ef5';
+const VERSION = '20060132511d24db';
 const FILES = {
   'index.html': '166630f7eed33547',
   'src/afar.js': '047b94c4512d8124',
@@ -35,7 +35,7 @@ const FILES = {
   'src/fur.js': '32a44f41a9d3dfba',
   'src/gait.js': '5d7a156588ea2dbb',
   'src/gifts.js': '6e1ee03e99840ba9',
-  'src/ground.js': '3e07bba43ed687d4',
+  'src/ground.js': '3fb6850bfc3c2042',
   'src/grove.js': '8eafef280da590ee',
   'src/heaps.js': '855ccf8eb0b05ccf',
   'src/hours.js': 'b702fe3a71aa93ef',
@@ -53,7 +53,7 @@ const FILES = {
   'src/lightning.js': '8c8008cb8221e056',
   'src/limbs.js': '1d6a486d7cbb4e61',
   'src/logs.js': '33250d5289e266d8',
-  'src/main.js': '3cbfc3ee43b04e8a',
+  'src/main.js': '726d18bf1b303a63',
   'src/marks.js': 'dfaaa3f49279a5a0',
   'src/maze.js': '6440584c1d496d55',
   'src/metal.js': '5ab7f3b30a0e5d10',
@@ -61,7 +61,7 @@ const FILES = {
   'src/moves.js': '1c047e1d0185ab42',
   'src/offline.js': 'cc5a63df34e841bc',
   'src/organ.js': 'e56e7fdd7426d037',
-  'src/pace.js': '006b0f61d0339973',
+  'src/pace.js': '8a8700240b9e5d55',
   'src/panes.js': '3c1662f1755a7a7e',
   'src/pegs.js': '761de778678c1046',
   'src/pelt.js': 'b0398ec320e550ab',
@@ -74,7 +74,7 @@ const FILES = {
   'src/rain.js': '330ffbf64ccc2318',
   'src/rest.js': '2d4abcb87ebe71a1',
   'src/rings.js': '817f67e9d8eba675',
-  'src/rock.js': '0e5ae0b7190dc5d4',
+  'src/rock.js': 'b269480b3ad2f110',
   'src/sail.js': 'a76a3918fe471ba3',
   'src/seals.js': '41ae0adeabbced97',
   'src/shade.js': '67d8c3786dd5f9cb',

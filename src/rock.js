@@ -182,6 +182,7 @@ const rockMaterial = (own) => new ShaderMaterial({
     uniform vec3 uEye, uLamp;
     uniform float uBeam, uTide, uTime;
     uniform vec2 uStorm, uScreen;
+    uniform vec4 uGlass;
     uniform sampler2D uReflection;
     ${nets.glsl}${shedGLSL}${pastGLSL}${nearGLSL}${grainsGLSL}${coilGLSL}${wakeGLSL}${shadeGLSL}${surfaceGLSL}
     varying vec3 vPos;
@@ -246,7 +247,7 @@ const rockMaterial = (own) => new ShaderMaterial({
         r.y = abs(r.y);
         float skin = fresnel(dot(v, up), 1.33);
         // what stands about it, and behind that the world
-        vec4 image = textureLod(uReflection, gl_FragCoord.xy / uScreen + up.xz * .25, 0.);
+        vec4 image = textureLod(uReflection, uGlass.xy * min(gl_FragCoord.xy / uScreen + up.xz * .25, uGlass.zw), 0.);
         vec3 above = image.a * decode(image.rgb / max(image.a, .01)) + (1. - image.a) * mix(vHaze.rgb, sky(r, .00002 + .1 * dot(rings, rings)), exp(-uMist.x * dot(DENSE, THINS) / max(r.y, .004)));
         if (uStorm.x > 0.) above += (1. - image.a) * decode(image.rgb);
         vec2 way = back2(r.xz);
