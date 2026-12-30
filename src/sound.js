@@ -343,6 +343,23 @@ export function makeSound(ctx) {
     source.onended = over;
   }
 
+  // What wood and iron ring with when they rub: s it takes; how often it sticks and slips a second, at first and at last; and Hz, how much, …
+  const RUBS = { sail: { lasts: 0.85, from: 31, to: 44, rings: [[310, 1], [790, 0.5], [1500, 0.16]], loud: 0.11 }, door: { lasts: 1.7, from: 38, to: 104, rings: [[640, 0.8], [1450, 1], [2600, 0.45]], loud: 0.075 } };
+  function rub({ lasts, from, to, rings, loud }, { side, delay, near }) {
+    if (asleep()) return;
+    const [pan, over] = spot(side, 0.35), gain = node('Gain', pan, { gain: 0 }), source = node('Oscillator', gain), start = ctx.currentTime + delay, middle = (from + to) / 2, wander = 6.3 * scatter(++steps);
+    const share = Float32Array.from({ length: Math.ceil(3200 / middle) }, (_, n) => (n ? rings.reduce((sum, [f, much]) => sum + much * Math.exp(-(((n * middle - f) / (0.17 * f)) ** 2)), 0.015) / 6 : 0));
+    source.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(share.length), share, { disableNormalization: true }));
+    source.frequency.setValueCurveAtTime(Float32Array.from({ length: 60 }, (_, i) => { // now it catches, now it lets go
+      const s = i / 59;
+      return (from + (to - from) * Math.sin(TAU / 4 * s)) * (1 + 0.13 * Math.sin(9 * s + wander) + 0.07 * Math.sin(23 * s + 2 * wander));
+    }), start, 0.98 * lasts);
+    gain.gain.setValueCurveAtTime(envelope(loud * near, 0.6), start, lasts);
+    source.start(start);
+    source.stop(start + lasts);
+    source.onended = over;
+  }
+
   /** A bark: one short climb and fall of a voice so rich in overtones that it has a vowel; hoarse, as there are two of it that rub against each other. */
   function bark({ side, away, force, chance }) {
     if (asleep()) return;
@@ -668,6 +685,16 @@ export function makeSound(ctx) {
         const from = 9 * A * ratio;
         strike({ from, to: from, delay: away / 340, length: lasts, level: level * share * Math.exp(-away * ratio / 600), skew: 0.11, side });
       }
+    },
+
+    /** The sail of a mill goes by, or a door opens that has been shut for years. */
+    creak({ what, dx, dz, away }, { yaw }) {
+      const side = 0.9 * (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(3, away), delay = away / 340, near = 1 / (1 + (away / (what === 'door' ? 6 : 17)) ** 1.5);
+      if (near < 0.03) return;
+      if (what === 'door') {       // the latch
+        for (const [at, from, to] of [[0, 1900, 1300], [0.07, 820, 460]]) strike({ from, to, delay: delay + at, length: 0.035, level: 0.2 * near, skew: 0.12, side });
+      } else strike({ name: 'wash', delay, length: 0.8, level: 0.3 * near, skew: 0.5, side });
+      rub(RUBS[what], { side, delay: delay + 0.24, near });
     },
 
     /** The horn of a lighthouse in the mist: a long low note, which falls at the end. */

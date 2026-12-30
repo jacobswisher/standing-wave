@@ -250,8 +250,8 @@ async function main() {
   function arrive() {
     const [here] = landmarks.near;
     if (!here || hint.begun === undefined || !free()) return;
-    const { words: [name, more], near, heart } = PLACES[here.kind];
-    if (heart && here.away < 0.9 && felt !== here.key && heard === here.key) {
+    const { words: [name, more], near, heart, aloft } = PLACES[here.kind];
+    if (heart && (aloft ? you.aloft && here.away < aloft : here.away < 0.9) && felt !== here.key && heard === here.key) {
       felt = here.key;
       hud.say([{ text: heart, y: 0.79, size: 10 }], 8);
       return;
@@ -269,6 +269,15 @@ async function main() {
     if (!thing) return;
     if (!pouch.missed.includes(thing.key)) pouch.missed.push(thing.key);
     hud.say(thing.words.map((text, n) => ({ text, y: 0.79 + 0.065 * n, size: 10 })), 11);
+  }
+
+  /** A door that has stood there by itself for years opens to whoever has found a key: tells you so, once. */
+  let fits = 0;                    // 1: it opened, 2: and you know why
+  function open() {
+    if (!fits && landmarks.creaks.some(({ what }) => what === 'door')) fits = 1;
+    if (fits !== 1 || !free()) return;
+    hud.say([{ text: 'one of your old keys fits    behind it is more sand', y: 0.7, size: 10 }], 7);
+    fits = 2;
   }
 
   /**
@@ -516,6 +525,7 @@ async function main() {
     if (dog.rings.length) fish.startle(dog.x, dog.z);
     if (kites.swoops) birds.startle(kites.swoops.x, kites.swoops.z);
     trees.gather(you.x, you.z, t);
+    landmarks.keys = pouch.found['old key'] > 0;
     landmarks.gather(you, t);
     arrival.has(rock, () => rock.gather(you));
     arrival.has(seals, () => seals.step(you, trees.near, t, dt));
@@ -597,6 +607,7 @@ async function main() {
     if (free() && hint.begun !== undefined) kites.tell(you);
     if (free() && hint.begun !== undefined) pools.tell(you);
     arrive();
+    open();
     wonder.step(you, hint.begun !== undefined && hud.quiet && !full() && !drip.busy, dt);
     skies();
     storms();
@@ -617,6 +628,7 @@ async function main() {
     sound?.update(ears, trees.near, landmarks.near, plants, t, hours.night, { ...weather, mist: hours.mist }, kites.heard, kites.height);
     if (squall.begins) sound?.thunder(squall.flash);
     for (const bell of landmarks.tolls) sound?.toll(bell, ears);
+    for (const one of landmarks.creaks) sound?.creak(one, ears);
     if (landmarks.horn) sound?.horn(landmarks.horn, ears);
     if (!kites.above) for (const tick of pools.ticks) sound?.tick(tick, you);
     for (const bird of birds.calls) sound?.call(bird, ears);

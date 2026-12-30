@@ -36,7 +36,7 @@ const STANCE = {
   lighthouse: { solid: [[0, 0, 3], [3.2, 0, 1]] },
   organ: { solid: [...PIPES.map(({ x, round }) => [x, 0, round + 0.04]), [PIPES[0].x - 0.34, 0, 0.08], [PIPES.at(-1).x + 0.42, 0, 0.12]] },
   bones: { foot: [4.5, 1.2], lies: true, solid: [...row(-1.6, 2.3, 0.3, -1.02, 0.25), ...row(-1.6, 2.3, 0.3, 1.02, 0.25), [3, 0, 1], ...row(4.1, 5.9, 0.45, 0.08, 0.4)] },
-  stones: { solid: [...copies('stones', 0, 5).map(([x, z, wide]) => [x, z, 0.52 * wide]), ...middles('stones', 6).map(([x, z]) => [x, z, 0.8])], decks: [[-0.75, 0.75, -0.5, 0.5, 0.26, 0.26]] },
+  stones: { foot: [5, 5], lies: true, solid: [...copies('stones', 0, 5).map(([x, z, wide]) => [x, z, 0.52 * wide]), ...middles('stones', 6).map(([x, z]) => [x, z, 0.8])], decks: [[-0.75, 0.75, -0.5, 0.5, 0.26, 0.26]] },
   columns: { solid: [] },          // you climb them: see below
   heaps: { foot: [3, 0.8], solid: [...copies('heaps', 0, 1).map(([x, z, wide]) => [x, z, 1.02 * wide]), [1.4, 0.8, 0.2]] },
   den: { foot: [1.1, 0.7], solid: [...row(-1.5, 1.1, 0.37, 0, 0.62), [1.42, 0.5, 0.12], [1.42, -0.5, 0.12]] },

@@ -83,7 +83,7 @@ const COATS = {
   tarred: [452, 0.4, 0.05, 1, 0.45],
 };
 // Of some of them: how much the grain of the wood shows, or the streaks left by rain.
-const GRAIN = { oak: 1, driftwood: 1, charred: 0.8, weathered: 0.4, 'faded blue': 0.45, whitewash: 0.22, 'red paint': 0.22, 'buoy red': 0.3, bone: 0.3, bark: 0.9, lichen: 0.3, thatch: 0.9, canvas: 0.12, 'faded green': 0.4, tarred: 0.7 };
+const GRAIN = { oak: 1, driftwood: 1, charred: 0.8, weathered: 0.4, 'faded blue': 0.45, whitewash: 0.22, 'red paint': 0.22, 'buoy red': 0.3, bone: 0.3, bark: 0.9, lichen: 0.13, thatch: 0.9, canvas: 0.12, 'faded green': 0.4, tarred: 0.7 };
 // What shines by itself: 1 evenly, 2 in glowing spots.
 const ALIGHT = { lamp: 1, embers: 2 };
 

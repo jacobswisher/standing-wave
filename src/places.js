@@ -16,7 +16,7 @@ const SHUFFLE = 18121;      // another number, another coast
 // faces, radians from straight downhill, and how much that varies. `reach`: how far around it people lost things, m;
 // `more`: how many times as common those are there; `own`: what lies nowhere else, and its share; nothing lies nearer
 // than `core`. `room`: how far from its middle people set out, m. `words`: what you are told when you first come
-// within `near` metres, `heart`: what else right in the middle of it. `of`: in which lands it stands, and how often one of their
+// within `near` metres, `heart`: what else right in the middle of it, or up there, if you are no farther from it than `aloft`. `of`: in which lands it stands, and how often one of their
 // sites is its own; `up`: it stands on top of the next rise; `wet`: or in the water there; `faces`: which way, over the ground, wherever downhill is.
 export const PLACES = {
   wreck: {
@@ -100,7 +100,7 @@ export const PLACES = {
   },
   refuge: {
     of: { shallows: 0.6, marsh: 0.34 }, height: -0.05, steep: [0, 0.09], turned: [TAU / 2, 0.4], reach: 15, room: 7, near: 9,
-    words: ['a refuge', 'for whoever the tide catches out here'], heart: 'a bench, a blanket, and a book that nobody has finished',
+    words: ['a refuge', 'for whoever the tide catches out here'], heart: 'a bench, a blanket, and a book that nobody has finished', aloft: 2.6,
     more: { 'fishing weight': 2, teaspoon: 6, compass: 8, spectacles: 6, 'old key': 3, 'tealight cup': 5, 'bottle with a letter': 2 },
   },
 };
