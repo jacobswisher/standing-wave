@@ -86,12 +86,13 @@ const { chromium } = require('playwright');
       shared.uAcross.value = [lamp[2] / flat, -lamp[0] / flat];
       landWaves.observe(x, z, 0);
       trees.gather(x, z, 0);
-      for (const tree of trees.near.filter(({ away }) => away < 74).slice(0, 5)) {
+      for (const tree of trees.near.filter(({ away }) => away < 50).slice(0, 5)) {
         const c = Math.cos(tree.turned), s = Math.sin(tree.turned), at = (n) => { const k = 4 * (tree.kind * apart + n); return [data[k], data[k + 1], data[k + 2], data[k + 3]]; };
         const turned = ([a, b, d]) => [a * c - d * tree.flips * s, b, a * s + d * tree.flips * c], stands = (p) => { const [a, b, d] = turned(p); return [tree.dx + a * tree.tall, tree.height + b * tree.tall, tree.dz + d * tree.tall]; };
         const falls = ([a, b, d]) => { const far = (b - tree.height) / way[1]; return [a - way[0] * far, tree.height, d - way[2] * far]; };
         tree.wind = 0;
         trees.near = [tree]; // or others might stand in its light
+        trees.stale = false;  // so that they are drawn now, not in the next frame
         trees.look(0);
         trees.shade(renderer);
         off.trees++;

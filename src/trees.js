@@ -1,30 +1,31 @@
 import {
-  BufferAttribute, Camera, DoubleSide, HalfFloatType, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, Scene, ShaderMaterial, WebGLRenderTarget,
+  Camera, DoubleSide, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, RGFormat, Scene, ShaderMaterial, WebGLRenderTarget,
 } from 'three';
+import { CLOSE, makeAfar } from './afar.js';
 import { bodyGLSL } from './body.js';
-import { ALIVE, AT, BOUGHS, fell, RINGS, SHOOTS, timber, timberGLSL, TWIGS } from './boughs.js';
+import { ALIVE, AT, fell, RINGS, SHOOTS, timber } from './boughs.js';
 import { SPACING } from './forest.js';
 import { groveAt } from './grove.js';
 import { later } from './later.js';
+import { BLOWS, dressGLSL, limbGLSL, MIRRORED, shootGLSL, skins, squares, treeGLSL } from './limbs.js';
 import { lightGLSL, shedGLSL } from './light.js';
 import { im, psiGLSL, re, TAU, vacuum } from './psi.js';
 import { airGLSL, hazeGLSL } from './sky.js';
-import { ACROSS, BACK, makeShoots, shootsGLSL } from './shoots.js';
+import { makeShoots, shootsGLSL } from './shoots.js';
 import { makeSlots, send } from './slots.js';
 import { weather } from './weather.js';
-import { gusts, land, mirrorGLSL, shared, sunlit, view, WIND } from './world.js';
+import { gusts, land, mirrorGLSL, shared, sunlit, view } from './world.js';
 
 // Pines on the dunes, and bare wood where the sea has come. All of them are drawn from the same few lines (see boughs.js): the
 // graphics card bends them in the wind, puts bark around them, and at their ends the pictures of shoots (see shoots.js), each
-// turned to whoever looks. Their shadows are drawn as the lamp sees them, every tree on its own piece of one map.
+// turned to whoever looks. Their shadows are drawn as the lamp sees them, all on one map, which is finest where you are.
 
 const HORIZON = 330;             // m, no site nearer than this is ever missed
 const REACH = Math.ceil(HORIZON / SPACING) + 1; // lattice sites looked up each way
-const SHADY = 95, SHADOWS = 8;   // m, no farther are shadows cast; and by so many of them at once
+const SHADY = 95;                // m, no farther are shadows cast
 const MOST = 170;                // trees at once
 // The farther off, the fewer lines and shoots are drawn of a tree, up to how far off, m; what is left of the shoots is larger.
 const NEAR = 16, LEAST = 0.13;   // m, up to where all of them are; the share that is left of them in the end
-const MIRRORED = 0.45;           // the share of these in the water, which is never still
 const LIMBS = [
   { far: 30, trunk: [12, 1], boughs: [6, 1], twigs: [3, 1], most: 30 },
   { far: 80, trunk: [7, 3], boughs: [4, 3], twigs: [3, 3], most: 70 },
@@ -34,91 +35,50 @@ const kept = (away) => Math.min(1, Math.max(LEAST, (NEAR / Math.max(1, away)) **
 const CROWNS = [{ from: 0, far: 30, most: 30 }, { from: 30, far: 62, most: 50 }, { from: 62, far: 110, most: 90 }, { from: 110, far: HORIZON, most: MOST }]
   .map((sort) => ({ ...sort, shoots: Math.ceil(SHOOTS * kept(sort.from)) }));
 
-const BLOWS = [Math.cos(WIND), Math.sin(WIND)];
-const TILES = [4, 2], TILE = 256; // the shadows are that many side by side, and one above the other; pixels each
+const MAP = 1024, GRID = 4;      // the map of shadows: pixels each way; m, in such steps its middle goes with you
 
+const canopyGLSL = /* glsl */ `
+uniform vec4 uCanopyAt;            // the middle of the map; how many trees cast shadows on it
+uniform vec4 uCanopyWide;          // where a pixel is twice as wide as in the middle, m to the right and up; and what makes the map end where it does
+uniform vec2 uAcross;
+/** Where something is on the map, -1..1, that far from its middle, as the lamp sees it. */
+vec2 canopy(vec2 at) { return at / (abs(at) + uCanopyWide.xy) * uCanopyWide.zw; }
+`;
 /** Needs psiGLSL and uLamp. */
 export const pastGLSL = /* glsl */ `
-uniform int uCasters;              // trees whose shadows fall on what you see
-uniform vec4 uCaster[${SHADOWS}];  // the middle of each, and half as wide as its piece of the map
-uniform sampler2D uCanopy;         // how much of each beam they stop, and how far behind that middle
-uniform vec2 uAcross;
+${canopyGLSL}
+uniform sampler2D uCanopy;         // how much of each beam the trees stop, and how far behind that middle
 ${bodyGLSL}
 // Share of the light arriving at p that neither you nor a tree stand in the way of.
 float past(vec3 p) {
   float open = pastYou(p);
-  vec3 right = vec3(uAcross, 0.).xzy, above = cross(uLamp, right);
-  for (int i = 0; i < uCasters; i++) {
-    vec3 d = p - uCaster[i].xyz;
-    vec2 at = vec2(dot(d, right), dot(d, above)) / uCaster[i].w;
-    float behind = -dot(d, uLamp);
-    if (max(abs(at.x), abs(at.y)) > .98 || behind < -uCaster[i].w) continue;
-    vec2 q = (vec2(i % ${TILES[0]}, i / ${TILES[0]}) + .5 + .5 * at) / vec2(${TILES.map((n) => n.toFixed(1)).join(', ')});
-    vec2 near = textureLod(uCanopy, q, 3.).xy;
-    if (near.x < .004) continue;
-    // sun and moon are discs: the farther a shadow falls, the softer it is
-    float soft = log2(1. + .009 * max(0., behind - near.y / near.x) * ${(TILE / 2).toFixed(1)} / uCaster[i].w);
-    vec2 s = textureLod(uCanopy, q, min(4., soft)).xy;
-    open *= 1. - s.x * smoothstep(.02, .2, behind - s.y / max(s.x, .001));
-  }
-  return open;
-}
-`;
-
-const treeGLSL = /* glsl */ `
-${timberGLSL}
-attribute vec4 root;       // its foot, from where you stand, and how tall it is
-attribute vec4 own;        // which kind it is; how it is turned, as cosine and sine; its own phase
-attribute vec4 state;      // how the wind is there; how much sun its foot gets, and its top; how far its shadow is worked out: below 0, left and right are swapped
-uniform float uTime, uPixel;
-uniform vec3 uEye, uLamp;
-
-vec3 turned(vec3 d) { d.z *= sign(state.w); return vec3(d.x * own.y - d.z * own.z, d.y, d.x * own.z + d.z * own.y); }
-/** Where a point of a tree is, from where you stand. All of it leans as one wave, and every bough has its own. */
-vec3 stands(vec3 p) {
-  float up = max(0., p.y), off = length(p.xz), much = state.x * up * up;
-  vec2 lean = vec2(.014 * much + psi(.009 * much, 1.7 * uTime + own.w).x, psi(.006 * much, 2.3 * uTime + 1.7 * own.w).x);
-  vec2 bough = psi(.03 * state.x * off, 3.1 * uTime + 9. * p.x + 14. * p.z + own.w);
-  const vec2 blows = vec2(${BLOWS.map((v) => v.toFixed(5)).join(', ')});
-  vec2 aside = (lean.x + .6 * bough.y) * blows + lean.y * vec2(-blows.y, blows.x);
-  return root.xyz + (turned(p) + vec3(aside.x, bough.x, aside.y)) * root.w * uPsi;
-}
-/** The share of the lamp's light that gets through the crown to a point of it: exact where its shadow is worked out, about right elsewhere. */
-float through(vec3 p, vec3 inside, vec3 wide) {
-  vec3 beam = vec3(dot(uLamp.xz, own.yz), uLamp.y, sign(state.w) * dot(uLamp.xz, vec2(-own.z, own.y))) / wide;
-  float a = dot(beam, beam), b = dot(inside, beam), c = min(0., dot(inside, inside) - 1.);
-  return exp(-5.5 * max(0., (sqrt(b * b - a * c) - b) / a));
+  if (uCanopyAt.w < .5) return open;
+  vec3 right = vec3(uAcross, 0.).xzy, d = p - uCanopyAt.xyz;
+  vec2 at = vec2(dot(d, right), dot(d, cross(uLamp, right))), q = canopy(at);
+  float edge = max(abs(q.x), abs(q.y)), behind = -dot(d, uLamp);
+  if (edge > .99) return open;
+  vec2 near = textureLod(uCanopy, .5 + .5 * q, 3.).xy;
+  if (near.x < .004) return open;
+  // sun and moon are discs: the farther a shadow falls, the softer it is
+  vec2 fine = uCanopyWide.xy + abs(at);
+  fine = uCanopyWide.xy * uCanopyWide.zw / (fine * fine);
+  float soft = log2(1. + ${(0.009 * MAP / 2).toFixed(3)} * max(0., behind - near.y / near.x) * min(fine.x, fine.y));
+  vec2 s = textureLod(uCanopy, .5 + .5 * q, min(4., soft)).xy;
+  return open * (1. - s.x * smoothstep(.02, .2, behind - s.y / max(s.x, .001)) * smoothstep(.99, .9, edge));
 }
 `;
 
 /** What is written into the map of shadows. */
 const CASTS = /* glsl */ `
-  varying vec4 vCast;   // from its middle: to the right, up; how far behind it, m; how much of its shadow is there
-  attribute vec4 tile;  // the middle of the tree, and half as wide as the map of it
-  uniform vec2 uAcross;
+  ${canopyGLSL}
+  varying float vBehind;
+  /** How wide a pixel of the map is there, m. */
+  float grain(vec3 at) { vec2 far = 1. + length(at - uCanopyAt.xyz) / uCanopyWide.xy; return ${(2 / MAP).toFixed(7)} * max(uCanopyWide.x * far.x * far.x / uCanopyWide.z, uCanopyWide.y * far.y * far.y / uCanopyWide.w); }
   void shadow(vec3 at) {
-    vec3 right = vec3(uAcross, 0.).xzy, d = at - tile.xyz;
-    float behind = -dot(d, uLamp), n = floor(own.w / 100.);
-    vCast = vec4(vec2(dot(d, right), dot(d, cross(uLamp, right))) / tile.w, behind, abs(state.w));
-    vec2 q = (vec2(mod(n, ${TILES[0].toFixed(1)}), floor(n / ${TILES[0].toFixed(1)})) + .5 + .5 * vCast.xy) / vec2(${TILES.map((n) => n.toFixed(1)).join(', ')});
-    gl_Position = vec4(2. * q - 1., clamp(.5 * behind / tile.w, -1., 1.), 1.);
+    vec3 right = vec3(uAcross, 0.).xzy, d = at - uCanopyAt.xyz;
+    vBehind = -dot(d, uLamp);
+    gl_Position = vec4(canopy(vec2(dot(d, right), dot(d, cross(uLamp, right)))), clamp(vBehind / 200., -1., 1.), 1.);
   }`;
-
-const limbGLSL = /* glsl */ `
-attribute vec4 grid;       // on the line of a limb: a point, the one before and the one after; and how far around it
-/** Where a point of the bark is, in the tree, which way it faces; and how thick the limb is there, how far up. */
-vec3 bark(float least, out vec3 facing, out float thick) {
-  vec4 here = timber(own.x, grid.x), before = timber(own.x, grid.y), after = timber(own.x, grid.z);
-  float way = TAU * floor(here.w) / 256., a = TAU * grid.w;
-  thick = .25 * fract(here.w);
-  vec3 ahead = normalize(after.xyz - before.xyz), across = vec3(-sin(way), 0., cos(way));
-  across = normalize(across - ahead * dot(across, ahead));
-  facing = cos(a) * across + sin(a) * cross(ahead, across);
-  // at the foot it spreads into roots
-  float foot = grid.x < ${(RINGS.trunk - 0.5).toFixed(1)} ? packet(3., 1.) * exp(-26. * max(0., here.y + .02)) : 0.;
-  return here.xyz + max(thick, least) * (1. + foot * (.16 + .1 * cos(3. * a + own.w) + .07 * cos(5. * a + 2. * own.w))) * facing;
-}
-`;
 
 const limbs = new ShaderMaterial({
   uniforms: shared, side: DoubleSide,
@@ -224,31 +184,10 @@ const limbs = new ShaderMaterial({
     }`,
 });
 
-const shootGLSL = /* glsl */ `
-attribute vec3 grid;       // which shoot; how far along it, and to which side of it
-// 'keep': the share of all shoots that are drawn; those with the highest ranks go first.
-const float REST = ${(1 / SHOOTS).toFixed(7)};
-/** A corner of a shoot, which turns its flat side to the eye, or to a beam, if there is one. Returns what is known of it, too, and the place it sits at. */
-vec3 shoot(float keep, vec3 eye, vec3 beam, out vec4 at, out vec4 way, out vec4 inside, out vec3 middle) {
-  float first = ${AT.shoots.toFixed(1)} + 3. * grid.x, rank = (grid.x + .5) * REST;
-  at = timber(own.x, first); way = timber(own.x, first + 1.); inside = timber(own.x, first + 2.);
-  middle = stands(at.xyz);
-  vec3 ray = beam == vec3(0.) ? normalize(middle - eye) : beam, ahead = turned(way.xyz);
-  float loose = psi(.09 * state.x, 6.3 * uTime + 40. * inside.w + own.w).x;
-  ahead = normalize(ahead + loose * vec3(.6, 1., -.4));
-  vec3 flat_ = ahead - ray * dot(ahead, ray), across = cross(ahead, ray);
-  float aslant = max(1e-3, length(flat_));
-  // seen from its end it is as long as it is wide
-  ahead += flat_ / aslant * max(0., .6 - aslant);
-  float big = at.w * root.w * uPsi * smoothstep(keep, .84 * keep, rank) / sqrt(keep);
-  return middle + big * (ahead * (grid.y - ${BACK}) + across / aslant * grid.z * ${ACROSS});
-}
-`;
-
 const crowns = new ShaderMaterial({
   uniforms: shared, side: DoubleSide, alphaToCoverage: true,
   vertexShader: /* glsl */ `
-    ${psiGLSL}${hazeGLSL}${mirrorGLSL}${treeGLSL}${shootGLSL}${shootsGLSL}
+    ${psiGLSL}${hazeGLSL}${mirrorGLSL}${treeGLSL}${shootGLSL}${shootsGLSL}${dressGLSL}
     uniform float uBeam;
     ${shedGLSL}${pastGLSL}
     varying vec3 vShoot, vWood, vNeedle, vOther;   // how far along it, and to its side; what it wears; the light that its wood gives back, and its needles
@@ -267,9 +206,8 @@ const crowns = new ShaderMaterial({
       vec3 light = vec3(uFill * way.w * (.34 + .3 * n.y) + uBeam * open * (.2 + .8 * half_ * half_ + .8 * packet(7., dot(ray, uLamp))));
       float dusk = smoothstep(.75, .25, uFill);
       if (dusk > 0.) light += 8. * dusk * shed(p, n) + 1.6 * torch(p, -ray);
-      vWood = light * mix(film(414., .26) * .4, film(380., .12) * .8, bare);
-      vNeedle = light * (tone > .965 ? film(420., .4) * .4 : film(822. + 26. * tone, .72 - .1 * tone) * mix(.15, .24, tone));
-      vOther = light * (tone > .965 ? film(432., .5) * .35 : film(840. + 26. * tone, .7 - .1 * tone) * mix(.16, .25, tone));
+      dress(tone, bare, vWood, vNeedle, vOther);
+      vWood *= light; vNeedle *= light; vOther *= light;
       vHaze = haze(ray * away, open);
       vShoot = vec3(grid.y, grid.z, wears(tone, bare));
       gl_Position = projectionMatrix * viewMatrix * vec4(corner.x, mirrored(corner.y), corner.z, 1.);
@@ -291,73 +229,37 @@ const casts = [
   new ShaderMaterial({
     uniforms: shared, side: DoubleSide,
     vertexShader: /* glsl */ `
-      ${psiGLSL}${treeGLSL.replaceAll('own.w', 'mod(own.w, 100.)')}${limbGLSL.replaceAll('own.w', 'mod(own.w, 100.)')}${CASTS}
-      void main() { vec3 n; float thick; shadow(stands(bark(.6 * tile.w / ${(TILE / 2).toFixed(1)} / root.w, n, thick))); }`,
+      ${psiGLSL}${treeGLSL}${limbGLSL}${CASTS}
+      void main() { vec3 n; float thick; shadow(stands(bark(.6 * grain(root.xyz) / root.w, n, thick))); }`,
     fragmentShader: /* glsl */ `
-      varying vec4 vCast;
-      void main() { if (max(abs(vCast.x), abs(vCast.y)) > 1.) discard; gl_FragColor = vec4(1., vCast.z, 0., 1.) * vCast.w; }`,
+      varying float vBehind;
+      void main() { gl_FragColor = vec4(1., vBehind, 0., 1.); }`,
   }),
   new ShaderMaterial({
     uniforms: shared, side: DoubleSide, alphaToCoverage: true,
     vertexShader: /* glsl */ `
-      ${psiGLSL}${treeGLSL.replaceAll('own.w', 'mod(own.w, 100.)')}${shootGLSL.replaceAll('own.w', 'mod(own.w, 100.)')}${shootsGLSL}${CASTS}
+      ${psiGLSL}${treeGLSL}${shootGLSL}${shootsGLSL}${CASTS}
+      uniform float uKept;
       varying vec3 vShoot;
       void main() {
         vec4 at, way, inside;
         vec3 p;
-        shadow(shoot(.5, uEye, -uLamp, at, way, inside, p));
+        shadow(shoot(uKept, uEye, -uLamp, at, way, inside, p));
         vShoot = vec3(grid.y, grid.z, wears(inside.w, step(${ALIVE.toFixed(1)}, own.x + .5)));
       }`,
     fragmentShader: /* glsl */ `
       ${psiGLSL}${shootsGLSL}
-      varying vec4 vCast;
+      varying float vBehind;
       varying vec3 vShoot;
       void main() {
         float there = worn(vShoot.xy, vShoot.z).a;
-        if (max(abs(vCast.x), abs(vCast.y)) > 1. || there < .06) discard;
-        gl_FragColor = vec4(vec2(1., vCast.z) * vCast.w, 0., there);
+        if (there < .06) discard;
+        gl_FragColor = vec4(1., vBehind, 0., there);
       }`,
   }),
 ];
-
-/** The bark of all limbs of a tree. Of each sort of them: how many sides, and every how many points of its line. */
-function skins({ trunk, boughs, twigs }) {
-  const grid = [], index = [];
-  const wrap = (first, rings, [sides, every]) => {
-    const at = [];
-    for (let k = 0; k < rings - 1; k += every) at.push(k);
-    at.push(rings - 1);
-    at.forEach((k, n) => {
-      for (let a = 0; a <= sides; a++) {
-        const here = grid.length / 4;
-        grid.push(first + k, first + at[Math.max(0, n - 1)], first + at[Math.min(at.length - 1, n + 1)], a / sides);
-        if (n && a) index.push(here, here - 1, here - sides - 1, here - 1, here - sides - 2, here - sides - 1);
-      }
-    });
-  };
-  wrap(AT.trunk, RINGS.trunk, trunk);
-  for (let n = 0; n < BOUGHS; n++) wrap(AT.boughs + n * RINGS.bough, RINGS.bough, boughs);
-  const geometry = new InstancedBufferGeometry();
-  geometry.userData.mirrored = index.length; // without the twigs
-  if (twigs) for (let n = 0; n < BOUGHS * TWIGS; n++) wrap(AT.twigs + n * RINGS.twig, RINGS.twig, twigs);
-  geometry.setAttribute('grid', new BufferAttribute(new Float32Array(grid), 4));
-  geometry.setIndex(index);
-  return geometry;
-}
-
-/** A square for each of so many shoots. */
-function squares(many) {
-  const grid = new Float32Array(12 * many), index = [];
-  for (let n = 0; n < many; n++) {
-    grid.set([n, 0, -1, n, 0, 1, n, 1, -1, n, 1, 1], 12 * n);
-    index.push(4 * n, 4 * n + 1, 4 * n + 2, 4 * n + 1, 4 * n + 3, 4 * n + 2);
-  }
-  const geometry = new InstancedBufferGeometry();
-  geometry.userData.mirrored = 6 * Math.ceil(many * MIRRORED);
-  geometry.setAttribute('grid', new BufferAttribute(grid, 3));
-  geometry.setIndex(index);
-  return geometry;
-}
+/** What casts the shadows of trees up to so far off, m; so many of them, and so large a share of their shoots. */
+const SHADES = [{ far: 26, most: 14, limbs: 1, shoots: 0.5 }, { far: Infinity, most: 50, limbs: 2, shoots: 0.16 }];
 
 /** How the wind takes hold of one. Bare wood hardly bends. */
 const bends = (tree) => tree.wind * (tree.alive ? 1 : 0.3);
@@ -373,7 +275,7 @@ export const topOf = (tree, t) => (timber.texture && !tree.alive ? stands(tree, 
 export function makeTrees() {
   Object.assign(shared, {
     uTimber: { value: null }, uShoots: { value: null }, uCanopy: { value: null }, uCrisp: { value: 0.06 },
-    uCasters: { value: 0 }, uCaster: { value: new Float32Array(SHADOWS * 4) },
+    uCanopyAt: { value: [0, 0, 0, 0] }, uCanopyWide: { value: [1, 1, 1, 1] }, uKept: { value: 1 },
   });
   /** Room for the trees of one sort. */
   const stand = (geometry, material, { most, far }, more = {}) => {
@@ -382,20 +284,23 @@ export function makeTrees() {
     mesh.onBeforeRender = () => { geometry.drawRange.count = shared.uMirror.value < 0 ? geometry.userData.mirrored : Infinity; };
     return { mesh, slots, most, far, count: 0 };
   };
-  const drawn = [LIMBS.map((sort) => stand(skins(sort), limbs, sort)), CROWNS.map((sort) => stand(squares(sort.shoots), crowns, sort))];
-  const few = { most: SHADOWS, far: SHADY }, shades = [stand(skins(LIMBS[1]), casts[0], few, { tile: 4 }), stand(squares(SHOOTS / 2), casts[1], few, { tile: 4 })];
+  const drawn = [LIMBS.map((sort) => stand(skins(sort), limbs, sort)), CROWNS.map((sort) => stand(squares(sort.shoots), crowns, sort))], afar = makeAfar(LIMBS[1], HORIZON);
+  const shades = SHADES.map((sort) => {
+    const pair = [stand(skins(LIMBS[sort.limbs]), casts[0], sort), stand(squares(Math.ceil(SHOOTS * sort.shoots)), casts[1], sort)];
+    pair[1].mesh.onBeforeRender = () => { shared.uKept.value = sort.shoots; };
+    return pair;
+  });
   const built = new Promise((resolve) => later(function* () {
     shared.uTimber.value = (yield* fell()).texture;
     resolve();
   }, true));
 
   const forget = (sort) => { sort.count = 0; };
-  const put = (sort, one, phase = one.own) => {
+  const put = (sort, one) => {
     const { slots } = sort, n = sort.count++;
     slots.root.setXYZW(n, one.dx, one.height, one.dz, one.tall * one.grown);
-    slots.own.setXYZW(n, one.kind, Math.cos(one.turned), Math.sin(one.turned), phase);
+    slots.own.setXYZW(n, one.kind, Math.cos(one.turned), Math.sin(one.turned), one.own);
     slots.state.setXYZW(n, bends(one), one.sun[0], one.sun[1], one.flips * Math.max(0.01, one.cast));
-    return n;
   };
   const show = (sort) => {
     sort.mesh.geometry.instanceCount = sort.count;
@@ -404,15 +309,20 @@ export function makeTrees() {
   };
 
   /** Lists the trees around the observer at (x, z) in `near`, nearest first. */
-  let from = [Infinity, 0], all = [];
+  let from = [Infinity, 0], all = [], here = [0, 0];
+  const middle = { x: NaN, y: 0, z: 0 };
   function gather(x, z, t) {
+    here = [x, z];
     if (Math.hypot(x - from[0], z - from[1]) > 4) {
       from = [x, z];
       all = [];
       const ci = Math.round(x / SPACING), cj = Math.round(z / SPACING);
       for (let i = ci - REACH; i <= ci + REACH; i++) for (let j = cj - REACH; j <= cj + REACH; j++) all.push(...groveAt(i, j));
-      all = all.filter((tree) => Math.hypot(tree.x - x, tree.z - z) < HORIZON + 8);
+      const far = (tree) => Math.hypot(tree.x - x, tree.z - z);
+      all = all.filter((tree) => far(tree) < HORIZON + 8);
+      afar.plant(all.filter((tree) => tree.alive && far(tree) > 20).sort((a, b) => far(a) - far(b)), x, z);
     }
+    afar.follow(x, z, Math.max(0.08, 0.5 + 0.5 * weather.fair + 0.55 * weather.gloom));
     const found = [], risen = vacuum.amplitude > 0.9999;
     for (const tree of all) {
       tree.dx = tree.x - x;
@@ -429,45 +339,66 @@ export function makeTrees() {
     trees.near = found.sort((a, b) => a.away - b.away);
   }
 
-  /** Plants those that you see, and lets those cast shadows whose shadows you see. */
-  function look(t) {
-    const seen = view(), [lx, ly, lz] = shared.uLamp.value;
-    for (const sort of drawn.flat()) forget(sort);
-    for (const one of shades) forget(one);
-    shared.uCasters.value = 0;
-    if (!timber.texture) return;
-    // whose shadows? Look along each, in lengthening steps
+  /** Moves the map of shadows on with you. They sway so slowly that every other frame will do: returns null in between, or else what tells whether something at such an offset from you is on the map. */
+  function lay([x, z]) {
+    const [lx, ly, lz] = shared.uLamp.value, flat = Math.hypot(lx, lz), [ax, az] = shared.uAcross.value;
+    const cx = Math.round(x / GRID) * GRID, cz = Math.round(z / GRID) * GRID, moved = cx !== middle.x || cz !== middle.z;
+    if (moved) Object.assign(middle, { x: cx, z: cz, y: land.survey(cx, cz)[0] });
+    const at = [cx - x, middle.y, cz - z];
+    trees.stale = moved || !trees.stale;
+    shared.uCanopyAt.value = [...at, trees.stale ? 0 : shared.uCanopyAt.value[3]];
+    if (!trees.stale) return null;
+    // a level disc looks lower to the lamp than it is wide, and what stands on it hardly does
+    const wide = [26, 26 * ly + 8 * flat], ends = [SHADY - 12, (SHADY - 12) * ly + 14 * flat];
+    shared.uCanopyWide.value = [...wide, ...ends.map((end, n) => (end + wide[n]) / end)];
+    return (dx, y, dz, margin) => {
+      const d = [dx - at[0], y - at[1], dz - at[2]], right = d[0] * ax + d[2] * az, up = d[0] * ly * az + d[1] * (lz * ax - lx * az) - d[2] * ly * ax;
+      return Math.abs(right) < ends[0] + margin && Math.abs(up) < ends[1] + margin;
+    };
+  }
+
+  /** Whose shadows are on the map: those whose shadows you see. `lies`: whether something is on it. */
+  function choose(t, seen, lies) {
+    const [lx, ly, lz] = shared.uLamp.value;
+    for (const sort of shades.flat()) forget(sort);
     for (const tree of trees.near) {
       tree.cast = 0;
-      const n = shades[0].count;
-      if (tree.away > SHADY || n === SHADOWS || !trees.map) continue;
+      if (!trees.map) continue;
       const { dx, dz, reach, rise } = tree, long = (rise + reach) / Math.max(0.02, ly);
+      if (!lies(dx, tree.height + rise, dz, reach)) continue;
+      const pair = shades.find(([{ far, count, most }]) => tree.away < far && count < most);
+      if (!pair) continue;
+      // look along each, in lengthening steps
       let falls = seen(dx, dz, reach + 1, 0, tree.height + rise);
       for (let s = 0, next; s < long && !falls; s = next) {
         next = 1.4 * s + 6;
         falls = seen(dx - lx * (s + next) / 2, dz - lz * (s + next) / 2, reach + (next - s) / 2);
       }
-      tree.cast = falls ? Math.min(1, (SHADY - tree.away) / 20) : 0;
-      if (falls) tree.nth = n;
-      if (falls) { ready(tree, t); put(shades[0], tree, tree.own % TAU + 100 * n); put(shades[1], tree, tree.own % TAU + 100 * n); }
       if (!falls) continue;
-      // its piece of the map holds it from the foot to the top
-      const { middle: [mx, , mz], reach: wide, high } = timber.forms[tree.kind], c = Math.cos(tree.turned), s = Math.sin(tree.turned), across = 0.6 * tree.tall, half = 0.5 * high * tree.tall + 0.2;
-      const at = [dx + across * (mx * c - tree.flips * mz * s), tree.height + half - 0.3, dz + across * (mx * s + tree.flips * mz * c), Math.max(Math.hypot(half, 0.5 * wide * tree.tall), 1.05 * wide * tree.tall)];
-      shared.uCaster.value.set(at, 4 * n);
-      for (const one of shades) one.slots.tile.setXYZW(n, ...at);
-    }
-    shared.uCasters.value = shades[0].count;
-    for (const tree of trees.near) {
-      if (!seen(tree.dx, tree.dz, tree.reach + 1, 0, tree.height + tree.rise)) continue;
+      tree.cast = Math.max(0, Math.min(1, (SHADY - tree.away) / 20));
       ready(tree, t);
-      for (const sorts of drawn) {
-        const sort = sorts.find(({ far, count, most }) => tree.away < far && count < most);
-        if (sort) put(sort, tree);
+      for (const sort of pair) put(sort, tree);
+    }
+    for (const sort of shades.flat()) show(sort);
+    shared.uCanopyAt.value[3] = shades.reduce((sum, [{ count }]) => sum + count, 0);
+  }
+
+  /** Plants those that you see, and lets those cast shadows whose shadows you see. */
+  function look(t) {
+    const seen = view(), lies = lay(here);
+    for (const sort of drawn.flat()) forget(sort);
+    if (timber.texture) {
+      if (lies) choose(t, seen, lies);
+      for (const tree of trees.near) {
+        if (tree.alive && tree.away > CLOSE || !seen(tree.dx, tree.dz, tree.reach + 1, 0, tree.height + tree.rise)) continue;
+        ready(tree, t);
+        for (const sorts of drawn) {
+          const sort = sorts.find(({ far, count, most }) => tree.away < far && count < most);
+          if (sort) put(sort, tree);
+        }
       }
     }
     for (const sort of drawn.flat()) show(sort);
-    for (const one of shades) show(one);
   }
 
   /** The sun it has, and how much of it stands there: far trees grow out of the haze as you come closer. */
@@ -477,29 +408,30 @@ export function makeTrees() {
     tree.grown = Math.sin(TAU / 4 * Math.min(1, (HORIZON - away) / 40)) ** 2;
   }
 
-  const scene = new Scene().add(...shades.map(({ mesh }) => mesh)), camera = new Camera(), shoots = makeShoots();
+  const scene = new Scene().add(...shades.flat().map(({ mesh }) => mesh)), camera = new Camera(), shoots = makeShoots();
   let painted = false;
   const trees = {
-    meshes: drawn.flat().map(({ mesh }) => mesh), casts: [...shades.map(({ mesh }) => mesh), shoots.mesh], near: [], gather, look,
+    meshes: [...drawn.flat().map(({ mesh }) => mesh), afar.mesh], casts: [...shades.flat().map(({ mesh }) => mesh), shoots.mesh, ...afar.studies], near: [], gather, look,
     built, // a promise: the world can begin with them
-    map: null,
+    map: null, stale: false,
     /** Draws their shadows. */
     shade(renderer) {
       if (!painted) {
         const gl = renderer.getContext();
         if (gl.isContextLost()) return;
         shoots.paint(renderer);
+        afar.paint(renderer);
         renderer.setRenderTarget(null);
         shared.uCrisp.value = gl.getParameter(gl.SAMPLES) ? 0.06 : 0.35; // not every canvas can show half a pixel
         painted = true;
       }
       if (!trees.map) {
         if (!['EXT_color_buffer_float', 'EXT_color_buffer_half_float'].some((name) => renderer.extensions.has(name))) return;
-        trees.map = new WebGLRenderTarget(TILES[0] * TILE, TILES[1] * TILE, { type: HalfFloatType, samples: 4, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
+        trees.map = new WebGLRenderTarget(MAP, MAP, { format: RGFormat, type: HalfFloatType, samples: 4, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
         shared.uCanopy.value = trees.map.texture;
         renderer.domElement.addEventListener('webglcontextrestored', () => { painted = false; });
       }
-      if (!shades[0].count) return;
+      if (!trees.stale || !shared.uCanopyAt.value[3]) return;
       renderer.setRenderTarget(trees.map);
       renderer.render(scene, camera);
     },

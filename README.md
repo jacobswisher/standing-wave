@@ -441,7 +441,8 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/sky.js` | air, clouds, sun, moon, stars, the Milky Way |
 | `src/aurora.js` | northern lights: curtains that hang from a curve drawn by ψ |
 | `src/forest.js`, `src/grove.js` | where trees stand, and what has become of them: pines, alone or in groups, and bare wood where the sea has come |
-| `src/boughs.js`, `src/shoots.js`, `src/trees.js` | how a tree is built, from its trunk to the last twig; a shoot, needle by needle; how all of that looks, sways and casts shadows |
+| `src/boughs.js`, `src/shoots.js`, `src/limbs.js` | how a tree is built, from its trunk to the last twig; a shoot, needle by needle; and what the graphics card makes of both |
+| `src/trees.js`, `src/afar.js` | how trees look, sway and cast shadows; and pictures of them from all sides, for those far off |
 | `src/grass.js` | marram on the dunes, in tussocks with ears: each leaf a quarter of a wave, bent by the gusts |
 | `src/strewn.js`, `src/gifts.js` | what the sea leaves where the highest waves end, and what it leaves there once in a while; light on its way through glass |
 | `src/comb.js`, `src/skim.js` | picking up what you see, and what becomes of it; a stone in your hand, and throwing it |
