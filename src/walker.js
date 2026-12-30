@@ -4,7 +4,7 @@ import { land, landWaves, shared } from './world.js';
 
 const STROLL = 1.5, WALK = 3.0, RUN = 7.0; // m/s; you stroll with the detector out
 export const EYE = 1.68;                   // m
-export const DEEP = 1.35;                  // m; water up to your armpits: into any deeper you do not get
+export const DEEP = 1.35;                  // m; water up to your armpits: into any deeper you do not get, be it because of the highest waves
 const HEAVY = 0.45;                        // m, over so much depth it stops you
 export const WADES = 0.85;                 // m; so deep you can still search and dig
 const STEP = 0.45;                         // m, up
@@ -20,7 +20,7 @@ export function makeWalker(start) {
     ...start, pitch: -0.02,
     vx: 0, vz: 0, pace: 0,       // velocity, speed
     stride: 0,                   // phase of the gait: a foot lands at every multiple of π
-    depth: 0,                    // of water where you stand
+    depth: 0, awash: 0,          // m of water where you stand; and how deep it gets there with the highest waves
     aloft: false, stone: false,  // on boards, over sand or sea, or on rock
     eye: null, bob: [0, 0],
     kneel: 0, lean: 0,           // m, how far down to the sand, and forward
@@ -29,17 +29,18 @@ export function makeWalker(start) {
     stood: null,                 // where you last stood on the ground, and not in deep water
   };
   const footfalls = [];          // [{ x, z, at, depth, force }], newest first
-  const under = (height) => shared.uTide.value - height; // how deep still water is over it
+  /** How deep still water is over the ground at an offset, which is so high; and how deep it gets with the highest waves. */
+  const under = (height) => shared.uTide.value - height, most = (x, z, height) => under(height) + water.crest(x, z, under(height));
 
   /**
    * What becomes of a way (dx, dz) through deep water: the nearer it reaches to your shoulders, the less of what leads deeper
    * into it remains, while along its edge and back you may go. And it lifts you, and carries you back, if it rises around you.
    */
   function waded(dx, dz, height, gx, gz, floor, dt) {
-    const was = under(height), far = Math.hypot(dx, dz);
+    const was = most(0, 0, height), far = Math.hypot(dx, dz);
     let held = false;
     if (you.aloft) {                      // from a jetty you do not step into it either, but along its edge
-      const dry = (x, z) => floor(x, z) > -Infinity || under(land.at(x, z)[0]) < DEEP;
+      const dry = (x, z) => floor(x, z) > -Infinity || most(x, z, land.at(x, z)[0]) < DEEP;
       if (far < 1e-6 || dry(dx, dz)) return [dx, dz, held];
       for (const turn of [0.3, -0.3, 0.7, -0.7, 1.2, -1.2]) {
         const [x, z] = along(dx, dz, turn);
@@ -52,14 +53,14 @@ export function makeWalker(start) {
       dx += gx * back;
       dz += gz * back;
     }
-    const [to, ...slope] = land.at(dx, dz), deep = under(to);
+    const [to, ...slope] = land.at(dx, dz), deep = most(dx, dz, to);
     if (deep > DEEP - HEAVY && deep > was) {
       const steep = Math.hypot(...slope) || 1, [nx, nz] = slope.map((g) => -g / steep), into = Math.max(0, dx * nx + dz * nz);
       const s = Math.min(1, (deep - DEEP + HEAVY) / HEAVY), stops = s * s * (3 - 2 * s) * into;
       held = s > 0.7 && into > 0.5 * far;
       dx -= stops * nx;
       dz -= stops * nz;
-      if (s === 1 && under(land.at(dx, dz)[0]) > Math.max(DEEP + 0.01, was)) dx = dz = 0;
+      if (s === 1 && most(dx, dz, land.at(dx, dz)[0]) > Math.max(DEEP + 0.01, was)) dx = dz = 0;
     }
     return [dx, dz, held];
   }
@@ -117,6 +118,8 @@ export function makeWalker(start) {
     you.aloft = on > ground;
     you.stone = Boolean(rock?.stone) && !you.aloft;
     you.depth = you.aloft ? 0 : Math.max(0, level - ground);
+    const rest = water.rests(you.x, you.z)[0] - ground;
+    you.awash = you.aloft ? 0 : Math.max(0, rest + water.crest(0, 0, rest));
     if (!you.aloft && you.depth < 1) you.stood = { x: you.x, z: you.z };
     you.eye = you.eye === null ? stand : you.eye + (stand - you.eye) * (1 - Math.exp(-14 * dt));
 

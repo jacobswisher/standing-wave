@@ -1,9 +1,10 @@
+import { exposed } from './isle.js';
 import { later } from './later.js';
 import { PIPES } from './organ.js';
 import { re, scatter, TAU, vacuum } from './psi.js';
 import { forgiving } from './steady.js';
 import { water } from './water.js';
-import { CHORD, gusts, land, landWaves, WIND } from './world.js';
+import { CHORD, gusts, land, landWaves, shared, WIND } from './world.js';
 
 // Two kinds of source, both nothing but sums of sines: oscillators for the notes, and loops
 // of thousands of waves in random phase for whatever hisses, washes or crunches. To add up a loop takes a moment,
@@ -171,6 +172,8 @@ export const rehearse = () => later(function* () {
   }
 });
 
+// The open sea is heard from as far as this, m, and so loud from there.
+const AFAR = [60, 130, 260, 480], LOUD = [0.9, 0.5, 0.26, 0.13];
 // The notes of bubbles about your legs: the smaller, the higher.
 const BUBBLES = [3, 15 / 4, 4, 9 / 2, 5, 6, 15 / 2, 9].map((ratio) => 4 * A * ratio);
 
@@ -251,7 +254,7 @@ export function makeSound(ctx) {
   };
 
   const chord = CHORD.map((ratio) => hum(A * ratio, 0.8));
-  const wind = loop('wind'), wash = loop('wash'), surf = loop('surf'), fizz = loop('fizz'), blades = loop('blades'), needles = loop('needles');
+  const wind = loop('wind'), wash = loop('wash'), surf = loop('surf'), roar = loop('surf', 0.43), fizz = loop('fizz'), blades = loop('blades'), needles = loop('needles');
   const insects = [loop('cricket'), loop('katydid')], fire = loop('fire'), furrow = loop('sand', 0.86), grit = loop('sand', 1.62);
   const showers = [loop('rain'), loop('rain', 0.79)]; // which are never in step again
   const flap = loop('flap');
@@ -272,7 +275,8 @@ export function makeSound(ctx) {
   const pipes = PIPES.map(({ ratio, long }) => reed(A * ratio, 9, 0.22 + 0.11 * long, 0.55)), hiss = loop('fizz', 0.45);
   /** Whether time stands still for it, as while somebody calls you. All that began then would sound at once in the end. */
   const asleep = () => ctx.state !== 'running' && !ctx.startRendering;
-  let steps = 0, next = 0, sang = false, muted = false, ear = 0, tune = null, thunders = []; // those that roll just now
+  const afar = new Float32Array(8 * AFAR.length), white = new Float32Array(24).fill(1); // how much of the open sea there is; and how white it was around you
+  let steps = 0, heard = 0, din = 0, crashed = 0, next = 0, sang = false, muted = false, ear = 0, tune = null, thunders = []; // those that roll just now
 
   /** Where a sound that ends is made: so far to one `side` of you, and so much of it goes to the hall. `over` takes it down again. */
   const spot = (side, wet) => {
@@ -471,17 +475,37 @@ export function makeSound(ctx) {
       hiss.set(0.05 * low * Math.min(1.5, air), air > 1e-4 ? itsWay / air : 0);
 
       // Water, as you see it: how much of it lies around you, and where waves are breaking.
-      const heardAt = [0, 0, 0, 0]; // lying, its side; breaking, its side
-      for (const [r, share] of [[3, 0.42], [10, 0.33], [26, 0.25]]) for (let i = 0; i < 8; i++) {
+      const heardAt = [0, 0, 0, 0, 0, 0]; // lying, its side; small waves breaking, their side; great ones, theirs
+      for (const [k, [r, share]] of [[3, 0.42], [10, 0.33], [26, 0.25]].entries()) for (let i = 0; i < 8; i++) {
         const angle = (i + r) * TAU / 8, x = r * Math.cos(angle), z = r * Math.sin(angle);
-        const ground = land.at(x, z)[0], [level, breaking] = water.at(x, z, ground), side = (x * rx + z * rz) / r;
-        const lying = share / 8 * Math.min(1, Math.max(0, 3 * (level - ground))), rush = share / 8 * breaking;
-        [lying, lying * side, rush, rush * side].forEach((v, k) => { heardAt[k] += v; });
+        const ground = land.at(x, z)[0], [level, breaking, roars] = water.at(x, z, ground), side = (x * rx + z * rz) / r;
+        const lying = share / 8 * Math.min(1, Math.max(0, 3 * (level - ground))), rush = share / 8 * (breaking - roars), great = 0.25 * share * roars ** 3; // where it falls over, not the foam behind it
+        [lying, lying * side, rush, rush * side, great, great * side].forEach((v, n) => { heardAt[n] += v; });
+        // and every front of theirs that passes there is heard by itself
+        const n = 8 * k + i, fell = roars > 0.6 && white[n] < 0.3;
+        white[n] = roars;
+        if (!fell || t - crashed < 0.3) continue;
+        crashed = t;
+        const loud = low * (0.7 + 0.6 * scatter(steps + 3.1 * n)) / (1 + r / 11);
+        strike({ name: 'surf', length: 2.4, level: 0.62 * loud, skew: 0.42, side: 0.8 * side });
+        strike({ name: 'fizz', delay: 0.35, length: 2.8, level: 0.1 * loud, skew: 0.5, side: 0.8 * side });
+        if (r < 20) strike({ from: 74, to: 36, length: 0.55, level: 0.2 * loud, skew: 0.4, side: 0.5 * side });
+        steps++;
       }
-      const [lying, itsSide, rush, rushSide] = heardAt;
+      // The great waves of the open coast are heard from afar, too: from the sea in so many directions, one of which is asked every time.
+      const asked = heard++ % afar.length, way = asked * TAU / 8, far = AFAR[Math.floor(asked / 8)];
+      afar[asked] = exposed(you.x + far * Math.cos(way), you.z + far * Math.sin(way));
+      afar.forEach((share, n) => {
+        const great = 0.01 * share * LOUD[Math.floor(n / 8)] * (0.75 + re(0.25, shared.uSwell.value[1]));
+        heardAt[4] += great;
+        heardAt[5] += great * (Math.cos(n * TAU / 8) * rx + Math.sin(n * TAU / 8) * rz);
+      });
+      const [lying, itsSide, rush, rushSide, great, greatSide] = heardAt, all = rush + 0.25 * great, allSide = rushSide + 0.25 * greatSide;
       wash.set(0.24 * keen * Math.sqrt(lying), lying ? 0.8 * itsSide / lying : 0);
-      surf.set(4.2 * low * rush ** 0.9, rush ? 0.9 * rushSide / rush : 0);
-      fizz.set(0.8 * keen * rush ** 0.7, rush ? 0.9 * rushSide / rush : 0);
+      surf.set(low * 4.2 * all ** 0.9 / Math.hypot(1, 5.6 * all), all > 1e-6 ? 0.9 * allSide / all : 0); // never louder than it may be
+      fizz.set(0.8 * keen * all ** 0.7, all > 1e-6 ? 0.9 * allSide / all : 0);
+      din = low * great / (0.1 + great);
+      roar.set(0.75 * din, great > 1e-6 ? 0.75 * greatSide / great : 0);
       // Grass whispers in the gusts, and rustles about your legs.
       const [stirred, whither] = grass.heard;
       blades.set(0.09 * keen * Math.min(1.5, stirred) + 0.14 * low * Math.min(1, grass.brushed * you.pace / 2), stirred ? 0.8 * (whither[0] * rx + whither[1] * rz) / stirred : 0);
@@ -501,7 +525,7 @@ export function makeSound(ctx) {
     sweep({ level, id }, side) {
       if (!level && !sang) return;
       sang = level > 0;
-      const now = ctx.currentTime, loud = level ** 0.8; // what is faint is not to be lost in the surf
+      const now = ctx.currentTime, loud = level ** 0.8 * (1 + 0.9 * din); // what is faint is not to be lost in the surf
       for (const [made, to] of [[singing, id < 0 ? 0 : 0.2 * loud], [iron, id < 0 ? 0.28 * loud : 0]]) {
         made.gain.gain.setTargetAtTime(to, now, to < made.last ? 0.06 : 0.015); // and rings on for a moment, as you may have gone past
         made.last = to;

@@ -2,7 +2,7 @@
 
 A walk over an island with a metal detector, in three.js. Sweep the sand, listen, dig. Most
 of what you find is trash. Now and then it is not. The island is large and has nine kinds of land, from black
-beaches to a pine wood, and a map that is blank until you have been there. Or keep your eyes open, and pick up the glass that the
+beaches to a pine wood, great waves break on its open coast, and its map is blank until you have been there. Or keep your eyes open, and pick up the glass that the
 sea has polished, a flat stone to skip over the water, or a long stick to write with in the sand. Or take the string of
 a kite that somebody has left there, and see from up there what lies under the beach. And if you give it time, there is a
 dog that comes along. There is no clock, no score and no way to lose.
@@ -15,6 +15,7 @@ sit down in the sand and see who comes, or build a castle there. And whatever yo
 
 <p>
   <img src="docs/kite.jpg" width="99%" alt="Sunrise. An orange kite with a long tail flies over a lagoon, between a purple sky and the golden glow around the sun. Its string runs down to where you stand at the edge of the foam. Pines lean on the dunes, bare trees stand in the shallows, and the water shows them all again.">
+  <img src="docs/breakers.jpg" width="99%" alt="Evening, up to the ankles in the sea. A wave falls over in front of you from one side to the other, white, with green water showing through its torn foam and a fine spray above it. Lace drifts at your feet. Behind the wave the low sun, and clouds in a sky from gold to violet.">
   <img src="docs/clouds.jpg" width="99%" alt="Noon in the dunes. White heaps of cloud, flat below and round on top, stand one behind the other over a lagoon, with thin veils above them. A pine grows by the water, beach grass on the slope.">
   <img src="docs/drift.jpg" width="99%" alt="Sunset on the beach. The foot of a washed-up tree, all its roots still on it, lies on rippled sand before a lagoon and throws a long violet shadow.">
   <img src="docs/wood.jpg" width="99%" alt="In the pine wood before evening. A path winds between tall trunks, ferns reach over it from both sides, and the sun stands behind the trees.">
@@ -130,6 +131,18 @@ wave is zero (`src/ways.js`).
 around you on the beach, and three times as far from the top of a dune or through the eyes of a kite. Places you have been to are drawn as tiny engravings
 of themselves. Press the sheet somewhere, and the needle in the corner of your eye points there and tells how far it is. Each
 pixel is worked out from the same waves as the land, once, when you have moved the sheet (`src/chart.js`, `src/known.js`).
+
+## Breakers
+
+In the lagoons where you begin the sea only laps at the sand. Go out to the open coast, and great waves come in. You hear them from
+afar. Far out they are long and low. The shallower it gets the slower they go, so they crowd together, turn along the shore and
+stand up, and light comes through their crests. Where one is too high for the water under it, it falls over, drops fly, and what is left of it
+runs on as white water, up the sand and back. How far in you can wade there is up to the highest of them.
+
+Such a wave is no sine. It is a wave and all of its overtones, each of them so many times as strong as the one before, and a sum like
+that has a short formula, however many there are (`surf` in `src/water.js`). The less water there is under it the stronger they are, and that
+makes its front steep and its back long. How much of the open sea gets to a place, and how late every crest does, depends on where
+around the island it is (`src/isle.js`). Six more waves tear the foam: holes open in it, and grow until there is nothing left.
 
 ## Detecting
 
@@ -487,7 +500,7 @@ than people took, walks into everything solid from all sides, keeps an ear on ea
 chases the birds, the crabs and the seals, sits still until they come back, watches the sun set, lets clouds pass before it, holds a gamepad, turns round with a compass in hand, counts the seconds from a lightning to its thunder, digs in black sand, does without all that sways and turns for whoever wants less motion, measures the rainbow, the glory and the
 northern lights in the finished picture, takes postcards and reads what is on them, empties a pocket coin by coin, rubs three dozen lumps bare, picks up glass, listens to a shell, throws a starfish back, skips stones, writes in the sand, builds castles, and lets waves, rain, feet and hands
 take it all away, plays with the dog until it goes home and holds a ruler to its legs meanwhile, kneels at rock pools, touches whoever lives there and keeps still until they come, flies kites in gusts and in mist, looks for what lies under the beach from above and from where you stand, walks a labyrinth to its middle and tries to cheat in it, watches your shadow walk, sends a quarter of a million rays of light
-through the ripples to see where they land, wades out until the sea lets it go no farther and finds back from everywhere, holds the shadow of each tree against its wood, looks under every fallen trunk and balances along on some, takes the graphics card away and gives it back, makes sure that all files
+through the ripples to see where they land, wades out until the sea lets it go no farther and finds back from everywhere, stands among the breakers and listens to them, holds the shadow of each tree against its wood, looks under every fallen trunk and balances along on some, takes the graphics card away and gives it back, makes sure that all files
 are asked for at once and that no shader is used before it is ready, looks for room
 between the words on windows of six shapes, unfolds the map, moves it with one finger and with two and looks whether there is water where it shows water, and compares the land, water and sunlight worked out in JavaScript
 with those in the shaders. All of it takes about a quarter of an hour.
@@ -506,7 +519,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/isle.js` | the island: which land is where, how high each lies, where the sea begins, the creeks of the marsh |
 | `src/world.js` | land (18 waves tuned as a chord, and the island under them), sand ripples, clods, gusts |
 | `src/soil.js`, `src/floor.js`, `src/ways.js` | what the ground of each land is made of; litter, moss, cobbles and cracked salt, painted once; paths |
-| `src/water.js` | tide, sea, surf that breaks and runs up the sand, foam, nets of light on the bed, and where drops of rain fall |
+| `src/water.js` | tide, sea, surf that breaks and runs up the sand, great waves on the open coast, foam, nets of light on the bed, and where drops of rain fall |
 | `src/ground.js` | the surface of land and sea: light, shadows, reflection, footfall rings, holes |
 | `src/known.js`, `src/chart.js` | what you have seen of the island; the map of it |
 | `src/trails.js` | who walked here before you, which way, and what they did, dropped and wrote there |

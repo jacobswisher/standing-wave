@@ -547,7 +547,7 @@ async function main() {
       digging.press(you, detector.at);
       drip.tread(detector.at.x, detector.at.z, 0.22);
     }
-    else if (wish.dig && detector.out && you.depth > WADES) hud.say([{ text: 'too deep to dig here', y: 0.7, size: 10 }], 4);
+    else if (wish.dig && detector.out && you.awash > WADES) hud.say([{ text: 'too deep to dig here', y: 0.7, size: 10 }], 4);
     else if (wish.stow || (wish.dig && !detector.out)) detector.out = !detector.out;
     if (wish.mute && sound) hud.say([{ text: sound.mute() ? 'sound off    m turns it on again' : 'sound on', y: 0.7, size: 10 }], 3);
     const packets = digging.step(you, wish, dt);
@@ -558,7 +558,7 @@ async function main() {
     you.pitch += tilt;
     nod -= tilt;
 
-    wish.stroll = detector.out && you.depth < WADES && !combing.leads && !pools.leads && !kites.leads && !skim.holds && !pen.holds;
+    wish.stroll = detector.out && you.awash < WADES && !combing.leads && !pools.leads && !kites.leads && !skim.holds && !pen.holds;
     const { ahead, aside } = wish;
     cards.step(Boolean(ahead || aside), dt);
     chart.step(you, wish.leaf, Boolean(ahead || aside), dt);

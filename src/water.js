@@ -1,4 +1,4 @@
-import { rests } from './isle.js';
+import { rests, rolls } from './isle.js';
 import { TAU, Field, im, mode, re } from './psi.js';
 import { land, shared } from './world.js';
 
@@ -29,46 +29,77 @@ const LEAN = 0.55, PEAK = 0.5;                    // how far crests lean forward
 const SETS = 0.382;                               // waves come in sets: none is as high as the last
 const STILL = 0.22;                               // m, the depth where the open sea has half died down
 const LEAD = 0.7;                                 // radians by which the foaming front leads the crest
+// On the open coast there are great waves among them, with more room from one to the next. The less water there is under one, the more
+// overtones it has, each of them so many times as strong as the one before: its front gets steep, and its back long. Once it is too
+// high for the depth it falls over, and from then on it is as high as the depth allows
+const GREAT = { crowd: 4, late: 0.6, more: 0.2, tall: 1.15, sinks: 5, falls: 0.7, tones: [0.25, 0.53, 3], front: 0.56 };
+const TURN = TAU / 6;                             // radians by which the fastest part of the front is ahead of the crest
 
 let swells = [0, 0];
+const mix = (a, b, s) => a + (b - a) * s;
+
+/** How high the highest of them is over so much water, m; and how much it falls over, 0..1. */
+function tall(d, open) {
+  const free = open * GREAT.tall / (1 + (d / GREAT.sinks) ** 2), most = GREAT.falls * d + 1e-4, both = Math.hypot(free, most);
+  return [free * most / both, free / both];
+}
 
 /**
  * The swell over `still` metres of water (below 0: sand above the still level), where waves come
  * in `lag` radians late, and `swell` is the share of it that comes in. A wave slows as it gets shallower, so crests crowd together, turn along
- * the shore, lean forward, break, and run up the sand. Returns how high it stands there, and how
- * much it is breaking, 0..1.
+ * the shore, lean forward, break, and run up the sand. `open`, `behind`: how much of the open sea's waves get there, and how late (see isle.js).
+ * Returns how high it stands there, how much it is breaking, 0..1, and how much of that is a great wave.
  */
-function surf(still, lag, swell) {
-  const d = Math.max(0, still), own = CROWD * (Math.sqrt(d + ROOT) - Math.sqrt(ROOT)) + lag;
-  const theta = own + swells[0], high = swell * RUN * (0.7 + 0.3 * Math.cos(SETS * own + swells[1])) / (1 + 2 * d);
+function surf(still, lag, swell, open, behind) {
+  const d = Math.max(0, still), own = mix(CROWD, GREAT.crowd, open) * (Math.sqrt(d + ROOT) - Math.sqrt(ROOT)) + mix(1, GREAT.late, open) * lag + behind;
+  const theta = own + swells[0], set = 0.7 + 0.3 * Math.cos(SETS * own + swells[1]), high = swell * RUN * set / (1 + 2 * d);
   const bent = theta + PEAK * Math.sin(theta) + LEAN * (Math.cos(theta) - 1);
   // over sand the front is the water's edge, and gets there as long before the crest as it stays after
   const near = 1 - Math.min(1, d / 0.06) ** 2 * (3 - 2 * Math.min(1, d / 0.06));
   const front = still < 0 ? Math.acos(Math.min(1, 2 * -still / high - 1)) : LEAD + (TAU / 2 - LEAD) * near;
   const since = (((bent + front) % TAU) + TAU) % TAU;
   const breaking = Math.min(1, Math.max(0, (high / (d + 0.03) - 0.2) / 0.6));
-  return [re(0.5 * high, 0) + re(0.5 * high, bent), still > -high ? breaking * Math.exp(-0.75 * since) : 0];
+  let level = re(0.5 * high, 0) + re(0.5 * high, bent), roars = 0;
+  if (open > 0 && d > 0) {
+    const [great, falls] = tall(d, open * set), s = overtones(d), x = Math.cos(theta), y = Math.sin(theta), off = 1 + s * s - 2 * s * x;
+    const crest = 0.5 + 0.5 * (((1 + s * s) * x - 2 * s) * Math.cos(TURN) + (1 - s * s) * y * Math.sin(TURN)) / off, broken = smooth(0.55, 0.85, falls);
+    level += re(great, 0) * (crest * crest - average(s));
+    roars = Math.min(1, 2.5 * broken) * smooth(0, 0.3, d) * Math.exp(-0.4 * ((((theta + GREAT.front * broken) % TAU) + TAU) % TAU));
+  }
+  return [level, Math.max(roars, still > -high ? breaking * Math.exp(-0.75 * since) : 0), roars];
 }
+/** Over so much water, how many times as strong is each overtone as the one before; and with overtones like that, how high do they stand on average, for their height? */
+const overtones = (d) => GREAT.tones[0] + GREAT.tones[1] / (1 + (d / GREAT.tones[2]) ** 2);
+const average = (s) => 0.375 - 0.5 * s * Math.cos(TURN) + 0.125 * s * s * Math.cos(2 * TURN);
+const smooth = (a, b, v) => { const s = Math.min(1, Math.max(0, (v - a) / (b - a))); return s * s * (3 - 2 * s); };
 
 export const water = {
-  /** Still water at a place in the world: its level, the tide's or that of a pond, and how much of the swell comes in. */
+  /** Still water at a place in the world: its level, the tide's or that of a pond; how much of the swell comes in; and how much of the open sea's waves, and how late. */
   rests(x, z) {
-    const [pond, swell] = rests(x, z);
-    return [Math.max(shared.uTide.value, pond), swell];
+    const [pond, swell] = rests(x, z), [free, behind] = rolls(x, z), open = swell * free; // see exposed()
+    return [Math.max(shared.uTide.value, pond), swell * (1 + GREAT.more * open), open, behind];
   },
 
-  /** The surface at an offset from the observer: [height, how much is breaking there]. */
+  /** How much higher than still water the highest waves stand at an offset from the observer, where there is so much of it, m: next to nothing, but on the open coast. */
+  crest(x, z, still) {
+    if (still <= 0) return 0;
+    const [here, there] = shared.uPlace.value, [, , open] = water.rests(here + x, there + z);
+    return open ? tall(still, open)[0] * (1 - average(overtones(still))) : 0;
+  },
+
+  /** The surface at an offset from the observer: [height, how much is breaking there, how much of that is a great wave]. */
   at(x, z, ground) {
-    const rock = land.rock(x, z), [here, there] = shared.uPlace.value, [rest, swell] = water.rests(here + x, there + z);
-    let level = rest, breaking = 0;
+    const rock = land.rock(x, z), [here, there] = shared.uPlace.value, [rest, swell, open, behind] = water.rests(here + x, there + z);
+    let level = rest, breaking = 0, roars = 0;
     const still = level - (rock || ground === undefined ? land.sand(x, z)[0] : ground); // (rock does not hold it up)
     if (still > -2 * RUN) {                             // farther up no wave gets
-      const [high, breaks] = surf(still, late.at(x, z)[0], swell);
-      level += high + (still > 0 ? swell * sea.at(x, z)[0] * still / (still + STILL) : 0);
+      const [high, breaks, roar] = surf(still, late.at(x, z)[0], swell, open, behind);
+      level += high + (still > 0 ? swell * (1 + open) * sea.at(x, z)[0] * still / (still + STILL) : 0);
       breaking = breaks;
+      roars = roar;
     }
-    if (!rock) return [level, breaking];
-    return rock.level > level ? [rock.level, 0] : [level, level > rock.high ? breaking : 0];
+    if (!rock) return [level, breaking, roars];
+    return rock.level > level ? [rock.level, 0, 0] : level > rock.high ? [level, breaking, roars] : [level, 0, 0];
   },
 
   /** `tide` is the clock of the tides, in seconds. */
@@ -84,21 +115,27 @@ export const water = {
 ${sea.glsl}
 uniform vec2 uSwell;
 const float RUN = ${RUN};
-float swell = 1.; // how much of it comes in there: to be told before surf() and settled() are asked
+float swell = 1.;          // how much of it comes in there: to be told before surf() and settled() are asked. So is
+vec4 offing = vec4(0.);    // the open sea: how much of its great waves, how late all are, and how that changes along x and z (see isle.js)
+float apart = 0.;          // and how far apart samples are, m
+vec2 rolling = vec2(0.);   // a slope that surf() leaves here: what comes of that change
+float thin = 0.;           // and how much light comes through the crest of a great wave
+// All that surf() has to know, where isle() has just been.
+#define SEAWARD(rest, from) offing = vec4(rest.y * from.x, from.yzw); swell = rest.y * (1. + ${GREAT.more} * offing.x);
 // Share of the open sea's waves that is left over so much still water.
-float settled(float still) { return swell * max(still, 0.) / (max(still, 0.) + ${STILL}); }
+float settled(float still) { return swell * (1. + offing.x) * max(still, 0.) / (max(still, 0.) + ${STILL}); }
 
 // The same surf() again. 'gap' is how much 'still' differs between neighbouring samples, 'steep' the slope of the
 // land. x: height, y: its change with 'still', z: foam, w: the film of water left on the sand.
 vec4 surf(float still, float lag, float gap, float steep) {
-  float d = max(still, 0.), root = sqrt(d + ${ROOT});
-  float own = ${CROWD}. * (root - ${Math.sqrt(ROOT).toFixed(6)}) + lag, crowd = ${CROWD / 2} / root * step(0., still);
-  float theta = own + uSwell.x, high = swell * RUN * (.7 + .3 * cos(${SETS} * own + uSwell.y)) / (1. + 2. * d);
-  float seen = exp(-.25 * gap * gap * crowd * crowd);
+  float d = max(still, 0.), root = sqrt(d + ${ROOT}), open = offing.x, crowds = mix(${CROWD}., ${GREAT.crowd}., open);
+  float own = crowds * (root - ${Math.sqrt(ROOT).toFixed(6)}) + mix(1., ${GREAT.late}, open) * lag + offing.y, crowd = .5 * crowds / root * step(0., still);
+  float theta = own + uSwell.x, set = .7 + .3 * cos(${SETS} * own + uSwell.y), high = swell * RUN * set / (1. + 2. * d);
+  float gaps = gap * gap * crowd * crowd + apart * apart * dot(offing.zw, offing.zw), seen = exp(-.25 * gaps); // of the phase
   float bent = theta + ${PEAK} * sin(theta) + ${LEAN} * (cos(theta) - 1.);
   vec2 z = psi(.5 * high, bent) * seen;
   float level = psi(.5 * high, 0.).x + z.x;
-  float tilt = -z.y * (1. + ${PEAK} * cos(theta) - ${LEAN} * sin(theta)) * crowd;
+  float turns = -z.y * (1. + ${PEAK} * cos(theta) - ${LEAN} * sin(theta));
 
   // how long before the crest the water gets to a place above the still level, and after it leaves again
   float top = max(uPsi * high, 1e-5), dry = acos(clamp(2. * max(0., -still) / top - 1., -1., 1.));
@@ -113,7 +150,24 @@ vec4 surf(float still, float lag, float gap, float steep) {
   // the shine it leaves on the sand, which drains the slower the closer that is to the still level
   float film = exp(-min(.4, 14. * max(0., -still)) * max(0., mod(bent, TAU) - dry)) * smoothstep(-top, -.9 * top, still);
   foam *= smoothstep(-top, -.96 * top, still);
-  return vec4(level, tilt, foam, film);
+
+  // The great waves. w = -s + (1 - s²) Σ sⁿ⁻¹ zⁿ: a wave, and all its overtones
+  if (open > 0. && still > 0.) {
+    float free = open * set * ${GREAT.tall} / (1. + d * d / ${(GREAT.sinks ** 2).toFixed(1)}), most = ${GREAT.falls} * d + 1e-4, both = length(vec2(free, most)), great = psi(free * most / both, 0.).x;
+    float s = ${GREAT.tones[0]} + ${GREAT.tones[1]} / (1. + d * d / ${(GREAT.tones[2] ** 2).toFixed(1)}), slows = min(1., (1. - s) / (1. + s) + .5 * sqrt(gaps));
+    s = (1. - slows) / (1. + slows); // no front is steeper than the samples can show
+    z = psi(seen, theta);
+    float a = 1. - s * z.x, b = s * z.y, off = a * a + b * b;
+    vec2 w = mat2(${[Math.cos(TURN), -Math.sin(TURN), Math.sin(TURN), Math.cos(TURN)].map((v) => v.toFixed(6)).join(', ')}) * vec2((z.x - s) * a - b * z.y, z.y * (1. - s * s)) / off;
+    float crest = .5 + .5 * w.x, broken = smoothstep(.55, .85, free / both);
+    level += great * (crest * crest - ${average(0).toFixed(3)} + s * ${(0.5 * Math.cos(TURN)).toFixed(6)} - s * s * ${(0.125 * Math.cos(2 * TURN)).toFixed(6)});
+    turns -= great * crest * w.y * (1. - s * s) / off;
+    since = mod(theta + ${GREAT.front} * broken, TAU); // it falls over from the crest down
+    foam = max(foam, min(1., 2.5 * broken) * smoothstep(0., .3, still) * mix(.3, exp(-.4 * since) * smoothstep(0., .08, since), seen));
+    thin = seen * great / (great + .3) * packet(2., .8 * w.x - .6 * w.y);
+  }
+  rolling = turns * offing.zw;
+  return vec4(level, turns * crowd, foam, film);
 }
 vec4 surf(float still, float lag, float gap) { return surf(still, lag, gap, 1.); }`,
 };
@@ -197,9 +251,25 @@ const lace = new Field('lace', [
 const SPREAD = Math.sqrt(1.5 * (1 + 0.7 ** 2 + 0.4 ** 2)); // of Re ψ and of Im ψ, about 0
 const raft = new Field('raft', [...comb(0.0092, 1 / 3, 0.9, 0), mode(1.7, 0.041, 0.2), mode(1.5, 0.033, 2.5, { phase: 2 }), mode(1.7, 0.037, 4.4, { phase: 4 })]);
 const way = ({ kx, kz }) => `vec2(${kx.toFixed(5)}, ${kz.toFixed(5)})`;
+// What a great wave leaves behind is torn: holes open in it, and grow until there is nothing left.
+const tears = new Field('tears', [...comb(5.3, 1, 0.5, 0), ...comb(1.35, 0.8, 1.3, 2)]);
+export const torn = {
+  glsl: /* glsl */ `
+uniform float tearsPhase[${tears.modes.length}];
+vec2 lumps = vec2(0.); // how it slopes, which torn() leaves here
+// How much of the water at p is foam, where on average it is 'much'. 'lag' is how late waves come in there: that bends the holes. Samples are 'gap' apart.
+float torn(vec2 p, float much, float lag, float gap) {
+  float whole = 0., bend = 2. * lag, fine = .8 * exp(-3. * gap * gap);
+  vec2 w;
+${tears.modes.map((m, i) => `${i === 3 ? '  bend += whole;\n' : ''}  w = psi(${i < 3 ? '1.' : 'fine'}, dot(p, ${way(m)}) + tearsPhase[${i}] + bend); whole += w.x; lumps -= w.y * ${way(m)};`).join('\n')}
+  lumps *= .05 * much;
+  float soft = .3 + .4 * gap;
+  return much * mix(.2, 1. + .3 * (1. - much), smoothstep(-soft, soft, whole / ${Math.sqrt(1.5 * (1 + 0.8 ** 2)).toFixed(3)} - 1.9 + 4. * much));
+}`,
+};
 
 export const foam = {
-  observe(x, z, t) { lace.observe(x, z, t); raft.observe(x, z, t); },
+  observe(x, z, t) { for (const field of [lace, raft, tears]) field.observe(x, z, t); },
   glsl: /* glsl */ `
 uniform float lacePhase[${lace.modes.length}];
 uniform float raftPhase[${raft.modes.length}];
@@ -234,4 +304,4 @@ ${raft.modes.slice(0, 3).map((m, i) => `    vec2 b${i} = psi(${m.a.toFixed(5)}, 
 }`,
 };
 
-Object.assign(shared, { uSwell: { value: swells }, uPlot: { value: [0, 0] }, ...sea.uniforms, ...late.uniforms, ...lace.uniforms, ...raft.uniforms });
+Object.assign(shared, { uSwell: { value: swells }, uPlot: { value: [0, 0] }, ...sea.uniforms, ...late.uniforms, ...lace.uniforms, ...raft.uniforms, ...tears.uniforms });

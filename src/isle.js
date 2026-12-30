@@ -24,6 +24,8 @@ const COAST = [own(0.055, 820, 5.174, 5.933), own(0.045, 470, 1.32, 4.167), own(
 const BLEND = 0.17;                              // of a land's width: so far one goes over into the next
 const CREST = [1.5, 1.44], ROOM = [Math.PI / 3.36, Math.PI / 3.4], TROUGH = 1.7; // the long wave: where its crest is, radians to a land, and no farther than so many from it
 const RISES = [0.1, 0.27], BEACH = [0.27, 0.4];  // of the long wave: from where to where the land rises out of the sea; and how far the beach goes up
+const OPEN = [0.25, 0.37];                       // of the long wave: how far in the great waves of the open sea get
+const ROUND = { at: [-164, 1250], wide: [1596, 1400] }, FRONTS = 171, NEARS = 200; // the outline of the island, nearly, m: their fronts come in along that; radians from its middle to there; and within so many m from the first shore they forget it
 const SEA = -9, CALM = 0.3;                      // m, the bed of the sea; and how much of all waves is left on it
 const HILL = { high: 9, at: [0.42, 1.5], wide: [0.2, 0.24] }; // on the heath: m; where
 // The creeks of the marsh: two sets of channels, wide ones, and those that feed them. How deep, m; how narrow; the wave whose crests they are, and those that make it wind, radians
@@ -95,6 +97,17 @@ export function rests(x, z) {
   }
   return [pond, swell];
 }
+const NONE = [0, 0, 0, 0];
+/** The waves of the open sea: what share of the great ones gets to a place, more in the west than in the east; how much later than elsewhere all of them come in, radians; and how that changes along x and along z. */
+export function rolls(x, z) {
+  if (isHome(x, z)) return NONE;
+  find(x, z);
+  const u = (x - ROUND.at[0]) / ROUND.wide[0], v = (z - ROUND.at[1]) / ROUND.wide[1], r = Math.max(0.01, (u ** 4 + v ** 4) ** 0.25);
+  const k = FRONTS * ramp(0, NEARS, Math.max(HOME[0] - x, x - HOME[1], HOME[2] - z, z - HOME[3]));
+  return [(1 - ramp(...OPEN, crest[0])) * (0.8 - 0.2 * v / r), k * (r - 1), k * (u / r) ** 3 / ROUND.wide[0], k * (v / r) ** 3 / ROUND.wide[1]];
+}
+/** How high the great waves are there, for the highest anywhere: 1 on the open coast in the west, 0 where the sea is calm. */
+export const exposed = (x, z) => rests(x, z)[1] * rolls(x, z)[0];
 /** Whether what belongs to the sea is there: 1 where its waves come in, 0 inland. */
 export const coastal = (x, z) => ramp(0.15, 0.45, rests(x, z)[1]);
 /** The share of one of them, by its name. */
@@ -208,11 +221,12 @@ ${CREEKS.map(({ deep, kappa, main, bends }) => `  {
 // without the last of either; and how much of the shore runs round them.
 vec4 lie = vec4(0., 1., 1., 0.);
 float beached = 1.;
+vec4 rolls = vec4(0.);  // the waves of the open sea: what share of the great ones gets there, how much later than elsewhere all of them come in, and how that changes
 // How high the waves of the land stand at p, from where you are; how much of the long ones there is, and of the short ones; each with its slope.
 void isle(vec2 p, float gap, bool cut, out vec3 high, out vec3 long_, out vec3 short_) {
   p += uPlace;
   high = vec3(${f(shore[0])}, 0., 0.); long_ = short_ = vec3(1., 0., 0.);
-  lie = vec4(0., 1., 1., 0.); beached = 1.;
+  lie = vec4(0., 1., 1., 0.); beached = 1.; rolls = vec4(0.);
   if (isHome(p)) return;
   vec3 north, east, crest, dc, dr;
   find(p, north, east, crest);
@@ -220,6 +234,11 @@ void isle(vec2 p, float gap, bool cut, out vec3 high, out vec3 long_, out vec3 s
   high = vec3(${f(SEA)}, 0., 0.); long_ = short_ = vec3(${f(CALM)}, 0., 0.);
   vec3 c = steps(north.x, dc), r = steps(east.x, dr);
   lie = vec4(c.xy, r.xy); beached = beach.x;
+  vec2 wide = vec2(${ROUND.wide.map(f).join(', ')}), at = (p - vec2(${ROUND.at.map(f).join(', ')})) / wide, two = at * at;
+  vec2 off = abs(p - vec2(${f((HOME[0] + HOME[1]) / 2)}, ${f((HOME[2] + HOME[3]) / 2)})) - vec2(${f((HOME[1] - HOME[0]) / 2)}, ${f((HOME[3] - HOME[2]) / 2)});
+  float far = max(.01, sqrt(sqrt(dot(two, two))));
+  at /= far;
+  rolls = vec4((1. - ramp(vec2(${OPEN.map(f).join(', ')}), crest.x).x) * (.8 - .2 * at.y), ${f(FRONTS)} * ramp(vec2(0., ${f(NEARS)}), max(off.x, off.y)).x * vec3(far - 1., at * at * at / wide));
   if (up.x <= 0.) return;
 ${['high', 'long_', 'short_'].map((name, k) => `  {
     const mat3 own = ${matrix((one) => one[k])}, shore = ${matrix((one) => one[3] * (shore[k] - one[k]))};

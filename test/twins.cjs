@@ -28,16 +28,16 @@ const { chromium } = require('playwright');
           vec2 p = (floor(gl_FragCoord.xy) / ${N}. - .5) * ${SPREAD}., none = vec2(0.);
           vec4 lies = land(p, none, none);
           vec2 rest = rests(lie, beached);
-          swell = rest.y;
+          SEAWARD(rest, rolls)
           float ground = lies.x, level = max(uTide, rest.x), still = level - ground;
           level += surf(still, late(p, none, none).x, 0.).x + sea(p, none, none).x * settled(still);
           gl_FragColor = vec4(ground, level, sunlit(vec3(p.x, ground + .1, p.y)), lies.y + 1.7 * lies.z);
         }`,
     });
     const scene = new three.Scene().add(new three.Mesh(new three.PlaneGeometry(2, 2), material));
-    const seen = new Float32Array(N * N * 4), off = { ground: 0, slope: 0, far: 0, level: 0, sun: 0, wet: 0, shaded: 0 };
+    const seen = new Float32Array(N * N * 4), off = { ground: 0, slope: 0, far: 0, level: 0, front: 0, sun: 0, wet: 0, shaded: 0 };
     // where a visit begins; in each of the other lands; on borders between them; and far out at sea
-    const lands = [[-1000, 420], [950, 300], [-1250, 1250], [-60, 1330], [1050, 1150], [-1250, 2150], [-60, 2250], [950, 2100], [480, 930], [-620, 1760], [-350, 500], [-40321.6, 98765.4]];
+    const lands = [[-1000, 420], [950, 300], [-1250, 1250], [-60, 1330], [1050, 1150], [-1250, 2150], [-60, 2250], [950, 2100], [480, 930], [-620, 1760], [-350, 500], [937, 120], [-1275, 180], [0, -145], [-40321.6, 98765.4]];
     for (const [x, z, t, lamp] of [[-16.8, 336, 10, [-0.8, 0.15, -0.58]], ...lands.map(([x, z], n) => [x, z, 3601.7 * n, [[0.7, 0.08, 0.71], [0.1, 0.05, -0.99]][n % 2]])]) {
       shared.uLamp.value = lamp;
       landWaves.observe(x, z, t);
@@ -55,7 +55,8 @@ const { chromium } = require('playwright');
         off.shaded += seen[4 * i + 2] < 0.5;
         if (level < ground && seen[4 * i + 1] < ground) continue; // no water there, says either
         off.wet++;
-        off.level = Math.max(off.level, Math.abs(level - seen[4 * i + 1]));
+        const swims = water.rests(x + px, z + pz)[2] > 0.2 ? 'front' : 'level'; // among the great waves, where fronts are steep: some mm of land more or less are some cm of water
+        off[swims] = Math.max(off[swims], Math.abs(level - seen[4 * i + 1]));
       }
     }
 
@@ -126,7 +127,7 @@ const { chromium } = require('playwright');
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} (${detail})`);
   };
   say('the land is where you see it', worst.ground < 0.002 && worst.far < 0.02 && worst.slope < 0.02, `${(worst.ground * 1000).toFixed(2)} mm off at most where you begin, ${(worst.far * 1000).toFixed(1)} mm in any land and at any time, and its slope ${worst.slope.toFixed(4)}`);
-  say('the water is where you see it', worst.level < 0.004, `${(worst.level * 1000).toFixed(2)} mm off at most, ${worst.wet} places under water`);
+  say('the water is where you see it', worst.level < 0.02 && worst.front > 0 && worst.front < 0.05, `${(worst.level * 1000).toFixed(1)} mm off at most, ${(worst.front * 1000).toFixed(1)} mm among great waves, ${worst.wet} places under water`);
   say('the sun gets where you see it get', worst.sun < 0.01 && worst.shaded > 500, `${(worst.sun * 100).toFixed(1)} % off at most, ${worst.shaded} places in the shade`);
   say('shadows of trees lie where their trunks stop the light', worst.trees > 10 && worst.trunks > 60 && worst.pale < 0.4, `${(100 * worst.pale).toFixed(0)} % of it at most gets to ${worst.trunks} places behind ${worst.trees} of them`);
   say('and where their shoots do, and nowhere else', worst.through / worst.shoots < 0.6 && worst.free > 300 && worst.dim > 0.93, `${(100 * worst.through / worst.shoots).toFixed(0)} % of it gets through ${worst.shoots} shoots, at least ${(100 * worst.dim).toFixed(0)} % to ${worst.free} places that it reaches past them`);

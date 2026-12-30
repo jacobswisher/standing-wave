@@ -50,7 +50,7 @@ export function makeDetector() {
      * hand: that tells how far to the side you see, m, of what is a metre away. Or puts it `away`. `builds`: whether you do so while you sit.
      */
     step(you, wish, { busy, sits, builds, way, other, away, clear }, dt, t) {
-      const goal = !detector.out || away || (sits && you.aloft) ? AWAY : sits ? (builds ? PUSHED : LAID) : other ? OTHER : busy ? REST : you.aloft || (wish.run && you.pace > 1 && you.depth < WADES) ? CARRY : you.depth > WADES ? DRY : way ? ASIDE : SEARCH;
+      const goal = !detector.out || away || (sits && you.aloft) ? AWAY : sits ? (builds ? PUSHED : LAID) : other ? OTHER : busy ? REST : you.aloft || (wish.run && you.pace > 1 && you.awash < WADES) ? CARRY : you.awash > WADES ? DRY : way ? ASIDE : SEARCH;
       const ease = 1 - Math.exp(-7 * dt), quick = 1 - Math.exp(-14 * dt);
       const walking = Math.min(1, you.pace / 1.2);
       swing += (walking - swing) * ease;
