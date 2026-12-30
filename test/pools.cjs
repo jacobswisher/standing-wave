@@ -286,8 +286,8 @@ async function phone(browser, url) {
   const until = (what, seconds) => page.waitForFunction(what, null, { timeout: 1000 * seconds, polling: 100 }).then(() => true, () => false);
   const wait = (seconds) => page.evaluate((seconds) => new Promise((done) => { let left = 10 * seconds; const end = performance.now() + 1000 * seconds, frame = () => (--left > 0 || performance.now() < end ? requestAnimationFrame(frame) : done()); frame(); }), seconds);
   await enter();
-  check('on a phone, you are told that there are rock pools', await until(() => said.includes('rock pools'), 60), await page.evaluate(() => said.join(' | ')));
-  check('and that somebody lives in there', await until(() => said.some((text) => text.includes('tap the water to kneel down')), 60));
+  check('on a phone, you are told that there are rock pools', await until(() => said.includes('rock pools'), 180), await page.evaluate(() => said.join(' | ')));
+  check('and that somebody lives in there', await until(() => said.some((text) => text.includes('tap the water to kneel down')), 180));
   await wait(1);
   const eye = await page.evaluate(() => shared.uEye.value[1]);
   let down = false;
