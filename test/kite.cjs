@@ -199,13 +199,20 @@ async function yours(browser, url) {
     camera.aspect = 1;
     camera.updateProjectionMatrix();
     scene.add(body.mesh);
-    const count = (pose) => {
-      body.step({ ...you, eye: land.at(0, 0)[0] + EYE, bob: [0, 0], kneel: 0, lean: 0, sat: 0, pace: 0, stride: 0, ...pose }, [], 5);
+    /** How much there is to be seen of it from up there; or how many of its parts from there or from inside your head, if your hands `hold` your detector or not. */
+    const count = (pose, hold) => {
+      const you_ = { ...you, eye: land.at(0, 0)[0] + EYE, bob: [0, 0], kneel: 0, lean: 0, sat: 0, pace: 0, stride: 0, ...pose };
+      body.step(you_, [], 5);
+      if (hold !== undefined) {
+        body.show(you_, [-you_.lean * Math.sin(you_.yaw), you_.eye - you_.kneel, -you_.lean * Math.cos(you_.yaw)], hold);
+        return body.mesh.visible ? body.mesh.geometry.instanceCount : 0;
+      }
       renderer.setClearColor(0, 0);
       camera.position.set(3, land.at(0, 0)[0] + 5, 3);
       camera.lookAt(0, land.at(0, 0)[0] + 0.8, 0);
       camera.updateMatrixWorld();
       shared.uEye.value = camera.position.toArray();
+      body.show(you_, shared.uEye.value, false);
       renderer.render(scene, camera);
       const gl = renderer.getContext(), data = new Uint8Array(4 * 160 * 160);
       gl.readPixels(0, 0, 160, 160, gl.RGBA, gl.UNSIGNED_BYTE, data);
@@ -214,12 +221,14 @@ async function yours(browser, url) {
       return some;
     };
     shared.uTime.value = t;
-    out.body = [count({}), count({ kneel: 0.86, lean: -0.24, sat: 1 }), body.seen(you, [0, you.eye, 0]), body.seen(you, [3, 9, 3])];
+    const sat = { kneel: 0.86, lean: -0.24, sat: 1 };
+    out.body = [count({}), count(sat)];
+    out.own = [count({}, false), count({}, true), count(sat, false), (count({}), body.mesh.geometry.instanceCount)];
     shared.uPsi.value = 0;
-    out.body.push(count({}));
+    out.body[4] = count({});
     return { ...out, line: LINE, heard, me: [target.x, water.at(0, 0, 0)[0]] };
   });
-  const { press, taken, walked, led, above, wet, sits, tied, calm, body } = seen;
+  const { press, taken, walked, led, above, wet, sits, tied, calm, body, own } = seen;
   check('you are told what it is', seen.told.startsWith('a kite,'), seen.told);
   check('a press on its peg is for its string; elsewhere, on boards, or beside it while the coil sings, it is not', press.slice(0, 7).join() === 'false,false,true,true,false,true,true', press.join());
   check('and on the way there you may change your mind', press.slice(7).join() === 'false,false,0');
@@ -235,7 +244,8 @@ async function yours(browser, url) {
   check('but on dry sand it can, right before you', tied.flies === 0 && !tied.busy && tied.up < 0.01 && tied.taken === 0 && Math.abs(tied.far - 0.72) < 0.1 && tied.ahead > 0.6 && Array.isArray(tied.stored), tied.said);
   check('there it stays, and is nowhere else', tied.stays[0] && tied.stays[1] > 14 && tied.stays[2] && tied.stays[3] === 0, tied.stays.join());
   check('without wind it lies in the sand, and you stay below', calm[0] > 0.7 && calm[1] > 0.8 && !calm[2] && calm[3].includes('not enough wind') && calm[4] < 0.05 && calm[5] > 14, calm.map((v) => v.toFixed?.(2) ?? v).join('; '));
-  check('you have a body, standing or sitting, which is not in the way of your eyes', body[0] > 200 && body[1] > 110 && body[1] < body[0] && !body[2] && body[3], `${body[0]} and ${body[1]} pixels`);
+  check('you have a body, standing or sitting', body[0] > 200 && body[1] > 110 && body[1] < body[0], `${body[0]} and ${body[1]} pixels`);
+  check('which is not in the way of your eyes: you see your arms while they hold your detector, and your legs, too, while you sit', own[0] === 0 && own[1] === 6 && own[2] === 13 && own[3] > 20, `${own.join(', ')} parts`);
   check('and it is gone without ψ', body[4] === 0);
   await page.close();
 }

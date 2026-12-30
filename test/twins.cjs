@@ -120,6 +120,45 @@ const { chromium } = require('playwright');
         for (const v of arrives(clear)) { off.free++; off.dim = Math.min(off.dim, v); }
       }
     }
+
+    // Butterflies sit on the tips of stalks, which bend in the shader. Of flowers and heather near you, one stalk each.
+    const { makePlants } = await import('/src/plants.js'), { bendGLSL } = await import('/src/leaves.js'), { hours } = await import('/src/hours.js'), { gusts } = await import('/src/world.js');
+    Object.assign(shared, { uFan: { value: [0, 2 * Math.PI, 0, 0] } });
+    Object.assign(off, { tips: 0, tip: 0, bent: 0 });
+    hours.time = 700;
+    hours.step(0);
+    for (const [x, z, kind, name] of [[-250, 2150, 4, 'grass'], [-875, 1475, 5, 'heather']]) {
+      const plants = makePlants(), you = { x, z, yaw: 0, pitch: 0, eye: land.survey(x, z)[0] + 1.68 }, t = 77.7;
+      landWaves.observe(x, z, t);
+      gusts.observe(x, z, t);
+      shared.uTime.value = t;
+      for (let k = 0; k < 150; k++) plants.gather(you, () => false, t);
+      const tufts = plants.sweet.filter((one) => one.kind === name && Math.hypot(one.x - x, one.z - z) > 2 && Math.hypot(one.x - x, one.z - z) < 7).slice(0, 40), names = ['grid', 'blade', 'foot', 'root', 'own', 'slope'], sizes = [3, 4, 2, 4, 4, 2];
+      const values = names.map(() => []), expected = [];
+      let habit = null;
+      for (const one of tufts) for (const { material: { uniforms }, geometry: { attributes: a, instanceCount } } of plants.mesh.children) {
+        const n = Array.from({ length: Math.min(instanceCount, a.root.count) }, (_, n) => n).find((n) => Math.abs(a.root.getX(n) - one.x + x) < 1e-3 && Math.abs(a.root.getZ(n) - one.z + z) < 1e-3);
+        if (n === undefined || expected.length && habit !== uniforms.uHabit) continue;
+        habit = uniforms.uHabit;
+        const ends = Array.from({ length: a.grid.count }, (_, k) => k).filter((k) => a.grid.getX(k) === 1 && a.grid.getY(k) === kind), b = expected.length % 3;
+        names.forEach((name, k) => { for (let c = 0; c < sizes[k]; c++) values[k].push(a[name].getComponent(k < 3 ? ends[kind === 4 ? 2 * b + 1 : b] : n, c)); });
+        expected.push(plants.tip(one, b, you, t));
+        break;
+      }
+      const spots = new three.BufferGeometry(), count = expected.length;
+      names.forEach((name, k) => spots.setAttribute(name, new three.BufferAttribute(new Float32Array(values[k]), sizes[k])));
+      spots.setAttribute('position', new three.BufferAttribute(new Float32Array(expected.flatMap((_, n) => [(n + 0.5) / MANY * 2 - 1, 0, 0])), 3));
+      const points = new three.Points(spots, new three.ShaderMaterial({
+        uniforms: { ...shared, uHabit: habit, uBlooms: { value: Array(24).fill(0) } },
+        vertexShader: `${psiGLSL}${bendGLSL} varying vec3 vAt; void main() { vec3 along; vAt = root.xyz + bend(1., ${kind}., along); gl_Position = vec4(position, 1.); gl_PointSize = 1.; }`,
+        fragmentShader: 'varying vec3 vAt; void main() { gl_FragColor = vec4(vAt, 1.); }',
+      }));
+      points.frustumCulled = false;
+      renderer.setRenderTarget(strip);
+      renderer.render(new three.Scene().add(points), new three.Camera());
+      renderer.readRenderTargetPixels(strip, 0, 0, MANY, 1, light);
+      expected.forEach((at, n) => { off.tips++; off.tip = Math.max(off.tip, Math.hypot(...at.map((v, k) => v - light[4 * n + k]))); off.bent = Math.max(off.bent, Math.hypot(at[0] - values[3][4 * n], at[2] - values[3][4 * n + 2])); });
+    }
     return off;
   });
   const say = (name, ok, detail) => {
@@ -131,6 +170,7 @@ const { chromium } = require('playwright');
   say('the sun gets where you see it get', worst.sun < 0.01 && worst.shaded > 500, `${(worst.sun * 100).toFixed(1)} % off at most, ${worst.shaded} places in the shade`);
   say('shadows of trees lie where their trunks stop the light', worst.trees > 10 && worst.trunks > 60 && worst.pale < 0.4, `${(100 * worst.pale).toFixed(0)} % of it at most gets to ${worst.trunks} places behind ${worst.trees} of them`);
   say('and where their shoots do, and nowhere else', worst.through / worst.shoots < 0.6 && worst.free > 300 && worst.dim > 0.93, `${(100 * worst.through / worst.shoots).toFixed(0)} % of it gets through ${worst.shoots} shoots, at least ${(100 * worst.dim).toFixed(0)} % to ${worst.free} places that it reaches past them`);
+  say('a butterfly sits on the tip of a stalk, wherever the wind bends it', worst.tips > 40 && worst.tip < 0.004 && worst.bent > 0.1, `${(1000 * worst.tip).toFixed(1)} mm off at most, of ${worst.tips} that lean by up to ${(100 * worst.bent).toFixed(0)} cm`);
   await browser.close();
   server.close();
 })();

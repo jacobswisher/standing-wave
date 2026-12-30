@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { dogTag, pouch, tally } from './buried.js';
 import { DAY, hours } from './hours.js';
+import { landOf } from './isle.js';
 import { MARKS } from './marks.js';
 import { PLACES } from './places.js';
 import { TAU } from './psi.js';
@@ -14,6 +15,12 @@ const EDGE = 0.94;                 // so far from the middle of the picture a th
 const BOW = 0.727;                 // radians from the point opposite the sun: see bow.js
 
 const PART = 0.35;                 // and so much of it has to be in there
+
+// Where there is nothing else, there is land, and something under your feet
+const GROUNDS = {
+  black: ['the black shore', 'black sand'], shore: ['dunes', 'sand'], dunes: ['dunes', 'sand'], heath: ['the heath', 'heather'], wood: ['the pine wood', 'moss and needles'],
+  salt: ['the salt flats', 'salt'], marsh: ['the marsh', 'mud'], meadow: ['the meadows', 'grass'], shallows: ['sandbanks', 'sand'],
+};
 
 const spot = new Vector3();
 const a = (name) => (/^something|^spectacles|^petrified/.test(name) ? name : `${/^[aeio]/.test(name) ? 'an' : 'a'} ${name}`);
@@ -35,7 +42,7 @@ function when() {
  * The line for what `camera` sees, `more`, for a smaller one below it, and how much it is `worth`: 0 if there is nothing special.
  * What else it wants is whatever could be in the picture: see main.js. Lengths in m, and places are offsets from you.
  */
-export function sights({ camera, you, above, still, holds, finds, places, marks, trees = [], seals, dog, gulls, flock, crabs, pools, castles, played, kites, lights }) {
+export function sights({ camera, you, above, still, holds, finds, places, marks, trees = [], seals, dog, gulls, flock, crabs, pools, castles, played, kites, lights, insects = [], glows: glowing = [], agree = 0, blooms = [] }) {
   const { elements } = camera.projectionMatrix, all = [];
   const inside = () => spot.z < 1 && Math.abs(spot.x) < EDGE && Math.abs(spot.y) < EDGE;
   /** How much of what is so large and has its middle there lies within the picture, along one of its sides. */
@@ -115,6 +122,16 @@ export function sights({ camera, you, above, still, holds, finds, places, marks,
   add(green.length > 1 ? 'pines' : 'a pine', green.length > 1 ? 'they lean the way the wind goes' : 'it leans the way the wind goes', 4, 0.12, most(green), 'place');
   add(bare.length > 1 ? 'bare trees' : bare[0]?.ground < shared.uTide.value ? 'a drowned tree' : 'a bare tree', 'the sea has come closer since', 5, 0.12, most(bare), 'place');
 
+  // what blooms, whoever flies from flower to flower there, and whoever glows by night
+  const out = blooms.filter(({ x, z, h }) => shows(x - you.x, h + 0.35, z - you.z, 0.4, 0, true) > 0.012), purple = out.filter(({ kind }) => kind === 'heather').length > 0.5 * out.length;
+  if (!above) add(purple ? 'heather in bloom' : 'a meadow in bloom', purple ? 'purple as far as i can see' : 'nobody planted any of this', 6, 0.2, out.length / 60, 'place');
+  const [wings] = insects.map((one) => [shows(one.dx, one.y, one.dz, 0.13, 0, true), one]).sort(([one], [other]) => other - one);
+  if (wings) {
+    const [share, { guest, name }] = wings;
+    add(guest ? 'a butterfly on my knee' : 'a butterfly', guest ? 'whoever keeps still is a flower' : `${name}. it kept still for me`, guest ? 13 : 8, 0.03, share);
+  }
+  add('fireflies', agree > 0.9 ? 'they flash all at once' : 'each of them in its own time', 11, 0.1, glowing.filter(({ dx, y, dz }) => shows(dx, y, dz, 0.16) > 0).length / 40);
+
   // whoever is about
   const lying = seals.map(({ x, y, z, size }) => [shows(x, y, z, 1.4 * size), Math.hypot(x, z)]).filter(([share]) => share > 0.02);
   if (lying.length) add(lying.length > 1 ? 'seals' : 'a seal', Math.min(...lying.map(([, far]) => far)) < 14 ? 'they let me come this close' : 'one of them is always watching', 10, 0.02, Math.max(...lying.map(([share]) => share)));
@@ -158,14 +175,15 @@ export function sights({ camera, you, above, still, holds, finds, places, marks,
   /** What there is where there is nothing: the tide, or sand, or whatever is up there. */
   function nothing() {
     if (you.pitch > 0.65) return hours.night > 0.6 && gloom < 0.4 ? 'nothing but stars' : 'clouds';
-    if (you.pitch < -1.05 && !above) return 'sand';
+    const [far, near] = GROUNDS[landOf(you.x, you.z)];
+    if (you.pitch < -1.05 && !above) return near;
     const water = [-0.6, 0, 0.6].some((right) => [-0.8, -0.6, -0.4, -0.2, 0].some((up) => {
       const way = spot.set(right, up, 0.5).unproject(camera).sub(camera.position).normalize(), far = (shared.uTide.value - camera.position.y) / way.y;
       if (way.y > -0.004 || far > 260) return false;
       const [x, z] = [camera.position.x + far * way.x, camera.position.z + far * way.z];
       return land.at(x, z)[0] < shared.uTide.value - 0.03 && !hidden(x, shared.uTide.value + 0.1, z);
     }));
-    if (!water) return 'dunes';
+    if (!water) return far;
     const turn = ((hours.tide / 640) % 1 + 1) % 1; // high water at three quarters: see tideAt in water.js
     return Math.abs(turn - 0.75) < 0.12 ? 'high tide' : Math.abs(turn - 0.25) < 0.12 ? 'low tide' : turn > 0.25 && turn < 0.75 ? 'the rising tide' : 'the falling tide';
   }

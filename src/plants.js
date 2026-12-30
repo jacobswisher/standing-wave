@@ -1,6 +1,6 @@
 import { Group, Mesh } from 'three';
 import { isHome, lands, LANDS, rests } from './isle.js';
-import { darkness, leaves, tuft } from './leaves.js';
+import { darkness, leaves, tip, tuft } from './leaves.js';
 import { film } from './light.js';
 import { placesNear } from './places.js';
 import { scatter, TAU, vacuum } from './psi.js';
@@ -26,6 +26,7 @@ const FROND = [[0, 0.003], [0.14, 0.004], [0.24, 0.07], [0.38, 0.105], [0.55, 0.
 // for what is left out), and its shadow; from where on there are fewer of them; how it gives way to the wind, how much of it is dry, up to which
 // of them there are no stalks, how dark it is between its leaves; its colours: fresh, the pale side, dry, stalks; and what it carries. If that
 // are flowers, their `blooms`: how large they are, how many petals, how deep they are cut between them, and how large and of what colour the eye is.
+// `sweet`: which of its parts insects come to.
 const NONE = [0, 0, 0];
 const SPECIES = {
   marram: {
@@ -37,7 +38,7 @@ const SPECIES = {
     ],
   },
   grass: {
-    tall: [0.3, 0.56], sorts: [[90, 8, 1], [320, 19, 1.5], [900, 44, 2.6]], shadow: [60, 9], thins: [13, 26], habit: [0.8, 0.55, -1, 0.36], loud: 0.5,
+    sweet: 2, tall: [0.3, 0.56], sorts: [[90, 8, 1], [320, 19, 1.5], [900, 44, 2.6]], shadow: [60, 9], thins: [13, 26], habit: [0.8, 0.55, -1, 0.36], loud: 0.5,
     coats: [[832, 0.52, 0.62], [836, 0.3, 0.7], [352, 0.8, 0.6], [372, 0.55, 0.62]],
     // nothing; daisies, buttercups, cornflowers, poppies, knapweed
     heads: [NONE, [300, 0.12, 3], [892, 1, 0.95], [598, 0.94, 1.15], [486, 1, 0.95], [530, 0.8, 1.15]],
@@ -45,11 +46,11 @@ const SPECIES = {
     parts: (level, broad) => [
       { many: at(level, 44, 20, 9, 14), foot: 1, long: [1.05, 0.1, 0.45], lean: [0.08, 0.16, 0.5], pieces: [['leaf', blade(0.0021 * broad, at(level, 4, 3, 2, 2), 1.6)]] },
       { many: at(level, 6, 3, 1, 0), foot: 0.9, long: [1.45, 0, 0.35], lean: [0.04, 0, 0.25], pieces: [['stalk', [[0, 0.0007 * broad], [0.72, 0.0006 * broad], [0.86, 0.0042 * broad], [1, 0.0008]]]] },
-      { many: at(level, 8, 5, 3, 3), foot: 0.85, long: [1.3, 0, 0.45], lean: [0.03, 0, 0.3], pieces: [['stem', [[0, 0.0011 * broad], [1, 0.0008 * broad]]], ['flower', [[1, -0.025 * broad ** 0.6], [1, 0.025 * broad ** 0.6]]]] },
+      { many: at(level, 8, 5, 3, 3), of: 8, foot: 0.85, long: [1.3, 0, 0.45], lean: [0.03, 0, 0.3], pieces: [['stem', [[0, 0.0011 * broad], [1, 0.0008 * broad]]], ['flower', [[1, -0.025 * broad ** 0.6], [1, 0.025 * broad ** 0.6]]]] },
     ],
   },
   heather: {
-    tall: [0.26, 0.5], sorts: [[80, 8, 1], [320, 20, 1.5], [900, 44, 2.6]], shadow: [60, 9], thins: [14, 26], habit: [0.14, 0.2, -1, 0.34], loud: 0.25,
+    sweet: 0, tall: [0.26, 0.5], sorts: [[80, 8, 1], [320, 20, 1.5], [900, 44, 2.6]], shadow: [60, 9], thins: [14, 26], habit: [0.14, 0.2, -1, 0.34], loud: 0.25,
     coats: [[836, 0.45, 0.24], [838, 0.36, 0.3], [430, 0.3, 0.28], [430, 0.3, 0.3]],
     heads: [[1040, 0.3, 0.72], [1042, 0.36, 0.6], [1052, 0.26, 0.8], [1034, 0.3, 0.66], [420, 0.34, 0.5], [1046, 0.2, 0.9]],
     parts: (level, broad) => [
@@ -155,15 +156,19 @@ function sprout({ spacing, what, salt }, i, j) {
     if (!one || !clear && placesNear(x, z, 7).length) continue;
     const { kind, share, h, ...more } = one, [least, most] = SPECIES[kind].tall;
     low = Math.min(low, h); high = Math.max(high, h + most);
-    (found[kind] ??= []).push({ ...more, x, z, h, tall: (least + (most - least) * one.tall) * share, own: TAU * own(6), pick: own(8) });
+    (found[kind] ??= []).push({ ...more, kind, x, z, h, tall: (least + (most - least) * one.tall) * share, own: TAU * own(6), pick: own(8) });
   }
   for (const list of Object.values(found)) list.sort((a, b) => a.pick - b.pick);
   return { x: mx, z: mz, half: 0.71 * wide + 0.4, mid: (low + high) / 2, tall: (high - low) / 2, found: Object.entries(found) }; // about how high they are: to tell whether you see them
 }
 
+const SWEET = 15;                  // m, from as far off as this insects come to a flower
+/** How hard the wind blows on them at an offset from you. */
+const blowing = (dx, dz) => 0.34 + 0.34 * weather.fair + 0.5 * gusts.at(dx, dz)[0];
+
 export function makePlants() {
   const mesh = new Group(), mirrored = new Group();
-  const kinds = Object.fromEntries(Object.entries(SPECIES).map(([name, { sorts, shadow: [dark, close], habit, coats, heads, blooms = [[0, 0, 0, 0, NONE]], parts, mirrored: twice, thins: [thins, over], loud }]) => {
+  const kinds = Object.fromEntries(Object.entries(SPECIES).map(([name, { sorts, shadow: [dark, close], habit, coats, heads, blooms = [[0, 0, 0, 0, NONE]], parts, mirrored: twice, thins: [thins, over], loud, sweet }]) => {
     const six = (of) => ({ value: Array.from({ length: 6 }, (_, k) => of(k)).flat() }), bloom = (k) => blooms[k % blooms.length];
     const look = { uHabit: { value: habit }, uCoats: { value: coats.flatMap(colour) }, uHeads: six((k) => colour(heads[k % heads.length])), uBlooms: six((k) => bloom(k).slice(0, 4)), uEyes: six((k) => colour(bloom(k)[4])) };
     const drawn = leaves(look), below = darkness(look), make = ([most, far, broad = 1], level) => {
@@ -172,7 +177,7 @@ export function makePlants() {
       (twice && level < 3 ? mirrored : mesh).add(one);
       return { slots, most, far, mesh: one, count: 0 };
     };
-    return [name, { sorts: sorts.map(make), shadow: make([dark, close], 3), reach: sorts.at(-1)[1], thins, over, loud }];
+    return [name, { sorts: sorts.map(make), shadow: make([dark, close], 3), reach: sorts.at(-1)[1], thins, over, loud, sweet, close: parts(0, 1), yields: habit[0] }];
   }));
   const all = Object.values(kinds).flatMap(({ sorts, shadow }) => [shadow, ...sorts]);
 
@@ -215,17 +220,19 @@ export function makePlants() {
     mesh, mirrored,
     brushed: 0,                    // how much of them is about your legs
     heard: [0, [0, 0]],            // how much of them the wind stirs where you hear it, and on which side
+    sweet: [],                     // those near you that bear flowers
     /** Plants what you see of them. `covered`: see strewn.gather. */
     gather(you, covered, t) {
       tend(you.x, you.z);
       for (const sort of all) sort.count = 0;
-      const seen = view(), heard = [0, [0, 0]], blows = 0.34 + 0.34 * weather.fair, bright = shared.uBeam.value > 0.01, whole = vacuum.amplitude === 1;
+      const seen = view(), heard = [0, [0, 0]], bright = shared.uBeam.value > 0.01, whole = vacuum.amplitude === 1;
       plants.brushed = 0;
+      plants.sweet = [];
       for (const { near } of stock) for (const patch of near) {
         const px = patch.x - you.x, pz = patch.z - you.z, off = Math.hypot(px, pz) - patch.half, close = off < 14, there = seen(px, pz, patch.half, patch.mid, patch.tall + 0.5);
         if (!close && !there) continue;
         for (const [name, list] of patch.found) {
-          const { sorts, shadow, reach, thins, over, loud } = kinds[name];
+          const { sorts, shadow, reach, thins, over, loud, sweet } = kinds[name], bears = sweet === undefined ? 2 : name === 'grass' ? 1 / 6 : 0;
           if (off > reach) continue;
           for (const one of list) {
             const { x, z, h, gx, gz, tall, own, has, pick } = one;
@@ -233,6 +240,7 @@ export function makePlants() {
             if (pick > 1 - 0.62 * Math.min(1, Math.max(0, (off - thins) / over)) && !close) break;
             const dx = x - you.x, dz = z - you.z, away = Math.hypot(dx, dz);
             if (away < 0.8) plants.brushed += tall * loud * (0.8 - away);
+            if (away < SWEET && has >= bears && pick < 0.7) plants.sweet.push(one);
             if (away < 14 && loud && pick < 0.5) {
               const force = 2 * loud * tall * Math.max(0, 0.45 + 0.6 * gusts.at(dx, dz)[0]) ** 2 / (1 + (away / 2.5) ** 2);
               heard[0] += force;
@@ -244,7 +252,7 @@ export function makePlants() {
             if (full <= 0 || covered(dx, dz)) continue;
             const sort = sorts.find(({ far, count, most }) => away < far && count < most);
             if (!sort) continue;
-            const y = whole ? h : land.at(dx, dz)[0], wind = blows + 0.5 * gusts.at(dx, dz)[0];
+            const y = whole ? h : land.at(dx, dz)[0], wind = blowing(dx, dz);
             if (!(one.until > t)) { one.sun = sunlit(dx, y + 0.2, dz); one.until = t + 1 + pick; } // it moves slowly
             for (let what = sort; what; what = what !== shadow && away < shadow.far && bright && one.sun > 0.01 && shadow.count < shadow.most ? shadow : null) {
               const { slots } = what, n = what.count++;
@@ -261,6 +269,11 @@ export function makePlants() {
         drawn.visible = count > 0;
         if (count) send(slots, count);
       }
+    },
+    /** Where the tip of one of the first stalks of such a one is just now, as an offset from you (but its height is that over the still sea). */
+    tip(one, b, { x, z }, t) {
+      const { close, sweet, yields } = kinds[one.kind], dx = one.x - x, dz = one.z - z, [ox, up, oz] = tip(close, sweet, b, one, yields, blowing(dx, dz), t);
+      return [dx + ox, one.h + up, dz + oz];
     },
     /** How many of them are drawn now, by kind and level: for tests. */
     get counts() { return Object.fromEntries(Object.entries(kinds).map(([name, { sorts, shadow }]) => [name, [...sorts, shadow].map(({ count }) => count)])); },

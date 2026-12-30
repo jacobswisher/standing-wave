@@ -2,6 +2,7 @@ import { exposed } from './isle.js';
 import { later } from './later.js';
 import { PIPES } from './organ.js';
 import { re, scatter, TAU, vacuum } from './psi.js';
+import { SONGS } from './songs.js';
 import { forgiving } from './steady.js';
 import { water } from './water.js';
 import { CHORD, gusts, land, landWaves, shared, WIND } from './world.js';
@@ -276,7 +277,7 @@ export function makeSound(ctx) {
   /** Whether time stands still for it, as while somebody calls you. All that began then would sound at once in the end. */
   const asleep = () => ctx.state !== 'running' && !ctx.startRendering;
   const afar = new Float32Array(8 * AFAR.length), white = new Float32Array(24).fill(1); // how much of the open sea there is; and how white it was around you
-  let steps = 0, heard = 0, din = 0, crashed = 0, next = 0, sang = false, muted = false, ear = 0, tune = null, thunders = []; // those that roll just now
+  let steps = 0, heard = 0, din = 0, crashed = 0, next = 0, sang = false, muted = false, ear = 0, tune = null, thunders = [], singers = []; // those that roll, or sing, just now
 
   /** Where a sound that ends is made: so far to one `side` of you, and so much of it goes to the hall. `over` takes it down again. */
   const spot = (side, wet) => {
@@ -421,6 +422,7 @@ export function makeSound(ctx) {
       const low = 1 - 0.72 * high, keen = (1 + 0.45 * you.quiet) * low; // whoever sits still for a while hears more
 
       for (const { pan, toward } of thunders) glide(pan, 0.75 * (Math.cos(toward) * rx + Math.sin(toward) * rz));
+      for (const { pan, x, z, away } of singers) glide(pan, 0.9 * ((x - you.x) * rx + (z - you.z) * rz) / Math.max(4, away));
 
       // The land is a chord. Each of its waves is one note: loudest on that wave's crest,
       // heard from the side the wave runs towards.
@@ -754,6 +756,30 @@ export function makeSound(ctx) {
           strike({ from, to: from * 0.72, delay, length: 0.05, level: 0.09 * near * (0.5 + 0.5 * scatter(n + steps)), skew: 0.6, side });
         }
       } else cry(kind, { side, near, away, chance });
+    },
+
+    /** Somebody sings, up in a tree or down in the grass, and stays there while you turn your head. See songs.js and voices.js. */
+    sing({ kind, x, z, away, song: { lasts, pitch, level } }, you) {
+      if (asleep()) return;
+      const { loud, carries, share, hisses, hollow } = SONGS[kind], near = loud / (1 + (away / carries) ** 1.6);
+      if (hisses && !loops.blades) return;
+      const side = 0.9 * ((x - you.x) * Math.cos(you.yaw) - (z - you.z) * Math.sin(you.yaw)) / Math.max(4, away), one = { x, z, away };
+      const [pan, over] = spot(side, hollow ? 0.8 : 0.3), gain = node('Gain', pan, { gain: 0 }), source = node(hisses ? 'BufferSource' : 'Oscillator', gain);
+      if (hisses) {
+        Object.assign(source, { buffer: loops.blades, loop: true });
+        source.playbackRate.value = hisses;
+      } else { // far off, the overtones are lost
+        const waves = Float32Array.from({ length: share.length + 1 }, (_, n) => (n ? share[n - 1] * Math.exp(-away * (n - 1) / (2 * carries)) : 0));
+        source.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(waves.length), waves, { disableNormalization: true }));
+      }
+      const start = ctx.currentTime + away / 340;
+      if (!hisses) source.frequency.setValueCurveAtTime(pitch, start, lasts);
+      gain.gain.setValueCurveAtTime(level.map((v) => v * near), start, lasts);
+      source.start(start);
+      source.stop(start + lasts);
+      one.pan = pan.pan;
+      singers.push(one);
+      source.onended = () => { singers = singers.filter((other) => other !== one); over(); };
     },
 
     /** A seal sings, lands on its belly, on sand or in shallow water, plunges into the deep, snorts, or comes up for air. */

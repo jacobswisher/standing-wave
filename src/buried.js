@@ -438,13 +438,14 @@ export function describe({ name, notes, turns, years, after: [mate, words] = [],
 // from above that lies under the beach (see marks.js). dog: how much the dog trusts you, 0..1, whether you have met, how often it
 // has brought you a stick, whether you have ever called it, and where it has shown you a whistle, [x, z, cell] (see dog.js). cards: how many postcards you have kept.
 // met: who of those that live in rock pools you know (see pools.js). seen: the squares of the map that are no longer blank (see known.js).
+// heard: whose voices you know, and which insects (see voices.js and main.js).
 // lands: those that you have been to, and whole: those of them that you have seen all of. goal: where you want to go, [x, z, name].
 const KEY = 'standing-wave';
-export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], best: 0, written: [], kites: {}, marks: new Set(), dog: { trust: 0, met: 0, fetched: 0, called: 0, shows: null }, cards: 0, met: [], at: null, seen: unfold(''), lands: ['shore'], whole: [], goal: null };
+export const pouch = { dug: new Set(), found: {}, kept: [], places: [], missed: [], best: 0, written: [], kites: {}, marks: new Set(), dog: { trust: 0, met: 0, fetched: 0, called: 0, shows: null }, cards: 0, met: [], heard: [], at: null, seen: unfold(''), lands: ['shore'], whole: [], goal: null };
 try {
-  const { dug, found, kept, places, missed, best, written, kites, marks, dog, cards, met, at, time, seen, lands, whole, goal } = JSON.parse(localStorage.getItem(KEY)) ?? {};
+  const { dug, found, kept, places, missed, best, written, kites, marks, dog, cards, met, heard, at, time, seen, lands, whole, goal } = JSON.parse(localStorage.getItem(KEY)) ?? {};
   hours.time = time ?? hours.time;
-  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], missed: missed ?? [], best: best ?? 0, written: unpack(written ?? []), kites: kites ?? {}, marks: new Set(marks), dog: { ...pouch.dog, ...dog }, cards: cards ?? 0, met: met ?? [], at: at ?? null,
+  Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], missed: missed ?? [], best: best ?? 0, written: unpack(written ?? []), kites: kites ?? {}, marks: new Set(marks), dog: { ...pouch.dog, ...dog }, cards: cards ?? 0, met: met ?? [], heard: heard ?? [], at: at ?? null,
     seen: unfold(seen), lands: lands ?? ['shore'], whole: whole ?? [], goal: goal ?? null });
   pouch.kept = kept ?? remember();
 } catch { /* a new pouch, then */ }

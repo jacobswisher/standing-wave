@@ -1,7 +1,7 @@
 import { AddEquation, BufferAttribute, CustomBlending, DoubleSide, InstancedBufferGeometry, OneFactor, ShaderMaterial, ZeroFactor } from 'three';
 import { grainsGLSL } from './ground.js';
 import { lightGLSL, shedGLSL } from './light.js';
-import { psiGLSL, scatter, TAU } from './psi.js';
+import { psiGLSL, re, scatter, TAU } from './psi.js';
 import { shadeGLSL } from './shade.js';
 import { airGLSL, hazeGLSL } from './sky.js';
 import { nearGLSL } from './soil.js';
@@ -15,7 +15,7 @@ import { land, mirrorGLSL, shared, WIND } from './world.js';
 const KINDS = { leaf: 1, stalk: 2, frond: 3, flower: 4, spike: 5, plume: 6, stem: 7 }; // (a stem carries a flower, and is green)
 const f = (v, digits = 4) => v.toFixed(digits);
 
-const bendGLSL = /* glsl */ `
+export const bendGLSL = /* glsl */ `
 attribute vec3 grid;      // up the leaf; to its left or right, as often as the number of its kind; half as broad as it is there, m (a flower: less than 0 at its lower edge)
 attribute vec4 blade;     // which way it leans, how far, how long it is, its own phase
 attribute vec2 foot;      // where in the tuft it grows, as a share of how tall that is
@@ -185,17 +185,34 @@ export const darkness = (own) => new ShaderMaterial({
     }`,
 });
 
+/** What is its own about one blade of a part (see `tuft`): which way and how far it leans, how long it is, its phase; and where in the tuft it grows. */
+function limb({ many, of = many, foot: far, long: [all, less, more], lean: [least, outer, any] }, part, b) {
+  const own = (n) => scatter(b * 3.7 + 21.3 * n + 57 * part), out = Math.sqrt((b + 0.5) / of), way = TAU * ((b * 0.618 + 0.29 * part) % 1);
+  return [[way + 1.4 * (own(2) - 0.5), least + outer * out ** 1.5 + any * own(3), (all - less * out) * (1 - more * own(1)), TAU * own(4)], [far * out * Math.cos(way), far * out * Math.sin(way)]];
+}
+
 /**
- * The shape of a tuft, of what `parts` tells: `many` of each; where they grow, as far out as `foot`; how `long` they are: all, how
- * much less so farther out, and how much that differs; how far they `lean`, by the same three; and the `pieces` of one: of
- * which kind, and how broad at each s of the way up, m.
+ * Where the tip of such a stalk is just now, m from the root of its tuft: what `bend` comes to in the shader. `yields`: how far that kind gives way to
+ * the wind, `wind`: how much of it there is.
+ */
+export function tip(parts, part, b, { own, tall, gx, gz }, yields, wind, t) {
+  const [[a, far, long, phase], [fx, fz]] = limb(parts[part], part, b), c = Math.cos(own), s = Math.sin(own), x = tall * (fx * c - fz * s), z = tall * (fx * s + fz * c);
+  const blows = 0.6 * yields * wind, sways = blows + re(0.07 * blows, 5.1 * t + 3 * own + phase);
+  const lx = far * Math.cos(a + own) + sways * Math.cos(WIND), lz = far * Math.sin(a + own) + sways * Math.sin(WIND), lean = Math.hypot(lx, lz), less = Math.min(1, 0.92 / lean), up = tall * long;
+  return [x + up * lx * less, gx * x + gz * z - 0.04 + up * (1 - 0.61685 * (lean * less) ** 2), z + up * lz * less];
+}
+
+/**
+ * The shape of a tuft, of what `parts` tells: `many` of each (as if there were many more `of` them); where they grow, as far out as
+ * `foot`; how `long` they are: all, how much less so farther out, and how much that differs; how far they `lean`, by the same
+ * three; and the `pieces` of one: of which kind, and how broad at each s of the way up, m.
  */
 export function tuft(parts) {
   const grid = [], blade = [], foot = [], index = [];
-  parts.forEach(({ many, foot: far, long: [all, less, more], lean: [least, outer, any], pieces }, part) => {
+  parts.forEach((spec, part) => {
+    const { many, pieces } = spec;
     for (let b = 0; b < many; b++) {
-      const own = (n) => scatter(b * 3.7 + 21.3 * n + 57 * part), out = Math.sqrt((b + 0.5) / many), way = TAU * ((b * 0.618 + 0.29 * part) % 1), long = (all - less * out) * (1 - more * own(1));
-      const one = [way + 1.4 * (own(2) - 0.5), least + outer * out ** 1.5 + any * own(3), long, TAU * own(4)], at = [far * out * Math.cos(way), far * out * Math.sin(way)];
+      const [one, at] = limb(spec, part, b), [, , long] = one;
       for (const [kind, shape] of pieces) shape.forEach(([s, wide], k) => {
         for (const side of [-1, 1]) {
           const n = grid.length / 3;

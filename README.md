@@ -9,7 +9,8 @@ dog that comes along. There is no clock, no score and no way to lose.
 Evening comes after a few minutes, by night the surf glows, some nights bring northern lights
 and some mornings mist. Showers pass over and leave rainbows. Now and then a thunderstorm goes by in the distance, and
 leaves black sand on the beach, where heavy things lie. Along the way there are places worth walking
-to, birds, fish in the shallows, seals on the beach, and the footprints of whoever was here before you. At low tide there are
+to, birds, fish in the shallows, seals on the beach, and the footprints of whoever was here before you. Every land has its own voices,
+butterflies fly in the meadows by day, and fireflies glow there by night. At low tide there are
 pools on the rocks, and somebody lives in them. Or
 sit down in the sand and see who comes, or build a castle there. And whatever you see, you can take with you as a postcard.
 
@@ -119,7 +120,7 @@ A visit begins on **the shore**, with its lagoons. North of there lie **the grea
 and **the salt flats**, white and level as a table, cracked into plates. Behind the shore stands **the pine wood** with ferns, moss, fallen trees and small
 ponds. South of it the sand turns black: **the black shore** came out of a volcano, and columns of basalt stand on it. Then come
 **the heath**, purple with heather, **the marsh**, where the tide goes in and out along winding creeks between reeds, **the meadows**
-with their flowers, and **the shallows**, white bars in turquoise water. Each has its own ground, plants, places and finds: the wood hides axe heads, the
+with their flowers, and **the shallows**, white bars in turquoise water. Each has its own ground, plants, voices, places and finds: the wood hides axe heads, the
 marsh ice skates, the salt flats meteorites.
 
 Two slow scales lie across the island, one from south to north and one from west to east, each bent by four waves. Where you
@@ -346,12 +347,14 @@ The highest waves leave a line along the beach: shells, weed, sticks, now and th
 Marram grows on the dunes in tussocks, with dead leaves among the green ones and an ear on some of its stalks. Each leaf
 bends as a quarter of a wave does. The gusts that run through it are the ones you hear, and where they turn the leaves
 over, these show their pale side. A leaf far off is thinner than a pixel, and then it covers no more than its share of it.
+A flower is a wave that runs once around its eye, with a crest for every petal: poppies have four, buttercups five, daisies seventeen.
 
 Pines grow on the dunes, one by one or a few together, and lean the way the wind has pushed them. Some took root when the
 sea was lower: where it has reached them, only bleached wood is left standing. A trunk, its boughs and its twigs are lines
 that waves have bent. The furrows in the bark run where eight waves around the trunk cancel out. A hundred and fifty needles
 make a shoot, a thousand shoots a tree, and when a gust comes through, you hear it sigh: behind every needle the air breaks
-into eddies, the faster the harder it blows.
+into eddies, the faster the harder it blows. At the foot a trunk grows broad and goes over into its roots, and in the wood moss climbs up it on
+the side where the sun never gets. That is north.
 
 What a storm has thrown lies in the wood, a plate of earth still in its roots. Older trunks wear moss, and of some there is only a
 stump, with a ring for every year. Along the coast lie those that the sea has brought: bare, grey, split along the grain, their
@@ -362,12 +365,28 @@ sanderlings runs down after each wave to peck, and up again before the next. Fol
 ahead of you; press them and they fly a stretch along the shore. At nightfall the flock leaves and the
 gulls sit still.
 
+**Everywhere somebody sings.** Chaffinches, a blackbird, a cuckoo and a woodpecker in the wood, skylarks over the meadows, curlews in the marsh,
+oystercatchers on the black shore. When the sun goes down others begin: owls, a nightjar on the heath, a bittern among the reeds, and the frogs, whose
+chorus goes round a pond like a wave. Each has its own place, and is there again when you come back. It falls silent when you come close, and takes
+heart if you keep still. There are no recordings: a song is a tone whose pitch and strength follow two curves, one for each of its notes, and no two
+songs of a bird are the same (`src/songs.js`, `src/voices.js`).
+
+**Butterflies** fly from flower to flower where the sun shines, six kinds, each where it likes to live. Watch one land: it sits exactly on the
+flower, and sways with it. On the wings of the blue ones nothing is blue. Thin layers throw the light back, and from every side you look, another
+colour of it agrees. The eyes on a peacock's wings are Newton's rings. They flee from whoever walks. But sit down in the meadow and keep still, and
+after a while one of them comes to your knee.
+
+**Fireflies** come out at dusk over meadow, marsh and wood. Each is a clock of its own, and flashes when it strikes. Each sees the others, hurries when they
+are ahead and waits when they are behind, and the less there is that disturbs them, the more they mind each other. So sit still for half a
+minute, and the whole meadow flashes as one. Yoshiki Kuramoto found in 1975 how strong that pull must be (`src/insects.js`).
+
 Ghost crabs live in holes above the wrack line, with the sand they threw out in front and their tracks around it.
 They see you from seven metres off and run home, sideways.
 
 **Sit down for a while.** After half a minute you are a rock to them. A crab puts up its eyes, then comes out to feed
 two metres from your feet. A gull lands to see whether you have brought something to eat, and walks closer. The
-sanderlings pass by. And your ears open to what is quieter. Move, and they are gone. A wave can find you, too.
+sanderlings pass by. And your ears open to what is quieter. Move, and they are gone. A wave can find you, too. Look down, and there are your
+legs, and your hands about your knees.
 
 Little fish swim in the shallows. Stand still in the water and they come close; wade on and they dart
 away. In the dark, the water they stir lights up. Farther out it gets deep. It takes hold of your legs, and once it is up to
@@ -458,7 +477,7 @@ without your detector, and gets a white rim, a stamp, a postmark with today's da
 That line is true. Something is only named if enough of it is in the picture, if it is large enough to be made out, and if no
 dune or mist hides it, so whoever turns away from the wreck gets a card of the tide, and a rainbow counts only by the part of its
 arc that you can see. What the light is like is read from the sun, the moon and the weather, and how far away the
-lightning was from the lightning. Your dog is called what its tag says. If there is nothing at all, there is always your shadow, which
+lightning was from the lightning. Fireflies flash all at once only if they do. Your dog is called what its tag says. If there is nothing at all, there is always your shadow, which
 holds up a camera, since that is what you are doing.
 
 A card is saved as `standing wave.jpg`, or a phone asks whom to send it to. Inside of claude.ai you are asked first, and
@@ -513,7 +532,7 @@ does the same at noon, dusk and midnight, in a shower, in a thunderstorm, in mis
 and with the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock
 shapes, literal colours and dice, surveys the beach, follows every hint and every trail, looks for a quicker way
 than people took, walks into everything solid from all sides, keeps an ear on each pipe of a dozen organs,
-chases the birds, the crabs and the seals, sits still until they come back, watches the sun set, lets clouds pass before it, holds a gamepad, turns round with a compass in hand, counts the seconds from a lightning to its thunder, digs in black sand, does without all that sways and turns for whoever wants less motion, measures the rainbow, the glory and the
+chases the birds, the crabs and the seals, sits still until they come back, listens who sings in which land and at what hour, follows butterflies from flower to flower, waits until fireflies strike as one, watches the sun set, lets clouds pass before it, holds a gamepad, turns round with a compass in hand, counts the seconds from a lightning to its thunder, digs in black sand, does without all that sways and turns for whoever wants less motion, measures the rainbow, the glory and the
 northern lights in the finished picture, takes postcards and reads what is on them, empties a pocket coin by coin, rubs three dozen lumps bare, picks up glass, listens to a shell, throws a starfish back, skips stones, writes in the sand, builds castles, and lets waves, rain, feet and hands
 take it all away, plays with the dog until it goes home and holds a ruler to its legs meanwhile, kneels at rock pools, touches whoever lives there and keeps still until they come, flies kites in gusts and in mist, looks for what lies under the beach from above and from where you stand, walks a labyrinth to its middle and tries to cheat in it, watches your shadow walk, sends a quarter of a million rays of light
 through the ripples to see where they land, wades out until the sea lets it go no farther and finds back from everywhere, stands among the breakers and listens to them, holds the shadow of each tree against its wood, looks under every fallen trunk and balances along on some, takes the graphics card away and gives it back, makes sure that all files
@@ -566,6 +585,8 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/marks.js`, `src/maze.js` | what lies under the beach and where; a labyrinth, and the one way through it |
 | `src/stains.js`, `src/wonder.js` | how that shows from above; seeing it, coming to it, and walking for a good wind |
 | `src/birds.js`, `src/feathers.js` | what gulls and sanderlings do, and how they look: a wave runs out along each wing |
+| `src/songs.js`, `src/voices.js` | how each of fourteen birds, frogs and grasshoppers sings; who of them lives where, and when it is their hour |
+| `src/insects.js` | butterflies, and what makes them blue; fireflies, and how they come to agree |
 | `src/crabs.js` | ghost crabs: where they dig, when they dare come out, and how they run |
 | `src/fish.js` | little fish: a wave runs down each body, and pushes it along |
 | `src/dog.js`, `src/toy.js` | a dog: what it makes of you, and what it is up to; the stick that you throw |
@@ -574,7 +595,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/places.js`, `src/landmarks.js` | what stands where along the shore, and how it looks, burns, shines, floats and rings |
 | `src/organ.js` | the pipes of a sea organ, and how waves blow them |
 | `src/forms.js`, `src/sheets.js`, `src/metal.js` | finds, tools, landmarks, shells and birds: standing waves on a sheet; metals are coloured by how much of a light wave each reflects |
-| `src/body.js`, `src/shade.js`, `src/copies.js` | your shadow, joint by joint, and you as your kite sees you; the shadows of the dog, and of the landmark or the seals next to you; and smaller copies of a picture, for whoever needs it less sharp |
+| `src/body.js`, `src/shade.js`, `src/copies.js` | your shadow, joint by joint, you as your kite sees you, and what you see of yourself; the shadows of the dog, and of the landmark or the seals next to you; and smaller copies of a picture, for whoever needs it less sharp |
 | `src/buried.js` | what lies where, the wave the coil gets back, what you have found |
 | `src/detector.js`, `src/dig.js`, `src/trowel.js` | sweeping, digging, holding a find up |
 | `src/crust.js` | the crust of sand on it, and how that comes off under your finger |

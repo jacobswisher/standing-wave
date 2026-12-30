@@ -159,6 +159,8 @@ async function desk(browser, url) {
     [{ x: 98, z: 487, yaw: -2.18, pitch: -0.1, time: 760 }, /jetty/, /fire/],
     [{ x: -8, z: 390, yaw: -2.3, pitch: -0.1, time: 760 }, /./, /jetty/],                  // the same, 190 m away
     [{ x: -16.8, z: 348, yaw: 1.2, pitch: 1.1, time: 1640 }, /stars|northern lights/, /sand|dunes/],
+    [{ x: -250, z: 2150, yaw: 0.4, pitch: -0.25, time: 700 }, /meadow|butterfly/, /dunes|heath/],
+    [{ x: 1575, z: 1700, yaw: 0.4, pitch: -1.3, time: 760 }, /^(salt|my shadow)/, /sand/],
   ]) {
     await page.evaluate((pose) => put(pose), pose);
     const { words: { line, more } } = await take();
