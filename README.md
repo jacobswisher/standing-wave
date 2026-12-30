@@ -12,7 +12,7 @@ leaves black sand on the beach, where heavy things lie. Along the way there are 
 to, birds, fish in the shallows, seals on the beach, and the footprints of whoever was here before you. Every land has its own voices,
 butterflies fly in the meadows by day, and fireflies glow there by night. Flamingos wade on the salt flats, herons fish at the ponds, and storks
 walk among the flowers. Roe deer graze in the meadows and between the pines, and rabbits come out of their burrows on the heath and in the dunes. At low tide there are
-pools on the rocks, and somebody lives in them. Or
+pools on the rocks, and somebody lives in them. A small spyglass brings all of that closer, and by night the mountains on the moon. Or
 sit down in the sand and see who comes, or build a castle there. And whatever you see, you can take with you as a postcard.
 
 <p>
@@ -27,6 +27,7 @@ sit down in the sand and see who comes, or build a castle there. And whatever yo
   <img src="docs/flamingos.jpg" width="99%" alt="Sunset on the salt flats. Sixteen flamingos wade through shallow violet water that mirrors the clouds, most of them with their heads in it. Behind them the moon stands in the middle of a double rainbow, with five heaps of salt below it and two bare trees.">
   <img src="docs/deer.jpg" width="99%" alt="A meadow in the evening, full of poppies, daisies, knapweed and cornflowers. A roe deer and her two fawns have raised their heads and look at you. Pines stand on the right, and your own shadow lies across the flowers.">
   <img src="docs/rabbits.jpg" width="99%" alt="Early morning in the great dunes. Rabbits sit on orange, rippled sand beside their burrows, and their shadows reach far down the slope. A row of small prints leads from one of the holes to where they are.">
+  <img src="docs/spyglass.jpg" width="99%" alt="Four round views through a spyglass. A roe deer and her two fawns graze in a meadow full of flowers. A red and white lighthouse stands behind a sandbank with seals on it. The moon shows its dark seas and its craters. Jupiter is a small disc, with four moons in a line.">
   <img src="docs/salt.jpg" width="99%" alt="Evening on the salt flats. Five heaps of white salt stand in a row on ground that has cracked into plates with raised rims. A little water lies on it, and shows the sun once more.">
   <img src="docs/meadow.jpg" width="99%" alt="A meadow before evening, full of daisies, poppies, cornflowers, buttercups and knapweed. A white stork with black wing tips and red legs walks through them. Behind it stand pines, a pond with reeds and a white windmill.">
   <img src="docs/mill.jpg" width="99%" alt="A white windmill with a thatched cap and a red door on a hill full of grass and flowers. Behind it the edge of a wood in the haze.">
@@ -84,6 +85,7 @@ No build step, nothing to install: three.js 0.185.1 (MIT) is in `vendor/`, unmod
 |---|---|---|---|
 | walk | W A S D or arrows, Shift to run | left thumb, far out to run | left stick, B to run |
 | look | mouse after a click, or drag | right thumb | right stick |
+| look closer | the wheel, or hold Z or the other button | spread two fingers | hold the trigger below the left shoulder button |
 | dig, put a find away | click, E, Space or Enter | tap | A |
 | rub the sand off a find | move the mouse over it | rub it with a finger | right stick |
 | pick up what you see | look at it and click | tap it | look at it, A |
@@ -426,6 +428,20 @@ light of what it stirs, and the water keeps the wave that its tail drew, for a s
 The sun draws moving nets of light on the sea bed there. Every ripple is a lens, and `src/water.js` works
 out from its curvature how much light it gathers where.
 
+## A spyglass
+
+It is always in your pocket. Spread two fingers over whatever you want to see, and it comes up to eight times closer and stays between them. Whoever walks on puts it
+away. Animals do not mind it: a roe deer that would leap away at twenty metres goes on grazing at sixty, and looks as if it stood seven metres from you. What you see of the island through it
+goes onto the map as well, so it is worth taking to the top of a dune.
+
+By night there is more. The moon has its real seas and forty-two of its craters, each where it is, and four of them throw rays. The evening star is no star but a small
+crescent, because the sun stands behind Venus. Saturn has its ring. And Jupiter has the four moons that Galileo found in 1610. You see their paths from the side, so
+each of them swings to and fro in one pure sine. Three keep time: while Ganymede swings once, Europa does so twice and Io four times, and never do all three
+meet (`src/wanderers.js`). The Milky Way is nothing but stars. But never look into the sun with it.
+
+Nothing in it is a photograph made larger. Everything asks how much closer you look and shows itself as if you stood there: leaves, bark, feathers, fur
+(`src/spyglass.js`). Since it shows less of the world at a time, there is about as much to draw as without it.
+
 ## Day and night
 
 A day lasts 27 minutes. Sun, moon and stars turn about one pole; the sun lingers near the horizon, so
@@ -556,7 +572,7 @@ does the same at noon, dusk and midnight, in a shower, in a thunderstorm, in mis
 and with the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock
 shapes, literal colours and dice, surveys the beach, follows every hint and every trail, looks for a quicker way
 than people took, walks into everything solid from all sides, keeps an ear on each pipe of a dozen organs,
-chases the birds, the crabs and the seals, sits still until they come back, listens who sings in which land and at what hour, walks up to flamingos, herons and storks and looks at their feet, does the same with deer and rabbits, holds a ruler to their legs and sends a dog after them, follows butterflies from flower to flower, waits until fireflies strike as one, watches the sun set, lets clouds pass before it, holds a gamepad, turns round with a compass in hand, counts the seconds from a lightning to its thunder, digs in black sand, does without all that sways and turns for whoever wants less motion, measures the rainbow, the glory and the
+chases the birds, the crabs and the seals, sits still until they come back, listens who sings in which land and at what hour, walks up to flamingos, herons and storks and looks at their feet, does the same with deer and rabbits, looks through a spyglass and waits until Jupiter's moons are back where they were, holds a ruler to their legs and sends a dog after them, follows butterflies from flower to flower, waits until fireflies strike as one, watches the sun set, lets clouds pass before it, holds a gamepad, turns round with a compass in hand, counts the seconds from a lightning to its thunder, digs in black sand, does without all that sways and turns for whoever wants less motion, measures the rainbow, the glory and the
 northern lights in the finished picture, takes postcards and reads what is on them, empties a pocket coin by coin, rubs three dozen lumps bare, picks up glass, listens to a shell, throws a starfish back, skips stones, writes in the sand, builds castles, and lets waves, rain, feet and hands
 take it all away, plays with the dog until it goes home and holds a ruler to its legs meanwhile, kneels at rock pools, touches whoever lives there and keeps still until they come, flies kites in gusts and in mist, looks for what lies under the beach from above and from where you stand, walks a labyrinth to its middle and tries to cheat in it, watches your shadow walk, sends a quarter of a million rays of light
 through the ripples to see where they land, wades out until the sea lets it go no farther and finds back from everywhere, stands among the breakers and listens to them, holds the shadow of each tree against its wood, looks under every fallen trunk and balances along on some, takes the graphics card away and gives it back, makes sure that all files
@@ -589,7 +605,8 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/squall.js`, `src/lightning.js` | thunderstorms: which way a lightning goes, and when you hear which piece of it; how that looks |
 | `src/dregs.js`, `src/streaks.js` | black sand: where a storm leaves it, and what lies in it; how that looks |
 | `src/mist.js` | mist: how dense it is where, and the light in it |
-| `src/sky.js` | air, sun, moon, stars, the Milky Way |
+| `src/sky.js`, `src/moon.js`, `src/wanderers.js` | air, sun, stars, the Milky Way; the moon with its seas and craters; three planets, and the moons of Jupiter |
+| `src/spyglass.js` | a spyglass: how much closer it looks, what puts it away, and what there is to see in it |
 | `src/heaps.js` | clouds, painted on a map of the sky; how much of the sun they hide from you, and from the land |
 | `src/aurora.js` | northern lights: curtains that hang from a curve drawn by ψ |
 | `src/forest.js`, `src/grove.js` | where trees stand, and what has become of them: pines, alone or in groups, and bare wood where the sea has come |

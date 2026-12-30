@@ -28,7 +28,7 @@ import { makeInput } from './input.js';
 import { makeInsects } from './insects.js';
 import { landOf, LANDS, shareOf } from './isle.js';
 import { makeKites } from './kites.js';
-import { isCounted, look, NAMES, share, sight } from './known.js';
+import { isCounted, look, NAMES, peer, share, sight } from './known.js';
 import { makeLandmarks } from './landmarks.js';
 import { until } from './later.js';
 import { css, film } from './light.js';
@@ -56,6 +56,7 @@ import { makeSkimming } from './skim.js';
 import { soils } from './soil.js';
 import { SONGS } from './songs.js';
 import { makeSound, rehearse } from './sound.js';
+import { makeSpyglass } from './spyglass.js';
 import { squall } from './squall.js';
 import { makeStains } from './stains.js';
 import { makeLoop, mishap } from './steady.js';
@@ -72,7 +73,7 @@ import { makeWaders, TOLD as TALL } from './waders.js';
 import { weather } from './weather.js';
 import { makeWitness } from './witness.js';
 import { makeWonder } from './wonder.js';
-import { clods, crumbs, drift, gusts, jag, land, plates, ripples, shared, skyline, wrack } from './world.js';
+import { clods, crumbs, drift, gusts, jag, land, lens, plates, ripples, shared, skyline, wrack } from './world.js';
 
 const MOST_PIXELS = 3.2e6;
 
@@ -148,7 +149,7 @@ async function main() {
   const combing = makeCombing(camera, hud, () => sound, strewn, rings, skim, pen);
   const body = makeBody(pastGLSL), rest = makeRest(hud, () => sound, traces), kites = makeKites(camera, hud, () => sound), stains = makeStains(), streaks = makeStreaks();
   const pools = makePools(camera, hud, () => sound, rock);
-  const wonder = makeWonder(camera, hud, () => sound, stains), drip = makeDrip(camera, hud, () => sound, digging), cards = makePostcards(hud, () => sound), chart = makeChart(hud, () => sound);
+  const wonder = makeWonder(camera, hud, () => sound, stains), drip = makeDrip(camera, hud, () => sound, digging), cards = makePostcards(hud, () => sound), chart = makeChart(hud, () => sound), glass = makeSpyglass();
   renderer.domElement.after(cards.canvas, ...chart.canvases); // over the world, and under all words
   /** You blow the whistle that you have dug up. */
   function blow(t) {
@@ -246,13 +247,14 @@ async function main() {
     renderer.domElement.style.transform = w < room[0] || h < room[1] ? `scale(${room[0] / (w - 1)}, ${room[1] / (h - 1)})` : ''; // (and nothing of what lies beside it)
     stage(w, h, Math.min(80, Math.max(60, 2 * Math.atan(0.5 * h / w) * 360 / TAU)), mirror); // tall windows get a taller view, so it never narrows to a slit
   }
-  /** Tells everybody how large the picture is, px, how much of the world it shows from top to bottom, degrees, and which part of `glass` its mirror image takes up. */
-  function stage(w, h, fov, glass) {
+  /** Tells everybody how large the picture is, px, how much of the world it shows from top to bottom, degrees, and which part of `pane` its mirror image takes up. */
+  function stage(w, h, fov, pane) {
     shared.uScreen.value = [w, h];
-    shared.uGlass.value = [(w >> 1) / glass.width, (h >> 1) / glass.height, 1 - 0.5 / (w >> 1), 1 - 0.5 / (h >> 1)];
-    Object.assign(camera, { fov, aspect: w / h });
+    shared.uGlass.value = [(w >> 1) / pane.width, (h >> 1) / pane.height, 1 - 0.5 / (w >> 1), 1 - 0.5 / (h >> 1)];
+    Object.assign(camera, { fov, aspect: w / h, zoom: lens.power });
     camera.updateProjectionMatrix();
-    shared.uPixel.value = fov * TAU / 360 / h;
+    shared.uPower.value = lens.power;
+    shared.uPixel.value = fov * TAU / 360 / h / lens.power;
   }
 
   /** What there is about you that one could take a picture of: see sights.js. */
@@ -280,17 +282,17 @@ async function main() {
   /** What you see, or as much of it as fits, becomes a postcard. `paint` paints it; `mine`: whether your right hand holds something. */
   function photograph(paint, mine) {
     const [w, h] = cards.size, { fov, aspect } = camera, idle = !full() && !rest.still, out = detector.mesh.visible, seen = shared.uScreen.value;
-    const plate = new WebGLRenderTarget(w, h, { samples: 4 }), glass = new WebGLRenderTarget(w >> 1, h >> 1);
-    stage(w, h, aspect > w / h ? fov : 2 * Math.atan(Math.tan(fov * TAU / 720) * aspect * h / w) * 360 / TAU, glass);
+    const plate = new WebGLRenderTarget(w, h, { samples: 4 }), pane = new WebGLRenderTarget(w >> 1, h >> 1);
+    stage(w, h, aspect > w / h ? fov : 2 * Math.atan(Math.tan(fov * TAU / 720) * aspect * h / w) * 360 / TAU, pane);
     if (idle) { // your detector would only be in the way
       detector.mesh.visible = false;
       shared.uCoil.value[1] = shared.uRod.value[1] = shared.uRod.value[4] = -99;
     }
     if (!kites.above) body.aim(you, [idle && !kites.hand, idle && !mine]);
-    paint(plate, glass);
+    paint(plate, pane);
     cards.take(develop(plate), sights(motifs()));
     admired = true;
-    for (const one of [plate, glass]) one.dispose();
+    for (const one of [plate, pane]) one.dispose();
     stage(...seen, fov, mirror);
     detector.mesh.visible = out;
     body.pose(you);
@@ -341,7 +343,8 @@ async function main() {
   function explore(t) {
     if (Math.abs(t - glanced) < 0.5 || hint.begun === undefined) return;
     glanced = t;
-    if (look(pouch.seen, you.x, you.z, sight(you.x, you.z, camera.position.y))) chart.grow();
+    const far = sight(you.x, you.z, camera.position.y);
+    if (look(pouch.seen, you.x, you.z, far) + (glass.up ? peer(pouch.seen, you.x, you.z, camera.position.y, [-Math.sin(you.yaw), -Math.cos(you.yaw)], far * Math.sqrt(lens.power)) : 0)) chart.grow();
     if (!free()) return;
     const here = landOf(you.x, you.z), whole = isCounted() && [here, LANDS[Math.floor(t) % LANDS.length]].find((name) => !pouch.whole.includes(name) && share(pouch.seen, name) > 0.985);
     if (strayed) {                 // where you were last time is nothing but sea by now
@@ -481,6 +484,8 @@ async function main() {
   function listen(t) {
     const know = (what) => pouch.heard.includes(what), say = (what, text) => { pouch.heard.push(what); hud.say([{ text, y: 0.7, size: 10 }], 7); latest = t; };
     if (hint.begun === undefined || !free()) return;
+    const found = glass.meets(know, you);
+    if (found) say(...found);
     const { lit, order, about } = insects;
     if (!know('knee') && about.some(({ guest, mode }) => guest && mode === 'sits')) say('knee', 'whoever keeps still is a flower    look at your knee');
     else if (!know('in step') && lit > 12 && order > 0.93 && you.quiet > 0.6) say('in step', 'they have fallen into step    each of them waits for the others');
@@ -489,6 +494,29 @@ async function main() {
     if (!know('fireflies') && lit > 12) say('fireflies', 'fireflies    sit down with them for a while');
     else if (met) say(met, TOLD[met]);
     else if (song && sound) say(song.kind, SAYS[song.kind]);
+  }
+
+  /** Tells you once that you have a spyglass, when there is somebody over there, or the moon; and what not to look at with it. */
+  const WHO = { deer: 'roe deer', rabbit: 'rabbits', heron: 'a heron', flamingo: 'flamingos', stork: 'storks', seal: 'seals' };
+  let peered = 0, blinded = -Infinity;
+  function spy(t) {
+    if (glass.up && glass.dazzled(you, camera.fov)) {
+      glass.lower();
+      if (t > blinded + 8) hud.say([{ text: 'never look into the sun through a glass', y: 0.7, size: 10 }], 5);
+      blinded = t;
+    }
+    if (pouch.heard.includes('glass')) return;
+    if (glass.up) { pouch.heard.push('glass'); return; }
+    if (!free() || hint.begun === undefined || t < Math.max(peered, hint.begun + 40)) return;
+    peered = t + 0.5;
+    const ahead = (dx, dz, away) => -Math.sin(you.yaw) * dx - Math.cos(you.yaw) * dz > 0.94 * away, eye = camera.position.y;
+    const clear = (dx, dz, y) => [0.15, 0.3, 0.45, 0.6, 0.75, 0.9].every((s) => land.at(dx * s, dz * s)[0] < eye + (y - eye) * s);
+    const one = [...waders.about, ...grazers.about, ...(seals.resting ? [{ kind: 'seal', y: land.at(seals.resting.dx, seals.resting.dz)[0] + 0.4, ...seals.resting }] : [])]
+      .find(({ kind, dx, y, dz, away }) => WHO[kind] && away > (kind === 'rabbit' ? 9 : 22) && away < 170 && ahead(dx, dz, away) && clear(dx, dz, y));
+    const [mx, my, mz] = shared.uMoon.value, moon = hours.night > 0.5 && weather.gloom < 0.3 && my > 0.08 && ahead(mx, mz, Math.hypot(mx, mz)) && you.pitch > Math.asin(my) - 0.6;
+    if (!one && !moon) return;
+    pouch.heard.push('glass');
+    hud.say([{ text: `${one ? `${WHO[one.kind]} over there` : 'the moon'}    ${hud.touch ? 'spread two fingers' : 'turn the wheel'} to look closer`, y: 0.7, size: 10 }], 7);
   }
 
   /** Tells you why you get no farther, where the water is too deep. */
@@ -558,6 +586,10 @@ async function main() {
     resize();
 
     const wish = input(dt);
+    if (glass.up && (wish.dig || wish.finds || wish.stow || wish.kite || wish.chart)) { glass.lower(); wish.dig = undefined; }
+    const wide = Math.tan(camera.fov * TAU / 720);
+    if (glass.step(wish, hint.begun !== undefined && (!full() || pen.idle) && !kites.above && !cards.shown, dt, you, [wide * camera.aspect, wide])) stage(...shared.uScreen.value, camera.fov, mirror);
+    if (hud.glass !== glass.up) sound?.tube(hud.glass = glass.up);
     all += ((wish.vacuum ? 0 : 1) - all) * (1 - Math.exp(-passed * (wish.vacuum ? 5 : 1.4)));
     dawn += (1 - dawn) * (1 - Math.exp(-Math.min(0.5, passed) * 1.4));
     vacuum.amplitude = swell(all) * swell(dawn);
@@ -566,6 +598,7 @@ async function main() {
     hours.step(dt, wish.hurry);
     heaps.dim(you, dt);
     if (pools.busy) shared.uPupil.value *= 1 + (1 - hours.night) * Math.min(1, you.kneel); // it is dark rock you look at from your knees, and your eyes open wider
+    if (lens.power > 1) shared.uPupil.value *= 1 + (glass.opens(you) - 1) * hours.night;
     aurora.step();
     squall.step(hours.time, dt);
     arrival.has(lightning, lightning.step);
@@ -631,7 +664,7 @@ async function main() {
     hud.seated = rest.still;
     hud.whistles = Boolean(pouch.found.whistle) && !kites.above;
     const gift = kites.above ? null : combing.glint(you, 5), near = gift ?? (kites.above ? null : kites.glint(you, 3.4)), way = near && near.far < 3.6 && Math.abs(near.x) < 0.45;
-    detector.step(you, wish, { busy: full(), sits: rest.still, builds: drip.builds, way: way || combing.leads || pools.leads || kites.leads, other: skim.holds && skim.wide, away: pen.holds, clear: digging.clear }, dt, t);
+    detector.step(you, wish, { busy: full() || glass.up, sits: rest.still, builds: drip.builds, way: way || combing.leads || pools.leads || kites.leads, other: skim.holds && skim.wide, away: pen.holds, clear: digging.clear }, dt, t);
     pen.step(you, dt);
     const mine = skim.hand ?? pen.hand ?? drip.hand ?? (dog.hand && held.set(...dog.hand)), hands = pools.hands ?? (mine ? [detector.hands[0], mine] : detector.hands);
     body.step(you, kites.hand ? [kites.hand, hands[1]] : hands, dt);
@@ -706,22 +739,23 @@ async function main() {
     camera.updateMatrixWorld();
     arrival.has(pools, () => pools.gather(you, t, dt));
     kites.show(you, t);
-    const busy = full();
-    detector.shine(camera, (detector.out || busy || drip.busy) && (you.sat < 0.5 || drip.busy) ? hours.night : 0, busy, pen.lamp ?? drip.lamp ?? pools.lamp, dt); // you sit in the dark, unless you build
+    const busy = full(), peers = glass.up;
+    detector.shine(camera, (detector.out || busy || drip.busy) && (you.sat < 0.5 || drip.busy) ? hours.night : 0, busy || peers, pen.lamp ?? drip.lamp ?? pools.lamp, dt); // you sit in the dark, unless you build
+    yours.visible = !peers && lens.power < 1.3;
 
     const rods = shared.uRods.value, plain = small.filter(({ visible }) => visible);
     scene.updateMatrixWorld(); // once for all passes
-    const paint = (to = null, glass = mirror) => {
+    const paint = (to = null, pane = mirror) => {
       for (const mirrored of [true, false]) {
         witness.at(mirrored ? 'mirror' : 'screen');
         shared.uMirror.value = mirrored ? -1 : 1;
         shared.uRods.value = mirrored ? [0, 0, 0, 0] : rods; // eyes come after the water
-        shared.uReflection.value = mirrored ? null : glass.texture;
+        shared.uReflection.value = mirrored ? null : pane.texture;
         shared.uMist.value = [hours.mist, camera.position.y - shared.uTide.value, +mirrored];
         ground.mirrored.visible = mirrored;
         for (const one of plain) one.visible = !mirrored;
-        if (mirrored) body.mesh.visible = false; else body.show(you, shared.uEye.value, detector.mesh.visible && !busy && !mine);
-        renderer.setRenderTarget(mirrored ? glass : to);
+        if (mirrored || peers) body.mesh.visible = false; else body.show(you, shared.uEye.value, detector.mesh.visible && !busy && !mine);
+        renderer.setRenderTarget(mirrored ? pane : to);
         renderer.setClearAlpha(mirrored ? 0 : 1); // where the mirror shows nothing there is sky, which the water knows better
         renderer.render(scene, camera);
       }
@@ -736,8 +770,8 @@ async function main() {
     witness.at('tells');
 
     hud.meter(detector.reading, detector.screen(camera, innerWidth, innerHeight), dt);
-    hint(detector.reading, you.pace, { open: digging.open, busy: full() || kites.above || drip.busy }, t);
-    show(gift);
+    hint(detector.reading, you.pace, { open: digging.open, busy: busy || peers || kites.above || drip.busy }, t);
+    if (!peers) show(gift);
     if (free() && hint.begun !== undefined) kites.tell(you);
     if (free() && hint.begun !== undefined) pools.tell(you);
     explore(t);
@@ -754,11 +788,12 @@ async function main() {
     if (hint.begun !== undefined && free()) dog.tell();
     linger(t, dt);
     listen(t);
+    spy(t);
     halt(t);
     if (news.length && hint.begun !== undefined && t > hint.begun + 2 && free()) hud.say([{ text: news.shift(), y: 0.7, size: 10 }], 7);
     admire(t);
     const singing = detector.reading.under > 0.25;
-    hud.mark((busy && !pen.idle) || rest.busy || combing.leads || pools.leads || kites.leads || kites.above ? null : hud.touch ? near && near.far < 3.2 && near
+    hud.mark(peers || (busy && !pen.idle) || rest.busy || combing.leads || pools.leads || kites.leads || kites.above ? null : hud.touch ? near && near.far < 3.2 && near
       : combing.aim(you, hud.aim, pen.idle || singing) || kites.aim(you, hud.aim, singing) || (!rest.busy && pools.aim(you, hud.aim, singing)));
     const ears = kites.above ? { ...you, yaw: camera.rotation.y } : you;
     if (landed && kites.height < 0.5) sound?.step(footfalls[0]);
@@ -787,12 +822,12 @@ async function main() {
   const parties = [
     [trees, trees.meshes, trees.casts], [detector, [yours], [[caked(), null]]], [body, [body.mesh]], [landmarks, [landmarks.mesh], [[cast.apart, cast.kind], ...cast.copies]], [kites, [kites.mesh, kites.flat]], [stains, [stains.mesh]], [streaks, [streaks.mesh]], [strewn, [strewn.mesh]], [plants, [plants.mesh, plants.mirrored]],
     [birds, [...birds.meshes, ...birds.shadows]], [crabs, [crabs.mesh, crabs.shadow]], [seals, [seals.mesh, seals.flat], [[seals.groups[0].shadows, cast.kind]]],
-    [dog, [dog.mesh, dog.flat], [[dog.casts, cast.kind]]], [fish, [fish.mesh]], [insects, [insects.mesh]], [waders, [...waders.meshes, ...waders.shadows]], [grazers, grazers.meshes, [[grazers.casts, cast.kind]]], [rings, [rings.mesh]], [rock, [rock.mesh]], [pools, [pools.mesh]], [castle, [castle.mesh]], [drip, [drip.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]], [lightning, lightning.meshes], [chart, [], [[chart.mesh, chart.kind]]],
+    [dog, [dog.mesh, dog.flat], [[dog.casts, cast.kind]]], [fish, [fish.mesh]], [insects, [insects.mesh]], [waders, [...waders.meshes, ...waders.shadows]], [grazers, grazers.meshes, [[grazers.casts, cast.kind]]], [rings, [rings.mesh]], [rock, [rock.mesh]], [pools, [pools.mesh]], [castle, [castle.mesh]], [drip, [drip.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]], [lightning, lightning.meshes], [glass, [glass.mesh]], [chart, [], [[chart.mesh, chart.kind]]],
   ];
-  const small = [ground.direct, sky, rock.mesh, pools.mesh, castle.mesh, drip.mesh, strewn.mesh, plants.mesh, ...birds.shadows, ...waders.shadows, ...grazers.meshes, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, dog.flat, kites.flat, stains.mesh, streaks.mesh, yours, rain.mesh, rings.mesh]; // they have no reflection
+  const small = [ground.direct, sky, rock.mesh, pools.mesh, castle.mesh, drip.mesh, strewn.mesh, plants.mesh, ...birds.shadows, ...waders.shadows, ...grazers.meshes, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, dog.flat, kites.flat, stains.mesh, streaks.mesh, yours, rain.mesh, rings.mesh, glass.mesh]; // they have no reflection
   /** Into what kinds of pictures something is drawn: the mirror, and what you see. See arrival.js. */
   const kinds = (mesh) => (mesh === body.mesh || small.includes(mesh) ? [null] : [{}, null]);
-  const called = Object.entries({ trees, landmarks, kites, stains, streaks, strewn, plants, birds, crabs, waders, grazers, seals, dog, fish, insects, rings, rock, pools, castle, drip, rain, aurora, lightning, chart });
+  const called = Object.entries({ trees, landmarks, kites, stains, streaks, strewn, plants, birds, crabs, waders, grazers, seals, dog, fish, insects, rings, rock, pools, castle, drip, rain, aurora, lightning, glass, chart });
   let came = 0;                 // when the graphics card was busy with one of them last
   /** Whether one of them may come in: not if everything stood still when they did so the last time. You always may, and your detector. */
   function lets(who) {

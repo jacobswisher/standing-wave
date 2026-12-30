@@ -588,6 +588,15 @@ export function makeSound(ctx) {
       strike({ name: 'wash', length: what ? 0.5 : 0.32, level: 0.1, skew: what ? 0.7 : 0.4 });
     },
 
+    /** The brass tubes of a small spyglass slide out, one after the other, or home again, and stop with a click. */
+    tube(out) {
+      steps++;
+      for (const [n, delay] of out ? [[0, 0], [1, 0.14]] : [[1, 0], [0, 0.09]]) {
+        strike({ name: 'sand', delay, length: 0.1, level: 0.075, skew: out ? 0.75 : 0.5, side: 0.12 });
+        for (const [ratio, share] of [[1, 1], [2.71, 0.4]]) strike({ from: (1040 + 330 * n) * ratio, to: (1030 + 330 * n) * ratio, delay: delay + 0.09, length: 0.03 + 0.06 * share, level: 0.045 * share, skew: 0.12, side: 0.12 });
+      }
+    },
+
     /** You throw something. */
     whoosh() { strike({ name: 'wash', length: 0.34, level: 0.42, skew: 0.8 }); },
 

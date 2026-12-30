@@ -1,19 +1,23 @@
 // Keys, mouse, touch, gamepad → what you want to do. Ways to look around: pointer lock after a
 // click, dragging where the browser refuses the lock, a thumb on the right half, or a stick. While you
 // write in the sand (`hud.writes`), all of these move what you write with instead, and a finger on something that
-// you hold up and can rub (`hud.rubs`) does that. One on your kite (`hud.leads`) leads it through the sky.
+// you hold up and can rub (`hud.rubs`) does that. One on your kite (`hud.leads`) leads it through the sky. Two of them,
+// spread, bring closer what you look at: see spyglass.js.
 
 const KEYS = {
   KeyW: 'ahead', ArrowUp: 'ahead', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', KeyD: 'right',
   ArrowLeft: 'turnLeft', ArrowRight: 'turnRight', ShiftLeft: 'run', ShiftRight: 'run',
-  Digit0: 'vacuum', Numpad0: 'vacuum', KeyT: 'hurry',
+  Digit0: 'vacuum', Numpad0: 'vacuum', KeyT: 'hurry', KeyZ: 'glass',
   KeyE: 'dig', Space: 'dig', Enter: 'dig', KeyC: 'sit', KeyQ: 'stow', KeyF: 'finds', KeyK: 'kite', KeyM: 'mute', KeyB: 'blow', KeyP: 'card', Tab: 'chart', KeyN: 'chart',
 };
 // Of a gamepad, in the order in which every browser numbers them: A B X Y, the shoulders, the triggers, the two in the
 // middle, both sticks pressed, and up, down, left and right on its cross
-const BUTTONS = ['dig', 'run', 'finds', 'stow', 'hurry', 'hurry', 'run', 'dig', 'vacuum', 'mute', 'run', 'chart', 'kite', 'sit', 'blow', 'card'];
+const BUTTONS = ['dig', 'run', 'finds', 'stow', 'hurry', 'hurry', 'glass', 'dig', 'vacuum', 'mute', 'run', 'chart', 'kite', 'sit', 'blow', 'card'];
 const STICK = 56; // px of thumb travel for full speed
 const BRIEF = 0.35; // s: who holds something longer has not just clicked on it
+// Two fingers may bring things closer if they begin so near each other, as a share of the shorter side of the window: the thumbs of who walks and looks
+// around are farther apart. They do once they have gone so far, px, and so much of that away from each other. And how much closer, if they spread to twice that.
+const PINCH = 0.42, SURE = [16, 0.55], SPREAD = 1.5;
 
 export function makeInput(hud, begin) {
   const held = new Set(), pressed = new Map(), fingers = new Map();
@@ -25,6 +29,8 @@ export function makeInput(hud, begin) {
   // The fingers on the map; and how they have moved it since the last frame, px, how many times larger they have made it, and about where
   const grips = new Map(), charts = () => going && hud.charts, still = () => ({ dx: 0, dy: 0, by: 1, x: 0, y: 0, locked: false });
   let leaf = still();
+  // Those two fingers, whether they pinch, how many times closer they, or a wheel, have brought things since the last frame, and what: a place on the screen
+  let pinch = null, sure = false, closer = 1, about = null;
   const middleOf = () => {
     const all = [...grips.values()], [x, y] = ['x', 'y'].map((k) => all.reduce((sum, one) => sum + one[k], 0) / all.length);
     return { x, y, far: all.reduce((sum, one) => sum + Math.hypot(one.x - x, one.y - y), 0) / all.length };
@@ -49,6 +55,20 @@ export function makeInput(hud, begin) {
   const signAt = ({ clientX: x, clientY: y }) => (hud.onPouch(x, y) ? 'finds' : hud.onSeat(x, y) ? 'sit' : hud.onWhistle(x, y) ? 'blow' : hud.onCard(x, y) ? 'card' : hud.onChart(x, y) ? 'chart' : null);
   const pressAt = (e) => press(signAt(e) ?? 'dig', placeOf(e));
   const turn = (dx, dy, rate) => { look.turn -= dx * rate; look.tilt -= dy * rate; };
+  /** The finger that was here before, if both of them together may bring things closer. */
+  function pinches({ pointerId, clientX: x, clientY: y, timeStamp }) {
+    const [first] = [...fingers].filter(([id]) => id === stick?.id || id === drag?.id), side = Math.min(innerWidth, innerHeight);
+    if (pinch || !first || fingers.size !== 2 || first[0] === pointerId) return null;
+    const [id, { x: x0, y: y0, at }] = first, now = stick?.id === id ? stick : drag;
+    if (hud.glass) return now;
+    return Math.hypot(x - now.x, y - now.y) < PINCH * side && (now === drag || (timeStamp - at < 500 && Math.hypot(now.x - x0, now.y - y0) < 14)) ? now : null;
+  }
+  /** What one finger does that came down at x0, y0: on the left you walk with it, else you look around. While you look through the glass only a corner is left to walk with. */
+  function lay({ id, x0, y0, x, y }, touches = true) {
+    if (touches && !stick && x0 < innerWidth / 2 && (!hud.glass || y0 > 0.55 * innerHeight)) hud.hold(stick = { id, x0, y0, x, y });
+    else drag ??= { id, x, y };
+  }
+  const apart = ([one, two]) => Math.max(24, Math.hypot(one.x - two.x, one.y - two.y));
 
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || !KEYS[e.code]) return;
@@ -58,7 +78,7 @@ export function makeInput(hud, begin) {
     if (what !== 'vacuum' && !e.repeat) press(once.has(what) && what);
   });
   addEventListener('keyup', (e) => held.delete(KEYS[e.code]));
-  addEventListener('blur', () => { held.clear(); fingers.clear(); grips.clear(); stick = drag = nib = null; wipes = false; path.push({ down: false }); hud.hold(null); });
+  addEventListener('blur', () => { held.clear(); fingers.clear(); grips.clear(); stick = drag = nib = pinch = null; wipes = false; path.push({ down: false }); hud.hold(null); });
 
   addEventListener('pointerdown', (e) => {
     travelled = 0;
@@ -90,12 +110,14 @@ export function makeInput(hud, begin) {
       path.push({ ...(!locked() && placeOf(e)), down: true });
       return;
     }
-    if (e.pointerType === 'touch' && e.clientX < innerWidth / 2 && !stick) {
-      stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
-      hud.hold(stick);
-    } else if (!drag) {
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
-    }
+    const mine = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY }, other = e.pointerType === 'touch' ? pinches(e) : null;
+    if (other) {
+      pinch = [{ id: other.id, x0: other.x, y0: other.y, x: other.x, y: other.y, was: other === stick ? other : null }, mine];
+      sure = false;
+      stick = drag = null;
+      hud.hold(null);
+      for (const { id } of pinch) fingers.get(id).wrote = true;  // no tap, either of them
+    } else if (!pinch) lay(mine, e.pointerType === 'touch');
   });
   // While locked, mouse events: not every browser fills in the movement on pointer events.
   addEventListener('mousemove', (e) => {
@@ -121,6 +143,20 @@ export function makeInput(hud, begin) {
       Object.assign(leaf, { dx: leaf.dx + x - before.x, dy: leaf.dy + y - before.y, x, y, by: leaf.by * (grips.size > 1 && before.far > 8 ? far / before.far : 1) });
       return;
     }
+    const mine = pinch?.find(({ id }) => id === e.pointerId);
+    if (mine) {                    // how far they are apart brings closer what is between them, and it goes where they go: see spyglass.js
+      const far = apart(pinch), began = apart(pinch.map(({ x0, y0 }) => ({ x: x0, y: y0 })));
+      Object.assign(mine, { x: e.clientX, y: e.clientY });
+      if (sure) { closer *= (apart(pinch) / far) ** SPREAD; return; }
+      const gone = pinch.reduce((sum, { x, y, x0, y0 }) => sum + Math.hypot(x - x0, y - y0), 0);
+      if (gone < SURE[0]) return;
+      sure = Math.abs(apart(pinch) - began) > SURE[1] * gone;
+      if (sure) { closer *= (apart(pinch) / began) ** SPREAD; return; }
+      const both = pinch;          // no, they are two thumbs that walk and look around
+      pinch = null;
+      for (const one of both) lay(one.was ? { ...one.was, x: one.x, y: one.y } : one);
+      return;
+    }
     if (nib === e.pointerId || (e.pointerType === 'mouse' && (writes() || (!drag && rubs(e))))) { // a browser may have bundled several into one
       const all = e.getCoalescedEvents?.() ?? [];
       for (const one of all.length ? all : [e]) path.push({ ...placeOf(one), down: nib !== null && !wipes, wipes });
@@ -142,6 +178,8 @@ export function makeInput(hud, begin) {
     if (kiting === e.pointerId) { kiting = null; held.delete('kite'); }
     if (stick?.id === e.pointerId) { stick = null; hud.hold(null); }
     if (drag?.id === e.pointerId) drag = null;
+    const left = pinch?.some(({ id }) => id === e.pointerId) && pinch.find(({ id }) => id !== e.pointerId);
+    if (left) { pinch = null; drag = { ...left }; } // the other one looks around
   };
   addEventListener('pointerup', (e) => {
     const down = fingers.get(e.pointerId);
@@ -152,9 +190,12 @@ export function makeInput(hud, begin) {
     else press();
   });
   addEventListener('pointercancel', release);
-  addEventListener('wheel', ({ deltaY, deltaMode, clientX, clientY }) => {
-    if (charts()) Object.assign(leaf, { by: leaf.by * Math.exp(-deltaY * [0.0016, 0.05, 0.5][deltaMode]), x: clientX, y: clientY, locked: locked() });
-  }, { passive: true });
+  addEventListener('wheel', (e) => {
+    const { deltaY, deltaMode, ctrlKey, clientX, clientY } = e, by = Math.exp(-deltaY * (ctrlKey ? 0.009 : [0.0016, 0.05, 0.5][deltaMode])); // (two fingers that spread on a trackpad are told as that key and small steps)
+    if (ctrlKey && going) e.preventDefault();
+    if (charts()) Object.assign(leaf, { by: leaf.by * by, x: clientX, y: clientY, locked: locked() });
+    else if (going) { closer *= Math.min(1.5, Math.max(1 / 1.5, by)) ** 1.7; about = locked() ? null : placeOf(e); }
+  }, { passive: false });
   document.documentElement.addEventListener('pointerleave', () => hud.point(null));
 
   addEventListener('click', (e) => {
@@ -175,6 +216,8 @@ export function makeInput(hud, begin) {
     refused = true;
   });
   addEventListener('contextmenu', (e) => e.preventDefault());
+  addEventListener('mousedown', ({ button }) => { if (button === 2 && !writes() && !charts()) held.add('glass'); });
+  addEventListener('mouseup', ({ button }) => { if (button === 2) held.delete('glass'); });
 
   let down = [];
   /** What the sticks and buttons of a gamepad say, if there is one: [aside, ahead, turn, tilt], −1..1. */
@@ -219,7 +262,7 @@ export function makeInput(hud, begin) {
     let [x, y, turning, tilting] = pad();
     const axis = (plus, minus) => held.has(plus) - held.has(minus), open = charts();
     if (open) {                    // the right stick moves the ring on the map, and what else would hurry you brings it closer, or away
-      const closer = axis('hurry', 'run');
+      const closer = held.has('hurry') - (held.has('run') || held.has('glass'));
       if (closer && !leaf.x) Object.assign(leaf, { x: innerWidth / 2, y: innerHeight / 2 });
       leaf.by *= Math.exp(1.4 * dt * closer);
       if (turning || tilting) { leaf.locked = true; leaf.dx += 520 * dt * turning; leaf.dy += 520 * dt * tilting; }
@@ -239,6 +282,8 @@ export function makeInput(hud, begin) {
       ahead: ahead / over, aside: aside / over, run,
       vacuum: held.has('vacuum') || fingers.size > 2, // "0", or three fingers
       hurry: held.has('hurry') && !open, kite: held.has('kite') || tugged,
+      closer: open ? 1 : closer, glass: held.has('glass') && !open, pinches: Boolean(pinch && sure), // see spyglass.js
+      about: pinch && sure ? placeOf({ clientX: (pinch[0].x + pinch[1].x) / 2, clientY: (pinch[0].y + pinch[1].y) / 2 }) : about,
       turn: looks * (look.turn + dt * (1.7 * axis('turnLeft', 'turnRight') - 2.6 * eyes * turning * Math.abs(turning))),
       tilt: looks * (look.tilt - 1.8 * dt * eyes * tilting * Math.abs(tilting)),
       nib: went,
@@ -246,6 +291,8 @@ export function makeInput(hud, begin) {
     };
     look.turn = look.tilt = 0;
     leaf = still();
+    closer = 1;
+    about = null;
     tugged = false;
     return wish;
   };

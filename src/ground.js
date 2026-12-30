@@ -10,7 +10,7 @@ import { drops, foam, late, nets, RUN, torn, water } from './water.js';
 import { tracesGLSL } from './traces.js';
 import { SOAK } from './weather.js';
 import { sharesGLSL } from './isle.js';
-import { clods, crumbs, drift, frame, jag, land, LINE, ripples, seamGLSL, shared, sunlitGLSL, wrack } from './world.js';
+import { clods, crumbs, drift, frame, jag, land, lens, LINE, ripples, seamGLSL, shared, sunlitGLSL, wrack } from './world.js';
 
 // Land and sea are one surface: whichever wave stands higher. The mesh carries no shape of
 // its own, only (ring, spoke) parameters: a fan, spread from the observer over the view.
@@ -509,9 +509,9 @@ export function makeGround() {
 
     /** Aims the mesh at what the camera sees; looking at your feet takes the full circle. It begins below your eyes. */
     fan(camera, { yaw, pitch, lean }) {
-      const rise = Math.tan(camera.fov * TAU / 720);
+      const rise = Math.tan(camera.fov * TAU / 720) / lens.power;
       const reach = Math.cos(pitch) - rise * Math.abs(Math.sin(pitch));
-      const spread = reach > 0.05 ? 2 * Math.atan2(rise * camera.aspect, reach) + 0.2 : TAU, which = +(spread > NARROW);
+      const spread = reach > 0.05 ? 2 * Math.atan2(rise * camera.aspect, reach) + 0.2 / lens.power : TAU, which = +(spread > NARROW);
       shared.uFan.value = [-yaw, spread, SPOKES[which], Math.max(0, -lean)];
       for (const mesh of [direct, mirrored]) mesh.geometry = mesh.shapes[which];
       if (spread < 3) return;      // then `view` in world.js has to know more

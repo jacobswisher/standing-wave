@@ -125,6 +125,17 @@ export function sights({ camera, you, above, still, holds, finds, places, marks,
     add('northern lights', glows[1] > 0.5 ? 'they came right over my head' : 'a quiet arc in the north, and it moves', 13, 0.07, spans(ways), 'sky');
   }
 
+  // what you only see with a spyglass: how large something round up there is in the picture, that has such a radius, or how near the middle a dot is
+  const power = shared.uPower.value, round = (way, radius) => {
+    spot.set(...way).multiplyScalar(900).add(camera.position).project(camera);
+    return inside() && way[1] > 0.02 && gloom < 0.5 ? (radius ? radius * elements[5] : 0.3 * Math.max(0, 1 - 2 * Math.hypot(spot.x, spot.y))) : 0;
+  };
+  if (power > 2 && sy < 0) {
+    add('the moon', 'mountains, and seas without any water', 13, 0.05, round(shared.uMoon.value, 0.023), 'sky');
+    [['the evening star', 'a crescent, like a very small moon'], ['jupiter', 'three of its moons keep time'], ['saturn', 'galileo thought that it had ears']]
+      .forEach(([name, more], n) => power > 3 && add(name, more, 13, 0.1, round(shared.uWander.value.slice(3 * n, 3 * n + 3)), 'sky'));
+  }
+
   // places, and what only shows from above
   for (const { kind, dx, dz, height, mesh: { geometry: { boundingBox: { min, max } } } } of places) {
     const [name, more] = PLACES[kind].words, high = Math.max(1, max.y), wide = Math.max(max.x - min.x, max.z - min.z);
@@ -188,7 +199,7 @@ export function sights({ camera, you, above, still, holds, finds, places, marks,
   }
 
   all.sort((one, other) => other.worth - one.worth);
-  const [first, second] = all, time = above ? ', from my kite' : ` ${when()}`, fits = (line) => (line.length <= 38 ? line : null);
+  const [first, second] = all, time = above ? ', from my kite' : power > 2 && first?.kind !== 'sky' ? ', from far away' : ` ${when()}`, fits = (line) => (line.length <= 38 ? line : null);
   if (!first) return { line: `${nothing()}${time}`, more: 'wish you were here', worth: 0 };
   const [sky, place, thing] = ['sky', 'place', 'thing'].map((what) => all.find(({ kind }) => kind === what)), lives = thing && !(place?.worth > thing.worth) && thing.worth > 0.5 * first.worth;
   const line = first.kind === 'mine' ? first.name

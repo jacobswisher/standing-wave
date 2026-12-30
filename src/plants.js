@@ -8,7 +8,7 @@ import { makeSlots, send } from './slots.js';
 import { growth } from './soil.js';
 import { offWay } from './ways.js';
 import { weather } from './weather.js';
-import { gusts, land, shared, sunlit, view } from './world.js';
+import { gusts, land, lens, shared, sunlit, view } from './world.js';
 
 // The small plants of every land. Marram on the dunes, in tussocks: narrow leaves, rolled up against the drought, and here and there
 // a stalk with an ear. Heather on the heath, ferns in the wood, grass and flowers on the meadows, cordgrass and samphire where the
@@ -163,6 +163,7 @@ function sprout({ spacing, what, salt }, i, j) {
 }
 
 const SWEET = 15;                  // m, from as far off as this insects come to a flower
+const PEERS = 125;                 // m, up to where they grow for whoever looks through a spyglass
 /** How hard the wind blows on them at an offset from you. */
 const blowing = (dx, dz) => 0.34 + 0.34 * weather.fair + 0.5 * gusts.at(dx, dz)[0];
 
@@ -181,7 +182,7 @@ export function makePlants() {
   }));
   const all = Object.values(kinds).flatMap(({ sorts, shadow }) => [shadow, ...sorts]);
 
-  const stock = LATTICES.map((lattice) => ({ ...lattice, wide: PATCH * lattice.spacing, patches: new Map(), dry: new Set(), near: [], waits: [], from: [Infinity, 0] }));
+  const stock = LATTICES.map((lattice) => ({ ...lattice, wide: PATCH * lattice.spacing, patches: new Map(), dry: new Set(), near: [], waits: [], from: [Infinity, 0], ahead: [], seeks: [] }));
   /** Which patches are near, the nearest first; those that have not sprouted yet wait for their turn. */
   function look(one, x, z) {
     const { wide, reach, patches, dry, low = reach } = one, ci = Math.floor(x / wide), cj = Math.floor(z / wide), n = Math.ceil(reach / wide);
@@ -201,11 +202,39 @@ export function makePlants() {
       if (patch) { if (patch.found.length) one.near.push(patch); } else if (off < low || !dry.has(key)) one.waits.push([key, i, j, off > low]);
     }
   }
+  /** Whoever looks through a spyglass sees farther in that direction: which patches are there, in `ahead`, and which have to sprout first, in `seeks`. */
+  let peers = [0, 0, 0, 0];          // through how strong a one, which way, and where
+  function peer(x, z, seen) {
+    const now = [Math.sqrt(lens.power), shared.uFan.value[0], x, z], turned = Math.abs(Math.sin((now[1] - peers[1]) / 2)) * 2 * now[0] ** 2;
+    if (now[0] === 1 && peers[0] === 1) return;
+    if (Math.abs(Math.log(now[0] / (peers[0] || 1))) < 0.05 && turned < 0.08 && Math.hypot(x - peers[2], z - peers[3]) < 1 && now[0] > 1) return;
+    peers = now;
+    for (const one of stock) {
+      const { wide, reach, patches, low = reach } = one, far = Math.min(PEERS, low * now[0]), ci = Math.floor(x / wide), cj = Math.floor(z / wide), n = Math.ceil(far / wide), found = [];
+      one.ahead = [];
+      one.seeks = [];
+      if (now[0] === 1) continue;
+      for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) {
+        const dx = (i + 0.5) * wide - x, dz = (j + 0.5) * wide - z, off = Math.hypot(dx, dz);
+        if (off > low - wide && off < far && seen(dx, dz, 0.75 * wide)) found.push([off, i, j]);
+      }
+      for (const [, i, j] of found.sort((a, b) => a[0] - b[0])) {
+        const key = `${i},${j}`, patch = patches.get(key);
+        if (!patch) one.seeks.push([key, i, j]); else if (patch.found.length && !one.near.includes(patch)) one.ahead.push(patch);
+      }
+    }
+  }
   const BUDGET = 2.5;                // ms of a frame for what sprouts
-  function tend(x, z) {
+  function tend(x, z, seen) {
     const until = performance.now() + BUDGET;
+    peer(x, z, seen);
     for (const one of stock) {
       if (Math.hypot(x - one.from[0], z - one.from[1]) > 2) look(one, x, z);
+      while (one.seeks.length && performance.now() < until) {
+        const [key, i, j] = one.seeks.shift(), patch = one.patches.get(key) ?? sprout(one, i, j);
+        one.patches.set(key, patch);
+        if (patch.found.length && !one.near.includes(patch)) one.ahead.push(patch);
+      }
       while (one.waits.length && performance.now() < until) {
         const [key, i, j, far] = one.waits.shift();
         if (far && !wet((i + 0.5) * one.wide, (j + 0.5) * one.wide)) { one.dry.add(key); continue; }
@@ -223,21 +252,22 @@ export function makePlants() {
     sweet: [],                     // those near you that bear flowers
     /** Plants what you see of them. `covered`: see strewn.gather. */
     gather(you, covered, t) {
-      tend(you.x, you.z);
+      const seen = view(), much = Math.sqrt(lens.power);
+      tend(you.x, you.z, seen);
       for (const sort of all) sort.count = 0;
-      const seen = view(), heard = [0, [0, 0]], bright = shared.uBeam.value > 0.01, whole = vacuum.amplitude === 1;
+      const heard = [0, [0, 0]], bright = shared.uBeam.value > 0.01, whole = vacuum.amplitude === 1;
       plants.brushed = 0;
       plants.sweet = [];
-      for (const { near } of stock) for (const patch of near) {
+      for (const { near, ahead } of stock) for (const patch of ahead.length ? [...near, ...ahead] : near) {
         const px = patch.x - you.x, pz = patch.z - you.z, off = Math.hypot(px, pz) - patch.half, close = off < 14, there = seen(px, pz, patch.half, patch.mid, patch.tall + 0.5);
         if (!close && !there) continue;
         for (const [name, list] of patch.found) {
           const { sorts, shadow, reach, thins, over, loud, sweet } = kinds[name], bears = sweet === undefined ? 2 : name === 'grass' ? 1 / 6 : 0;
-          if (off > reach) continue;
+          if (off / much > reach) continue; // through a spyglass you see less to both sides: as many of them go farther
           for (const one of list) {
             const { x, z, h, gx, gz, tall, own, has, pick } = one;
             // farther off there is less of it, and what is left grows out of the ground as you come near
-            if (pick > 1 - 0.62 * Math.min(1, Math.max(0, (off - thins) / over)) && !close) break;
+            if (pick > 1 - 0.62 * Math.min(1, Math.max(0, (off / much - thins) / over)) && !close) break;
             const dx = x - you.x, dz = z - you.z, away = Math.hypot(dx, dz);
             if (away < 0.8) plants.brushed += tall * loud * (0.8 - away);
             if (away < SWEET && has >= bears && pick < 0.7) plants.sweet.push(one);
@@ -247,14 +277,14 @@ export function makePlants() {
               heard[1][0] += force * dx / (away + 1);
               heard[1][1] += force * dz / (away + 1);
             }
-            if (away > reach || !there || !seen(dx, dz, 1, h)) continue;
-            const thin = Math.min(1, Math.max(0, (away - thins) / over)), full = Math.min(1, (1 - 0.62 * thin - pick) * 7, (reach - away) / (0.15 * reach));
+            if (away / much > reach || !there || !seen(dx, dz, 1, h)) continue;
+            const thin = Math.min(1, Math.max(0, (away / much - thins) / over)), full = Math.min(1, (1 - 0.62 * thin - pick) * 7, (reach - away / much) / (0.15 * reach));
             if (full <= 0 || covered(dx, dz)) continue;
-            const sort = sorts.find(({ far, count, most }) => away < far && count < most);
+            const sort = sorts.find(({ far, count, most }) => away / lens.power < far && count < most);
             if (!sort) continue;
             const y = whole ? h : land.at(dx, dz)[0], wind = blowing(dx, dz);
             if (!(one.until > t)) { one.sun = sunlit(dx, y + 0.2, dz); one.until = t + 1 + pick; } // it moves slowly
-            for (let what = sort; what; what = what !== shadow && away < shadow.far && bright && one.sun > 0.01 && shadow.count < shadow.most ? shadow : null) {
+            for (let what = sort; what; what = what !== shadow && away / lens.power < shadow.far && bright && one.sun > 0.01 && shadow.count < shadow.most ? shadow : null) {
               const { slots } = what, n = what.count++;
               slots.root.setXYZW(n, dx, y, dz, tall * full);
               slots.own.setXYZW(n, own, has, one.sun, wind);
