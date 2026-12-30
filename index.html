@@ -6,6 +6,10 @@
 <title></title>
 <meta name="claude:search" content="A quiet first-person 3D walk over a large island, by day and by night, with a metal detector, like a cozy treasure hunting, beachcombing and exploration game. Nine landscapes, from black beaches and great dunes to a pine wood, heath, marsh and salt flats, and a map that fills in as you go. Sweep the sand, listen, dig: mostly ring pulls, now and then a gold ring. Rock pools, a dog, kites. No timer, no score. Keyboard and mouse, or two thumbs. Land, sea, light and sound are all computed from wave functions: generative physics art, made with three.js.">
 <link rel="icon" href="data:,">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000">
 <style>
 /* Black is ψ = 0. Everything brighter is computed. */
 html, body { height: 100%; margin: 0; overflow: hidden; background: #000; cursor: none;
@@ -100,6 +104,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
 <link rel="modulepreload" href="./src/feathers.js">
 <link rel="modulepreload" href="./src/moves.js">
 <link rel="modulepreload" href="./src/trowel.js">
+<link rel="modulepreload" href="./src/offline.js">
 <link rel="modulepreload" href="./src/organ.js">
 <link rel="modulepreload" href="./src/forms.js">
 <link rel="modulepreload" href="./src/sheets.js">

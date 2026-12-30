@@ -5,14 +5,15 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 
-export const serve = (port = 0) => new Promise((resolve) => {
+/** `instead(path)`: what it gives out for a file, if not what is in it. */
+export const serve = (port = 0, instead = () => null) => new Promise((resolve) => {
   const server = createServer(async (request, response) => {
     try {
-      const path = normalize(decodeURIComponent(new URL(request.url, 'http://x').pathname));
-      const body = await readFile(join(ROOT, path === '/' ? 'index.html' : path));
-      response.writeHead(200, { 'content-type': TYPES[extname(path) || '.html'] ?? 'application/octet-stream' });
+      const asked = normalize(decodeURIComponent(new URL(request.url, 'http://x').pathname)), path = asked === '/' ? '/index.html' : asked;
+      const body = instead(path.slice(1)) ?? await readFile(join(ROOT, path));
+      response.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' });
       response.end(body);
     } catch {
       response.writeHead(404).end();

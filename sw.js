@@ -1,0 +1,152 @@
+// Keeps the whole world on the device, so that it opens without a net: see src/offline.js. All that is kept is of one version. A new
+// one takes over once all of its files have arrived, and each of them is what the list says. `npm run offline` writes the list.
+
+const VERSION = '7522ee742132fb0c';
+const FILES = {
+  'index.html': '50bdc647cc16ffaa',
+  'src/afar.js': 'bfc6b72df10e4626',
+  'src/arrival.js': '8ef605bf3e55da03',
+  'src/aurora.js': 'f44e30f32614b2d2',
+  'src/banks.js': '149cc00c7ff1ec57',
+  'src/birds.js': '6bd94892394937dd',
+  'src/body.js': '3f2aa520fd0b25db',
+  'src/boughs.js': '5b2bcfef7f2abe29',
+  'src/bow.js': 'f11dff90d55d866b',
+  'src/buried.js': '87aa1fe6c3d1414b',
+  'src/castle.js': '0d77df1f35d1b3a8',
+  'src/chart.js': '6443e87cb0d8efe4',
+  'src/cloth.js': '672e56404467b8aa',
+  'src/comb.js': 'bdd13e5f4119dd7f',
+  'src/crabs.js': 'a7ab6a56bbdfed1c',
+  'src/crust.js': 'e827c4b1bf2f5d8c',
+  'src/detector.js': '6a4b8490b67befd8',
+  'src/dig.js': 'b3bdb5982cbb62fc',
+  'src/dog.js': '6787a6d558c12ec7',
+  'src/dregs.js': '972801e5991c50c5',
+  'src/drip.js': 'ae649e595648c88f',
+  'src/dwellers.js': 'f578df0a0f4a5620',
+  'src/feathers.js': '9e1888346cdb9a2e',
+  'src/fish.js': '501e1797f1ed4186',
+  'src/flight.js': '059c94ccfdc27b28',
+  'src/floor.js': '363b5f8d4fe577e4',
+  'src/forest.js': '85793764b5ba8003',
+  'src/forms.js': '35d726a9fb27e11a',
+  'src/fur.js': '32a44f41a9d3dfba',
+  'src/gait.js': '5d7a156588ea2dbb',
+  'src/gifts.js': '6e1ee03e99840ba9',
+  'src/ground.js': 'c18d7546aba0ec67',
+  'src/grove.js': '16dee53c402b4d75',
+  'src/hours.js': 'b702fe3a71aa93ef',
+  'src/hud.js': '7fead45269e8383b',
+  'src/input.js': '13b837c64002b112',
+  'src/isle.js': 'c3206f4db5a7c661',
+  'src/kites.js': 'a5a5fbd8eec3172e',
+  'src/known.js': 'b096704009a59e4f',
+  'src/landmarks.js': '572abce9b30ac3a3',
+  'src/later.js': '848bfd7592b958c2',
+  'src/leaves.js': '7b747fced0e323c8',
+  'src/ledges.js': 'caef9075c0b97774',
+  'src/letters.js': '13b19ec6522aa182',
+  'src/light.js': '2e8ea6595e7dd72f',
+  'src/lightning.js': '8653d12679562ef3',
+  'src/limbs.js': 'cb716a15c0ff66c9',
+  'src/main.js': '7d826e6e0789e986',
+  'src/marks.js': 'dfaaa3f49279a5a0',
+  'src/maze.js': '6440584c1d496d55',
+  'src/metal.js': '349f0b7b400854eb',
+  'src/mist.js': '6a0f8237cf10e8c5',
+  'src/moves.js': '1c047e1d0185ab42',
+  'src/organ.js': 'e56e7fdd7426d037',
+  'src/pace.js': '006b0f61d0339973',
+  'src/panes.js': '3c1662f1755a7a7e',
+  'src/pegs.js': '761de778678c1046',
+  'src/pelt.js': 'b0398ec320e550ab',
+  'src/pen.js': 'c64c2be6e1e070e1',
+  'src/places.js': 'a3be2cdfe9d667fd',
+  'src/plants.js': '86f8e2661413e0cb',
+  'src/pools.js': '7e3bc23c45c48741',
+  'src/postcard.js': 'af72de590476d6e8',
+  'src/psi.js': '2b700758e6144c61',
+  'src/rain.js': '330ffbf64ccc2318',
+  'src/rest.js': '2d4abcb87ebe71a1',
+  'src/rings.js': '97a4bcc04ca8c980',
+  'src/rock.js': '9a480cf3fa51429e',
+  'src/sail.js': 'a76a3918fe471ba3',
+  'src/seals.js': '41ae0adeabbced97',
+  'src/shade.js': 'ca495d1503d01df6',
+  'src/shake.js': 'ad14901f40ed9001',
+  'src/sheets.js': '6b5ea495df44ce32',
+  'src/shoots.js': '3ba8c5832a405d97',
+  'src/sights.js': 'db1702ed45f9cd5e',
+  'src/skim.js': '8a9482f08492a1ce',
+  'src/sky.js': 'ee027648fa3c6c68',
+  'src/slots.js': '47f55a61046ccb98',
+  'src/soil.js': 'f8752c8c668035a3',
+  'src/sound.js': 'a3134e47de0c8688',
+  'src/spectra.js': '934c04dc88b2d9fb',
+  'src/squall.js': 'f6702a60e5243d2f',
+  'src/stains.js': '81b8bccfd5b86280',
+  'src/steady.js': 'a2ebc2293b05013b',
+  'src/stone.js': '9dce035bc5dbaf19',
+  'src/streaks.js': '5faef9d44a0e7a44',
+  'src/strewn.js': '82630c111b361ef8',
+  'src/strokes.js': '4ce7750b5b257664',
+  'src/towers.js': '348c56fb6a7cf984',
+  'src/toy.js': '1385d8481a224929',
+  'src/traces.js': '4c17a38f572aef05',
+  'src/trails.js': 'eeaa4900a5620ca9',
+  'src/trees.js': 'e9ca07fe8f987273',
+  'src/trowel.js': '3ec8639093e5c196',
+  'src/walker.js': 'c7c24eab53a80180',
+  'src/watch.js': 'b1208e48241f2eb7',
+  'src/water.js': 'a60c0723afea3568',
+  'src/ways.js': 'd16c4f2a0e8dd9d4',
+  'src/weather.js': '93519fc7b60b4d55',
+  'src/witness.js': '45fa4180b7400a7b',
+  'src/wonder.js': 'ce66dad0a16ddc79',
+  'src/world.js': '9c4dc1a2fca834e5',
+  'vendor/three.core.min.js': '05b2609338c76cd6',
+  'vendor/three.module.min.js': '86bcee248b64f44b',
+};
+const NAME = 'standing wave ', mine = NAME + VERSION;
+const MANY = 6;                   // files at a time
+const at = (path) => new URL(path, registration.scope).href;
+
+/** What is told of a file in the list: how its bytes add up. */
+const print = async (bytes) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).subarray(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
+
+/** A file as it should be: from an earlier version, if it has not changed since, or from the net. */
+async function got(path, older) {
+  const sources = [...older.map((cache) => () => cache.match(at(path))), () => fetch(at(path), { cache: 'no-cache' })];
+  for (const source of sources) {
+    const response = await source();
+    if (!response?.ok) continue;
+    const bytes = await response.arrayBuffer();
+    if (await print(bytes) === FILES[path]) return new Response(bytes, { headers: { 'content-type': response.headers.get('content-type') } });
+  }
+  throw new Error(`${path} is not there, or of another version`);
+}
+
+addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const names = (await caches.keys()).filter((name) => name.startsWith(NAME) && name !== mine), older = await Promise.all(names.map((name) => caches.open(name)));
+    const cache = await caches.open(mine), waiting = Object.keys(FILES);
+    await Promise.all(Array.from({ length: MANY }, async () => {
+      for (let path; (path = waiting.pop());) await cache.put(at(path), await got(path, older));
+    }));
+  })());
+});
+
+addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    for (const name of await caches.keys()) if (name.startsWith(NAME) && name !== mine) await caches.delete(name);
+  })());
+});
+
+addEventListener('message', ({ data }) => { if (data === 'begin') skipWaiting(); });
+
+addEventListener('fetch', (event) => {
+  const { method, url } = event.request, [address] = url.split(/[?#]/), path = address.startsWith(registration.scope) ? address.slice(registration.scope.length) || 'index.html' : '';
+  if (method !== 'GET' || !Object.hasOwn(FILES, path)) return;
+  event.respondWith(caches.open(mine).then((cache) => cache.match(at(path))).then((response) => response ?? fetch(event.request)));
+});
