@@ -119,6 +119,7 @@ async function main() {
   const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = LinearSRGBColorSpace; // light.js does its own encoding
   document.body.prepend(renderer.domElement);
+  renderer.domElement.style.transformOrigin = '0 100%'; // see resize()
   const camera = new PerspectiveCamera(60, 1, 0.05, 3000);
   const mirror = new WebGLRenderTarget(4, 4);
   // What you see first. The graphics card can begin with it while all the rest is being made.
@@ -204,27 +205,46 @@ async function main() {
     const facts = { x: Math.round(you.x), z: Math.round(you.z), hour: Math.round(hours.time), fine: pace.quality, frames, longest, went: Math.round(performance.now() / 1000), sized, lost };
     frames = longest = 0;
     return facts;
-  }, () => { news.push('last time the world stood still    it takes things easier now'); pace.restart(); });
-  const pace = makePace(() => witness.fine);
+  }, () => {
+    news.push('last time the world stood still    it takes things easier now');
+    pace.quality = Math.min(pace.quality, witness.fine);
+    pace.look();
+  });
 
+  let room = null, fine = 1;    // how large the canvas is, px; and how fine a picture on it can be at most
+  const pace = makePace(() => Math.min(fine, witness.fine));
   let whole = 0, pulled = 0;    // px, for which its resolution was found; and until when somebody may still be pulling at the window, ms
   addEventListener('resize', () => { pulled = performance.now() + 250; });
-  /** Sees to it that the picture fits. While its frame slides about, it is only stretched: each new size takes a lot of memory. */
+  /**
+   * Sees to it that the picture fits. It takes up as much of the canvas as this device can paint in time, from the lower left
+   * corner on, and is stretched to fill the window. The canvas itself stays as it is, unless the window becomes quite another
+   * one: for a new one the page has to wait, and there are phones where that never ends.
+   */
   function resize() {
-    if (whole && performance.now() < pulled) return;
-    const area = innerWidth * innerHeight, most = Math.sqrt(MOST_PIXELS / area);
-    if (Math.abs(Math.log(area / whole)) > 0.3) { pace.restart(); whole = area; }
-    const ratio = Math.min(devicePixelRatio, 2, most) * pace.quality;
-    const [w, h] = [innerWidth, innerHeight].map((size) => Math.max(2, Math.round(size * ratio)));
+    if (room && performance.now() < pulled) return;
+    const area = innerWidth * innerHeight, ratio = Math.min(devicePixelRatio, 2, Math.sqrt(MOST_PIXELS / area)), sizes = [innerWidth, innerHeight];
+    if (whole && Math.abs(Math.log(area / whole)) > 0.3) pace.restart();
+    if (!whole || Math.abs(Math.log(area / whole)) > 0.3) whole = area;
+    const fits = () => Math.min(1, ...sizes.map((size, n) => room[n] / (size * ratio * fine)));
+    if (!room || fits() < 0.85 || area * (ratio * fine) ** 2 < 0.6 * room[0] * room[1]) {
+      witness.at('a new canvas');
+      sized++;
+      ({ fine } = witness);
+      room = sizes.map((size) => Math.max(2, Math.round(size * ratio * fine)));
+      renderer.setSize(...room, false);
+      mirror.setSize(...room.map((size) => size >> 1));
+    }
+    const share = Math.min(pace.quality, fine * fits()), [w, h] = sizes.map((size, n) => Math.min(room[n], Math.max(2, Math.round(size * ratio * share))));
     if (shared.uScreen.value[0] === w && shared.uScreen.value[1] === h) return;
-    stage(w, h, Math.min(80, Math.max(60, 2 * Math.atan(0.5 * h / w) * 360 / TAU))); // tall windows get a taller view, so it never narrows to a slit
+    renderer.setViewport(0, 0, w, h);
+    mirror.viewport.set(0, 0, w >> 1, h >> 1);
+    renderer.domElement.style.transform = w < room[0] || h < room[1] ? `scale(${room[0] / (w - 1)}, ${room[1] / (h - 1)})` : ''; // (and nothing of what lies beside it)
+    stage(w, h, Math.min(80, Math.max(60, 2 * Math.atan(0.5 * h / w) * 360 / TAU)), mirror); // tall windows get a taller view, so it never narrows to a slit
   }
-  /** Sets how large the picture is, px, and how much of the world it shows from top to bottom, degrees. */
-  function stage(w, h, fov) {
-    sized++;
-    renderer.setSize(w, h, false);
-    mirror.setSize(w >> 1, h >> 1);
+  /** Tells everybody how large the picture is, px, how much of the world it shows from top to bottom, degrees, and which part of `glass` its mirror image takes up. */
+  function stage(w, h, fov, glass) {
     shared.uScreen.value = [w, h];
+    shared.uGlass.value = [(w >> 1) / glass.width, (h >> 1) / glass.height, 1 - 0.5 / (w >> 1), 1 - 0.5 / (h >> 1)];
     Object.assign(camera, { fov, aspect: w / h });
     camera.updateProjectionMatrix();
     shared.uPixel.value = fov * TAU / 360 / h;
@@ -241,19 +261,31 @@ async function main() {
       crabs: crabs.out, pools: pools.seen, castles: drip.solid, played: castle.at, kites: kites.sails(you),
     };
   }
+  /** A picture that was painted aside, as a canvas. */
+  function develop(plate) {
+    const { width, height } = plate, sheet = Object.assign(document.createElement('canvas'), { width, height }), ink = sheet.getContext('2d', { willReadFrequently: true });
+    const image = ink.createImageData(width, height), lines = new Uint8Array(4 * width * height);
+    renderer.readRenderTargetPixels(plate, 0, 0, width, height, lines);
+    for (let y = 0; y < height; y++) image.data.set(lines.subarray(4 * width * (height - 1 - y), 4 * width * (height - y)), 4 * width * y); // the lowest comes first
+    for (let i = 3; i < image.data.length; i += 4) image.data[i] = 255; // nothing shines through it
+    ink.putImageData(image, 0, 0);
+    return sheet;
+  }
   /** What you see, or as much of it as fits, becomes a postcard. `paint` paints it; `mine`: whether your right hand holds something. */
   function photograph(paint, mine) {
-    const [w, h] = cards.size, { fov, aspect } = camera, idle = !full() && !rest.still, out = detector.mesh.visible;
-    stage(w, h, aspect > w / h ? fov : 2 * Math.atan(Math.tan(fov * TAU / 720) * aspect * h / w) * 360 / TAU);
+    const [w, h] = cards.size, { fov, aspect } = camera, idle = !full() && !rest.still, out = detector.mesh.visible, seen = shared.uScreen.value;
+    const plate = new WebGLRenderTarget(w, h, { samples: 4 }), glass = new WebGLRenderTarget(w >> 1, h >> 1);
+    stage(w, h, aspect > w / h ? fov : 2 * Math.atan(Math.tan(fov * TAU / 720) * aspect * h / w) * 360 / TAU, glass);
     if (idle) { // your detector would only be in the way
       detector.mesh.visible = false;
       shared.uCoil.value[1] = shared.uRod.value[1] = shared.uRod.value[4] = -99;
     }
     if (!kites.above) body.aim(you, [idle && !kites.hand, idle && !mine]);
-    paint();
-    cards.take(renderer.domElement, sights(motifs()));
+    paint(plate, glass);
+    cards.take(develop(plate), sights(motifs()));
     admired = true;
-    resize();
+    for (const one of [plate, glass]) one.dispose();
+    stage(...seen, fov, mirror);
     detector.mesh.visible = out;
     body.pose(you);
   }
@@ -495,6 +527,7 @@ async function main() {
   }
 
   function frame() {
+    witness.at('begins');
     const t = performance.now() / 1000, passed = Math.max(0.001, t - last), dt = Math.min(0.1, passed);
     last = t;
     frames++;
@@ -652,17 +685,17 @@ async function main() {
 
     const rods = shared.uRods.value, plain = small.filter(({ visible }) => visible);
     scene.updateMatrixWorld(); // once for all passes
-    const paint = () => {
+    const paint = (to = null, glass = mirror) => {
       for (const mirrored of [true, false]) {
         witness.at(mirrored ? 'mirror' : 'screen');
         shared.uMirror.value = mirrored ? -1 : 1;
         shared.uRods.value = mirrored ? [0, 0, 0, 0] : rods; // eyes come after the water
-        shared.uReflection.value = mirrored ? null : mirror.texture;
+        shared.uReflection.value = mirrored ? null : glass.texture;
         shared.uMist.value = [hours.mist, camera.position.y - shared.uTide.value, +mirrored];
         ground.mirrored.visible = mirrored;
         for (const one of plain) one.visible = !mirrored;
         body.mesh.visible = !mirrored && body.seen(you, shared.uEye.value);
-        renderer.setRenderTarget(mirrored ? mirror : null);
+        renderer.setRenderTarget(mirrored ? glass : to);
         renderer.setClearAlpha(mirrored ? 0 : 1); // where the mirror shows nothing there is sky, which the water knows better
         renderer.render(scene, camera);
       }

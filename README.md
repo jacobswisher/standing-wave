@@ -482,8 +482,12 @@ no more frames, the graphics card has to begin anew, and if that does not help, 
 is easier on the device: the picture is less fine, and what had just come in when it stopped stays away. After a quarter of an
 hour without a standstill it dares more again.
 
-Two things are likely to stop a phone, and `test/ready.cjs` walks about to see that neither happens:
+Three things are likely to stop a phone, and `test/ready.cjs` walks about to see that none of them happens:
 
+- A canvas that is given another size has to be made anew, and the page waits until the graphics card has done so. The resolution
+  follows what a device can paint in time (`src/pace.js`), so that used to happen in the middle of a walk. Now the canvas stays as
+  it is. The picture takes up as much of it as there is time for, and is stretched to fill the window. How much that is, the next
+  visit still knows.
 - A graphics card puts work off. It takes the program for a rock when it is given one, but finishes it no sooner than when the first
   rock is to be seen, and once more when it is to be seen in the water or as a shadow. So nobody comes in before each of their
   programs has drawn a triangle into every kind of picture (`src/arrival.js`).
@@ -491,8 +495,9 @@ Two things are likely to stop a phone, and `test/ready.cjs` walks about to see t
   copies of a picture that has just been drawn, as shadows need them ([chromium 40279678](https://issues.chromium.org/issues/40279678)).
   So the world draws those copies itself (`src/copies.js`).
 
-What is written down is the name of the graphics card, the size of the window, where you stood, what you were doing, for how long, and how far the last frame had got. It stays
-on your device, except on claude.ai, where the page keeps it in its own storage, for whoever mends it.
+What is written down is the name of the graphics card, the size of the window, where you stood, what you were doing, for how long,
+and how far the last frame had got. It stays on your device, except on claude.ai, where the page keeps it in its own storage, for
+whoever mends it.
 
 ## How the rule is held
 
@@ -578,7 +583,7 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/hud.js`, `src/letters.js`, `src/spectra.js` | words, tab title, pointer, thumb-stick, the detector's display; how a letter is drawn |
 | `src/panes.js` | the small canvases that all of that is on, each painted again only once it looks different |
 | `src/walker.js`, `src/input.js`, `src/shake.js` | walking, controls, and what your hand feels |
-| `src/pace.js`, `src/steady.js` | resolution to match the device; and that nothing that goes wrong can stop the world |
+| `src/pace.js`, `src/steady.js` | as fine a picture as the device can paint in time; and that nothing that goes wrong can stop the world |
 | `src/witness.js`, `src/watch.js` | who watches from a thread of its own whether the world still turns, and has it take things easier after it stood still |
 | `src/offline.js`, `sw.js`, `manifest.webmanifest`, `icons/` | that all of it is kept on the device, and how a phone puts it among its other things |
 | `src/slots.js` | what tells copies of one thing apart, birds or grains or blades, of which only those that are there go to the graphics card |
@@ -612,7 +617,9 @@ wave amplitudes, and the amplitudes are all the app gets.
 - **Chance:** `scatter(n)`, never dice.
 - **For phones:** `haze()` belongs in the vertex shader, and `view()` tells what need not be drawn. In
   `src/ground.js` every pixel counts: put what is rare behind an `if`. Whatever is not needed for the first picture
-  goes into `parties` in `src/main.js`, with a `standIn()` for what is only built when you come near, and long sums into `later()`. Many of a kind get `makeSlots()`, what lies over
-  the picture gets a `makePane()`, and a mesh that is not turned or moved has `matrixAutoUpdate = false`.
+  goes into `parties` in `src/main.js`, with a `standIn()` for what is only built when you come near, and long sums into
+  `later()`. Many of a kind get `makeSlots()`, what lies over the picture gets a `makePane()`, and a mesh that is not turned or
+  moved has `matrixAutoUpdate = false`. Whatever is painted again and again gets its smaller copies from `makeCopies()`, never
+  from `generateMipmaps`, and nothing during a walk may ask the graphics card for an answer.
 - **Another file in `src/`:** give it a `modulepreload` line in `index.html`, so that nobody waits for it.
 - Then `npm run offline`, which tells `sw.js` what has changed (to try it out: http://localhost:5173/?keep), and `npm test`.

@@ -140,6 +140,8 @@ async function desk(browser, url) {
   check('without your detector', first.coil === false && after.split(',')[6] === 'true');
   check('it says what is on it', first.words.line === 'a driftwood fire in the evening', `${first.words.line} / ${first.words.more}`);
   await page.evaluate(() => frames(12));
+  const lies = await page.evaluate(() => { const { left, right, top, bottom } = cards.canvas.getBoundingClientRect(); return [(left + right) / 2 / innerWidth, (top + bottom) / 2 / innerHeight]; });
+  check('it lies in the middle, a little higher', Math.abs(lies[0] - 0.5) < 0.02 && Math.abs(lies[1] - 0.43) < 0.03, `${lies.map((v) => v.toFixed(2))}`);
   check('and you are told what to do with it', (await page.evaluate(() => said.at(-1))) === 'click to keep it    or just walk on');
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.keyboard.press('KeyE')]);
   const { size, rim, colours, words, below, stamped } = await look(page, readFileSync(await download.path()).toString('base64'));
