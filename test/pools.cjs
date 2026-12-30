@@ -189,6 +189,8 @@ async function folk(browser, url) {
     out.stranded = all().filter((life) => life.pool && life.y > life.pool.now + (life.kind === 'winkle' ? 0.06 : 0.01)).map(({ kind }) => kind);
 
     // on the way there, somebody changes their mind
+    hours.time = LOW;              // (by now single waves may have come as far as here)
+    for (let k = 0; k < 60 && pool.high > pool.level + 0.01; k++) live(0.5);
     stand(pool, 2.4);
     out.goes = [pools.press(you, at(pool))];
     live(0.1);

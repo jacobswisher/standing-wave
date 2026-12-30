@@ -15,7 +15,7 @@ export async function renew(begun) {
   known.waiting.postMessage('begin');
 }
 
-/** Once all of it is there: keeps it, and looks for a newer one. Tells whether it is kept here for the first time. */
+/** Once all of it is there: keeps it. Tells whether that is for the first time. (Whether there is a newer one the browser asks by itself, on every visit.) */
 export async function settle() {
   if (!able()) return false;
   const before = await navigator.serviceWorker.getRegistration();

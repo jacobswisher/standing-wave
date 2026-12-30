@@ -32,6 +32,7 @@ import { css, film } from './light.js';
 import { makeLightning } from './lightning.js';
 import { heldTo } from './metal.js';
 import { banks } from './mist.js';
+import { renew, settle } from './offline.js';
 import { makePace } from './pace.js';
 import { makePen } from './pen.js';
 import { PLACES } from './places.js';
@@ -170,6 +171,7 @@ async function main() {
 
   const { you, footfalls, step } = makeWalker(ashore(pouch.at ?? { x: -16.8, z: 348, yaw: 0.4 }));
   const hint = makeHint();
+  renew(() => hint.begun !== undefined).catch(mishap);
   const input = makeInput(hud, function begin(first) {
     if (first) {
       hud.hush();
@@ -195,12 +197,13 @@ async function main() {
     for (const what in doings) if (doings[what].busy) return what;
     return 'walks';
   }
-  let stopped = false, frames = 0, longest = 0;
+  const news = [];              // what you are told as soon as you have an ear for it
+  let frames = 0, longest = 0;
   const witness = makeWitness(() => {
     const facts = { x: Math.round(you.x), z: Math.round(you.z), hour: Math.round(hours.time), fine: pace.quality, frames, longest };
     frames = longest = 0;
     return facts;
-  }, () => { stopped = true; pace.restart(); });
+  }, () => { news.push('last time the world stood still    it takes things easier now'); pace.restart(); });
   const pace = makePace(() => witness.fine);
 
   let whole = 0, pulled = 0;    // px, for which its resolution was found; and until when somebody may still be pulling at the window, ms
@@ -509,7 +512,10 @@ async function main() {
     squall.step(hours.time, dt);
     arrival.has(lightning, lightning.step);
 
-    if (arrival.step(passed)) pace.look(); // it may have taken all that for slowness
+    if (arrival.step(passed)) {
+      pace.look();              // it may have taken all that for slowness
+      settle().then((first) => { if (first) news.push('all of this is on your device now    it opens without a net, too'); }).catch(mishap);
+    }
     if (pen.holds && (wish.sit || wish.stow)) { pen.back(); wish.stow = undefined; }
     else if (wish.sit && pools.busy) pools.rise();
     else if (wish.sit && !full()) rest.toggle(you, digging);
@@ -555,7 +561,9 @@ async function main() {
     cards.step(Boolean(ahead || aside), dt);
     chart.step(you, wish.leaf, Boolean(ahead || aside), dt);
     if (digging.still || cloth.busy || rest.still || combing.still || pools.still || kites.still || skim.throws) wish.ahead = wish.aside = 0;
-    const solid = trees.near.concat(landmarks.solid, seals.solid), landed = step(wish, dt, t, hours.tide, solid.concat(dog.solid), landmarks.floor);
+    const stands = trees.near.concat(landmarks.solid, seals.solid), landed = step(wish, dt, t, hours.tide, stands.concat(trees.solid(true), dog.solid), (x, z) => Math.max(landmarks.floor(x, z), trees.floor(x, z)));
+    if (landed) footfalls[0].trunk = you.aloft && trees.floor(0, 0) > landmarks.floor(0, 0);
+    const solid = stands.concat(trees.solid());
     if (!Number.isFinite(you.x + you.z + you.yaw + you.pitch + you.eye + you.kneel + you.lean)) Object.assign(you, { x: -16.8, z: 348, yaw: 0.4 }, pouch.at, { pitch: GAZE, eye: null, vx: 0, vz: 0, stride: 0, kneel: 0, lean: 0 }); // never
     skim.step(you, solid, dt, t);
     for (const { x, z } of skim.noises) for (const life of [birds, seals, fish]) life.startle(x, z);
@@ -591,7 +599,7 @@ async function main() {
     cast(0, nearest ?? undefined);
     rock.casts(Boolean(nearest) && nearest === rock.shaded);
     cast(1, dog.shaded);
-    arrival.has(birds, () => birds.step(you, landmarks.near, trees.near, t, dt));
+    arrival.has(birds, () => birds.step(you, landmarks.near, trees.near, t, dt, trees.lying));
     arrival.has(crabs, () => crabs.step(you, t, dt, dog.here ? dog : null));
     arrival.has(fish, () => fish.step(you, landmarks.near, t, dt));
     ground.ring(pools.touches.length ? [...pools.touches, ...footfalls].sort((one, other) => other.at - one.at) : footfalls, you, t);
@@ -678,10 +686,7 @@ async function main() {
     if (hint.begun !== undefined && free()) dog.tell();
     linger(t, dt);
     halt(t);
-    if (stopped && hint.begun !== undefined && t > hint.begun + 2 && free()) {
-      hud.say([{ text: 'last time the world stood still    it takes things easier now', y: 0.7, size: 10 }], 7);
-      stopped = false;
-    }
+    if (news.length && hint.begun !== undefined && t > hint.begun + 2 && free()) hud.say([{ text: news.shift(), y: 0.7, size: 10 }], 7);
     admire(t);
     const singing = detector.reading.under > 0.25;
     hud.mark((busy && !pen.idle) || rest.busy || combing.leads || pools.leads || kites.leads || kites.above ? null : hud.touch ? near && near.far < 3.2 && near
@@ -712,11 +717,11 @@ async function main() {
   ];
   const called = Object.entries({ trees, landmarks, kites, stains, streaks, strewn, plants, birds, crabs, seals, dog, fish, rings, rock, pools, castle, drip, rain, aurora, lightning, chart });
   let came = 0;                 // when the last of them did
-  /** Whether one of them may come in: not if everything stood still when they did so the last time. */
+  /** Whether one of them may come in: not if everything stood still when they did so the last time. You always may, and your detector. */
   function lets(who) {
-    const [name] = called.find(([, one]) => one === who) ?? ['you'];
+    const [name] = called.find(([, one]) => one === who) ?? [];
     if (witness.shuns(name)) return false;
-    witness.does(`lets in ${name}`);
+    witness.does(name ? `lets in ${name}` : 'begins');
     came = performance.now() / 1000;
     return true;
   }

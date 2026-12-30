@@ -829,10 +829,16 @@ export function makeSound(ctx) {
       steps++;
     },
 
-    /** A foot lands: `depth` metres of water, `force` 0..1, or `aloft` on boards, or on `stone`. */
-    step({ depth, force, aloft, stone }) {
+    /** A foot lands: `depth` metres of water, `force` 0..1, or `aloft` on boards, or on a `trunk`, or on `stone`. */
+    step({ depth, force, aloft, trunk, stone }) {
       const side = steps++ % 2 ? 0.15 : -0.15, chance = scatter(steps);
-      if (aloft) {              // they are bars that ring for a moment, no two alike
+      if (trunk) {              // it lies in the sand, and that takes the ring out of it
+        for (const [ratio, share] of [[1, 1], [2.76, 0.24]]) {
+          const from = (84 + 24 * chance) * ratio;
+          strike({ from: from * 1.12, to: from, length: 0.035 + 0.05 * share, level: 0.5 * share * force, skew: 0.2, side });
+        }
+        strike({ name: 'sand', length: 0.045, level: 0.15 * force, side });
+      } else if (aloft) {       // they are bars that ring for a moment, no two alike
         for (const [ratio, share] of [[1, 1], [2.76, 0.4], [5.4, 0.16]]) {
           const from = (104 + 34 * chance) * ratio;
           strike({ from: from * 1.06, to: from, length: 0.05 + 0.13 * share, level: 0.42 * share * force, skew: 0.24, side });

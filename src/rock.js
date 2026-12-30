@@ -233,7 +233,13 @@ const rockMaterial = (own) => new ShaderMaterial({
       if (open * uBeam > .0005) open *= pastRidges(q, p.y);
       float wet = pool ? 0. : max(smoothstep(.02, -.01, p.y - uTide - .06), level > -5. ? smoothstep(.022, .004, p.y - level) : 0.);
       wet = max(wet, .8 * uWeather.w);
-      vec3 light = surfaceOf(q, p, here, slope, open, under, wet, dx, dy, net) * clear;
+      vec3 shine = vec3(0.);
+      if (!pool && wet > .02) {                             // wet rock shines (it comes first, since a phone has few registers: see ground.js)
+        vec2 fine = turned(slope + 1.5 * grit(q, .7 * (length(dx) + length(dy))).yz);
+        vec3 n = normalize(vec3(-fine.x, 1., -fine.y)), r = reflect(v, n);
+        shine = wet * .8 * smoothstep(.72, .97, n.y) * fresnel(max(.05, -dot(v, n)), 1.33) * air(normalize(vec3(r.x, abs(r.y) + .03, r.z)));
+      }
+      vec3 light = surfaceOf(q, p, here, slope, open, under, wet, dx, dy, net) * clear + shine;
       if (pool) {
         light = mix(film(640., .7) * .16 * uFill, light, clear.g);
         vec3 r = reflect(v, up);
@@ -248,13 +254,9 @@ const rockMaterial = (own) => new ShaderMaterial({
         for (float d = .05; d < 1.5 && hit <= 0.; d *= 1.6) {
           vec2 there = vOn + way * d;
           vec4 rim = form(there);
-          if (max(rim.x, rim.z) > level + r.y * d) { hit = 1.; above = grains(vPos, normalize(vec3(-r.x, .5, -r.z)), 0., 1., 0., 0.) * .5; }
+          if (max(rim.x, rim.z) > level + r.y * d) { hit = 1.; above = film(300., .2) * .1 * uFill; } // its rim, in the shade
         }
         light = mix(light, above, skin);
-      } else if (wet > .02) {                               // wet rock shines
-        vec2 fine = turned(slope + 1.5 * grit(q, .7 * (length(dx) + length(dy))).yz);
-        vec3 n = normalize(vec3(-fine.x, 1., -fine.y)), r = reflect(v, n);
-        light += wet * .8 * smoothstep(.72, .97, n.y) * fresnel(max(.05, -dot(v, n)), 1.33) * air(normalize(vec3(r.x, abs(r.y) + .03, r.z)));
       }
       gl_FragColor = vec4(encode(mix(vHaze.rgb, light, vHaze.a)) + dither(gl_FragCoord.xy), 1.);
     }`,
