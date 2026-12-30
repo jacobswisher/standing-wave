@@ -15,6 +15,7 @@ sit down in the sand and see who comes, or build a castle there. And whatever yo
 
 <p>
   <img src="docs/kite.jpg" width="99%" alt="Sunrise. An orange kite with a long tail flies over a lagoon, between a purple sky and the golden glow around the sun. Its string runs down to where you stand at the edge of the foam. Pines lean on the dunes, bare trees stand in the shallows, and the water shows them all again.">
+  <img src="docs/clouds.jpg" width="99%" alt="Noon in the dunes. White heaps of cloud, flat below and round on top, stand one behind the other over a lagoon, with thin veils above them. A pine grows by the water, beach grass on the slope.">
   <img src="docs/drift.jpg" width="99%" alt="Sunset on the beach. The foot of a washed-up tree, all its roots still on it, lies on rippled sand before a lagoon and throws a long violet shadow.">
   <img src="docs/wood.jpg" width="99%" alt="In the pine wood before evening. A path winds between tall trunks, ferns reach over it from both sides, and the sun stands behind the trees.">
   <img src="docs/fallen.jpg" width="99%" alt="In the pine wood before evening. A pine has been thrown by the wind. Its long trunk lies among ferns, and at its end stand the roots, with the plate of earth that they tore out.">
@@ -44,6 +45,7 @@ sit down in the sand and see who comes, or build a castle there. And whatever yo
   <img src="docs/write.jpg" width="99%" alt="Noon on the beach. Written in the rippled sand with a long stick, whose tip is in view: a wave packet, and below it the words 'it is all waves'. Behind them a line of weed and shells, the surf, a lagoon with trees in it, a wreck and a lighthouse.">
   <img src="docs/seals.jpg" width="99%" alt="Evening. Five spotted seals, one of them a pup, lie in a row along the edge of a lagoon with their heads and tails held up, and look at you. Their shadows reach across rippled sand to the foam.">
   <img src="docs/aurora.jpg" width="99%" alt="Midnight. Green and violet curtains of northern lights over a lagoon, a bare, bleached tree in the shallows before them, and their reflections between lines of glowing foam.">
+  <img src="docs/dusk.jpg" width="99%" alt="Just after sunset. The sun still reaches the clouds and makes them pink, before a dark blue sky on one side and an orange one on the other. Below, dunes and lagoon lie in the dark already.">
   <img src="docs/mist.jpg" width="99%" alt="Sunrise in pink mist. A lighthouse on a dune, its lamp still lit. A long shadow falls across foam and sand towards it, with small rings of colour, a glory, about its head. On both sides stand the feet of a broad white bow.">
   <img src="docs/flash.jpg" width="99%" alt="The same beach twenty seconds later. Where the sun has just gone down, a thin green light stands on the horizon and lies on the water below it.">
   <img src="docs/trail.jpg" width="99%" alt="Evening. The bare footprints of a grown-up and a child come over the rippled sand from a lighthouse. Where the child stopped stands a sand castle with five crowned towers, a moat and a red flag. Its long shadow falls to the right, and in front of it is the hole the sand came out of.">
@@ -392,6 +394,13 @@ waves turn against each other, it curls. The colours are lines of oxygen and nit
 
 ## Weather
 
+On a fine day warm air rises in some places and sinks in others, and where it rises there are clouds, flat below and round on
+top. Six long waves tell where, and how high. Fifteen shorter ones, which run through all of space, make their heads bulge
+(`src/heaps.js`). They hang 700 m above the island, so you walk along beneath them, and the wind takes them with it. While one is
+before the sun it gets dull, and you see its shadow wander over the hills. After sunset they are the last to have light.
+To look through all of that for every pixel would be too much for a phone. So the sky is painted on a map, a small piece with
+every picture, and each map fades into the next.
+
 The first shower comes in on the first evening, and then one every quarter of an hour or so, for a minute
 or two. Cloud comes first, then dark spots on the sand and rings on the water. The gulls settle, the
 insects fall silent and your footprints wash away. Damp sand lets the coil hear a little deeper until it
@@ -475,7 +484,7 @@ does the same at noon, dusk and midnight, in a shower, in a thunderstorm, in mis
 and with the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock
 shapes, literal colours and dice, surveys the beach, follows every hint and every trail, looks for a quicker way
 than people took, walks into everything solid from all sides, keeps an ear on each pipe of a dozen organs,
-chases the birds, the crabs and the seals, sits still until they come back, watches the sun set, holds a gamepad, turns round with a compass in hand, counts the seconds from a lightning to its thunder, digs in black sand, does without all that sways and turns for whoever wants less motion, measures the rainbow, the glory and the
+chases the birds, the crabs and the seals, sits still until they come back, watches the sun set, lets clouds pass before it, holds a gamepad, turns round with a compass in hand, counts the seconds from a lightning to its thunder, digs in black sand, does without all that sways and turns for whoever wants less motion, measures the rainbow, the glory and the
 northern lights in the finished picture, takes postcards and reads what is on them, empties a pocket coin by coin, rubs three dozen lumps bare, picks up glass, listens to a shell, throws a starfish back, skips stones, writes in the sand, builds castles, and lets waves, rain, feet and hands
 take it all away, plays with the dog until it goes home and holds a ruler to its legs meanwhile, kneels at rock pools, touches whoever lives there and keeps still until they come, flies kites in gusts and in mist, looks for what lies under the beach from above and from where you stand, walks a labyrinth to its middle and tries to cheat in it, watches your shadow walk, sends a quarter of a million rays of light
 through the ripples to see where they land, wades out until the sea lets it go no farther and finds back from everywhere, holds the shadow of each tree against its wood, looks under every fallen trunk and balances along on some, takes the graphics card away and gives it back, makes sure that all files
@@ -508,7 +517,8 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/squall.js`, `src/lightning.js` | thunderstorms: which way a lightning goes, and when you hear which piece of it; how that looks |
 | `src/dregs.js`, `src/streaks.js` | black sand: where a storm leaves it, and what lies in it; how that looks |
 | `src/mist.js` | mist: how dense it is where, and the light in it |
-| `src/sky.js` | air, clouds, sun, moon, stars, the Milky Way |
+| `src/sky.js` | air, sun, moon, stars, the Milky Way |
+| `src/heaps.js` | clouds, painted on a map of the sky; how much of the sun they hide from you, and from the land |
 | `src/aurora.js` | northern lights: curtains that hang from a curve drawn by ψ |
 | `src/forest.js`, `src/grove.js` | where trees stand, and what has become of them: pines, alone or in groups, and bare wood where the sea has come |
 | `src/boughs.js`, `src/shoots.js`, `src/limbs.js` | how a tree is built, from its trunk to the last twig; a shoot, needle by needle; and what the graphics card makes of both |

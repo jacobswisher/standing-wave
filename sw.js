@@ -1,7 +1,7 @@
 // Keeps the whole world on the device, so that it opens without a net: see src/offline.js. All that is kept is of one version. A new
 // one takes over once all of its files have arrived, and each of them is what the list says. `npm run offline` writes the list.
 
-const VERSION = '626be2670e9821e4';
+const VERSION = '599f870d4ceccf8b';
 const FILES = {
   'index.html': 'b52164c470322f57',
   'src/afar.js': 'bfc6b72df10e4626',
@@ -36,7 +36,7 @@ const FILES = {
   'src/gifts.js': '6e1ee03e99840ba9',
   'src/ground.js': '75ff7074ff9150c2',
   'src/grove.js': '8eafef280da590ee',
-  'src/heaps.js': '5f107cfcc769484c',
+  'src/heaps.js': 'c9d284f1ca6d6ef1',
   'src/hours.js': 'b702fe3a71aa93ef',
   'src/hud.js': '7fead45269e8383b',
   'src/input.js': '13b837c64002b112',

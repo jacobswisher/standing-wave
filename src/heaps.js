@@ -19,6 +19,8 @@ const STEPS = 34, LOOKS = 12, REACH = 7;                // along a line of sight
 const HAZE = 14;                                        // so far away the air has swallowed two thirds of them
 const SOFT = 0.13, THICK = 11;                          // how far in they are as dense as they get, and how dense that is
 const DIMS = 0.8;                                       // the share of the sun's light that they keep from what is below
+/** What hides so much of the sun, seen through that much air, keeps so much of its light from you. */
+const keeps = (hidden, dy) => DIMS * Math.min(1, hidden * Math.exp(1.2 / HAZE / Math.max(0.1, dy)));
 
 /** So many waves of about one length, from all sides; if they are `round`, from above and below, too: [kx, ky, kz, phase, ω]. */
 const crowd = (many, k, own, spread, round, omega) => Array.from({ length: many }, (_, i) => {
@@ -142,8 +144,9 @@ export const dimsGLSL = /* glsl */ `
 uniform float uDimmed;                // how much of the sun's light gets through them to you
 // How much of it gets to p, beside that: their shadows wander over the land.
 float dims(vec3 p) {
-  float up = 1. - p.y / ${OVER.toFixed(1)};
-  return (1. - ${DIMS} * uPsi * heaps(normalize(vec3(p.xz / ${OVER.toFixed(1)} + uLamp.xz / max(.1, uLamp.y) * up, up).xzy), .03).x) / uDimmed;
+  float up = 1.12 - p.y / ${OVER.toFixed(1)}, low = max(.1, uLamp.y);
+  vec3 d = normalize(vec3(p.xz / ${OVER.toFixed(1)} + uLamp.xz / low * up, up).xzy);
+  return (1. - ${DIMS} * uPsi * min(1., heaps(d, .03).x * exp(${(1.2 / HAZE).toFixed(4)} / max(.1, d.y)))) / uDimmed;
 }
 `;
 
@@ -158,7 +161,7 @@ export function makeHeaps(hours) {
     if (Math.hypot(near(i), near(j)) < 1) pieces.push([i, j]);
   }
   let now = 0, next = 0, turned = 0, does = 'rests', lit = [0, 1, 0]; // which map is all there; which piece of the other one comes next; how far one has gone over into the other; and where the sun was then
-  let hidden = 0;                                                     // how much of the sun, or of the moon, they hide from you
+  let kept = 0;                                                       // how much light they keep from you
 
   /** How high the sum of the long waves has to be for one of them to grow, by day and in what weather; and where there are fewer. */
   function threshold() {
@@ -220,8 +223,10 @@ export function makeHeaps(hours) {
     return covers * smooth((dy + 0.01) / 0.08);
   }
 
+  const shade = (you) => keeps(before(shared.uLamp.value, you), shared.uLamp.value[1]);
+
   const heaps = {
-    mesh, before,
+    mesh, before, shade,
     /** All of the sky at once. */
     paint(renderer, you) {
       const target = renderer.getRenderTarget();
@@ -230,18 +235,18 @@ export function makeHeaps(hours) {
       while (next < pieces.length) piece(renderer);
       renderer.setRenderTarget(target);
       [now, turned, does] = [1 - now, 0, 'rests'];
-      hidden = before(shared.uLamp.value, you);
+      kept = shade(you);
       tell(you);
     },
     /** After the hours have told how light it is: less, while one of them is before the sun. */
     dim(you, dt) {
-      hidden += (before(shared.uLamp.value, you) - hidden) * (1 - Math.exp(-1.5 * dt * Math.max(1, hours.rate)));
-      shared.uBeam.value *= shared.uDimmed.value = 1 - DIMS * hidden;
+      kept += (shade(you) - kept) * (1 - Math.exp(-1.5 * dt * Math.max(1, hours.rate)));
+      shared.uBeam.value *= shared.uDimmed.value = 1 - kept;
     },
     /** With every picture: a little more of the next one; and more than a little when you hurry time along, or come back after a while. */
     step(renderer, dt, you) {
-      const sun = shared.uSun.value, age = Math.abs(hours.time - stamps[now].time), hurry = sun[0] * lit[0] + sun[1] * lit[1] + sun[2] * lit[2] < 0.99 || age > 4 * LASTS ? 6 : 1;
-      if (Math.hypot(...moved(stamps[now], you)) > 0.6) heaps.paint(renderer, you);
+      const sun = shared.uSun.value, age = Math.abs(hours.time - stamps[now].time), hurry = hours.rate > 4 || sun[0] * lit[0] + sun[1] * lit[1] + sun[2] * lit[2] < 0.99 || age > 4 * LASTS ? 8 : 1;
+      if (Math.hypot(...moved(stamps[now], you)) > 1.5) heaps.paint(renderer, you);   // you are somewhere else
       else if (does === 'paints') {
         const target = renderer.getRenderTarget();
         for (let n = 0; n < hurry && next < pieces.length; n++) piece(renderer);
