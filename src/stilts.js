@@ -218,6 +218,10 @@ vec3 move(float away, out vec3 n, out float thin) {
   n.xz = n.xz * pose.x + vec2(-n.z, n.x) * pose.y;
   return place.xyz + p * place.w * uPsi;
 }
+// for its shadow: where it stands, the plane that falls on, and how much sun it gets
+vec3 stands() { return place.xyz; }
+vec4 falls() { return fall; }
+float suns() { return look.z; }
 `;
 
 const measures = ({ trunk: [from, to, high, wide, lies, slopes], nape, legs: [above, below, apart], wing: { at, out, bones } }) => ({
@@ -277,31 +281,36 @@ const plumes = (kind) => new ShaderMaterial({
     }`,
 });
 
-// The shadow of a bird is the bird, moved along the beam until it meets the plane, and then on to where the land really is.
-const shadow = (kind) => new ShaderMaterial({
-  uniforms: { ...shared, ...measures(kind) },
+/**
+ * The shadow of an animal is the animal, moved along the beam until it meets the plane, and then on to where the land really is. `move`: what
+ * moves its points, and tells where it stands, on which plane its shadow falls, and how much sun it gets.
+ */
+export const fallen = (move, uniforms) => new ShaderMaterial({
+  uniforms,
   side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
   vertexShader: /* glsl */ `
-    ${psiGLSL}${hazeGLSL}${land.glsl}${moveGLSL}
+    ${psiGLSL}${hazeGLSL}${land.glsl}
     uniform vec3 uEye, uLamp;
+    ${move}
     varying vec3 vPos;
     varying vec2 vSlope, vDark;
     varying vec4 vHaze;
     void main() {
       float thin;
-      vec3 n, p = move(length(place.xyz - uEye), n, thin), ground = fall.xyz;   // how high it is under you, and its slope
+      vec4 fall_ = falls();
+      vec3 n, p = move(length(stands() - uEye), n, thin), ground = fall_.xyz;   // how high it is under you, and its slope
       vec2 q = p.xz, was;
       float s = max(0., p.y - ground.x - dot(ground.yz, q)) / max(.03, uLamp.y - dot(ground.yz, uLamp.xz));
       q -= s * uLamp.xz;
-      if (fall.w > .01 && dot(q, q) < 900.) for (int i = 0; i < 2; i++) {
+      if (fall_.w > .01 && dot(q, q) < 900.) for (int i = 0; i < 2; i++) {
         ground = land(q, vec2(0.), vec2(0.)).xyz; was = q;
         s = max(0., s + (p.y - s * uLamp.y - ground.x) / max(.03, uLamp.y - dot(ground.yz, uLamp.xz)));
         q = p.xz - s * uLamp.xz; ground.x -= dot(ground.yz, was);
       }
       vPos = vec3(q.x, ground.x + dot(ground.yz, q) + .003, q.y);
       vSlope = ground.yz;
-      vDark = vec2(.82 * abs(fall.w) * thin, look.z); vHaze = haze(vPos - uEye, 1.);
-      gl_Position = abs(fall.w) > .01 ? projectionMatrix * viewMatrix * vec4(vPos, 1.) : vec4(0., 0., -9., 1.);
+      vDark = vec2(.82 * abs(fall_.w) * thin, suns()); vHaze = haze(vPos - uEye, 1.);
+      gl_Position = abs(fall_.w) > .01 ? projectionMatrix * viewMatrix * vec4(vPos, 1.) : vec4(0., 0., -9., 1.);
     }`,
   fragmentShader: /* glsl */ `
     ${psiGLSL}${lightGLSL}${airGLSL}
@@ -337,7 +346,7 @@ function length(a, u, d, v, t) {
 /** Up to `most` birds of a kind. put() adds one to what is drawn next: with all its feathers if it is near you, and there are not too many of those. */
 export function makeStilts(name, most) {
   const kind = KINDS[name], { nape: [nx, ny, away], neck: [long] } = kind, mesh = new Group();
-  const [near, far, dark] = [[false, Math.min(most, NEARS), plumes(kind)], [true, most, null], [true, most, shadow(kind)]].map(([few, room, material], n, all) => {
+  const [near, far, dark] = [[false, Math.min(most, NEARS), plumes(kind)], [true, most, null], [true, most, fallen(moveGLSL, { ...shared, ...measures(kind) })]].map(([few, room, material], n, all) => {
     const geometry = shape(kind, few), slots = makeSlots(geometry, room, { place: 4, pose: 4, head: 4, look: 4, beat: 4, left: 4, right: 4, fall: 4, leaves: 3 }), one = new Mesh(geometry, material ?? all[0][2]);
     one.frustumCulled = one.matrixAutoUpdate = false;
     if (n < 2) mesh.add(one);

@@ -4,7 +4,7 @@
 import { writeFileSync } from 'node:fs';
 import { MOUTH, PIPES } from '../src/organ.js';
 import { LETTERS } from './letters.mjs';
-import { birds, dog, seal, strewn, valve } from './life.mjs';
+import { birds, deer, dog, rabbit, seal, strewn, valve } from './life.mjs';
 import { arc, even } from './series.mjs';
 import { BEAM, blunt, BOARD, circle, disc, drawn, emboss, line, ramp, S, scatter, sheet, Skin, strokes, turned } from './skins.mjs';
 
@@ -1023,5 +1023,13 @@ ${seal.map((skin) => `  ${JSON.stringify(skin)},`).join('\n')}
 // A dog, each part of it stretched out straight (see pelt.js).
 export const DOG = [
 ${dog.map((skin) => `  ${JSON.stringify(skin)},`).join('\n')}
+];
+
+// Roe deer and rabbits (see hides.js).
+export const DEER = [
+${deer.map((skin) => `  ${JSON.stringify(skin)},`).join('\n')}
+];
+export const RABBIT = [
+${rabbit.map((skin) => `  ${JSON.stringify(skin)},`).join('\n')}
 ];
 `);

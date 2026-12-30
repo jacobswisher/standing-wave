@@ -6,7 +6,7 @@ const three = new URL('../vendor/three.module.min.js', import.meta.url).href; //
 register(`data:text/javascript,${encodeURIComponent(`export const resolve = (name, context, next) => (name === 'three' ? { url: '${three}', shortCircuit: true } : next(name, context));`)}`);
 globalThis.matchMedia = () => ({ matches: false });
 const load = (name) => import(`../src/${name}.js`);
-const [{ makeVoices, SAYS }, { TOLD }, { score, SONGS }, { hours }, { land }, { weather }, { GLYPHS }] = await Promise.all(['voices', 'waders', 'songs', 'hours', 'world', 'weather', 'spectra'].map(load));
+const [{ makeVoices, SAYS }, { TOLD }, { TOLD: SHY }, { score, SONGS }, { hours }, { land }, { weather }, { GLYPHS }] = await Promise.all(['voices', 'waders', 'grazers', 'songs', 'hours', 'world', 'weather', 'spectra'].map(load));
 
 const results = [];
 function check(name, passed, detail = '') {
@@ -24,7 +24,7 @@ for (const kind of kinds) for (let n = 0; n < 24; n++) {
 }
 check('every song is a wave that swells from nothing and dies away', !odd.length, odd.length ? [...new Set(odd)].join(', ') : `${kinds.length} singers, ${Math.min(...lengths).toFixed(1)} to ${Math.max(...lengths).toFixed(1)} s long`);
 check('no two of a kind are the same', kinds.filter((kind) => SONGS[kind].notes && new Set(Array.from({ length: 24 }, (_, n) => score(kind, n / 24).pitch.join())).size > 12).length > 0.6 * kinds.length);
-const says = { ...SAYS, ...TOLD, gaggle: TOLD.flamingo, wings: TOLD.stork }; // (the large birds you are told of when you see them)
+const says = { ...SAYS, ...TOLD, ...SHY, gaggle: TOLD.flamingo, wings: TOLD.stork, roe: SHY.deer, hooves: SHY.deer, thump: SHY.rabbit }; // (large birds, deer and rabbits you are told of when you see them)
 check('of each there is something to tell, in letters that there are', kinds.every((kind) => says[kind] && [...says[kind]].every((letter) => letter === ' ' || GLYPHS[letter])));
 
 /** Who sings at a place and an hour, how often, and how near; and how many at once at most. */

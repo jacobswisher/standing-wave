@@ -341,14 +341,49 @@ const trunk = (station, over, under, beside, { keel = 0, ends = [0.04, 0.04], ..
     return [x, close * (c > 0 ? o(x) * c ** 0.95 : -u(x) * (-c) ** 0.85), close * b(x) * sin(v) * (1 - keel * max(0, -c) ** 1.5)];
   }, skin);
 };
-/** A leg: [how far down it, half as wide from front to back, and from side to side]…, mm. */
-const limb = (coat, long, girths) => both(() => {
-  const [deep, broad] = [1, 2].map((n) => smooth(girths.map((one) => [one[0], one[n]])));
+/**
+ * A leg: [how far down it, half as wide from front to back, and from side to side, how much farther ahead than its bones]…, mm. `grows`: how far out its skin has to be
+ * at a place of it, so far down, so far ahead and so far out, to be that of the trunk where the trunk comes near; `edge`: 0 where it ends, seen from the side.
+ */
+const limb = (coat, long, girths, grows, skin) => both((side) => {
+  const [deep, broad, ahead] = [1, 2, 3].map((n) => smooth(girths.map((one) => [one[0], one[n] ?? 0])));
   return sheet((s, v) => {
     const x = long * s, close = round_(s, 0.05, 0.045), c = cos(v), d = sin(v), square = 1 + 0.1 * smooth([[0, 0], [0.8 * long, 0], [0.9 * long, 1], [long, 1]])(x) * sin(2 * v) ** 2; // paws are squarer
-    return [x, close * deep(x) * c * square, close * broad(x) * d * square];
-  }, { rounds: 6, n: 26, u: 26, v: 12, coat, faint: 0.03 });
+    const y = close * deep(x) * c * square + ahead(x), z = close * broad(x) * d * square;
+    return [x, y, grows ? z + side * ramp(-0.6, 0, side * d) * (grows(x, y, side * z, min(max(0, side * d), 6 * s)) - side * z) : z];
+  }, { rounds: 6, n: 26, u: 26, v: 12, coat, faint: 0.03, ...skin });
 });
+/** A smooth line through points: where it is at s, counted in points, and which way it goes there. As in hides.js, where all of this is bent along such lines. */
+const through = (points) => (s) => {
+  const k = min(points.length - 2, max(0, Math.floor(s))), t = s - k, b = points[k], c = points[k + 1], a = points[k - 1] ?? b.map((v, i) => 2 * v - c[i]), d = points[k + 2] ?? c.map((v, i) => 2 * v - b[i]);
+  const each = (f) => b.map((_, i) => f(a[i], b[i], c[i], d[i])), m = each((a_, b_, c_) => (c_ - a_) / 2), o = each((a_, b_, c_, d_) => (d_ - b_) / 2), q = each((a_, b_, c_) => 3 * (c_ - b_)).map((v, i) => v - 2 * m[i] - o[i]), r = each((a_, b_, c_) => 2 * (b_ - c_)).map((v, i) => v + m[i] + o[i]);
+  const at = b.map((v, i) => v + t * (m[i] + t * (q[i] + t * r[i]))), way = m.map((v, i) => v + t * (2 * q[i] + 3 * t * r[i])), far = hypot(...way);
+  return { at, way: way.map((v) => v / far) };
+};
+/**
+ * See `limb`. `rest`: where the points of both lines are when it just stands there, seen from the side, mm; from which point of its trunk the first of them starts, and how
+ * far it is from one to the next; the bones of the leg; and how far from the middle that is hung up. `body`: what the trunk is made of; `soft`: over how many mm they join.
+ */
+const grown = ([station, over, under, beside, { keel = 0, ends }], { line, leg, rear, step, bones: [a, b, c, d], aside }, soft) => {
+  const [at, o, u, w] = [station, over, under, beside].map(smooth), spine = through(line), thigh = through(leg), down = [0, a / 2, a, a + b / 2, a + b, a + b + c, a + b + c + d];
+  const trail = Array.from({ length: 401 }, (_, n) => ({ s: (line.length - 1) * n / 400, ...spine((line.length - 1) * n / 400) }));
+  /** How far out the trunk reaches there. */
+  const flank = (x, y) => {
+    let [least, most] = [0, 1];
+    for (let n = 0; n < 24; n++) { const half = (least + most) / 2; if (at(half) < x) least = half; else most = half; }
+    const close = round_(least, ...ends), far = min(3, y > 0 ? (y / (1e-3 + close * o(x))) ** (1 / 0.95) : (-y / (1e-3 + close * u(x))) ** (1 / 0.85));
+    return far < 1 ? close * w(x) * sqrt(1 - far * far) * (y > 0 ? 1 : 1 - keel * far ** 1.5) : -200 * (far - 1);
+  };
+  return (x, y, out, edge) => {
+    let k = 0;
+    while (k < 5 && down[k + 1] < x) k++;
+    const { at: [px, py], way: [gx, gy] } = thigh(k + (x - down[k]) / (down[k + 1] - down[k])), [qx, qy] = [px - y * gy, py + y * gx];
+    const near = trail.reduce((best, one) => (hypot(one.at[0] - qx, one.at[1] - qy) < hypot(best.at[0] - qx, best.at[1] - qy) ? one : best));
+    const wall = flank(rear + step * near.s, (qy - near.at[1]) * near.way[0] - (qx - near.at[0]) * near.way[1]), own = aside + out, off = Math.abs(own - wall);
+    const near_ = max(own, wall) + (off < soft ? (soft - off) ** 2 / (4 * soft) : 0) - 0.3 * soft * ramp(0.3 * soft, 1.2 * soft, wall - own), joined = near_ + (own - near_) * ramp(soft, 1.8 * soft, wall - own); // (well inside it stays there)
+    return joined + (max(wall - 0.12 * soft, aside - 0.25 * soft) - joined) * ramp(-0.8 * soft, -0.25 * soft, wall - own) * (1 - ramp(0, 0.9, edge)) - aside - 0.5 * soft * (1 - ramp(0, 0.55, edge) * ramp(0, 1, x / a / 0.35)) * ramp(-0.1 * soft, 0.3 * soft, wall - own); // and where it ends it goes in
+  };
+};
 
 export const DOG_LEGS = { fore: [123, 175, 79, 52], hind: [168, 178, 112, 50] }; // mm, its bones
 
@@ -379,4 +414,70 @@ export const dog = [
   }),
   ...both((side) => sheet((s, v) => [86 + 11.5 * cos(PI * s), 25 + 11.5 * sin(PI * s) * cos(v), side * 33 + 11.5 * sin(PI * s) * sin(v)], { rounds: 2, n: 8, u: 8, v: 10, coat: 'eye' })),
   drawn([[84, -21, 0], [135, -20.5, 0], [163, -18, 0], [180, -25, 0], [187, -45, 0]], { up: [0, 0, 1], wide: blunt(course([[0, 14], [0.6, 14], [0.9, 13], [1, 8]]), 0.03, 0.1), thin: blunt(3, 0.05, 0.08), n: 16, u: 12, v: 6, coat: 'tongue' }),
+];
+
+// Roe deer and rabbits, drawn the same way: strides.js bends them, hides.js covers them.
+
+/**
+ * An ear, from its root at `base` on. It is a cup that opens [ahead, outwards]; `lean`: how far out it leans, `back`: how far back, radians;
+ * how long it is, and at each s of that how wide, how thick, how deep.
+ */
+const ear = ({ base: [bx, by, bz], long, lean, back, opens: [a, b], wide, thick, deep, ...skin }) => both((side) => {
+  const [w, t, d] = [blunt(course(wide), 0.05, 0.08), blunt(course(thick), 0.05, 0.06), course(deep)];
+  return sheet((s, v) => {
+    const across = w(s) * sin(v), out = d(s) * (sin(v) ** 2 - 0.4) + t(s) * cos(v), x = a * out - b * across, y = long * s, z = b * out + a * across;
+    const [p, q] = [x * cos(back) - y * sin(back), x * sin(back) + y * cos(back)];
+    return [bx + p, by + q * cos(lean) - z * sin(lean), side * (bz + q * sin(lean) + z * cos(lean))];
+  }, { rounds: 4, n: 14, u: 12, v: 12, coat: 'ear', ...skin });
+});
+const eyes = (x, y, z, r) => both((side) => sheet((s, v) => [x + r * cos(PI * s), y + r * sin(PI * s) * cos(v), side * z + r * sin(PI * s) * sin(v)], { rounds: 2, n: 8, u: 8, v: 10, coat: 'eye' }));
+/** One branch of an antler. */
+const tine = (path, from, to) => both((side) => drawn(path.map(([x, y, z]) => [x, y, side * z]), { up: [0.3, 0, 1], wide: blunt((s) => from + (to - from) * s, 0.03, 0.12), n: 12, u: 9, v: 6, coat: 'horn', faint: 0.02 }));
+
+// (a doe stands 67 cm high at the withers and a little higher behind; her legs are more than half of that)
+const DEER_LEGS = { fore: [145, 195, 165, 75], hind: [180, 235, 200, 78] }, DEER_TRUNK = [[[0, -400], [0.1, -368], [0.24, -270], [0.4, -100], [0.55, 60], [0.68, 175], [0.8, 290], [0.9, 420], [1, 608]],
+    [[-400, 20], [-376, 44], [-330, 62], [-270, 71], [-150, 69], [-22, 67], [104, 77], [180, 74], [240, 65], [300, 56], [400, 47], [500, 43], [608, 41]],
+    [[-400, 42], [-376, 80], [-330, 128], [-270, 158], [-200, 152], [-135, 146], [-80, 164], [20, 192], [104, 203], [165, 192], [215, 158], [260, 116], [320, 82], [400, 61], [500, 50], [608, 44]],
+    [[-400, 26], [-376, 50], [-330, 77], [-270, 91], [-180, 89], [-80, 95], [20, 97], [104, 88], [165, 77], [215, 61], [270, 50], [350, 42], [450, 37], [608, 35]],
+  { keel: 0.16, ends: [0.09, 0.05], rounds: 6, n: 30, u: 34, v: 20, coat: 'body', faint: 0.04 }];
+const DEER_RESTS = { rear: -400, step: 126, line: [[-399.7, 611.2], [-273.8, 606.1], [-147.9, 601.1], [-22, 596], [103.9, 590.9], [229.8, 585.8], [338.2, 650], [427.8, 738.6], [517.4, 827.2]] };
+export const deer = [
+  trunk(...DEER_TRUNK),
+  ...limb('fore', 580, [[0, 66, 4], [60, 80, 17], [145, 47, 26, -2], [200, 29, 19], [270, 17.5, 14], [325, 15, 13], [345, 16.5, 14.5], [372, 13, 12], [430, 9.8, 9.2], [480, 10.2, 9.6], [505, 14, 12], [530, 11, 11], [552, 14, 13.5], [580, 11, 12]],
+    grown(DEER_TRUNK, { ...DEER_RESTS, leg: [[138.7, 519.1], [103, 461], [67.2, 402.8], [70.4, 309.9], [73.6, 216.9], [78, 52], [131.3, -0.7]], bones: DEER_LEGS.fore, aside: 55 }, 44), { rounds: 8, n: 30, u: 30, v: 16 }),
+  ...limb('hind', 693, [[0, 88, 5, 4], [60, 108, 19, 11], [120, 116, 29, 4], [180, 113, 33, -7], [240, 92, 29, -7], [300, 59, 22, -11], [350, 35, 17, -8], [390, 23, 13.5, -3], [415, 21, 14], [445, 16, 13], [485, 11.8, 10.6], [560, 10.2, 9.6], [607, 14, 12], [634, 11, 11], [660, 14, 13.5], [693, 11, 12]],
+    grown(DEER_TRUNK, { ...DEER_RESTS, leg: [[-278, 551.1], [-251.9, 483.6], [-225.9, 416], [-279.8, 333.1], [-333.7, 250.2], [-307, 52], [-251.5, -2.9]], bones: DEER_LEGS.hind, aside: 56 }, 44), { rounds: 8, n: 30, u: 30, v: 16 }),
+  trunk([[0, -40], [0.1, -28], [0.35, 26], [0.55, 66], [0.7, 98], [0.85, 136], [1, 166]],
+    [[-40, 14], [-26, 34], [-6, 46], [20, 52], [42, 50], [66, 42], [90, 34], [115, 28], [138, 24.5], [154, 21], [166, 10]],
+    [[-40, 14], [-26, 32], [-4, 45], [22, 48], [44, 46], [68, 40], [92, 32], [115, 26], [138, 22], [154, 18], [166, 8]],
+    [[-40, 16], [-26, 29], [-4, 40], [22, 45], [42, 44], [64, 37], [88, 28], [112, 22], [136, 20.5], [154, 18.5], [166, 9]],
+    { ends: [0.08, 0.06], rounds: 6, n: 28, u: 28, v: 18, coat: 'head', faint: 0.03 }),
+  ...ear({ base: [-14, 34, 25], long: 136, lean: 0.72, back: 0.2, opens: [0.8, 0.6], wide: [[0, 16], [0.25, 27], [0.55, 31], [0.8, 22], [1, 4]], thick: [[0, 9], [0.3, 3.6], [1, 2]], deep: [[0, 17], [0.4, 17], [0.75, 8], [1, 1]] }),
+  ...eyes(46, 15, 36.5, 12),
+  // the antlers of a buck: a beam on either side, one tine ahead, and one behind where it forks
+  ...tine([[14, 44, 17], [9, 84, 25], [2, 132, 33], [2, 178, 37], [14, 222, 35]], 9.5, 3.4),
+  ...tine([[3, 138, 33], [22, 160, 37], [44, 196, 41]], 6.4, 2.6),
+  ...tine([[2, 176, 37], [-16, 196, 41], [-38, 222, 46]], 6, 2.6),
+];
+
+const RABBIT_LEGS = { fore: [55, 60, 22, 20], hind: [78, 92, 50, 36] }, RABBIT_TRUNK = [[[0, -150], [0.1, -140], [0.28, -100], [0.48, -45], [0.66, 10], [0.82, 62], [1, 138]],
+    [[-150, 12], [-140, 28], [-112, 45], [-74, 54], [-32, 54], [8, 48], [44, 41], [78, 36], [108, 31], [138, 27]],
+    [[-150, 15], [-140, 33], [-112, 51], [-74, 60], [-32, 63], [8, 60], [44, 52], [74, 42], [104, 34], [138, 28]],
+    [[-150, 14], [-140, 32], [-112, 52], [-74, 59], [-32, 58], [8, 52], [44, 44], [78, 37], [108, 32], [138, 27]],
+  { ends: [0.1, 0.05], rounds: 5, n: 24, u: 26, v: 18, coat: 'body', faint: 0.03 }];
+const RABBIT_RESTS = { rear: -150, step: 36, line: [[-144.5, 78.9], [-112.4, 95.2], [-77.7, 104.8], [-41.8, 107.3], [-6.1, 102.7], [27.9, 91], [59, 72.8], [90.3, 90.5], [116.6, 115.1]] };
+export const rabbit = [
+  trunk(...RABBIT_TRUNK),
+  drawn([[0, 0, 0], [24, 4, 0], [52, 6, 0]], { up: [0, 0, 1], wide: blunt(course([[0, 14], [0.5, 18], [1, 13]]), 0.12, 0.3), thin: blunt(course([[0, 14], [0.5, 17], [1, 12]]), 0.12, 0.3), n: 10, u: 8, v: 8, coat: 'tail', faint: 0.03 }),
+  ...limb('fore', 157, [[0, 24, 6], [24, 23, 12], [55, 14, 11], [82, 10.5, 9.5], [115, 8.8, 8.4], [137, 8.6, 9.2], [150, 7.8, 9.4], [157, 6, 8]],
+    grown(RABBIT_TRUNK, { ...RABBIT_RESTS, leg: [[33, 66.6], [23.1, 51.9], [13.2, 37.2], [33.3, 35], [53.4, 32.8], [56, 11], [76, 11]], bones: RABBIT_LEGS.fore, aside: 22 }, 10)),
+  ...limb('hind', 256, [[0, 40, 6], [30, 50, 17, 10], [60, 53, 23, 14], [85, 49, 24, 13], [110, 37, 19, 8], [135, 23, 14, 3], [155, 13, 10], [170, 10.5, 9], [198, 9, 9.6], [225, 9, 11], [244, 8.4, 11.4], [256, 6, 9]],
+    grown(RABBIT_TRUNK, { ...RABBIT_RESTS, leg: [[-77.8, 86.7], [-71.5, 73], [-65.2, 59.3], [-74.8, 41.4], [-84.4, 23.5], [-36, 11], [0, 10.3]], bones: RABBIT_LEGS.hind, aside: 30 }, 12), { rounds: 7, v: 14 }),
+  trunk([[0, -28], [0.12, -19], [0.4, 14], [0.65, 40], [0.85, 58], [1, 67]],
+    [[-28, 12], [-18, 24], [-2, 32], [16, 34], [32, 30], [46, 24], [57, 17], [67, 6]],
+    [[-28, 12], [-18, 22], [-2, 28], [16, 29], [32, 26], [46, 21], [57, 16], [67, 7]],
+    [[-28, 13], [-18, 21], [-2, 26.5], [14, 27], [30, 23], [46, 17.5], [57, 13.5], [67, 6]],
+    { ends: [0.09, 0.07], rounds: 5, n: 24, u: 22, v: 16, coat: 'head', faint: 0.03 }),
+  ...ear({ base: [-13, 25, 8], long: 74, lean: 0.2, back: 0.16, opens: [0.6, 0.8], wide: [[0, 8], [0.25, 13], [0.6, 14], [0.85, 9], [1, 2]], thick: [[0, 5], [0.3, 2.4], [1, 1.5]], deep: [[0, 9], [0.4, 8], [0.75, 4], [1, 0.5]] }),
+  ...eyes(17, 10, 21.5, 8.6),
 ];

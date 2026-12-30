@@ -20,6 +20,7 @@ import { makeFish } from './fish.js';
 import { makeFloor } from './floor.js';
 import { makeHeaps } from './heaps.js';
 import { GIFTS } from './gifts.js';
+import { makeGrazers, TOLD as SHY } from './grazers.js';
 import { makeGround } from './ground.js';
 import { hud } from './hud.js';
 import { DAY, hours } from './hours.js';
@@ -67,7 +68,7 @@ import { makeTrees, pastGLSL } from './trees.js';
 import { ashore, calm, GAZE, makeWalker, WADES } from './walker.js';
 import { drops, foam } from './water.js';
 import { makeVoices, SAYS } from './voices.js';
-import { makeWaders, TOLD } from './waders.js';
+import { makeWaders, TOLD as TALL } from './waders.js';
 import { weather } from './weather.js';
 import { makeWitness } from './witness.js';
 import { makeWonder } from './wonder.js';
@@ -137,7 +138,7 @@ async function main() {
   rehearse();
 
   const trees = makeTrees(), landmarks = makeLandmarks(), rock = makeRock(), strewn = makeStrewn(), plants = makePlants(), birds = makeBirds();
-  const crabs = makeCrabs(), seals = makeSeals(), fish = makeFish(), castle = makeCastle(), rain = makeRain(), aurora = makeAurora(), lightning = makeLightning(), rings = makeRings(), dog = makeDog(hud), insects = makeInsects(), voices = makeVoices(), waders = makeWaders();
+  const crabs = makeCrabs(), seals = makeSeals(), fish = makeFish(), castle = makeCastle(), rain = makeRain(), aurora = makeAurora(), lightning = makeLightning(), rings = makeRings(), dog = makeDog(hud), insects = makeInsects(), voices = makeVoices(), waders = makeWaders(), grazers = makeGrazers();
   let sound = null, nod = 0, unroll = false;
   const detector = makeDetector(), digging = makeDigging(camera, hud, () => sound), cloth = makeCloth(camera, hud, () => sound);
   /** Whatever lives near you, and does not fly or dive just now. */
@@ -263,7 +264,7 @@ async function main() {
       dog: dog.here ? from(dog, { y: Math.max(dog.level, land.survey(dog.x, dog.z)[0]) + 0.35, digs: dog.digs > 0.5, swims: dog.swims > 0.5 }) : null,
       gulls: birds.gulls.filter(({ mode }) => mode === 'sat').map((one) => from(one, { y: one.y + 0.15 })), flock: birds.flock.mode === 'feeding' ? birds.flock.birds.map((one) => from(one, { y: one.y + 0.06 })) : [],
       crabs: crabs.out, pools: pools.seen, castles: drip.solid, played: castle.at, kites: kites.sails(you),
-      insects: insects.about, glows: insects.glows, agree: insects.order, blooms: plants.sweet, waders: waders.about,
+      insects: insects.about, glows: insects.glows, agree: insects.order, blooms: plants.sweet, waders: waders.about, grazers: grazers.about, doors: grazers.doors,
     };
   }
   /** A picture that was painted aside, as a canvas. */
@@ -474,7 +475,8 @@ async function main() {
     }
   }
 
-  /** Tells you whom you hear, or see, when it is the first time: those who sing, the large birds, butterflies, and fireflies. */
+  /** Tells you whom you hear, or see, when it is the first time: those who sing, the large birds, deer and rabbits, butterflies, and fireflies. */
+  const TOLD = { ...TALL, ...SHY };
   let latest = 0;
   function listen(t) {
     const know = (what) => pouch.heard.includes(what), say = (what, text) => { pouch.heard.push(what); hud.say([{ text, y: 0.7, size: 10 }], 7); latest = t; };
@@ -483,9 +485,9 @@ async function main() {
     if (!know('knee') && about.some(({ guest, mode }) => guest && mode === 'sits')) say('knee', 'whoever keeps still is a flower    look at your knee');
     else if (!know('in step') && lit > 12 && order > 0.93 && you.quiet > 0.6) say('in step', 'they have fallen into step    each of them waits for the others');
     if (t < Math.max(latest + 40, hint.begun + 50)) return;
-    const [song] = voices.calls.filter(({ kind, away }) => !know(kind) && away < 1.3 * SONGS[kind].carries), tall = waders.meets(know);
+    const [song] = voices.calls.filter(({ kind, away }) => !know(kind) && away < 1.3 * SONGS[kind].carries), met = waders.meets(know) ?? grazers.meets(know);
     if (!know('fireflies') && lit > 12) say('fireflies', 'fireflies    sit down with them for a while');
-    else if (tall) say(tall, TOLD[tall]);
+    else if (met) say(met, TOLD[met]);
     else if (song && sound) say(song.kind, SAYS[song.kind]);
   }
 
@@ -622,7 +624,7 @@ async function main() {
     const solid = stands.concat(trees.solid());
     if (!Number.isFinite(you.x + you.z + you.yaw + you.pitch + you.eye + you.kneel + you.lean)) Object.assign(you, { x: -16.8, z: 348, yaw: 0.4 }, pouch.at, { pitch: GAZE, eye: null, vx: 0, vz: 0, stride: 0, kneel: 0, lean: 0 }); // never
     skim.step(you, solid, dt, t);
-    for (const { x, z } of skim.noises) for (const life of [birds, waders, seals, fish]) life.startle(x, z);
+    for (const { x, z } of skim.noises) for (const life of [birds, waders, grazers, seals, fish]) life.startle(x, z);
     cloth.step(you, { ahead, aside }, dt);
     rest.step(you, { ahead, aside }, full(), dt, t);
     drip.step(you, wish, rest.still, dt, weather.rain);
@@ -641,16 +643,17 @@ async function main() {
     floor.observe(you.x, you.z);
     arrival.has(kites, () => kites.step(you, dt, t));
     arrival.has(dog, () => dog.step(you, goings(solid), t, dt));
-    if (dog.scares) for (const life of [birds, waders]) life.startle(dog.scares.x, dog.scares.z, dog.scares.reach);
+    if (dog.scares) for (const life of [birds, waders, grazers]) life.startle(dog.scares.x, dog.scares.z, dog.scares.reach);
     if (dog.rings.length) fish.startle(dog.x, dog.z);
-    if (kites.swoops) for (const life of [birds, waders]) life.startle(kites.swoops.x, kites.swoops.z);
+    if (kites.swoops) for (const life of [birds, waders, grazers]) life.startle(kites.swoops.x, kites.swoops.z);
     trees.gather(you.x, you.z, t);
     landmarks.keys = pouch.found['old key'] > 0;
     landmarks.gather(you, t);
     arrival.has(rock, () => rock.gather(you));
     arrival.has(seals, () => seals.step(you, trees.near, t, dt));
+    arrival.has(grazers, () => grazers.step(you, trees.near, dog.here ? dog : null, t, dt));
     const [standing, lying] = [landmarks.shaded, seals.shaded], nearer = lying && !(standing?.away < 2 * lying.away && lying.away > 26) ? lying : standing;
-    const nearest = rock.shaded && rock.shaded.away < 0.7 * Math.min(standing?.away ?? 99, lying?.away ?? 99) ? rock.shaded : nearer;
+    const least = Math.min(standing?.away ?? 99, lying?.away ?? 99), nearest = [rock.shaded, grazers.shaded].find((one) => one?.away < 0.7 * least) ?? nearer;
     witness.at('shadows');
     cast(0, nearest ?? undefined);
     rock.casts(Boolean(nearest) && nearest === rock.shaded);
@@ -670,7 +673,7 @@ async function main() {
       for (const along of [-0.09, 0, 0.09]) drip.tread(x - along * Math.sin(you.yaw), z - along * Math.cos(you.yaw), 0.065); // from heel to toe
     }
     for (const mark of seals.marks) traces.drag(mark, you);
-    traces.tread(dog.marks, you);
+    traces.tread(dog.marks.concat(grazers.prints), you);
     witness.at('footprints');
     traces.step(you, dt * (1 + 12 * weather.rain), trails, () => crabs.prints);
 
@@ -770,7 +773,7 @@ async function main() {
     if (!kites.above) for (const tick of pools.ticks) sound?.tick(tick, you);
     for (const bird of birds.calls) sound?.call(bird, ears);
     voices.step(ears, trees.near, t);
-    for (const song of voices.calls.concat(waders.calls)) sound?.sing(song, ears);
+    for (const song of voices.calls.concat(waders.calls, grazers.calls)) sound?.sing(song, ears);
     for (const dip of waders.dips) sound?.plop(dip, ears, 0.35);
     if (!kites.above) for (const crab of crabs.calls) sound?.scuttle(crab, you);
     for (const seal of seals.calls) sound?.seal(seal, ears);
@@ -784,12 +787,12 @@ async function main() {
   const parties = [
     [trees, trees.meshes, trees.casts], [detector, [yours], [[caked(), null]]], [body, [body.mesh]], [landmarks, [landmarks.mesh], [[cast.apart, cast.kind], ...cast.copies]], [kites, [kites.mesh, kites.flat]], [stains, [stains.mesh]], [streaks, [streaks.mesh]], [strewn, [strewn.mesh]], [plants, [plants.mesh, plants.mirrored]],
     [birds, [...birds.meshes, ...birds.shadows]], [crabs, [crabs.mesh, crabs.shadow]], [seals, [seals.mesh, seals.flat], [[seals.groups[0].shadows, cast.kind]]],
-    [dog, [dog.mesh, dog.flat], [[dog.casts, cast.kind]]], [fish, [fish.mesh]], [insects, [insects.mesh]], [waders, [...waders.meshes, ...waders.shadows]], [rings, [rings.mesh]], [rock, [rock.mesh]], [pools, [pools.mesh]], [castle, [castle.mesh]], [drip, [drip.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]], [lightning, lightning.meshes], [chart, [], [[chart.mesh, chart.kind]]],
+    [dog, [dog.mesh, dog.flat], [[dog.casts, cast.kind]]], [fish, [fish.mesh]], [insects, [insects.mesh]], [waders, [...waders.meshes, ...waders.shadows]], [grazers, grazers.meshes, [[grazers.casts, cast.kind]]], [rings, [rings.mesh]], [rock, [rock.mesh]], [pools, [pools.mesh]], [castle, [castle.mesh]], [drip, [drip.mesh]], [rain, [rain.mesh]], [aurora, [aurora.mesh]], [lightning, lightning.meshes], [chart, [], [[chart.mesh, chart.kind]]],
   ];
-  const small = [ground.direct, sky, rock.mesh, pools.mesh, castle.mesh, drip.mesh, strewn.mesh, plants.mesh, ...birds.shadows, ...waders.shadows, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, dog.flat, kites.flat, stains.mesh, streaks.mesh, yours, rain.mesh, rings.mesh]; // they have no reflection
+  const small = [ground.direct, sky, rock.mesh, pools.mesh, castle.mesh, drip.mesh, strewn.mesh, plants.mesh, ...birds.shadows, ...waders.shadows, ...grazers.meshes, crabs.mesh, crabs.shadow, fish.mesh, seals.flat, dog.flat, kites.flat, stains.mesh, streaks.mesh, yours, rain.mesh, rings.mesh]; // they have no reflection
   /** Into what kinds of pictures something is drawn: the mirror, and what you see. See arrival.js. */
   const kinds = (mesh) => (mesh === body.mesh || small.includes(mesh) ? [null] : [{}, null]);
-  const called = Object.entries({ trees, landmarks, kites, stains, streaks, strewn, plants, birds, crabs, waders, seals, dog, fish, insects, rings, rock, pools, castle, drip, rain, aurora, lightning, chart });
+  const called = Object.entries({ trees, landmarks, kites, stains, streaks, strewn, plants, birds, crabs, waders, grazers, seals, dog, fish, insects, rings, rock, pools, castle, drip, rain, aurora, lightning, chart });
   let came = 0;                 // when the graphics card was busy with one of them last
   /** Whether one of them may come in: not if everything stood still when they did so the last time. You always may, and your detector. */
   function lets(who) {

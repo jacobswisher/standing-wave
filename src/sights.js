@@ -22,11 +22,20 @@ const GROUNDS = {
   salt: ['the salt flats', 'salt'], marsh: ['the marsh', 'mud'], meadow: ['the meadows', 'grass'], shallows: ['sandbanks', 'sand'],
 };
 
-// Those who stand on long legs: how tall they are, m; what there is to say about one, and about several; what if they fly, and if they do anything else worth telling
+// Those who stand on long legs, and those who run on four: how tall they are, m; what there is to say about one, and about several; what if they fly or run, and if they do
+// anything else worth telling; and what about one of them that does something by itself, or is there alone and has spots, or antlers
 const TALL = {
   flamingo: { tall: 1.35, one: ['a flamingo', 'as pink as what it eats'], more: ['flamingos', 'as pink as what they eat'], flies: 'beneath their wings they are like embers', dances: 'they dance, and i do not know for whom' },
   heron: { tall: 0.95, one: ['a heron', 'it has all the time in the world'], flies: 'it knows a place where nobody comes', strikes: 'the fish thought it was a reed' },
   stork: { tall: 1.05, one: ['a stork', 'it walks as if the meadow were its own'], more: ['storks', 'they walk as if the meadow were theirs'], flies: 'off to where nobody walks', soars: 'round and round, and never a beat of a wing', clatters: 'it says everything with its bill' },
+  deer: {
+    tall: 1.05, one: ['a roe deer', 'it knew that i was coming'], more: ['roe deer', 'they knew that i was coming'], runs: 'the last i saw was something white', lies: 'there is nothing to do, and they do it well',
+    alone: { plays: ['a fawn', 'once around its mother, and once again'], spots: ['a fawn', 'spotted like the light under the trees'], horns: ['a roebuck', 'he carries his crown through the grass'] },
+  },
+  rabbit: {
+    tall: 0.28, one: ['a rabbit', 'all ears'], more: ['rabbits', 'all ears'], runs: 'late, as always',
+    alone: { peeks: ['a rabbit', 'it looks whether i am still there'], rears: ['a rabbit', 'it stands up to see me better'], washes: ['a rabbit', 'behind the ears, too'] },
+  },
 };
 
 const spot = new Vector3();
@@ -49,7 +58,7 @@ function when() {
  * The line for what `camera` sees, `more`, for a smaller one below it, and how much it is `worth`: 0 if there is nothing special.
  * What else it wants is whatever could be in the picture: see main.js. Lengths in m, and places are offsets from you.
  */
-export function sights({ camera, you, above, still, holds, finds, places, marks, trees = [], seals, dog, gulls, flock, crabs, pools, castles, played, kites, lights, insects = [], glows: glowing = [], agree = 0, blooms = [], waders = [] }) {
+export function sights({ camera, you, above, still, holds, finds, places, marks, trees = [], seals, dog, gulls, flock, crabs, pools, castles, played, kites, lights, insects = [], glows: glowing = [], agree = 0, blooms = [], waders = [], grazers = [], doors = [] }) {
   const { elements } = camera.projectionMatrix, all = [];
   const inside = () => spot.z < 1 && Math.abs(spot.x) < EDGE && Math.abs(spot.y) < EDGE;
   /** How much of what is so large and has its middle there lies within the picture, along one of its sides. */
@@ -146,12 +155,15 @@ export function sights({ camera, you, above, still, holds, finds, places, marks,
   if (crabs) add('a ghost crab', still ? 'it takes me for a rock' : 'it saw me long before i saw it', 9, 0.028, shows(crabs.dx, land.at(crabs.dx, crabs.dz)[0] + 0.04, crabs.dz, 0.14));
   const [gull = 0] = gulls.map(({ x, y, z }) => shows(x, y, z, 0.45)).sort((one, other) => other - one);
   add('a gull', 'it wonders whether i have brought something to eat', 8, 0.045, gull);
-  for (const [kind, { tall, one, more = one, ...does }] of Object.entries(TALL)) {
-    const some = waders.filter((bird) => bird.kind === kind && bird.away < 260).map((bird) => [shows(bird.dx, bird.y + 0.25, bird.dz, tall, bird.mode === 'flies' || bird.mode === 'soars' ? 0 : tall), bird]).filter(([share]) => share > 0.006);
+  const folk = [...waders.map((bird) => ({ ...bird, y: bird.y + 0.25, size: 1 })), ...grazers].filter(({ away }) => away < 260);
+  for (const [kind, { tall, one, more = one, alone = {}, ...does }] of Object.entries(TALL)) {
+    const some = folk.filter((who) => who.kind === kind).map((who) => [shows(who.dx, who.y, who.dz, tall * who.size, who.mode === 'flies' || who.mode === 'soars' ? 0 : tall * who.size), who]).filter(([share]) => share > 0.006).sort(([a], [b]) => b - a);
     if (!some.length) continue;
-    const doing = ['strikes', 'clatters', 'flies', 'soars'].find((what) => does[what] && some.filter(([, { mode }]) => mode === what).length >= 0.5 * some.length), [name, words] = some.length > 1 ? more : one;
-    add(name, some.some(([, { dances }]) => dances) ? does.dances : does[doing] ?? words, 12, 0.02, Math.max(...some.map(([share]) => share)) * Math.min(3, Math.sqrt(some.length)));
+    const doing = ['strikes', 'clatters', 'flies', 'soars', 'runs', 'lies'].find((what) => does[what] && some.filter(([, { mode }]) => mode === what).length >= 0.5 * some.length), [[share, first]] = some;
+    const [, acts] = some.find(([large, { mode }]) => alone[mode] && large > 0.5 * share) ?? [], [name, words] = alone[acts?.mode] ?? (some.length > 1 ? more : !doing && alone[first.spots ? 'spots' : first.horns ? 'horns' : ''] || one);
+    add(name, some.some(([, { dances }]) => dances) ? does.dances : (!acts && does[doing]) || words, 12, tall < 0.5 ? 0.012 : 0.02, share * Math.min(3, Math.sqrt(some.length)));
   }
+  add('a burrow', 'somebody is at home, and says nothing', 7, 0.03, Math.max(0, ...doors.map(({ dx, y, dz }) => shows(dx, y, dz, 0.4, 0.3))), 'place');
   const pecking = flock.map(({ x, y, z }) => shows(x, y, z, 0.2)).filter((share) => share > 0.008);
   if (pecking.length > 4) add('sanderlings', 'after every wave, and back again', 8, 0.008, Math.max(...pecking) * 5);
 

@@ -20,6 +20,7 @@ import { land, shared } from './world.js';
 // brings REACH to 1.
 const SEAL = 6, SEAT = 7;       // kinds of prints; for the others see trails.js and strokes.js
 export const HOLE = 8, PRICKS = 9;
+export const TOES = 12, SLOT = 13; // a rabbit's, and a deer's (10 and 11: see strokes.js)
 const MOST = 3900;              // prints that are drawn at a time
 const REACH = 30, NEAR = 6;     // m
 const SLACK = 1;                // m, how far you may be from its middle
@@ -96,6 +97,12 @@ export function makeTraces(renderer) {
       }
       // p: along the foot, and across it towards its inner side.
       vec3 print(vec2 p, float kind, bool toes) {
+        if (kind > ${TOES - 0.5}) {
+          if (kind < ${TOES + 0.5}) return dent(p - vec2(.006, 0.), vec2(.036, .0155), -1.) + dent(p - vec2(.034, .002), vec2(.015, .012), -.45) + rim(p, vec2(.066, .036), .28); // long, and deeper at the toes
+          float half_ = p.y < 0. ? -1. : 1.; // two hooves side by side, pointed ahead
+          p.y = abs(p.y);
+          return (dent(p - vec2(-.002, .0105 - .1 * max(0., p.x)), vec2(.0245, .0085), -1.) + dent(p - vec2(.012, .0085), vec2(.012, .007), -.35) + rim(p, vec2(.05, .036), .3)) * vec3(1., 1., half_);
+        }
         if (kind < 1.5) { // a shoe: heel, waist and sole
           return dent(p - vec2(-.1, .0), vec2(.04, .036), -1.) + dent(p - vec2(-.034, -.005), vec2(.047, .026), -.5) + dent(p - vec2(.055, .002), vec2(.077, .047), -.95)
                + rim(p, vec2(.17, .085), .38);
@@ -127,11 +134,12 @@ export function makeTraces(renderer) {
           float side = step(0., p.y), row = abs(p.y) - .07 - .006 * side;
           return dent(vec2(mod(p.x + .015 * side, .036) - .018, row), vec2(.0045, .0075), -1.);
         }
+        vec3 sides = vec3(1., 1., p.y < 0. ? -1. : 1.);
         p.y = abs(p.y);
         // where you sat
-        if (kind > 6.5) return dent(p - vec2(0., .066), vec2(.095, .064), -1.) + rim(p, vec2(.15, .15), .35);
+        if (kind > 6.5) return sides * (dent(p - vec2(0., .066), vec2(.095, .064), -1.) + rim(p, vec2(.15, .15), .35));
         // where a seal has come down: its belly, and the flippers beside it
-        return dent(p, vec2(.18, .105), -.8) + dent(p - vec2(.04 + .4 * (p.y - .128), .128), vec2(.028, .014), -.42) + rim(p, vec2(.2, .14), .3);
+        return sides * (dent(p, vec2(.18, .105), -.8) + dent(p - vec2(.04 + .4 * (p.y - .128), .128), vec2(.028, .014), -.42) + rim(p, vec2(.2, .14), .3));
       }
       void main() {
         vec2 q = gl_FragCoord.xy / ${(SIZE / 2).toFixed(1)} - 1.;
@@ -140,7 +148,7 @@ export function makeTraces(renderer) {
         // a sample is longer than it is wide, the farther the more: look along it
         float r = length(at) + ${NEAR}., long_ = r * r / ${(K * NEAR * SIZE / 2).toFixed(2)};
         vec2 along = at / (length(at) + 1e-4) * long_ / vFoot.y;
-        bool line = abs(abs(vFoot.z) - ${STROKE}.) < .5 || abs(vFoot.z) > ${FURROW - 0.5}; // thin ones
+        bool line = abs(abs(vFoot.z) - ${STROKE}.) < .5 || abs(abs(vFoot.z) - ${(FURROW + POKE) / 2}) < 1.; // thin ones
         int n = int(clamp(long_ / .022, 1., 14.));
         coarse = .55 * long_;
         bool toes = r < 20.;
@@ -163,7 +171,7 @@ export function makeTraces(renderer) {
   const scene = new Scene().add(mesh), camera = new Camera();
   // What is remembered, newest first: at most how much, how many seconds the wind needs for it, and how many frames it takes to look after all of it
   const kind = (marks, most, wind, turns) => ({ marks, most, wind, turns, turn: 0, waited: new Array(turns).fill(0) });
-  const feet = kind([], 360, 260, 4), written = kind(pouch.written, 1200, 900, 16), dragged = kind([], 400, 260, 8), paws = kind([], 700, 220, 8), yours = [feet, written, dragged, paws];
+  const feet = kind([], 360, 260, 4), written = kind(pouch.written, 1200, 900, 16), dragged = kind([], 400, 260, 8), paws = kind([], 700, 220, 8), tracks = kind([], 640, 900, 16), yours = [feet, written, dragged, paws, tracks];
   const middle = { x: 0, z: 0 };    // of the map, in the world
   let due = Infinity;               // seconds until it must be drawn again
   let fresh = [];                   // what can be added to it as it is
@@ -221,12 +229,12 @@ export function makeTraces(renderer) {
       due = 0;
     },
 
-    /** A dog's paws come down: { x, z, way, side, deep }. */
+    /** The feet of an animal come down: { x, z, way, side, deep }, and if it is no dog also { kind, size }. */
     tread(prints, you) {
-      for (const { x, z, way, side: at, deep } of prints) {
+      for (const { x, z, way, side: at, deep, kind = PAW, size = 1 } of prints) {
         if (land.rock(x - you.x, z - you.z)) continue;
-        const mark = { x, z, way, side: at, deep, kind: PAW, size: 1 };
-        add(paws, mark);
+        const mark = { x, z, way, side: at, deep, kind, size };
+        add(kind === PAW ? paws : tracks, mark);
         fresh.push(mark);
       }
     },
