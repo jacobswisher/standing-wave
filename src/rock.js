@@ -228,7 +228,7 @@ const rockMaterial = (own) => new ShaderMaterial({
       // which way it rises there
       vec2 e = vec2(${f(GRAIN)}, 0.);
       vec2 slope = vec2(topOf(q + e.xy) - topOf(q - e.xy), topOf(q + e.yx) - topOf(q - e.yx)) / ${f(2 * GRAIN)};
-      open *= pastRidges(q, p.y);
+      if (open * uBeam > .0005) open *= pastRidges(q, p.y);
       float wet = pool ? 0. : max(smoothstep(.02, -.01, p.y - uTide - .06), level > -5. ? smoothstep(.022, .004, p.y - level) : 0.);
       wet = max(wet, .8 * uWeather.w);
       vec3 light = surfaceOf(q, p, here, slope, open, under, wet, dx, dy, net) * clear;
@@ -316,7 +316,7 @@ const sunkMaterial = (own) => new ShaderMaterial({
       open = pastRest(vPos, open);
       vec2 e = vec2(${f(GRAIN)}, 0.), aside, tilt;
       vec2 slope = vec2(form(q + e.xy).x - form(q - e.xy).x, form(q + e.yx).x - form(q - e.yx).x) / ${f(2 * GRAIN)};
-      open *= pastRidges(q, p.y);
+      if (open * uBeam > .0005) open *= pastRidges(q, p.y);
       float path = d / -on.y, net = mix(1., nets(p.xz + uPlot, d, length(dx) + length(dy), tilt, aside), .9 * exp(-.4 * d));
       vec3 light = surfaceOf(q, p, here, slope, open, d, 0., dx, dy, net) * exp(-path * vec3(.9, .42, .34));
       light = mix(film(640., .7) * .22 * uFill, light, exp(-path * .42));
