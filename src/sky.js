@@ -47,7 +47,7 @@ vec3 air(vec3 d) {
 // of the surface they are mirrored in: rough water widens them into a glitter path.
 vec3 sunlight(vec3 d, float spread) {
   float kappa = 1. / (.00016 + 4. * spread), share = kappa / (kappa + 260.);
-  vec3 light = packet(kappa, dot(d, uSun)) * share * uEmber.y * film(uEmber.z, .9);
+  vec3 light = packet(kappa, dot(d, uSun)) * share * uEmber.y * film(uEmber.z, mix(.9, .4, uHour.x));
   if (uEmber.w > 0.) { // the air bends green light more than red, so the green sun sets a little later
     float off = d.y - .004;
     light += packet(kappa, dot(d, normalize(vec3(uSun.x, .004, uSun.z)))) * packet(7. * kappa, 1. - .5 * off * off) * share * uEmber.w * film(1330., 1.);

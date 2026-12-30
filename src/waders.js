@@ -4,7 +4,7 @@ import { LANDS, lands, rests, shareOf } from './isle.js';
 import { slide } from './places.js';
 import { re, scatter, TAU } from './psi.js';
 import { score } from './songs.js';
-import { makeStilts } from './stilts.js';
+import { fold, makeStilts } from './stilts.js';
 import { water } from './water.js';
 import { weather } from './weather.js';
 import { land, shared, sunlit, view, WIND } from './world.js';
@@ -49,34 +49,34 @@ const around = (a) => ((a % TAU) + 1.5 * TAU) % TAU - TAU / 2;
 const pulse = (kappa, theta) => Math.exp(kappa * (Math.cos(theta) - 1));
 
 // How each holds itself: where its head is, from its hips, x ahead, y up, z to its right, m; how far up the bill points, how far aside; which way the neck comes to it, radians up; how
-// far up its trunk points; if it `leaves` that another way than usual, how much farther up, and how far aside; and how much lower than on straight legs its hips are, m. `t`: the time; `own`: its own phase; `since`: how long it has been at it, s.
+// far up its trunk points; if it `leaves` that another way than usual, how much farther up, and how far aside; how much of the neck its plumage `hides`; and how much lower than on straight legs its hips are, m. `t`: the time; `own`: its own phase; `since`: how long it has been at it, s.
 const POSES = {
   flamingo: {
     stands: ({ t, own }) => ({ head: [0.23 + 0.04 * Math.sin(own), 0.74 + 0.05 * Math.cos(0.3 * t + own), 0], bill: -0.15, turn: 0.35 * Math.sin(0.23 * t + own), comes: 1.35, leaves: [0.25, 0], pitch: 0.05 }),
     looks: ({ t, own }) => ({ head: [0.2, 0.88, 0], bill: -0.1, turn: 0.5 * Math.sin(0.5 * t + own), comes: 1.57, leaves: [0.4, 0], pitch: 0.16 }),
     feeds: ({ t, own }) => ({ head: [0.3 + 0.05 * Math.sin(1.1 * t + own), null, 0.1 * Math.sin(0.7 * t + own)], bill: -2.62, turn: 0.35 * Math.sin(0.7 * t + own), comes: -1.72, pitch: -0.46 + 0.012 * Math.cos(9 * t + own), crouch: 0.05 }),
-    rests: ({ side }) => ({ head: [-0.03, 0.225, 0.02 * side], bill: -0.1, turn: 2.5 * side, comes: -0.1, leaves: [-0.95, -1 * side], pitch: 0.1, tucks: 1 }),
-    preens: ({ t, own, side }) => ({ head: [-0.02 + 0.05 * Math.sin(0.9 * t + own), 0.21 + 0.03 * Math.sin(1.7 * t), (0.13 + 0.015 * Math.sin(17 * t)) * side], bill: -0.7, turn: (2.2 + 0.2 * Math.sin(1.3 * t)) * side, comes: -0.5, pitch: 0.05 }),
+    rests: ({ side }) => ({ head: [-0.08, 0.23, 0.05 * side], bill: -0.1, turn: 3.3 * side, comes: -0.1, leaves: [-0.8, 0.3 * side], pitch: 0.1, tucks: 1 }),
+    preens: ({ t, own, side }) => ({ head: [-0.05 + 0.05 * Math.sin(0.9 * t + own), 0.21 + 0.03 * Math.sin(1.7 * t), (0.13 + 0.015 * Math.sin(17 * t)) * side], bill: -0.7, turn: (3.2 + 0.2 * Math.sin(1.3 * t)) * side, comes: -0.5, leaves: [0, 0.2 * side], pitch: 0.05 }),
     flies: () => ({ head: [0.885, 0.13, 0], bill: -0.06, turn: 0, comes: -0.12, pitch: 0 }),
   },
   heron: {
-    stands: ({ t, own }) => ({ head: [0.16, 0.3 + 0.015 * Math.cos(0.3 * t + own), 0], bill: -0.06 + 0.05 * Math.cos(0.21 * t), turn: 0.7 * Math.sin(0.17 * t + own) ** 3, comes: 1.35, pitch: 0.42 }),
+    stands: ({ t, own }) => ({ head: [0.17, 0.33 + 0.015 * Math.cos(0.3 * t + own), 0], bill: -0.06 + 0.05 * Math.cos(0.21 * t), turn: 0.7 * Math.sin(0.17 * t + own) ** 3, comes: 1.3, leaves: [0.3, 0], pitch: 0.42, hides: 0.24 }),
     looks: ({ t, own }) => ({ head: [0.17, 0.6, 0], bill: 0.05, turn: 0.45 * Math.sin(0.4 * t + own), comes: 1.5, pitch: 0.62 }),
-    feeds: ({ t, own }) => ({ head: [0.44, 0.22 + 0.02 * Math.sin(0.6 * t + own), 0], bill: -0.62, turn: 0.25 * Math.sin(0.31 * t + own), comes: 0.5, pitch: 0.12, crouch: 0.03 }),
-    rests: ({ side }) => ({ head: [0.13, 0.235, 0], bill: -0.2, turn: 0.2 * side, comes: 1.2, pitch: 0.5, tucks: 1 }),
-    preens: ({ t, own, side }) => ({ head: [0.0 + 0.05 * Math.sin(0.8 * t + own), 0.16 + 0.03 * Math.sin(1.5 * t), (0.11 + 0.015 * Math.sin(15 * t)) * side], bill: -0.75, turn: (2.3 + 0.2 * Math.sin(1.1 * t)) * side, comes: -0.4, pitch: 0.3 }),
-    flies: () => ({ head: [0.21, 0.185, 0], bill: -0.02, turn: 0, comes: 0.35, pitch: 0 }),
+    feeds: ({ t, own }) => ({ head: [0.46, 0.29 + 0.02 * Math.sin(0.6 * t + own), 0], bill: -0.62, turn: 0.25 * Math.sin(0.31 * t + own), comes: 0.6, pitch: 0.16, crouch: 0.03, hides: 0.08 }),
+    rests: ({ side }) => ({ head: [0.13, 0.25, 0], bill: -0.2, turn: 0.2 * side, comes: 1.2, leaves: [0.3, 0], pitch: 0.5, tucks: 1, hides: 0.44 }),
+    preens: ({ t, own, side }) => ({ head: [0.0 + 0.05 * Math.sin(0.8 * t + own), 0.16 + 0.03 * Math.sin(1.5 * t), (0.11 + 0.015 * Math.sin(15 * t)) * side], bill: -0.75, turn: (3.2 + 0.2 * Math.sin(1.1 * t)) * side, comes: -0.4, leaves: [0, 0.2 * side], pitch: 0.3 }),
+    flies: () => ({ head: [0.24, 0.17, 0], bill: -0.02, turn: 0, comes: 0.5, leaves: [-0.7, 0], pitch: 0, hides: 0.36 }),
     strikes: () => ({ head: [0.5, null, 0], low: 0.1, bill: -1.05, turn: 0, comes: -0.95, pitch: -0.42, crouch: 0.08 }),
     swallows: ({ since }) => ({ head: [0.24, 0.5, 0], bill: 0.75 + 0.2 * Math.sin(9 * since), turn: 0, comes: 1.5, pitch: 0.45 }),
   },
   stork: {
     stands: ({ t, own }) => ({ head: [0.27, 0.5 + 0.015 * Math.cos(0.4 * t + own), 0], bill: -0.42, turn: 0.4 * Math.sin(0.27 * t + own), comes: 1.35, pitch: 0.1 }),
     looks: ({ t, own }) => ({ head: [0.24, 0.6, 0], bill: -0.18, turn: 0.5 * Math.sin(0.45 * t + own), comes: 1.5, pitch: 0.2 }),
-    feeds: ({ t, own }) => ({ head: [0.42, 0.33 + 0.03 * Math.sin(0.7 * t + own), 0], bill: -0.8, turn: 0.45 * Math.sin(0.5 * t + own), comes: 0.7, pitch: -0.05 }),
-    rests: ({ side }) => ({ head: [0.2, 0.36, 0], bill: -0.75, turn: 0.1 * side, comes: 1.2, pitch: 0.16, tucks: 1 }),
-    preens: ({ t, own, side }) => ({ head: [0.03 + 0.06 * Math.sin(0.8 * t + own), 0.27 + 0.03 * Math.sin(1.5 * t), (0.14 + 0.015 * Math.sin(15 * t)) * side], bill: -0.75, turn: (2.25 + 0.2 * Math.sin(1.1 * t)) * side, comes: -0.4, pitch: 0.08 }),
-    flies: () => ({ head: [0.66, 0.1, 0], bill: -0.05, turn: 0, comes: -0.05, pitch: 0 }),
-    strikes: () => ({ head: [0.46, null, 0], low: 0.17, bill: -1.15, turn: 0, comes: -1.1, pitch: -0.5, crouch: 0.03 }),
+    feeds: ({ t, own }) => ({ head: [0.44, 0.38 + 0.03 * Math.sin(0.7 * t + own), 0], bill: -0.8, turn: 0.45 * Math.sin(0.5 * t + own), comes: 0.75, pitch: -0.02, hides: 0.04 }),
+    rests: ({ side }) => ({ head: [0.2, 0.34, 0], bill: -0.8, turn: 0.1 * side, comes: 1.2, leaves: [0.2, 0], pitch: 0.16, tucks: 1, hides: 0.34 }),
+    preens: ({ t, own, side }) => ({ head: [0.01 + 0.06 * Math.sin(0.8 * t + own), 0.26 + 0.03 * Math.sin(1.5 * t), (0.14 + 0.015 * Math.sin(15 * t)) * side], bill: -0.75, turn: (3.2 + 0.2 * Math.sin(1.1 * t)) * side, comes: -0.4, leaves: [0, 0.3 * side], pitch: 0.08 }),
+    flies: () => ({ head: [0.59, 0.1, 0], bill: -0.05, turn: 0, comes: -0.05, leaves: [-0.4, 0], pitch: 0 }),
+    strikes: () => ({ head: [0.42, null, 0], low: 0.2, bill: -1.15, turn: 0, comes: -1.1, pitch: -0.5, crouch: 0.03 }),
     swallows: ({ since }) => ({ head: [0.3, 0.55, 0], bill: 0.55 + 0.2 * Math.sin(9 * since), turn: 0, comes: 1.5, pitch: 0.15 }),
     // the head goes right back onto the back, and comes forward again, and all the while the bill claps
     clatters: ({ since }) => { const back = pulse(1.1, TAU * (since - 1.4) / 3); return { head: [mix(0.3, -0.06, back), mix(0.42, 0.42, back) + 0.1 * back * (1 - back), 0], bill: mix(-0.7, 2.3, back) + 0.035 * Math.sin(TAU * 11 * since), turn: 0, comes: mix(1.2, 2.5, back), pitch: 0.12 }; },
@@ -122,7 +122,7 @@ export function makeWaders() {
     const { kind, x, z, own } = group, { gap } = HABITS[kind], draw = (k) => scatter(n * 5.13 + own * 71 + k * 1.93), a = 2.4 * n + TAU * own, r = gap * Math.sqrt(n) * (0.85 + 0.3 * draw(1));
     const one = {
       kind, n, group, own: TAU * draw(2), size: 0.93 + 0.13 * draw(3), side: draw(4) < 0.5 ? -1 : 1, off: [r * Math.cos(a), r * Math.sin(a)], x: x + r * Math.cos(a), z: z + r * Math.sin(a), y: 0, way: TAU * draw(5),
-      speed: 0, roll: 0, mode: 'stands', since: now, until: now + 12 * draw(6), goal: null, trip: null, feet: null, went: 0, head: null, bill: 0, turn: 0, comes: 1.4, leaves: [0, 0], pitch: 0, crouch: 0, tucks: 0, legs: 0,
+      speed: 0, roll: 0, mode: 'stands', since: now, until: now + 12 * draw(6), goal: null, trip: null, feet: null, went: 0, neck: null, held: '', folds: [], bill: 0, turn: 0, comes: 1.4, leaves: [0, 0], hides: 0, pitch: 0, crouch: 0, tucks: 0, legs: 0,
       spread: 0, phase: TAU * draw(7), swing: 0, hold: 0.1, climbs: 0, sun: 1, seen: 0,
     };
     one.long = (flocks[kind].kind.legs[0] + flocks[kind].kind.legs[1]) * one.size;
@@ -232,14 +232,18 @@ export function makeWaders() {
 
   /** Brings it nearer to how it wants to hold itself. */
   function hold(one, dt, rate = 3.2) {
-    const { kind, size, long } = one, pose = (POSES[kind][one.mode] ?? POSES[kind].stands)({ t: now, own: one.own, since: now - one.since, side: one.side }), k = 1 - Math.exp(-rate * dt);
+    const { kind, size, long } = one, pose = (POSES[kind][one.mode] ?? POSES[kind].stands)({ t: now, own: one.own, since: now - one.since, side: one.side }), k = 1 - Math.exp(-rate * dt * (rate > 5 ? 1 : soft((now - one.since) / 0.7))); // (it begins gently, but for a strike)
     const low = (pose.low ?? 0.055) - long / size + (pose.crouch ?? 0) + (long - (one.y - Math.min(...one.feet.map(({ y, up }) => y - up)))) / size; // of the head, if it goes down to the ground
     let head = pose.head.map((v) => v ?? low);
     if (one.mode !== 'flies' && one.speed > 0.06 && one.mode !== 'feeds') head = [head[0] - HABITS[kind].bobs * strides(one) / TAU * Math.sin(TAU * one.went) / size * Math.min(1, one.speed / 0.2), head[1], head[2]]; // it waits, and the body comes after
     if (one.group.dance && one.dances) { head = [0.2, 0.89, 0]; Object.assign(pose, { bill: 0.1, turn: one.dances.turn, comes: 1.57, leaves: [0.45, 0], pitch: 0.2 }); }
-    one.head = one.head ? one.head.map((v, n) => v + (head[n] - v) * k) : head;
+    // its neck folds as that asks for, once for each way to hold itself; and from one to the next its waves go over evenly, so that it never whips round
+    const way = one.group.dance && one.dances ? 'dances' : one.mode;
+    if (one.held !== way) Object.assign(one, { held: way, folds: [] });
+    fold(kind, { ...pose, head, pitch: pose.pitch + one.climbs }, one.folds);
+    one.neck = one.neck ? one.neck.map((v, n) => v + (one.folds[n] - v) * k) : [...one.folds];
     one.leaves = one.leaves.map((v, n) => v + ((pose.leaves?.[n] ?? 0) - v) * k);
-    for (const [name, value] of Object.entries({ bill: pose.bill, turn: pose.turn, comes: pose.comes, pitch: pose.pitch + one.climbs, crouch: pose.crouch ?? 0 })) one[name] += (value - one[name]) * k;
+    for (const [name, value] of Object.entries({ bill: pose.bill, turn: pose.turn, comes: pose.comes, pitch: pose.pitch + one.climbs, crouch: pose.crouch ?? 0, hides: pose.hides ?? 0 })) one[name] += (value - one[name]) * k;
     const lame = one.feet[one.side < 0 ? 0 : 1];
     if (pose.tucks && one.speed < 0.03 && one.feet.every((foot) => foot.s >= 1)) lame.tuck = Math.min(1, lame.tuck + 0.7 * dt);
     else if (lame.tuck > 0) lame.tuck = Math.max(0, lame.tuck - 1.6 * dt);
@@ -442,7 +446,7 @@ export function makeWaders() {
   }
 
   // Where the sun warms the meadows, the air rises, and some of the storks with it: round and round, and hardly ever a beat of a wing.
-  const kettle = { there: 0, x: 0, z: 0, looks: 0, to: null, birds: [] };
+  const kettle = { there: 0, x: 0, z: 0, looks: 0, to: null, birds: [] }, soaring = { ...POSES.stork.flies(), pitch: 0.03 }, neck = fold('stork', soaring);
   function soar(dt, seen) {
     if (now > kettle.looks) {
       kettle.looks = now + 2;
@@ -464,7 +468,7 @@ export function makeWaders() {
       if (!seen(dx, dz, 3 + y)) continue;
       const long = flocks.stork.kind.legs[0] + flocks.stork.kind.legs[1], back = [-0.975 * long, -0.06, 0.03];
       flocks.stork.put({
-        at: [dx, y, dz], way: a + TAU / 4, roll: Math.atan(flies * flies / G / r), pitch: 0.03, ...POSES.stork.flies(), phase: TAU * 2.4 * now + own, swing: 0.03 + 0.4 * beat, hold: 0.07, spread: 1,
+        at: [dx, y, dz], way: a + TAU / 4, roll: Math.atan(flies * flies / G / r), ...soaring, neck, phase: TAU * 2.4 * now + own, swing: 0.03 + 0.4 * beat, hold: 0.07, spread: 1,
         left: [back[0], back[1], -back[2], 2.95], right: [...back, 2.95], size: 1, sun: 1, level: shared.uTide.value,
       });
     }
@@ -491,7 +495,7 @@ export function makeWaders() {
     }
     const [high, gx, gz, gloom, rock] = one.fall;
     flocks[kind].put({
-      at: [dx, one.y, dz], size: size * soft((reach + 25 - off) / 25), way: one.way, pitch: one.pitch, roll: one.roll, head: one.head, bill: one.bill, turn: one.turn, comes: one.comes, leaves: one.leaves,
+      at: [dx, one.y, dz], size: size * soft((reach + 25 - off) / 25), way: one.way, pitch: one.pitch, roll: one.roll, bill: one.bill, turn: one.turn, comes: one.comes, leaves: one.leaves, hides: one.hides, neck: one.neck,
       phase: one.phase, swing: one.swing, hold: one.hold, spread: soft(one.spread), left, right, sun: one.sun, fall: [high + gx * you.x + gz * you.z, gx, gz, gloom, rock], level: one.level,
     });
   }
