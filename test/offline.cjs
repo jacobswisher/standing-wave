@@ -2,6 +2,7 @@
 const { chromium } = require('playwright');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
+const { inflateSync } = require('node:zlib');
 
 (async () => {
   const { serve } = await import('../tools/serve.mjs'), { listed } = await import('../tools/offline.mjs'), { icons } = await import('../tools/icon.mjs');
@@ -9,7 +10,9 @@ const { join } = require('node:path');
   const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail === '' ? '' : ` (${detail})`}`); };
 
   check('the list tells what is there: npm run offline', listed() === String(read('sw.js')));
-  check('so do its pictures', icons().every(([path, bytes]) => bytes.equals(read(path))));
+  /** What is in a PNG, however well it was packed: its first chunk is 25 bytes long, its second all of the picture, and its last 12. */
+  const unpacked = (png) => Buffer.concat([png.subarray(0, 33), inflateSync(png.subarray(41, -16))]);
+  check('so do its pictures', icons().every(([path, bytes]) => unpacked(bytes).equals(unpacked(read(path)))));
   const manifest = JSON.parse(read('manifest.webmanifest'));
   check('a phone can put it among its other things', manifest.start_url === './' && manifest.display === 'fullscreen' && [192, 512].every((size) => manifest.icons.some(({ sizes, src }) => {
     const png = read(src);
