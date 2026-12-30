@@ -16,7 +16,7 @@ import { land, shared } from './world.js';
 const AHEAD = 0.95, SLANT = 0.96;             // m from your feet to its middle; radians you look down
 const AROUND = [-0.6, -0.3, 0, 0.3, 0.6].flatMap((x) => [-0.6, -0.3, 0, 0.3, 0.6].map((z) => [x, z])); // where nothing may stand
 const CELL = 0.118, HEM = 0.05;                // m: from place to place, beyond the outer ones
-const MOST = 64;                               // places the shader can take
+const MOST = 72;                               // places the shader can take
 const NEAR = 0.085;                            // m, how near your eyes must come to a thing
 const middle = { x: 0, y: 0 };                 // of the screen
 

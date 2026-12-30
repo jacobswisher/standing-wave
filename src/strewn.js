@@ -3,6 +3,7 @@ import { pouch } from './buried.js';
 import { STREWN } from './forms.js';
 import { giftsAbout } from './gifts.js';
 import { shadedGLSL } from './ground.js';
+import { coastal, shareOf } from './isle.js';
 import { lightGLSL, shedGLSL } from './light.js';
 import { heldTo, mould, turnGLSL } from './metal.js';
 import { placesNear } from './places.js';
@@ -216,12 +217,14 @@ function strew(i, j) {
   const at = (n) => scatter(i * 12.713 + j * 31.17 + n * 7.77), found = [];
   const [h0, gx, gz] = land.survey(i + 0.5, j + 0.5);
   if (h0 < -0.2 || h0 > 1.5 || placesNear(i + 0.5, j + 0.5, 1.6).length) return found;
+  const often = Math.max(coastal(i, j), 0.3 * shareOf('marsh', i, j));
+  if (!often) return found;
   for (let k = 0; k < TRIES; k++) {
     const x = i + at(k), z = j + at(k + 20), height = h0 + gx * (x - i - 0.5) + gz * (z - j - 0.5);
     const off = height - wrack.survey(x, z)[0], along = Math.cos(0.37 * x + 0.21 * z + 1) * Math.cos(0.29 * z - 0.13 * x);
     const line = Math.exp(-((off / 0.016) ** 2)), zone = line > 0.2 ? 0 : off < 0 ? 1 : 2;
     const chance = zone === 0 ? 0.95 * line * (0.6 + 0.4 * along) : zone === 1 ? 0.03 * (1 + along) : 0.012 * (1 + along) * Math.exp(-off);
-    if (at(k + 40) > chance) continue;
+    if (at(k + 40) > often * chance) continue;
     let left = at(k + 60) * totals[zone];
     const shape = NAMES.find((name) => (left -= KINDS[name].common[zone]) < 0), { size, thick = [1, 1], tones, upturned = 0, large, gloss = 0 } = KINDS[shape];
     const [h, sx, sz] = land.survey(x, z), turn = TAU * at(k + 80), tone = tones[Math.floor(at(k + 100) * tones.length)];

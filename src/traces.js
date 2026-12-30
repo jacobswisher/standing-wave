@@ -8,6 +8,7 @@ import { makeSlots, send } from './slots.js';
 import { FURROW, POKE } from './strokes.js';
 import { PAW, SHOE, STROKE } from './trails.js';
 import { water } from './water.js';
+import { soft } from './ways.js';
 import { land, shared } from './world.js';
 
 // Footprints, yours, those of others (see trails.js) and a dog's, the holes of crabs, and what you write with a stick (see pen.js).
@@ -213,7 +214,7 @@ export function makeTraces(renderer) {
       const ground = land.at(x - you.x, z - you.z)[0], wet = shared.uTide.value - ground > -0.16;
       side = -side;
       const way = you.yaw - 0.11 * side; // toes point outwards
-      add(feet, { x, z, ground, side, kind: SHOE, size: 1, way: [-Math.sin(way), -Math.cos(way)], deep: (wet ? 0.024 : 0.04) * force });
+      add(feet, { x, z, ground, side, kind: SHOE, size: 1, way: [-Math.sin(way), -Math.cos(way)], deep: (wet ? 0.024 : 0.04) * force * soft(x, z) });
       for (const { marks } of [written, dragged]) for (const mark of marks) if (Math.hypot(mark.x - x, mark.z - z) < SOLE) mark.deep *= 0.3;
       due = 0;
     },

@@ -1,5 +1,6 @@
 import { wooded } from './forest.js';
 import { DAY, hours } from './hours.js';
+import { coastal } from './isle.js';
 import { placesNear } from './places.js';
 import { scatter, TAU } from './psi.js';
 import { land, wrack } from './world.js';
@@ -75,7 +76,7 @@ function given(i, j, day) {
   const key = `g${i},${j},${day}`, draw = chances(key);
   if (draw(0) > 1 - HIGH) {
     const x = (i + draw(1)) * CELL, z = (j + draw(2)) * CELL, [h, gx, gz] = land.survey(x, z);
-    return h > DUNE[0] && Math.hypot(gx, gz) < DUNE[1] && !placesNear(x, z, 1.6).length && !wooded(x, z, 1) ? laid(LAID[Math.floor(draw(5) * LAID.length)], key, draw, x, z) : null;
+    return h > DUNE[0] && Math.hypot(gx, gz) < DUNE[1] && coastal(x, z) > 0.5 && !placesNear(x, z, 1.6).length && !wooded(x, z, 1) ? laid(LAID[Math.floor(draw(5) * LAID.length)], key, draw, x, z) : null;
   }
   if (draw(0) > OFTEN) return null;
   // in the line, or below it, where the sand is still wet: from anywhere in the cell up or down the beach until there
@@ -88,7 +89,7 @@ function given(i, j, day) {
     z += by * gz;
     shift += by * Math.hypot(gx, gz);
   }
-  if (!(Math.abs(shift) < CELL / 2) || placesNear(x, z, 1.6).length) return null;
+  if (!(Math.abs(shift) < CELL / 2) || coastal(x, z) < 0.5 || placesNear(x, z, 1.6).length) return null;
   let left = draw(5) * total;
   return laid(NAMES.find((one) => (left -= GIFTS[one].common) < 0) ?? NAMES[0], key, draw, x, z);
 }

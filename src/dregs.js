@@ -1,4 +1,5 @@
 import { EVENING, hours } from './hours.js';
+import { coastal } from './isle.js';
 import { PLACES, placesNear, slide } from './places.js';
 import { scatter } from './psi.js';
 import { squalls } from './squall.js';
@@ -54,7 +55,7 @@ function streak(i, j, n) {
   if (draw(0) > OFTEN) return null;
   for (let k = 0; k < 24; k += 6) {
     const height = mix(...LEVEL, draw(k + 3)), at = slide([(i + draw(k + 1)) * CELL, (j + draw(k + 2)) * CELL], height, SLOPE, CELL / 2);
-    if (!at) continue;
+    if (!at || coastal(at.x, at.z) < 1) continue;
     const bent = [...follow(at, height, mix(...LONG, draw(k + 4)), -1).reverse(), ...follow(at, height, mix(...LONG, draw(k + 5)), 1).slice(1)];
     if (bent.length < 12) continue;
     const points = bent.map((_, m) => {

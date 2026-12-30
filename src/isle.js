@@ -95,6 +95,10 @@ export function rests(x, z) {
   }
   return [pond, swell];
 }
+/** Whether what belongs to the sea is there: 1 where its waves come in, 0 inland. */
+export const coastal = (x, z) => ramp(0.15, 0.45, rests(x, z)[1]);
+/** The share of one of them, by its name. */
+export const shareOf = (name, x, z) => lands(x, z)[LANDS.indexOf(name)];
 /** Which of them has the largest. */
 export function landOf(x, z) { const shares = lands(x, z); return LANDS[shares.indexOf(Math.max(...shares))]; }
 /** How far something is from the sea: 0 on its bed, 1 where the land has risen, more towards the middle of the island. */

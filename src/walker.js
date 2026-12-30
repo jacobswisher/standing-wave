@@ -8,8 +8,12 @@ export const DEEP = 1.35;                  // m; water up to your armpits: into 
 const HEAVY = 0.45;                        // m, over so much depth it stops you
 export const WADES = 0.85;                 // m; so deep you can still search and dig
 const STEP = 0.45;                         // m, up
+const HEAD = 1.9;                          // m: under what is as high as that you pass
 export const GAZE = -0.35;                 // radians: eyes on the sand a few steps ahead
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** A way turned by some angle, and as much shorter as that leaves of it. */
+const along = (x, z, turn) => { const c = Math.cos(turn), s = Math.sin(turn); return [c * (x * c - z * s), c * (x * s + z * c)]; };
 
 export function makeWalker(start) {
   const you = {
@@ -38,7 +42,7 @@ export function makeWalker(start) {
       const dry = (x, z) => floor(x, z) > -Infinity || under(land.at(x, z)[0]) < DEEP;
       if (far < 1e-6 || dry(dx, dz)) return [dx, dz, held];
       for (const turn of [0.3, -0.3, 0.7, -0.7, 1.2, -1.2]) {
-        const c = Math.cos(turn), s = Math.sin(turn), x = c * (dx * c - dz * s), z = c * (dx * s + dz * c);
+        const [x, z] = along(dx, dz, turn);
         if (dry(x, z)) return [x, z, Math.abs(turn) > 1];
       }
       return [0, 0, true];
@@ -62,9 +66,11 @@ export function makeWalker(start) {
 
   /**
    * Advances by dt, observing the land at the new place. `solid` is what stands in the way,
-   * floor(x, z) tells how high boards lie over an offset. Returns true when a foot lands.
+   * boards(x, z) tells how high they lie over an offset. Returns true when a foot lands.
    */
-  function step(wish, dt, t, tide, solid, floor) {
+  function step(wish, dt, t, tide, solid, boards) {
+    const feet = you.eye === null ? Infinity : you.eye - EYE;
+    const floor = (x, z) => { const high = boards(x, z); return high > feet + HEAD ? -Infinity : high; };
     you.yaw += wish.turn;
     you.pitch = Math.max(-1.45, Math.min(1.45, you.pitch + wish.tilt));
 
@@ -91,23 +97,24 @@ export function makeWalker(start) {
         inside = true;
       }
     }
-    let boards = floor(dx, dz);
-    if (boards > you.eye - EYE + STEP) { // too high to step up to
-      if (floor(0, 0) === -Infinity) dx = dz = you.vx = you.vz = 0;
-      boards = -Infinity;
+    const high = (x, z) => floor(x, z) > feet + STEP;
+    if (high(dx, dz) && (you.aloft || floor(0, 0) === -Infinity)) { // too high to step up to: along its edge, then
+      const turn = [0.5, -0.5, 1, -1, 1.4, -1.4].find((a) => !high(...along(dx, dz, a)));
+      if (turn) [dx, dz] = along(dx, dz, turn);
+      else dx = dz = you.vx = you.vz = 0;
     }
     let held;
     [dx, dz, held] = waded(dx, dz, height, gx, gz, floor, dt);
     you.held = held && (wish.ahead || wish.aside) ? you.held + dt : 0;
-    if (you.aloft && boards === -Infinity) boards = floor(dx, dz);
+    const board = floor(dx, dz), on = board > feet + STEP ? -Infinity : board;
     you.x += dx;
     you.z += dz;
     landWaves.observe(you.x, you.z, t);
     water.observe(you.x, you.z, t, tide);
 
     const [ground] = land.at(0, 0), [level] = water.at(0, 0, ground), rock = land.rock(0, 0);
-    const stand = Math.max(rock?.tread ?? ground, level - DEEP, boards) + EYE;
-    you.aloft = boards > ground;
+    const stand = Math.max(rock?.tread ?? ground, level - DEEP, on) + EYE;
+    you.aloft = on > ground;
     you.stone = Boolean(rock?.stone) && !you.aloft;
     you.depth = you.aloft ? 0 : Math.max(0, level - ground);
     if (!you.aloft && you.depth < 1) you.stood = { x: you.x, z: you.z };
@@ -131,13 +138,18 @@ export function makeWalker(start) {
   return { you, footfalls, step };
 }
 
-/** Where you begin: there, or, if the sea has it by now, on the nearest sand. */
+const MIDDLE = [0, 1250];         // m, of the island
+/** Where you begin: there, or, if the sea has it by now, on the nearest sand; and if there is none (once this shore went on forever), on that of the island. */
 export function ashore(at) {
   const high = ({ x, z }) => land.survey(x, z)[0];
   if (high(at) > 0.3 - DEEP) return at;
   for (let r = 2; r < 160; r += 2) for (let n = 0; n < 24; n++) {
     const there = { ...at, x: at.x + r * Math.cos(TAU * n / 24), z: at.z + r * Math.sin(TAU * n / 24) };
     if (high(there) > -0.1) return there;
+  }
+  for (let s = 0; s < 1; s += 0.002) {
+    const there = { ...at, x: at.x + (MIDDLE[0] - at.x) * s, z: at.z + (MIDDLE[1] - at.z) * s };
+    if (high(there) > 0.3) return there;
   }
   return at;
 }

@@ -23,6 +23,13 @@ export function offWay(x, z) {
 /** Whether there can be one at all. */
 export const hasWays = (x, z) => { const shares = lands(x, z); return FIRM.reduce((sum, n) => sum + shares[n], 0) > 0.5; };
 
+const SALT = LANDS.indexOf('salt');
+/** How deep a foot goes in there, of how deep it does in sand: grass, needles and crust give way less. */
+export function soft(x, z) {
+  const shares = lands(x, z);
+  return 1 - 0.8 * FIRM.reduce((sum, n) => sum + shares[n], 0) - 0.5 * shares[SALT];
+}
+
 export const waysGLSL = /* glsl */ `
 ${ways.glsl}
 // How far p is from the middle of the next path, m; less than 0 on one side of it.

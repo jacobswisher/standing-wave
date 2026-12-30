@@ -403,6 +403,44 @@ const things = {
     drawn(line([15, 1.6, 0], [29, 0.8, 0]), { up: [0, 0, 1], wide: blunt(0.8, 0.05), thin: blunt((s) => 4.6 - 1.8 * s, 0.1), corner: 0.08, u: 20, v: 20, metal: 'copper', coat: 'verdigris' }),
     turned([[-2.6, 0], [-1.6, 2.4], [0, 2.8], [1.6, 2.4], [2.6, 0]], { u: 14, v: 20, metal: 'copper', coat: 'verdigris' }).placed(0, 0, [30, 1.6, 0]),
   ],
+  // ---------------------------------------------------------------- what lies only in the other lands
+  'arrowhead': [ // a leaf of bronze with a rib down its middle, two barbs and a tang
+    drawn(line([-25, 0], [27, 0]), { beam: 0.8, wide: blunt((s) => 1.9 - 0.5 * s, 0.03), n: 44, u: 64, v: 28, metal: 'copper', coat: 'verdigris',
+      thin: blunt((s) => 2.4 + 8.2 * ramp(0.27, 0.35, s) * (1 - ramp(0.35, 1.02, s)) ** 0.9, 0.02) })
+      .shift(0, 2, (s) => -4.6 * ramp(0.24, 0.36, s) * ramp(0.75, 0.4, s)).crumple('out', 0.35, { waves: 7, rounds: 4, seed: 5 }),
+    drawn(line([-24, 0], [22, 0]), { wide: blunt((s) => 2.7 - 1.4 * s, 0.03), thin: blunt((s) => 1.7 - 0.9 * s, 0.03), n: 16, u: 32, v: 14, metal: 'copper', coat: 'verdigris' }),
+  ],
+  'axe head': [ // its eye is clogged with what is left of the haft
+    drawn(line([-62, 0], [70, 0]), { beam: 0.7, up: [0, 0, 1], wide: blunt((s) => 17 * (1 - ramp(0.28, 1, s) * 0.92) * (1 - 0.1 * ramp(0.2, 0, s)), 0.02), corner: 0.09, n: 44, u: 72, v: 48, metal: 'iron', coat: 'rust',
+      thin: blunt((s) => 23 - 5 * Math.exp(-(((s - 0.36) / 0.16) ** 2)) + 26 * ramp(0.42, 1.05, s) ** 1.4, 0.008) })
+      .shift(0, 2, (s) => -8 * ramp(0.7, 1, s)).shift(1, 0, (s) => -11 * ramp(0.45, 1, s)).crumple('out', 1.3, { waves: 8, rounds: 6, seed: 23 }),
+    drawn(line([-30, -20.5], [-30, 21.5]), { up: [0, 0, 1], wide: 9, thin: 15, n: 12, u: 8, v: 28, metal: 'wood', coat: 'charred' }),
+  ],
+  'cow bell': [ // of sheet iron, bent and riveted, with a strap at its top
+    drawn(line([0, -46, 0], [0, 40, 0]), { up: [0, 0, 1], beam: 0.6, wide: blunt((s) => 21 - 5 * s, 0.001, 0.09), thin: blunt((s) => 36 - 11 * s, 0.001, 0.09), corner: 0.06, n: 40, u: 56, v: 64, metal: 'iron', coat: 'rusty' })
+      .crumple('out', 1.2, { waves: 5, rounds: 5, seed: 12 }),
+    drawn(line([0, -46.4, 0], [0, -45, 0]), { up: [0, 0, 1], wide: 18, thin: 32.5, corner: 0.06, n: 8, u: 6, v: 48, metal: 'plastic', coat: 'black' }),
+    drawn([[-17, 38, 0], [-16, 51, 0], [-9, 57, 0], [9, 57, 0], [16, 51, 0], [17, 38, 0]], { up: [0, 0, 1], wide: blunt(5.4, 0.02), thin: blunt(1.7, 0.02), corner: 0.1, n: 28, u: 48, v: 16, metal: 'iron', coat: 'rusty' }),
+    turned([[-40, 0], [-42, 3.6], [-47, 6.4], [-53, 6], [-56, 0]], { u: 18, v: 20, metal: 'iron', coat: 'rust' }).placed(2, 90, [0, 0, 0]),
+    ...[-1, 1].flatMap((side) => [-24, 0, 24].map((y) => turned([[-1, 0], [-0.6, 3], [1.2, 2.2], [1.8, 0]], { n: 12, u: 12, v: 16, metal: 'copper', coat: 'verdigris' }).placed(1, -90 * side, [0.42 * y - 2, y, side * (18.6 - 0.056 * y)]))),
+  ],
+  'ice skate': [ // a blade that curls up at its toe, with the two prongs that went into a wooden sole
+    drawn([[-98, 0], [-60, -2.5], [0, -3], [62, -1], [92, 7], [108, 24], [104, 41], [90, 45], [82, 36], [87, 29]], { beam: 0.5, wide: blunt(1.7, 0.01), thin: blunt((s) => 9.5 - 5.8 * ramp(0.5, 1, s), 0.012), corner: 0.1, n: 48, u: 110, v: 20, metal: 'iron', coat: 'rust' })
+      .crumple('out', 0.7, { waves: 9, rounds: 4, seed: 7 }),
+    ...[-72, 34].map((x) => drawn([[x, 4, 0], [x, 21, 0], [x + 1, 32, 0]], { up: [1, 0, 0], wide: blunt((s) => 7 - 4.4 * s, 0.05), thin: blunt(2, 0.05), corner: 0.1, n: 18, u: 22, v: 16, metal: 'iron', coat: 'rust' })),
+    drawn([[-97, 3, 0], [-101, 14, 0], [-101, 24, 0]], { up: [0, 0, 1], wide: blunt(8, 0.08), thin: blunt(1.8, 0.08), corner: 0.1, n: 18, u: 20, v: 16, metal: 'iron', coat: 'rust' }),
+  ],
+  'lead seal': [ // it closed a sack: a crown over three waves
+    emboss(disc(12.6, 4.4, { v: 112, metal: 'lead', coat: 'chalky' }, 1.5, 0.35), strokes([
+      [[-6, 1.4], [-7, 6.4], [-3.4, 4], [0, 8.2], [3.4, 4], [7, 6.4], [6, 1.4], [-6, 1.4]],
+      ...[-1.6, -4.4, -7.2].map((y, n) => Array.from({ length: 13 }, (_, i) => [(-7 + 1.17 * i) * (1 - 0.16 * n), y + 0.8 * sin(1.57 * i)])),
+    ], 1.5, 0.55), 22).crumple('out', 0.5, { waves: 3, rounds: 4, seed: 9 }),
+    ...[-1, 1].map((side) => drawn([[0, 11 * side, 2], [2, 17 * side, 4], [-1, 23 * side, 1 + side]], { wide: blunt(0.8, 0.03), u: 24, v: 8, metal: 'copper', coat: 'verdigris' })),
+  ],
+  'pigeon ring': [ // that somebody waited for on a roof
+    turned([[-4.4, 4.6], [-4.4, 5.3], [-3.6, 5.5], [3.6, 5.5], [4.4, 5.3], [4.4, 4.6], [-4.4, 4.6]], { open: true, n: 32, u: 40, v: 48, metal: 'aluminium', coat: 'worn' }).swell(2, 0.16, 1),
+    ...[...'41'].map((d, k) => LETTERS[d].slice(1).map((stroke) => drawn(stroke.map(([x, y]) => { const a = 0.52 * (x + 1.05 * k - 0.9); return [2.6 * (y - 0.7), 5.62 * sin(a), 5.62 * cos(a)]; }), { wide: blunt(0.16, 0.06), n: 16, u: 24, v: 8, metal: 'plastic', coat: 'black' }))).flat(),
+  ],
   'gold chain': [
     drawn(Array.from({ length: 200 }, (_, i) => {
       const a = 2 * PI * i / 200, r = 21 + 5 * sin(3 * a + 1) + 3 * cos(5 * a) + 1.6 * sin(8 * a + 2);
@@ -750,7 +788,213 @@ const castle = () => {
     beam([[0.008, 0.425, 0.002], [0.05, 0.43, 0.012], [0.12, 0.418, 0]], { wide: 0.03, thin: 0.0012, end: 0.01, coat: 'faded red', n: 12, u: 10, v: 8, faint: 0.05 }),
   ];
 };
-const standing = { wreck: wreck(), jetty: jetty(), boat: boat(), fire: fire(), buoy: buoy(), lighthouse: lighthouse(), organ: organ(), bones: bones(), castle: castle() };
+
+// ---------------------------------------------------------------- and what stands in the other lands
+
+const SUNSET = [0.197, -0.98];   // which way the sun goes down: a little north of west
+/** A ring of standing stones, and two that carry a third, where the sun goes down. */
+const stones = () => {
+  // one as it was broken out of the hill: a metre high, `wide` along x and `thin` along z
+  const stone = (seed, wide, thin, skin = {}) => {
+    const made = upright([[-0.5, 0], [-0.5, 0.5], [0, 0.5], [0.55, 0.47], [0.86, 0.4], [0.97, 0.24], [1, 0]], { n: 22, u: 22, v: 24, metal: 'stone', coat: 'lichen', faint: 2, ...skin });
+    for (const rows of made.modes.values()) [0, 2].forEach((axis) => { rows[axis] = rows[axis].map((v) => v * [2 * wide, 0, 2 * thin][axis]); });
+    return made.crumple(0, 150 * wide, { waves: 9, rounds: 7, seed, only: (s) => sin(PI * s) ** 0.5 }).crumple(2, 190 * thin, { waves: 9, rounds: 7, seed: seed + 5, only: (s) => sin(PI * s) ** 0.5 })
+      .crumple(1, 60, { waves: 5, rounds: 4, seed: seed + 9, only: (s) => sin(PI * s) });
+  };
+  const at = (a, r, turn, wide, tall) => [Math.round(1000 * r * cos(a)), 0, Math.round(1000 * r * sin(a)), +(-a + PI / 2 + turn).toFixed(2), wide, tall];
+  const west = Math.atan2(SUNSET[1], SUNSET[0]), ring = [1, 2, 3, 4, 5, 6, 7, 8].map((k) => west + 0.36 + k * (2 * PI - 0.72) / 9), R = 7.6;
+  return [
+    stone(3, 0.95, 0.42).again([at(ring[0], R, 0.1, 1, 2.1), at(ring[3], R + 0.2, -0.2, 0.86, 1.7), at(ring[6], R - 0.1, 0.15, 1.05, 2.4)]),
+    stone(8, 0.8, 0.46).again([at(ring[1], R, -0.12, 1.1, 1.6), at(ring[4], R + 0.1, 0.2, 1, 2.3)]),
+    stone(14, 1.1, 0.38).again([at(ring[2], R - 0.2, 0.06, 0.8, 2.6), at(ring[7], R + 0.1, -0.1, 0.95, 1.9)]),
+    // the two, and what they carry
+    ...[-1, 1].map((side) => stone(20 + side, 0.82, 0.62).again([[R * SUNSET[0] - side * 1.12 * SUNSET[1], 0, R * SUNSET[1] + side * 1.12 * SUNSET[0]].map((v) => Math.round(1000 * v)).concat([+(-west + PI / 2).toFixed(2), 1, 3.05])])),
+    beam([-1, 1].map((side) => [R * SUNSET[0] - side * 1.72 * SUNSET[1], 3.2, R * SUNSET[1] + side * 1.72 * SUNSET[0]]), { wide: 0.27, thin: 0.36, metal: 'stone', coat: 'lichen', n: 16, u: 14, v: 16, end: 0.02 })
+      .crumple(1, 90, { waves: 4, rounds: 3, seed: 6 }).crumple(0, 60, { waves: 4, rounds: 3, seed: 16 }),
+    // one has fallen, and a low flat one lies in the middle
+    boulder([R * cos(ring[5]) * 1.04, 0.13, R * sin(ring[5]) * 1.04], [1.25, 0.5, 0.33], 31, { coat: 'lichen', u: 16, v: 20 }),
+    boulder([0, -0.02, 0], [0.85, 0.62, 0.3], 44, { coat: 'lichen', u: 16, v: 20 }),
+  ];
+};
+
+/** The outline of a six-sided column as waves round it: how much cos 6v, cos 12v and cos 18v there is of its radius, corner to corner 2. */
+const SIX = [0, 6, 12, 18].map((q) => {
+  const N = 3600, r = (v) => cos(PI / 6) / cos((((v + PI / 6) % (PI / 3)) + PI / 3) % (PI / 3) - PI / 6 || 0);
+  let sum = 0;
+  for (let n = 0; n < N; n++) { const v = 2 * PI * (n + 0.5) / N; sum += r(v) * cos(q * v); }
+  return sum * (q ? 2 : 1) / N;
+});
+export const COLUMNS = (() => {  // [x, z, how high], m
+  const apart = 0.76, all = [];
+  for (let i = -10; i <= 10; i++) for (let j = -12; j <= 12; j++) {
+    // a stair that climbs one way, and breaks off the other; and a few steps beside it
+    const x = apart * cos(PI / 6) * i, z = apart * (j + 0.5 * i), chance = scatter(i * 3.7 + j * 9.1 + 5), bent = z + 0.09 * x * x;
+    const stair = 3.1 * Math.exp(-(((x + 2.4) / (x < -2.4 ? 1.1 : 4.6)) ** 2) - ((bent - 0.8) / (bent > 0.8 ? 1.3 : 2.4)) ** 2), steps = 0.95 * Math.exp(-(((x - 3.2) / 1.6) ** 2) - ((z + 1.7) / 1.5) ** 2);
+    const high = Math.max(stair, steps) * (0.94 + 0.12 * scatter(i * 1.3 + j * 5.3)) + 0.16 * chance;
+    if (high > 0.24 && hypot(x / 5.6, z / 4.4) < 1.05) all.push([+x.toFixed(3), +z.toFixed(3), +high.toFixed(2)]);
+  }
+  return all;
+})();
+/** Basalt: it cracked as it cooled, along three waves, and each of its columns has six sides. */
+const columns = () => {
+  const r = 0.425, side = 7 / 3 * r * SIX[0], one = upright([[1 - side, r * SIX[0]], [1, r * SIX[0]], [1, 0]], { n: 44, u: 10, v: 24, metal: 'stone', coat: 'basalt', faint: 0.6 });
+  // `upright` has turned it: round it runs in x and z, so its corners are added as waves there
+  for (const [n, q] of [6, 12, 18].entries()) for (const [axis, sign] of [[0, 1], [2, -1]]) {
+    const f = S.map((s) => 1000 * r * SIX[n + 1] * (s < 0.7 ? 1 : max(0, (1 - s) / 0.3)) / 2);
+    if (axis === 0) one.add(0, q + 1, f).add(0, q - 1, f); else one.add(2, -(q + 1), f, sign).add(2, -(q - 1), f, -sign);
+  }
+  return [one.again(COLUMNS.map(([x, z, high], n) => [Math.round(1000 * x), -900, Math.round(1000 * z), 0, +(0.98 + 0.03 * scatter(n)).toFixed(3), +(high + 0.9).toFixed(2)]))];
+};
+
+/** Heaps of salt in a row, and the rake they were made with. */
+const heaps = () => {
+  const cone = upright([[-0.1, 1.3], [0, 1.24], [0.12, 1.12], [0.5, 0.72], [0.86, 0.3], [0.98, 0.12], [1.02, 0]], { n: 16, u: 16, v: 28, metal: 'stone', coat: 'salt', faint: 1.5 })
+    .crumple('out', 70, { waves: 4, rounds: 5, seed: 3, only: (s) => sin(PI * s) });
+  const lean = 0.42;
+  return [
+    cone.again([[-6100, -10, 150, 0.4, 0.95, 0.9], [-3000, 0, -120, 2.1, 1.1, 1.16], [100, 0, 90, 4, 1, 1], [3150, 0, -60, 1.2, 1.06, 1.08], [6000, 0, 130, 5.3, 0.72, 0.52]]),
+    pole([[1.5, 0.05, 1.35], [1.32, 1.72, 1.35 - lean * 1.7]], 0.019, { coat: 'driftwood', v: 8, u: 14 }),
+    beam([[1.06, 0.07, 1.36], [1.95, 0.05, 1.36]], { wide: 0.028, thin: 0.036, coat: 'driftwood', u: 8 }),
+    beam([[0, 0, 0], [0, -0.11, 0]], { up: [1, 0, 0], wide: 0.011, thin: 0.011, coat: 'driftwood', u: 5, v: 6, n: 10 }).again([0, 1, 2, 3, 4, 5, 6].map((k) => [1100 + 134 * k, 66 - 2 * k, 1360, 0])),
+    beam([[-1.45, 0.03, 0.9], [-1.62, 0.05, 3.5]], { wide: 0.022, thin: 0.14, coat: 'driftwood' }),
+  ];
+};
+
+/** What children build in a wood: sticks that lean on a branch from both sides. */
+const den = () => {
+  const ridge = (x) => 0.32 + 0.31 * (x + 1.55), stick = (seed, wide) => pole(span(0, 1, 6, (s) => [0.035 * sin(4 * s + seed), -0.05 + 1.14 * s, 0.86 - 0.9 * s + 0.03 * sin(5 * s + 2 * seed)]),
+    (s) => wide * (1 - 0.45 * s + 0.08 * sin(17 * s + seed)), { coat: 'bark', u: 12, v: 8, n: 16 });
+  const row = (skin, from, step, many, seed) => skin.again([0, 1].flatMap((side) => Array.from({ length: many }, (_, k) => {
+    const x = from + step * k + 0.08 * (scatter(seed + 3.1 * k + side) - 0.5), high = ridge(x) * (0.98 + 0.12 * scatter(seed * 2 + k + 7 * side));
+    return [Math.round(1000 * x), 0, 0, +(PI * side + 0.3 * (scatter(seed + 5.7 * k + 3 * side) - 0.5)).toFixed(2), +(0.72 + 0.42 * high).toFixed(2), +high.toFixed(2)];
+  })));
+  return [
+    pole([[-1.75, 0.1, 0.05], [-0.4, 0.66, -0.02], [0.9, 1.1, 0.03], [1.85, 1.36, -0.05]], (s) => 0.058 - 0.022 * s, { coat: 'bark', u: 24, v: 10 }),
+    ...[-1, 1].map((side) => pole([[1.42, -0.1, 0.62 * side], [1.4, 0.7, 0.26 * side], [1.38, 1.42, -0.1 * side]], (s) => 0.046 - 0.012 * s, { coat: 'bark', u: 16, v: 10 })),
+    row(stick(1, 0.03), -1.35, 0.3, 9, 11), row(stick(4, 0.022), -1.2, 0.3, 9, 5), row(stick(8, 0.027), -1.28, 0.62, 4, 23),
+    // what they sat on, and a ring of cones that was a fire
+    pole([[0.2, 0.08, 0.05], [0.95, 0.09, -0.3]], 0.1, { coat: 'bark', n: 14, u: 12, v: 12, end: 0.02 }),
+    boulder([0, 0.02, 0], [0.1, 0.09, 0.07], 5, { u: 8, v: 10 }).again([0, 1, 2, 3, 4, 5, 6].map((k) => [Math.round(2650 + 330 * cos(0.9 * k)), 0, Math.round(420 + 330 * sin(0.9 * k)), k, 1, 1])),
+  ];
+};
+
+/** A mill: its tower and cap. What turns is told below. */
+const mill = () => {
+  const plaster = { metal: 'stone', n: 20, u: 16, v: 40 }, r = (y) => 2.35 - 0.095 * y;
+  const pane = (y, a) => {
+    const at = (out, up, side) => { const R = r(y + up) + out; return [R * cos(a) - side * sin(a), y + up, R * sin(a) + side * cos(a)]; }, up = [cos(a), 0, sin(a)];
+    const bar = (path, wide, thin, skin) => beam(path, { up, wide, thin, u: 8, metal: 'stone', coat: 'whitewash', ...skin });
+    return [
+      bar([at(0, 0, 0), at(0, 0.7, 0)], 0.04, 0.26, { metal: 'glass', coat: 'screen', end: 0.004 }), bar([at(0.022, 0, 0), at(0.022, 0.7, 0)], 0.014, 0.016), bar([at(0.022, 0.35, -0.26), at(0.022, 0.35, 0.26)], 0.014, 0.016),
+      ...[-0.03, 0.74].map((h) => bar([at(0.03, h, -0.36), at(0.03, h, 0.36)], 0.06, 0.045, { metal: 'wood', coat: 'oak' })), ...[-0.31, 0.31].map((side) => bar([at(0.02, 0, side), at(0.02, 0.72, side)], 0.045, 0.045, { metal: 'wood', coat: 'oak' })),
+    ];
+  };
+  const back = PI;                                        // the door, and the pole that turned the cap into the wind
+  return [
+    upright([[-1.2, 0], [-1.2, 2.55], [0.5, 2.5], [0.62, 2.42], [0.66, 0]], { ...plaster, coat: 'stone' }),
+    upright([[0.4, 0], [0.4, r(0.4)], [7.1, r(7.1)], [7.1, 0]], { ...plaster, n: 36, u: 30, coat: 'whitewash' }),
+    upright([[7, 0], [7, 1.78], [7.12, 1.86], [7.3, 1.84], [7.36, 1.72], [8.2, 1.5], [8.9, 1.05], [9.3, 0.5], [9.42, 0]], { metal: 'wood', coat: 'thatch', n: 28, u: 30, v: 40 }).shift(0, 0, (s) => 160 * ramp(0.3, 0.9, s)),
+    pole([[0.4, 7.86, 0], [2.32, 8.06, 0]], 0.17, { coat: 'oak', v: 14 }),                    // the shaft
+    upright([[-0.12, 0], [-0.12, 0.26], [0.12, 0.26], [0.12, 0]], { metal: 'iron', coat: 'rusty', u: 10, v: 16 }).placed(2, -84, [2290, 8055, 0]),
+    ...[-1, 1].map((side) => pole([[-1.5, 7.5, 0.5 * side], [-2.9, 4.2, 0.24 * side], [-4.55, 0.25, 0]], 0.055, { coat: 'driftwood' })),
+    pole([[-4.6, -0.5, 0], [-4.55, 0.95, 0]], 0.09, { coat: 'driftwood' }),
+    beam([[-r(1.6) - 0.03, 0.55, 0], [-r(1.6) + 0.02, 2.42, 0]], { up: [1, 0, 0], wide: 0.08, thin: 0.46, coat: 'red paint', end: 0.01, v: 20 }),
+    ...[-1, 1].map((side) => beam([[-r(1.6) - 0.05, 0.5, 0.52 * side], [-r(1.6) + 0.01, 2.5, 0.52 * side]], { up: [1, 0, 0], wide: 0.1, thin: 0.07, coat: 'oak' })),
+    beam([[-r(1.6), 2.54, -0.66], [-r(1.6), 2.54, 0.66]], { up: [1, 0, 0], wide: 0.11, thin: 0.09, coat: 'oak' }),
+    ...[[0.2, 2.75], [0.42, 3.15]].map(([y, x]) => beam([[-x + (y > 0.3 ? 0.3 : 0), y > 0.3 ? 0.24 : 0.06, -0.7], [-x + (y > 0.3 ? 0.3 : 0), y > 0.3 ? 0.24 : 0.06, 0.7]], { wide: 0.14, thin: 0.3, metal: 'stone', coat: 'stone' })),
+    ...[[4.4, back + 0.05], [2.6, 0.75], [2.6, -0.8], [5.2, 1.7], [5.2, -1.65]].flatMap(([y, a]) => pane(y, a)),
+    // a millstone leans at its foot
+    upright([[-0.09, 0.16], [-0.09, 0.6], [0.09, 0.6], [0.09, 0.16], [-0.09, 0.16]], { metal: 'stone', coat: 'stone', open: true, n: 24, u: 16, v: 30 }).placed(0, 74, [-1500, 560, 2360]),
+  ];
+};
+/** Its four sails, flat on the ground: they turn about y. */
+const sails = () => {
+  const arms = (all) => [0, 1, 2, 3].flatMap((k) => all.map(([x, y, z]) => [Math.round(x * cos(k * PI / 2) + z * sin(k * PI / 2)), y, Math.round(z * cos(k * PI / 2) - x * sin(k * PI / 2)), +(k * PI / 2).toFixed(4)]));
+  const from = 1.25, to = 5.55, broad = 1.12;
+  return [
+    beam([[0.05, 0, 0], [5.7, 0.02, 0]], { wide: (s) => 0.085 - 0.045 * s, thin: (s) => 0.095 - 0.05 * s, coat: 'oak', u: 14 }).again(arms([[0, 0, 0]])),
+    beam([[from, 0.09, 0], [to, 0.09, 0]], { wide: 0.016, thin: 0.022, coat: 'oak', u: 5, n: 14 }).again(arms([[0, 30, 1000 * broad], [0, 10, 540], [0, -40, -260]])),
+    beam([[0, 0.05, -0.28], [0, 0.12, broad + 0.02]], { wide: 0.014, thin: 0.018, coat: 'oak', u: 5, v: 6, n: 12 }).again(arms(Array.from({ length: 12 }, (_, k) => [1000 * (from + (to - from) * k / 11), 0, 0]))),
+    // cloth, let out half the way
+    sheet((s, v) => {
+      const x = from + 0.03 + (to - from - 0.1) * s, z = 0.03 + (broad - 0.06) * (0.5 + 0.5 * cos(v)) * (0.56 + 0.44 * ramp(0.7, 0.1, s) + 0.03 * sin(9 * s)), thick = 0.006 * sin(v);
+      return [1000 * x, 1000 * (0.155 + 0.07 * sin(PI * min(1, z / broad)) + thick), 1000 * z];
+    }, { rounds: 5, n: 18, u: 20, v: 14, metal: 'plastic', coat: 'canvas', faint: 0.8 }).again(arms([[0, 0, 0]])),
+  ];
+};
+
+/** A frame with nothing about it. The door that hangs in it is told below. */
+const door = () => [
+  ...[-1, 1].map((side) => beam([[0.5 * side, -0.6, 0], [0.5 * side, 2.08, 0]], { up: [1, 0, 0], wide: 0.055, thin: 0.075, coat: 'faded green', u: 20 })),
+  beam([[-0.62, 2.12, 0], [0.62, 2.12, 0]], { wide: 0.055, thin: 0.085, coat: 'faded green' }),
+  beam([[-0.68, 2.19, 0.012], [0.68, 2.19, 0.012]], { wide: 0.022, thin: 0.12, coat: 'faded green' }),
+  beam([[-0.6, 0.02, 0], [0.6, 0.02, 0]], { wide: 0.04, thin: 0.16, metal: 'stone', coat: 'stone' }),
+  beam([[-0.42, 0.012, 0.62], [0.42, 0.008, 0.6]], { wide: 0.02, thin: 0.26, metal: 'plastic', coat: 'crust', u: 14 }), // a mat
+];
+/** x runs from its hinges to its handle. */
+const leaf = () => [
+  beam([[0.43, 0.05, 0], [0.43, 2.06, 0]], { up: [0, 0, 1], wide: 0.02, thin: 0.43, coat: 'faded green', end: 0.001, n: 60, u: 18, v: 16 }),
+  ...[[0.45, 0.62], [1.12, 0.36], [1.66, 0.26]].flatMap(([y, high]) => [0.235, 0.615].map((x) => beam([[x, y - high / 2 + 0.02, 0], [x, y + high / 2 - 0.02, 0]], { up: [0, 0, 1], wide: 0.029, thin: 0.135, coat: 'faded green', end: 0.03, u: 10, v: 16 }))),
+  ...[-1, 1].flatMap((side) => [
+    beam([[0.775, 0.93, 0.022 * side], [0.775, 1.12, 0.022 * side]], { up: [0, 0, 1], wide: 0.005, thin: 0.026, metal: 'brass', coat: 'tarnish', u: 8, n: 12, faint: 0.2 }),
+    upright([[0, 0], [0, 0.013], [0.03, 0.011], [0.042, 0.026], [0.062, 0.031], [0.08, 0.02], [0.084, 0]], { metal: 'brass', coat: 'worn', n: 18, u: 18, v: 18, faint: 0.15 }).placed(0, 90 * side, [775, 1075, 20 * side]),
+    beam([[0.775, 0.955, 0.0275 * side], [0.775, 0.99, 0.0275 * side]], { up: [0, 0, 1], wide: 0.002, thin: 0.006, metal: 'plastic', coat: 'black', u: 6, v: 8, n: 10, faint: 0.1 }),
+  ]),
+  ...[0.3, 1.8].map((y) => pole([[0, y - 0.06, 0.016], [0, y + 0.06, 0.016]], 0.011, { metal: 'iron', coat: 'rusty', u: 5, v: 8, n: 10, faint: 0.2 })),
+];
+
+export const HIGH = 3;           // m, the floor of the refuge over the sand
+/** A hut on stilts, for whoever the tide catches out there. Its stair comes down along x. */
+const refuge = () => {
+  const wood = { coat: 'driftwood' }, parts = [], w = 1.75;
+  for (const x of [-w, w]) for (const z of [-w, w]) parts.push(pole([[1.12 * x, -2.2, 1.12 * z], [x, HIGH + (x > 0 ? 1.02 : 0), z]], (s) => 0.15 - 0.03 * s, { ...wood, v: 14, u: 18 }));
+  for (const side of [-1, 1]) {
+    parts.push(beam([[-1.09 * w, 0.5, side * 1.09 * w], [w, HIGH - 0.35, side * w]], { wide: 0.05, thin: 0.035, ...wood }), beam([[1.09 * w, 0.5, side * 1.12 * w], [-w, HIGH - 0.35, side * 1.03 * w]], { wide: 0.05, thin: 0.035, ...wood }));
+    parts.push(beam([[-w - 0.2, HIGH - 0.17, side * w], [w + 0.2, HIGH - 0.17, side * w]], { wide: 0.09, thin: 0.07, ...wood }));
+  }
+  parts.push(beam([[-1.09 * w, 0.6, -1.09 * w], [-w, HIGH - 0.4, w]], { up: [1, 0, 0], wide: 0.035, thin: 0.05, ...wood }), beam([[-1.09 * w, 0.6, 1.09 * w], [-w, HIGH - 0.4, -w]], { up: [1, 0, 0], wide: 0.035, thin: 0.05, ...wood }));
+  // its floor, board by board
+  const board = drawn([[0, 1000 * HIGH - 20, -1920], [0, 1000 * HIGH - 20, 1920]], { beam: BOARD, up: [0, 1, 0], wide: 19, thin: 98, corner: 0.11, n: 48, u: 4, v: 8, metal: 'wood', coat: 'driftwood', faint: 1 });
+  parts.push(board.again(Array.from({ length: 19 }, (_, k) => [Math.round(-1890 + 210 * k), Math.round(5 * (scatter(k) - 0.5)), Math.round(50 * (scatter(k + 40) - 0.5)), 0])));
+  // the hut: posts, boards all round it, a door, two windows and a roof
+  const [x0, x1, z0] = [-1.8, 0.35, 1.55], high = 1.95, wall = { wide: 0.012, thin: 0.075, coat: 'tarred', u: 5, n: 14 };
+  const long = beam([[x0, 0, 0], [x1, 0, 0]], { up: [0, 0, 1], ...wall }), broad = beam([[0, 0, -z0], [0, 0, z0]], { up: [1, 0, 0], ...wall });
+  const rows = Array.from({ length: 14 }, (_, k) => Math.round(1000 * (HIGH + 0.075 + 0.142 * k)));
+  parts.push(long.again(rows.flatMap((y) => [[0, y, -1000 * z0, 0], [0, y, 1000 * z0, 0]])), broad.again(rows.flatMap((y) => [[1000 * x0, y, 0, 0], [1000 * x1, y, 0, 0]])));
+  for (const x of [x0, x1]) for (const z of [-z0, z0]) parts.push(beam([[x, HIGH, z], [x, HIGH + high + 0.03, z]], { up: [1, 0, 0], wide: 0.05, thin: 0.05, coat: 'whitewash' }));
+  const gable = (x) => sheet((s, v) => [1000 * x + 12 * sin(v), 1000 * (HIGH + high - 0.02 + 0.78 * s), 1000 * (z0 + 0.02) * (1 - s) * cos(v)], { rounds: 3, n: 14, u: 8, v: 16, metal: 'wood', coat: 'tarred', faint: 1 });
+  parts.push(gable(x0), gable(x1));
+  for (const side of [-1, 1]) parts.push(beam([[x0 - 0.2, HIGH + high + 0.33, side * 0.84], [x1 + 0.25, HIGH + high + 0.33, side * 0.84]], { up: [0, 0.905, side * 0.425], wide: 0.022, thin: 1.02, coat: 'red paint', u: 8, v: 16 }));
+  parts.push(pole([[x0 - 0.21, HIGH + high + 0.8, 0], [x1 + 0.26, HIGH + high + 0.8, 0]], 0.045, { coat: 'red paint' }),
+    beam([[x1 + 0.02, HIGH + 0.03, 0.55], [x1 + 0.02, HIGH + 1.82, 0.55]], { up: [1, 0, 0], wide: 0.02, thin: 0.37, coat: 'whitewash', v: 16 }),
+    pole([[x1 + 0.05, HIGH + 0.95, 0.27], [x1 + 0.05, HIGH + 1.09, 0.27]], 0.012, { metal: 'iron', coat: 'black', u: 6, n: 10 }));
+  for (const [x, z, along] of [[x1 + 0.018, -0.75, 0], [(x0 + x1) / 2, z0 + 0.018, 1], [(x0 + x1) / 2, -z0 - 0.018, 1]]) {
+    const at = (a, y) => (along ? [x + a, HIGH + y, z] : [x, HIGH + y, z + a]), up = along ? [0, 0, 1] : [1, 0, 0];
+    parts.push(beam([at(0, 0.98), at(0, 1.5)], { up, wide: 0.012, thin: 0.27, metal: 'glass', coat: 'screen', u: 6, v: 12, end: 0.004 }), ...[0.96, 1.52].map((y) => beam([at(-0.33, y), at(0.33, y)], { up, wide: 0.024, thin: 0.03, coat: 'whitewash', u: 6 })),
+      ...[-0.3, 0, 0.3].map((a) => beam([at(a, 0.96), at(a, 1.52)], { up, wide: a ? 0.024 : 0.016, thin: a ? 0.03 : 0.012, coat: 'whitewash', u: 6 })));
+  }
+  // a bench by the door, the railing, and the stair
+  parts.push(beam([[0.62, HIGH + 0.43, -1.45], [0.62, HIGH + 0.43, -0.2]], { wide: 0.02, thin: 0.15, ...wood }), ...[-1.3, -0.35].map((z) => beam([[0.62, HIGH, z], [0.62, HIGH + 0.42, z]], { up: [0, 0, 1], wide: 0.02, thin: 0.13, ...wood, u: 6 })));
+  const rail = (path) => pole(path, 0.032, { ...wood, u: 10 }), foot = [w + 0.2 + 3.9, 0];
+  for (const y of [0.52, 0.98]) {
+    parts.push(...[-1, 1].map((side) => rail([[x1, HIGH + y, side * 1.8], [w, HIGH + y, side * 1.8]])));
+    for (const [a, b] of [[-1.8, -0.62], [0.62, 1.8]]) parts.push(rail([[w + 0.02, HIGH + y, a], [w + 0.02, HIGH + y, b]]));
+    parts.push(...[-1, 1].map((side) => rail([[w, HIGH + y, 0.62 * side], [foot[0] - 0.25, y + 0.1, 0.62 * side]])));
+  }
+  for (const side of [-1, 1]) {
+    parts.push(pole([[w, HIGH - 0.3, 0.62 * side], [w, HIGH + 1.02, 0.62 * side]], 0.045, { ...wood }), pole([[foot[0] - 0.3, -1, 0.62 * side], [foot[0] - 0.3, 1.14, 0.62 * side]], 0.05, { ...wood }));
+    parts.push(beam([[w, HIGH - 0.12, 0.56 * side], [foot[0], -0.14, 0.56 * side]], { up: [0, 1, 0], wide: 0.09, thin: 0.028, ...wood }));
+  }
+  const treads = 15;
+  parts.push(beam([[0, 0, -0.56], [0, 0, 0.56]], { up: [0, 1, 0], wide: 0.018, thin: 0.13, ...wood, u: 5, n: 14 }).again(Array.from({ length: treads }, (_, k) => {
+    const s = (k + 0.5) / treads;
+    return [Math.round(1000 * (w + 0.14 + 3.86 * s)), Math.round(1000 * (HIGH * (1 - s) - 0.02)), 0, +(0.03 * (scatter(k) - 0.5)).toFixed(3)];
+  })));
+  return parts;
+};
+
+const standing = { wreck: wreck(), jetty: jetty(), boat: boat(), fire: fire(), buoy: buoy(), lighthouse: lighthouse(), organ: organ(), bones: bones(), castle: castle(),
+  stones: stones(), columns: columns(), heaps: heaps(), den: den(), mill: mill(), sails: sails(), door: door(), leaf: leaf(), refuge: refuge() };
 
 const print = (all) => `{
 ${Object.entries(all).map(([name, skins]) => `  ${JSON.stringify(name)}: [\n${skins.map((s) => `    ${JSON.stringify(s)},`).join('\n')}\n  ],`).join('\n')}

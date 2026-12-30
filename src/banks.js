@@ -1,4 +1,5 @@
 import { wooded } from './forest.js';
+import { coastal, shareOf } from './isle.js';
 import { placesNear, slide } from './places.js';
 import { scatter } from './psi.js';
 import { land } from './world.js';
@@ -36,7 +37,7 @@ function settle(i, j) {
   for (let k = 0; k < 14; k++) {
     const draw = (n) => scatter(i * 5.31 + j * 9.17 + k * 3.77 + n * 41.3 + COAST);
     const at = slide([(i + 0.06 + 0.88 * draw(0)) * CELL, (j + 0.06 + 0.88 * draw(1)) * CELL], LIES[0], STEEP, 30);
-    if (!at) continue;
+    if (!at || Math.max(coastal(at.x, at.z), shareOf('marsh', at.x, at.z)) < 0.6) continue;
     const [gx, gz] = at.slope, out = escape(at.x, at.z, Math.atan2(-gz, -gx));
     if (!out || out.far >= (best?.far ?? Infinity) || placesNear(at.x, at.z, QUIET).length) continue;
     const { way, far } = out, c = Math.cos(way), s = Math.sin(way);

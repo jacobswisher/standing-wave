@@ -1,5 +1,6 @@
 import { banksNear } from './banks.js';
 import { wooded } from './forest.js';
+import { coastal, shareOf } from './isle.js';
 import { placesNear, slide } from './places.js';
 import { scatter } from './psi.js';
 import { WIND } from './world.js';
@@ -16,7 +17,7 @@ function settle(i, j) {
   for (let k = 0; k < 14; k++) {
     const draw = (n) => scatter(i * 6.13 + j * 8.71 + k * 4.19 + n * 37.7 + COAST);
     const at = slide([(i + 0.1 + 0.8 * draw(0)) * CELL, (j + 0.1 + 0.8 * draw(1)) * CELL], 0.6 + 1.4 * draw(2), [0, 0.12], 40);
-    if (!at || placesNear(at.x, at.z, APART).length || banksNear(at.x, at.z, QUIET).length) continue;
+    if (!at || Math.max(coastal(at.x, at.z), shareOf('salt', at.x, at.z)) < 0.6 || placesNear(at.x, at.z, APART).length || banksNear(at.x, at.z, QUIET).length) continue;
     if ([0, 7, 14].some((d) => wooded(at.x + d * c, at.z + d * s, FREE - 0.3 * d))) continue;
     return { key: `${i},${j}`, x: at.x, z: at.z };
   }
