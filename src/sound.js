@@ -1,6 +1,7 @@
 import { later } from './later.js';
 import { PIPES } from './organ.js';
 import { re, scatter, TAU, vacuum } from './psi.js';
+import { forgiving } from './steady.js';
 import { water } from './water.js';
 import { CHORD, gusts, land, landWaves, WIND } from './world.js';
 
@@ -269,26 +270,38 @@ export function makeSound(ctx) {
   const singing = reed(TONES[0], 6, 0.42), iron = reed(97, 14, 0.78), string = reed(2.5 * A, 5, 0.3, 0.3);
   // The pipes of a sea organ, the long ones richer in overtones, and the air that hisses at their mouths.
   const pipes = PIPES.map(({ ratio, long }) => reed(A * ratio, 9, 0.22 + 0.11 * long, 0.55)), hiss = loop('fizz', 0.45);
+  /** Whether time stands still for it, as while somebody calls you. All that began then would sound at once in the end. */
+  const asleep = () => ctx.state !== 'running' && !ctx.startRendering;
   let steps = 0, next = 0, sang = false, muted = false, ear = 0, tune = null, thunders = []; // those that roll just now
 
-  /** One wave packet, from a loop or from a gliding sine. */
+  /** Where a sound that ends is made: so far to one `side` of you, and so much of it goes to the hall. `over` takes it down again. */
+  const spot = (side, wet) => {
+    const pan = node('StereoPanner', master, { pan: side }), send = node('Gain', hall, { gain: wet });
+    pan.connect(send);
+    return [pan, () => { pan.disconnect(); send.disconnect(); }];
+  };
+
+  /**
+   * One wave packet, from a loop or from a gliding sine. (To set a value is an event in the time of the sound, which goes on while
+   * this is being worked out, and no curve may run over one. So nothing asks what time it is before all values are set.)
+   */
   function strike({ name, from, to, delay = 0, length: wished, level, skew = 0.45, side = 0 }) {
-    if (name && !loops[name]) return;
-    const start = ctx.currentTime + delay, length = name ? Math.min(wished, loops[name].duration) : wished;
-    const pan = node('StereoPanner', master, { pan: side });
-    pan.connect(node('Gain', hall, { gain: 0.25 }));
-    const gain = node('Gain', pan, { gain: 0 });
+    if ((name && !loops[name]) || asleep()) return;
+    const length = name ? Math.min(wished, loops[name].duration) : wished;
+    const [pan, over] = spot(side, 0.25), gain = node('Gain', pan, { gain: 0 }), start = ctx.currentTime + delay;
     gain.gain.setValueCurveAtTime(envelope(level, skew), start, length);
     if (name) {
       const source = node('BufferSource', gain);
       source.buffer = loops[name];
       source.start(start, scatter(steps + delay * 31) * (source.buffer.duration - length), length);
+      source.onended = over;
     } else {
-      const source = node('Oscillator', gain, { frequency: from });
+      const source = node('Oscillator', gain);
       source.frequency.setValueAtTime(from, start);
       source.frequency.exponentialRampToValueAtTime(to, start + length);
       source.start(start);
       source.stop(start + length);
+      source.onended = over;
     }
   }
 
@@ -296,9 +309,9 @@ export function makeSound(ctx) {
   const CRIES = { cry: [2, 0.62, 0.8, 900], long: [6, 0.4, 0.5, 980], alarm: [5, 0.15, 0.2, 1080] };
   /** Every cry climbs and falls like half a wave, and has a dozen overtones, which far off are lost. */
   function cry(kind, { side, near, away, chance }) {
-    const [times, length, every, pitch] = CRIES[kind], start = ctx.currentTime + away / 340, high = pitch * (0.92 + 0.16 * chance);
-    const pan = node('StereoPanner', master, { pan: side }), gain = node('Gain', pan, { gain: 0 }), source = node('Oscillator', gain, { frequency: high });
-    pan.connect(node('Gain', hall, { gain: 0.5 }));
+    if (asleep()) return;
+    const [times, length, every, pitch] = CRIES[kind], high = pitch * (0.92 + 0.16 * chance);
+    const [pan, over] = spot(side, 0.5), gain = node('Gain', pan, { gain: 0 }), source = node('Oscillator', gain), start = ctx.currentTime + away / 340;
     const share = Float32Array.from({ length: 13 }, (_, n) => (n ? Math.exp(-(((n - 1.7) / 2.6) ** 2) - away * n / 500) : 0));
     source.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(13), share));
     for (let n = 0; n < times; n++) {
@@ -309,13 +322,14 @@ export function makeSound(ctx) {
     }
     source.start(start);
     source.stop(start + every * times + length);
+    source.onended = over;
   }
 
   /** A seal's song: one to three long notes that climb and sink. */
   function moan({ side, away, size, chance }) {
-    const start = ctx.currentTime + away / 340, pitch = A * [4, 9 / 2, 5][Math.floor(8.99 * chance) % 3] / size ** 0.5, near = 1 / (1 + (away / 30) ** 1.3);
-    const pan = node('StereoPanner', master, { pan: side }), gain = node('Gain', pan, { gain: 0 }), source = node('Oscillator', gain, { frequency: pitch });
-    pan.connect(node('Gain', hall, { gain: 0.9 }));
+    if (asleep()) return;
+    const pitch = A * [4, 9 / 2, 5][Math.floor(8.99 * chance) % 3] / size ** 0.5, near = 1 / (1 + (away / 30) ** 1.3);
+    const [pan, over] = spot(side, 0.9), gain = node('Gain', pan, { gain: 0 }), source = node('Oscillator', gain), start = ctx.currentTime + away / 340;
     source.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(12), Float32Array.from({ length: 12 }, (_, n) => (n ? Math.exp(-(((n - 1.5) / 2.1) ** 2) - away * n / 700) : 0))));
     // when each begins, how long it lasts, how high it climbs, how loud it is
     const notes = [[[0, 1.5, 1.5, 0.8], [1.7, 2.7, 1.25, 1]], [[0, 3.4, 1.35, 1]], [[0, 0.9, 1.3, 0.6], [1, 0.9, 1.36, 0.7], [2, 2.4, 1.5, 1]]][Math.floor(2.99 * chance)];
@@ -326,21 +340,24 @@ export function makeSound(ctx) {
     }
     source.start(start);
     source.stop(start + 4.5);
+    source.onended = over;
   }
 
   /** A bark: one short climb and fall of a voice so rich in overtones that it has a vowel; hoarse, as there are two of it that rub against each other. */
   function bark({ side, away, force, chance }) {
-    const start = ctx.currentTime + away / 340, high = 415 * (0.94 + 0.13 * chance), length = 0.15 + 0.05 * chance, near = force / (1 + (away / 20) ** 1.2);
-    const pan = node('StereoPanner', master, { pan: side }), gain = node('Gain', pan, { gain: 0 });
-    pan.connect(node('Gain', hall, { gain: 0.45 }));
+    if (asleep()) return;
+    const high = 415 * (0.94 + 0.13 * chance), length = 0.15 + 0.05 * chance, near = force / (1 + (away / 20) ** 1.2);
+    const [pan, over] = spot(side, 0.45), gain = node('Gain', pan, { gain: 0 });
     const hump = (f, middle, wide) => Math.exp(-(((f - middle) / wide) ** 2));
     const share = Float32Array.from({ length: 16 }, (_, n) => (n ? (0.12 / n + hump(n * high, 980, 460) + 0.32 * hump(n * high, 2350, 700)) * Math.exp(-away * n / 700) : 0)), wave = ctx.createPeriodicWave(new Float32Array(16), share);
+    const start = ctx.currentTime + away / 340;
     for (const apart of [1, 1.043]) {
-      const source = node('Oscillator', gain, { frequency: high });
+      const source = node('Oscillator', gain);
       source.setPeriodicWave(wave);
       source.frequency.setValueCurveAtTime(Float32Array.from({ length: 40 }, (_, i) => apart * high * (0.7 + 0.62 * Math.sin(Math.PI * (i / 39) ** 0.6))), start, 0.98 * length);
       source.start(start);
       source.stop(start + length);
+      source.onended = over;     // they end together
     }
     gain.gain.setValueCurveAtTime(envelope(0.17 * near, 0.42), start, length);
     strike({ name: 'wash', delay: away / 340, length: 0.75 * length, level: 0.5 * near, skew: 0.35, side });
@@ -360,7 +377,7 @@ export function makeSound(ctx) {
     }
   }
 
-  return {
+  const sound = {
     ctx,
 
     /** Which of your things has played since you asked last, or null. */
@@ -467,9 +484,11 @@ export function makeSound(ctx) {
     sweep({ level, id }, side) {
       if (!level && !sang) return;
       sang = level > 0;
-      const now = ctx.currentTime;
-      singing.gain.gain.setTargetAtTime(id < 0 ? 0 : 0.2 * level, now, 0.015);
-      iron.gain.gain.setTargetAtTime(id < 0 ? 0.28 * level : 0, now, 0.015);
+      const now = ctx.currentTime, loud = level ** 0.8; // what is faint is not to be lost in the surf
+      for (const [made, to] of [[singing, id < 0 ? 0 : 0.2 * loud], [iron, id < 0 ? 0.28 * loud : 0]]) {
+        made.gain.gain.setTargetAtTime(to, now, to < made.last ? 0.06 : 0.015); // and rings on for a moment, as you may have gone past
+        made.last = to;
+      }
       if (level && id >= 0) singing.frequency.setTargetAtTime(TONES[Math.min(11, Math.floor(id * 12 / 41))], now, 0.006);
       for (const made of [singing, iron]) made.pan.setTargetAtTime(0.7 * side, now, 0.03);
     },
@@ -732,12 +751,12 @@ export function makeSound(ctx) {
       const begun = ctx.currentTime;
       later(function* () {
         const ears = yield* roll(pieces), most = ears.reduce((all, ear) => ear.reduce((high, v) => Math.max(high, Math.abs(v)), all), 1e-6);
-        const pan = node('StereoPanner', outside), gain = node('Gain', pan, { gain: Math.min(28, 0.5 / most) }), source = node('BufferSource', gain); // never loud
-        pan.connect(node('Gain', hall, { gain: 0.5 }));
+        const pan = node('StereoPanner', outside), gain = node('Gain', pan, { gain: Math.min(28, 0.5 / most) }), source = node('BufferSource', gain), send = node('Gain', hall, { gain: 0.5 }); // never loud
+        pan.connect(send);
         source.buffer = buffer(ears, DEEP);
         const start = Math.max(ctx.currentTime, begun + far / 340), one = { pan: pan.pan, toward };
         source.start(start);
-        source.onended = () => { thunders = thunders.filter((other) => other !== one); };
+        source.onended = () => { thunders = thunders.filter((other) => other !== one); pan.disconnect(); send.disconnect(); };
         thunders.push(one);
       }, true);
     },
@@ -800,4 +819,5 @@ export function makeSound(ctx) {
       }
     },
   };
+  return forgiving(sound); // whatever goes wrong with a sound, the world goes on without it
 }

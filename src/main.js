@@ -48,6 +48,7 @@ import { makeSkimming } from './skim.js';
 import { makeSound, rehearse } from './sound.js';
 import { squall } from './squall.js';
 import { makeStains } from './stains.js';
+import { makeLoop, mishap } from './steady.js';
 import { makeStreaks } from './streaks.js';
 import { isFlat, KINDS, makeStrewn } from './strewn.js';
 import { isToy } from './toy.js';
@@ -84,7 +85,7 @@ function makeHint() {
     said = stage;
     hud.say([{ text, y: 0.7, size: 10 }], seconds);
   };
-  return function hint(level, pace, { open, busy }, t) {
+  return function hint({ level, under }, pace, { open, busy }, t) {
     if (!busy && !had && hud.quiet && pouch.kept.length) {
       hud.say([{ text: hud.touch ? 'tap the pouch to look at what you kept' : 'press f to look at what you kept', y: 0.7, size: 10 }], 7);
       had = 1;
@@ -98,9 +99,9 @@ function makeHint() {
       dark = true;
     }
     if (hint.begun === undefined || busy || said > 3 || hasDug()) return;
-    still = pace < 0.2 && level > 0.45 ? still + 1 : 0; // frames
+    still = pace < 0.2 && under > 0.4 ? still + 1 : 0; // frames
     if (!said && t > hint.begun + 1.5 && hud.quiet) say(1, 'sweep the sand and listen', 6);
-    else if (said === 1 && level > 0.4) say(2, 'something is down there    stand still and look for the loudest spot', 9);
+    else if (said === 1 && level > 0.3) say(2, 'something is down there    stand still and look for the loudest spot', 9);
     else if (said === 2 && still > 20) say(3, hud.touch ? 'tap to dig' : 'click to dig', 9);
     else if (said === 3 && still > 20 && open) say(4, 'it lies deeper    dig again', 6);
   };
@@ -237,8 +238,10 @@ async function main() {
   // A phone may take the graphics card away while you are elsewhere. Until it is back there is nothing, which
   // is black (an empty canvas may be white), and then the world rises again.
   const { domElement: screen } = renderer;
-  screen.addEventListener('webglcontextlost', () => { screen.style.visibility = 'hidden'; });
-  screen.addEventListener('webglcontextrestored', () => { screen.style.visibility = ''; rise(); });
+  let gone = 0;
+  const wait = () => { gone = setTimeout(() => (document.hidden ? wait() : loop.anew()), 12000); }; // and if it does not come back
+  screen.addEventListener('webglcontextlost', () => { screen.style.visibility = 'hidden'; clearTimeout(gone); wait(); });
+  screen.addEventListener('webglcontextrestored', () => { screen.style.visibility = ''; clearTimeout(gone); rise().catch((error) => { mishap(error); loop.anew(); }); });
 
   /** Tells you what it is that you have come to, the first time, and every time what is missing there. */
   let heard = null, felt = null; // where you heard that last; and where a heart was
@@ -459,12 +462,12 @@ async function main() {
     else if (wish.sit || wish.finds || wish.stow || wish.blow || wish.kite) cards.drop();
     if (cloth.busy) { if (wish.dig) cloth.press(wish.dig); }
     else if (pools.busy) { if (wish.dig) pools.press(you, wish.dig); }
-    else if (wish.dig && !digging.busy && !kites.above && dog.press(wish.dig, camera, skim.holds || pen.holds || (detector.reading.level > 0.25 && !hud.touch))) ;
-    else if (wish.dig && !digging.busy && !combing.busy && kites.press(you, wish.dig, detector.reading.level > 0.25)) ;
+    else if (wish.dig && !digging.busy && !kites.above && dog.press(wish.dig, camera, skim.holds || pen.holds || (detector.reading.under > 0.25 && !hud.touch))) ;
+    else if (wish.dig && !digging.busy && !combing.busy && kites.press(you, wish.dig, detector.reading.under > 0.25)) ;
     else if (rest.still && wish.dig && drip.press(you, wish.dig)) ;   // you build a castle there
     else if (rest.busy && (wish.dig || kites.ties)) rest.rise();
-    else if (wish.dig && !digging.busy && combing.press(you, wish.dig, detector.reading.level > 0.25)) ; // it was for something you see
-    else if (wish.dig && !digging.busy && pools.press(you, wish.dig, detector.reading.level > 0.25)) ;
+    else if (wish.dig && !digging.busy && combing.press(you, wish.dig, detector.reading.under > 0.25)) ; // it was for something you see
+    else if (wish.dig && !digging.busy && pools.press(you, wish.dig, detector.reading.under > 0.25)) ;
     else if (wish.dig && (digging.busy || detector.steady)) {
       digging.press(you, detector.at);
       drip.tread(detector.at.x, detector.at.z, 0.22);
@@ -485,6 +488,7 @@ async function main() {
     cards.step(Boolean(ahead || aside), dt);
     if (digging.still || cloth.busy || rest.still || combing.still || pools.still || kites.still || skim.throws) wish.ahead = wish.aside = 0;
     const solid = trees.near.concat(landmarks.solid, seals.solid), landed = step(wish, dt, t, hours.tide, solid.concat(dog.solid), landmarks.floor);
+    if (!Number.isFinite(you.x + you.z + you.yaw + you.pitch + you.eye + you.kneel + you.lean)) Object.assign(you, { x: -16.8, z: 348, yaw: 0.4 }, pouch.at, { pitch: GAZE, eye: null, vx: 0, vz: 0, stride: 0, kneel: 0, lean: 0 }); // never
     skim.step(you, solid, dt, t);
     for (const { x, z } of skim.noises) for (const life of [birds, seals, fish]) life.startle(x, z);
     cloth.step(you, { ahead, aside }, dt);
@@ -582,9 +586,10 @@ async function main() {
     };
     if (wish.card && vacuum.amplitude > 0.5) photograph(paint, mine);
     paint();
+    loop.painted = true;
 
     hud.meter(detector.reading, detector.screen(camera, innerWidth, innerHeight), dt);
-    hint(detector.reading.level, you.pace, { open: digging.open, busy: full() || kites.above || drip.busy }, t);
+    hint(detector.reading, you.pace, { open: digging.open, busy: full() || kites.above || drip.busy }, t);
     show(gift);
     if (free() && hint.begun !== undefined) kites.tell(you);
     if (free() && hint.begun !== undefined) pools.tell(you);
@@ -599,13 +604,13 @@ async function main() {
     linger(t, dt);
     halt(t);
     admire(t);
-    const singing = detector.reading.level > 0.25;
+    const singing = detector.reading.under > 0.25;
     hud.mark((busy && !pen.idle) || rest.busy || combing.leads || pools.leads || kites.leads || kites.above ? null : hud.touch ? near && near.far < 3.2 && near
       : combing.aim(you, hud.aim, pen.idle || singing) || kites.aim(you, hud.aim, singing) || (!rest.busy && pools.aim(you, hud.aim, singing)));
     const ears = kites.above ? { ...you, yaw: camera.rotation.y } : you;
     if (landed && kites.height < 0.5) sound?.step(footfalls[0]);
     sound?.sweep(detector.reading, detector.side);
-    if (detector.reading.level > 0.4) shake(28 * detector.reading.level, 1, 240); // you feel it in the grip, too
+    if (detector.reading.level > 0.25) shake(28 * detector.reading.level, 1, 240); // you feel it in the grip, too
     sound?.update(ears, trees.near, landmarks.near, grass, t, hours.night, { ...weather, mist: hours.mist }, kites.heard, kites.height);
     if (squall.begins) sound?.thunder(squall.flash);
     for (const bell of landmarks.tolls) sound?.toll(bell, ears);
@@ -626,20 +631,21 @@ async function main() {
   ];
   /** Begins, or begins anew on a card that has forgotten everything. */
   async function rise() {
-    renderer.setAnimationLoop(null);
+    loop.stop();
     renderer.setClearColor(0, 0);
     for (const [, meshes] of parties) scene.remove(...meshes);
     arrival = makeArrival(renderer, scene, camera, compile, parties);
     await until(Promise.all([...first.map(compile), trees.built]));
     dawn = 0;
     last = performance.now() / 1000;
-    let drawn = 0;
-    renderer.setAnimationLoop((now) => {
-      if (hud.touch && now - drawn < 10) return; // some phones redraw their screen 120 times a second: every other time will do
-      drawn = now;
-      frame();
-    });
+    loop.start();
   }
+  let drawn = 0;
+  const loop = makeLoop(renderer, frame, (now) => {
+    if (hud.touch && now > drawn && now - drawn < 10) return false; // some phones redraw their screen 120 times a second: every other time will do
+    drawn = now;
+    return true;
+  }, () => { keep(you); drip.keep(); });
   await rise();
 }
 

@@ -20,10 +20,13 @@ const SCOOP = 0.12, DEEPEST = 0.4;
 const KNEEL = 0.72;             // m, down to the sand
 const MOST = 6;                 // holes that are remembered
 const SINGS = 0.35;             // so loud must it be over a hole for you to go on there
+const BROAD = 0.24;             // m, so far beside its middle a thing still comes out of it
+const HAND = 0.18;              // m, thumb to little finger
 const CRUSTED = 0.35;           // of the trash that can. All that is worth keeping does, unless it is of gold
 const FEELS = [[30], [40, 5, 100], [55, 9, 120]]; // how your hand shakes when it is trash, something to keep, a treasure
 
 const ordinal = (n) => n + ((n % 100 > 10 && n % 100 < 14 ? 0 : [0, 'st', 'nd', 'rd'][n % 10]) || 'th');
+const MANY = ['', 'a hand', 'two hands', 'three hands', 'four hands', 'five hands'];
 
 /** How wide the heap is that holds the sand of a hole so deep. Loose, it takes up a fifth more room. */
 const wideOf = (deep) => Math.cbrt(1.2 * 3 / REPOSE * WIDE ** 2 * Math.sqrt(Math.PI) / 2 * deep);
@@ -76,7 +79,7 @@ export function makeDigging(camera, hud, sound) {
 
     const { deep, heap } = hole, { holds } = heap;
     const more = Math.min(DEEPEST - deep, SCOOP * (1 - deep / 0.7));
-    const [thing] = around(hole, 0.2).filter((one) => one.deep < deep + more + 0.03).sort((a, b) => a.deep - b.deep);
+    const [thing] = around(hole, BROAD).filter((one) => one.deep < deep + more + 0.03).sort((a, b) => a.deep - b.deep);
     const mesh = thing && cast(thing.name, true); // now, as it takes a moment
     patience = thing ? 0 : 2.5; // if there is nothing, stay down a little: you may want to go on
 
@@ -109,6 +112,16 @@ export function makeDigging(camera, hud, sound) {
     yield* over(0.3, (s) => { heap.holds = holds + more * s; });
     trowel.go(null, 0.4);
     if (thing) yield* behold(you, hole, thing, mesh);
+    else astray(you, hole);
+  }
+
+  /** There was nothing in that hole, and will not be: but what sang lies beside it, and you are told where. */
+  function astray(you, hole) {
+    const heard = around(hole, 0.8).map((one) => ({ ...one, off: Math.hypot(one.x - hole.x, one.z - hole.z) })).sort((a, b) => a.off - b.off)[0];
+    if (!heard || heard.off < BROAD || listen(heard, 0).level < listen(hole, 0).level + 0.1) return;
+    const dx = heard.x - hole.x, dz = heard.z - hole.z, right = dx * Math.cos(you.yaw) - dz * Math.sin(you.yaw), ahead = -dx * Math.sin(you.yaw) - dz * Math.cos(you.yaw);
+    const where = Math.abs(right) > Math.abs(ahead) ? `to the ${right > 0 ? 'right' : 'left'}` : ahead > 0 ? 'further on' : 'nearer to you';
+    hud.say([{ text: `not here    it is louder ${MANY[Math.max(1, Math.round(heard.off / HAND))]} ${where}`, y: 0.7, size: 10 }], 5);
   }
 
   /** Now you know what it is, and it is yours. Returns what you are told. */
@@ -169,7 +182,7 @@ export function makeDigging(camera, hud, sound) {
     for (pressed = false; !pressed && !moving;) show(yield);
 
     // into the bag it goes, and you leave the beach as you found it, unless there is more
-    const more = listen(hole, 0, { clear: digging.clear }).level > SINGS;
+    const more = listen(hole, 0, { clear: digging.clear }).under > SINGS;
     if (pressed) hud.hush(); else hud.say(words, 3); // who walks on may still be reading
     digging.still = false;
     hole.filling = !more;

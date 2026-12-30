@@ -39,6 +39,10 @@ check('everything has a shape, and every shape can be found',
 const heard = things.filter(([, { level }]) => level > 0.2).length / things.length;
 check('right above a thing, the detector nearly always hears it', heard > 0.9, `${(100 * heard).toFixed(0)} %`);
 const alone = things.filter(([thing]) => around(thing).length === 1); // nothing else answers with it
+// how far off it still sounds: faintly, half a step to the side; loudly only where it lies
+const far = (least) => alone.map(([one]) => { let r = 0; while (r < 1.2 && [0, 2, 4].reduce((sum, a) => sum + listen({ x: one.x + r * Math.cos(a), z: one.z + r * Math.sin(a) }, a).level / 3, 0) > least) r += 0.02; return r; }).sort((a, b) => a - b);
+const [faint, loud] = [0.25, 0.6].map((least) => { const all = far(least); return all[all.length >> 1]; });
+check('it hears most things from a forearm away, but loudly only where they lie', faint > 0.33 && faint < 0.45 && loud > 0.08 && loud < 0.22, `${(100 * faint).toFixed(0)} cm faintly, ${(100 * loud).toFixed(0)} cm loudly`);
 const read = (name) => alone.filter(([thing, { level }]) => thing.name === name && level > 0.4).map(([, { id }]) => id).sort((a, b) => a - b);
 const middle = (name) => { const ids = read(name); return ids[ids.length >> 1]; };
 check('iron reads below zero, foil low, silver high',

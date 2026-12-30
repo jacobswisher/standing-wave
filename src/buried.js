@@ -329,6 +329,8 @@ export function missing({ kind, x, z }) {
 }
 
 const A2 = 0.14 ** 2; // the coil's radius, squared
+const B2 = 0.5 ** 2;  // and how far off the edge of its field still finds something, though not deep down
+const FRINGE = 0.08;  // how strong that is
 const PHASE = Math.PI / 44; // radians per step of ID
 const FAINTEST = 0.003;
 
@@ -338,22 +340,26 @@ const FAINTEST = 0.003;
  * the coil is held, `wet` 0..1 whether salt water washes round it, `damp` 0..1 whether rain has soaked
  * the sand. Then, people who do this say, you hear a little deeper.
  *
- * `level` is how loud that is, `id` which metal it means, and `deep` how far down it is, in metres, if it is
- * a coin and right under the coil. Large things seem shallower, small ones and those off to a side deeper.
+ * `level` is how loud that is, `under` how loud it would be without the edge of the field, which only tells that there is
+ * something about. `id` is which metal it means, and `deep` how far down it is, in metres, if it is a coin and right under
+ * the coil. Large things seem shallower, small ones and those off to a side deeper.
  *
  * Black sand is iron, too. It mutters while the coil is moved over it, too low for anything you would dig for.
  */
 export function listen(place, t, { clear = () => 0, above = 0, wet = 0, damp = 0 } = {}) {
-  let x = 0, y = 0;
-  for (const thing of around(place)) {
+  let x = 0, y = 0, ox = 0, oy = 0;
+  for (const thing of around(place, 1.2)) {
     const dx = thing.x - place.x, dz = thing.z - place.z, off = Math.hypot(dx, dz);
     const down = 0.03 + above + Math.max(0, thing.deep - clear(thing.x, thing.z));
     // the field weakens on its way down, and its echo again on the way up
-    let a = (1 + 0.5 * damp) * thing.strength * (A2 / (A2 + off * off + down * down)) ** 3, id = thing.id;
+    let a = (1 + 0.5 * damp) * thing.strength, id = thing.id;
     if (thing.edge !== undefined) id += (thing.edge - id) * (1 - Math.exp(-((off / 0.1) ** 2)));
     if (thing.broken) a *= 1 - thing.broken * (0.5 + 0.5 * Math.cos(75 * dx + 50 * dz + 9 * t + thing.id));
-    x += re(a, id * PHASE);
-    y += re(a, id * PHASE - Math.PI / 2);
+    const middle = a * (A2 / (A2 + off * off + down * down)) ** 3, edge = a * FRINGE * (B2 / (B2 + off * off + 5 * down * down)) ** 3;
+    x += re(middle, id * PHASE);
+    y += re(middle, id * PHASE - Math.PI / 2);
+    ox += re(edge, id * PHASE);
+    oy += re(edge, id * PHASE - Math.PI / 2);
   }
   // the circuit's own noise, and salt water, which conducts a little
   const hiss = 0.0004 + 0.001 * wet, ore = dark(place.x, place.z);
@@ -365,13 +371,11 @@ export function listen(place, t, { clear = () => 0, above = 0, wet = 0, damp = 0
   x += re(hiss, 41 * t) + re(hiss, 67.3 * t + 1);
   y += re(hiss, 53.1 * t + 2) + re(hiss, 29.7 * t);
 
-  const size = Math.hypot(x, y);
-  return {
-    x, y,
-    level: Math.min(1, Math.max(0, Math.log10(size / FAINTEST) / 2.2)),
-    deep: Math.max(0, Math.sqrt(A2 * Math.max(0, size ** (-1 / 3) - 1)) - 0.03 - above),
-    id: Math.round(Math.min(40, Math.max(-9, Math.atan2(y, x) / PHASE))),
-  };
+  const size = Math.hypot(x, y), loud = (v) => Math.min(1, Math.max(0, Math.log10(v / FAINTEST) / 2.2));
+  const deep = Math.max(0, Math.sqrt(A2 * Math.max(0, size ** (-1 / 3) - 1)) - 0.03 - above);
+  x += ox;
+  y += oy;
+  return { x, y, level: loud(Math.hypot(x, y)), under: loud(size), deep, id: Math.round(Math.min(40, Math.max(-9, Math.atan2(y, x) / PHASE))) };
 }
 
 /** What to say about something you keep: a note, with its year filled in. `before`: what you had kept by then. */
@@ -436,7 +440,7 @@ export const collection = () => Object.keys(KEPT).filter((name) => KEPT[name].ki
 }));
 
 export function keep({ x, z, yaw, stood }) {
-  pouch.at = { x, z, ...stood, yaw };
+  if (Number.isFinite(x + z + yaw)) pouch.at = { x, z, ...stood, yaw };
   try {
     localStorage.setItem(KEY, JSON.stringify({ ...pouch, dug: [...pouch.dug].filter((key) => !bygone(key) && !buriedAgain(key)), marks: [...pouch.marks], written: pack(pouch.written), time: Math.round(hours.time) }));
   } catch { /* it lasts until you leave */ }
