@@ -1,7 +1,8 @@
 import { BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, Mesh, OneFactor, OneMinusSrcColorFactor, ShaderMaterial } from 'three';
 import { emission, lightGLSL } from './light.js';
 import { psiGLSL } from './psi.js';
-import { clouds, hazeGLSL } from './sky.js';
+import { heapsGLSL } from './heaps.js';
+import { hazeGLSL } from './sky.js';
 import { shared } from './world.js';
 
 // Northern lights: hours.js tells on which nights. Electrons come down along the earth's lines of force and make the air
@@ -32,13 +33,13 @@ export function makeAurora() {
     uniforms: shared, side: DoubleSide, transparent: true, depthWrite: false,
     blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcColorFactor, // light on light
     vertexShader: /* glsl */ `
-      ${psiGLSL}${hazeGLSL}${clouds.glsl}
+      ${psiGLSL}${hazeGLSL}
       uniform vec3 uEye;
       uniform vec2 uStorm;
       uniform float uTime, uMirror;
       attribute vec3 grid;          // along it, to the east; from the hem to the top; which one
       varying vec4 vAt;             // where on the curtain; how bright; how far along it your line of sight runs inside it
-      varying vec3 vAir;
+      varying vec3 vAir, vWay;
       vec2 hem(float s) {
         float n = grid.z, wild = uStorm.y;
         vec2 z = psi(.25 + .25 * wild, .62 * s - .021 * uTime + 2.1 * n) + psi(.04 + .16 * wild, 1.9 * s + .047 * uTime + 1.3 * n * n)
@@ -56,22 +57,22 @@ export function makeAurora() {
         float facing = face(at, next, p), turns = abs(face(next, later, place(next, up)) - facing) / .01;
         float soft = 1. - smoothstep(.5, 3., turns) * exp(-25. * facing * facing);
         facing = abs(facing);
-        float veil = .5 + .5 * sin(clamp(.9 * clouds(d.xz / (d.y + .06), vec2(.02, 0.), vec2(0., .02)).x, -1.57, 1.57));
-        float clear = (1. - packet(60., sqrt(1. - d.y * d.y))) * (1. - .6 * veil * veil) * (1. - mix(uWeather.y, uWeather.x, .5));
+        float clear = (1. - packet(60., sqrt(1. - d.y * d.y))) * (1. - mix(uWeather.y, uWeather.x, .5));
         float surge = psi(.5, .9 * s - .3 * uTime + 2. * grid.z).x + .5;                    // it brightens in places, one after another
         float bright = uPsi * uPsi * uStorm.x * clear * smoothstep(${SPAN.toFixed(1)}, ${(0.55 * SPAN).toFixed(1)}, abs(s)) * (grid.z < .5 ? 1. : mix(.35, .85, uStorm.y));
         vAt = vec4(s + 3.7 * grid.z, grid.y, bright * mix(1.2, .45 + 1.5 * surge, uStorm.y) * soft / (facing + .18), .007 / (facing + .02));
         vAir = uMirror < 0. ? vec3(0.) : air(d);
+        vWay = d;
         d.y *= uMirror;
         gl_Position = projectionMatrix * viewMatrix * vec4(uEye + 2500. * d, 1.);
       }`,
     fragmentShader: /* glsl */ `
-      ${psiGLSL}${lightGLSL}
+      ${psiGLSL}${lightGLSL}${heapsGLSL}
       uniform vec2 uStorm;
-      uniform float uTime;
+      uniform float uTime, uPixel;
       uniform mat3 uLines;          // oxygen's green, oxygen's red, nitrogen's violet
       varying vec4 vAt;
-      varying vec3 vAir;
+      varying vec3 vAir, vWay;
       void main() {
         float s = vAt.x, up = vAt.y;
         // rays: where many come down at once
@@ -80,7 +81,8 @@ export function makeAurora() {
         float low = smoothstep(0., .035, up), tall = mix(.16, .1 + .13 * min(rays, 2.), uStorm.y);
         float high = smoothstep(.1, .45, up) * exp(-2.2 * up) * (.5 + .5 * rays);
         vec3 light = uLines * vec3(low * exp(-up / tall) * (.3 + .7 * rays), (.3 + .4 * uStorm.y) * high, uStorm.y * (.9 * low * exp(-up / .04) * rays + .3 * high));
-        light *= .085 * vAt.z;
+        vec4 heap = heaps(normalize(vWay), uPixel);
+        light *= .085 * vAt.z * (1. - heap.x) * (1. - .8 * heap.w);   // clouds are before it
         vec3 air = encode(vAir);
         gl_FragColor = vec4((encode(vAir + light) - air) / (1. - air), 0.);
       }`,

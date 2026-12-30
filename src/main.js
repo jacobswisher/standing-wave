@@ -18,6 +18,7 @@ import { makeDrip } from './drip.js';
 import { dark, out } from './dregs.js';
 import { makeFish } from './fish.js';
 import { makeFloor } from './floor.js';
+import { makeHeaps } from './heaps.js';
 import { GIFTS } from './gifts.js';
 import { makeGround } from './ground.js';
 import { hud } from './hud.js';
@@ -46,7 +47,7 @@ import { makeRings } from './rings.js';
 import { makeRock } from './rock.js';
 import { makeSeals } from './seals.js';
 import { makeShade } from './shade.js';
-import { clouds, makeSky, rows } from './sky.js';
+import { makeSky } from './sky.js';
 import { shake } from './shake.js';
 import { sights } from './sights.js';
 import { makeSkimming } from './skim.js';
@@ -126,7 +127,7 @@ async function main() {
   ground.direct.renderOrder = -2; // first, and then what lies on it (see streaks.js)
   const scene = new Scene().add(ground.direct, ground.mirrored, sky), compile = (one) => renderer.compileAsync(one, camera);
   scene.matrixWorldAutoUpdate = false; // see frame()
-  const floor = makeFloor(), first = [...scene.children, cast.apart, traces.apart, ...floor.meshes];
+  const floor = makeFloor(), heaps = makeHeaps(hours), first = [...scene.children, cast.apart, traces.apart, ...floor.meshes, heaps.mesh];
   first.forEach(compile);
   rehearse();
 
@@ -507,6 +508,7 @@ async function main() {
     shared.uPsi.value = vacuum.amplitude;
     shared.uTime.value = t;
     hours.step(dt, wish.hurry);
+    heaps.dim(you, dt);
     if (pools.busy) shared.uPupil.value *= 1 + (1 - hours.night) * Math.min(1, you.kneel); // it is dark rock you look at from your knees, and your eyes open wider
     aurora.step();
     squall.step(hours.time, dt);
@@ -581,7 +583,6 @@ async function main() {
     packets.push(...dog.dug, ...trails.dug(you));
     ground.dig(packets, you);
     for (const field of [ripples, drift, wrack, crumbs, clods, jag, gusts, foam, banks, plates, soils]) field.observe(you.x, you.z, t);
-    for (const field of [clouds, rows]) field.observe(0, 0, t);
     drops.observe(you.x, you.z);
     floor.observe(you.x, you.z);
     arrival.has(kites, () => kites.step(you, dt, t));
@@ -663,6 +664,7 @@ async function main() {
       renderer.setClearAlpha(0);
     };
     arrival.has(chart, () => chart.paint(renderer));
+    heaps.step(renderer, dt, you);
     if (wish.card && vacuum.amplitude > 0.5) photograph(paint, mine);
     paint();
     loop.painted = true;
@@ -733,6 +735,8 @@ async function main() {
     arrival = makeArrival(renderer, scene, camera, compile, parties, lets);
     await until(Promise.all([...first.map(compile), trees.built]));
     floor.paint(renderer);
+    hours.step(0);
+    heaps.paint(renderer, you);
     dawn = 0;
     last = performance.now() / 1000;
     loop.start();

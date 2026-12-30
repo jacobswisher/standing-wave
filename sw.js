@@ -1,12 +1,12 @@
 // Keeps the whole world on the device, so that it opens without a net: see src/offline.js. All that is kept is of one version. A new
 // one takes over once all of its files have arrived, and each of them is what the list says. `npm run offline` writes the list.
 
-const VERSION = '9809c49abb1e81fc';
+const VERSION = '599f870d4ceccf8b';
 const FILES = {
-  'index.html': 'bfd4c592d36a30d6',
+  'index.html': 'b52164c470322f57',
   'src/afar.js': 'bfc6b72df10e4626',
   'src/arrival.js': '8ef605bf3e55da03',
-  'src/aurora.js': 'f44e30f32614b2d2',
+  'src/aurora.js': 'd65a48862dc52d55',
   'src/banks.js': '149cc00c7ff1ec57',
   'src/birds.js': '570e05dc064d6768',
   'src/body.js': '3f2aa520fd0b25db',
@@ -34,8 +34,9 @@ const FILES = {
   'src/fur.js': '32a44f41a9d3dfba',
   'src/gait.js': '5d7a156588ea2dbb',
   'src/gifts.js': '6e1ee03e99840ba9',
-  'src/ground.js': 'c18d7546aba0ec67',
+  'src/ground.js': '75ff7074ff9150c2',
   'src/grove.js': '8eafef280da590ee',
+  'src/heaps.js': 'c9d284f1ca6d6ef1',
   'src/hours.js': 'b702fe3a71aa93ef',
   'src/hud.js': '7fead45269e8383b',
   'src/input.js': '13b837c64002b112',
@@ -48,10 +49,10 @@ const FILES = {
   'src/ledges.js': 'caef9075c0b97774',
   'src/letters.js': '13b19ec6522aa182',
   'src/light.js': '2e8ea6595e7dd72f',
-  'src/lightning.js': '8653d12679562ef3',
+  'src/lightning.js': '8c8008cb8221e056',
   'src/limbs.js': '1d6a486d7cbb4e61',
   'src/logs.js': '33250d5289e266d8',
-  'src/main.js': 'ba24db0e4843a882',
+  'src/main.js': 'e88a7ec02e493a12',
   'src/marks.js': 'dfaaa3f49279a5a0',
   'src/maze.js': '6440584c1d496d55',
   'src/metal.js': '349f0b7b400854eb',
@@ -81,7 +82,7 @@ const FILES = {
   'src/shoots.js': '3ba8c5832a405d97',
   'src/sights.js': 'db1702ed45f9cd5e',
   'src/skim.js': '8a9482f08492a1ce',
-  'src/sky.js': 'ee027648fa3c6c68',
+  'src/sky.js': '5aa21ddb9a300ed6',
   'src/slots.js': '47f55a61046ccb98',
   'src/soil.js': 'f8752c8c668035a3',
   'src/sound.js': 'e4cf3cbd0beb2b26',

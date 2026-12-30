@@ -29,7 +29,7 @@ const check = (name, ok, detail = '') => {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.addInitScript(() => {
-    localStorage.setItem('standing-wave', JSON.stringify({ dug: [], found: {}, kept: [], at: { x: 47, z: 328, yaw: 2.54 }, time: 1090 })); // ripples in the evening light
+    localStorage.setItem('standing-wave', JSON.stringify({ dug: [], found: {}, kept: [], at: { x: 47, z: 328, yaw: 2.54 }, time: 1095 })); // ripples in the evening light
     const now = performance.now.bind(performance);
     performance.now = () => globalThis.stopped ?? now();
     const { linkProgram } = WebGL2RenderingContext.prototype, programs = globalThis.programs = [];
@@ -45,7 +45,8 @@ const check = (name, ok, detail = '') => {
   });
   await page.goto(url);
   await page.addStyleTag({ content: 'body > canvas ~ canvas { visibility: hidden !important }' }); // no words
-  await page.evaluate(async () => { // counts the frames
+  await page.evaluate(async () => { // counts the frames, and has the sun and the clouds stand still
+    Object.defineProperty((await import('/src/hours.js')).hours, 'time', { get: () => 1095, set() {} });
     const { uTime, uPsi, uReflection } = (await import('/src/world.js')).shared;
     let { value } = uTime, picture = uReflection.value;
     Object.assign(globalThis, { frames: 0, drawn: 0, uPsi });
@@ -56,7 +57,7 @@ const check = (name, ok, detail = '') => {
   /** What there is to see at one and the same moment, once everything is there and you look down. */
   const look = async () => {
     await page.waitForFunction(() => globalThis.frames > 45 && globalThis.uPsi.value > 0.999, null, { timeout: 90000 });
-    await page.evaluate(async () => { globalThis.stopped = 100000; (await import('/src/hours.js')).hours.time = 1095; });
+    await page.evaluate(() => { globalThis.stopped = 100000; });
     await page.waitForTimeout(1500);
     const png = (await page.screenshot({ timeout: 150000 })).toString('base64');
     await page.evaluate(() => { globalThis.stopped = undefined; });

@@ -1,25 +1,11 @@
 import { BufferAttribute, BufferGeometry, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, ShaderMaterial } from 'three';
 import { mistbow, rainbow, SAMPLES, WIDEST } from './bow.js';
+import { heapsGLSL } from './heaps.js';
 import { later } from './later.js';
 import { banks, mistGLSL } from './mist.js';
-import { Field, mode, psiGLSL } from './psi.js';
+import { psiGLSL } from './psi.js';
 import { lightGLSL, LIGHTS } from './light.js';
 import { shared } from './world.js';
-
-// Undulatus: gravity waves in the air, made visible as rows of thin cloud. `clouds` says where
-// there is any, `rows` combs it; lengths are in units of the cloud base's height.
-export const clouds = new Field('clouds', [
-  mode(1.00, 5.10, 0.9, { omega: 0.010 }),
-  mode(0.85, 3.30, 2.3, { omega: 0.013, phase: 1 }),
-  mode(0.65, 1.90, 0.2, { omega: 0.018, phase: 2 }),
-  mode(0.40, 0.97, 1.7, { omega: 0.022, phase: 3 }),
-]);
-export const rows = new Field('rows', [
-  mode(0.55, 0.210, 1.20, { omega: 0.050, skew: 0.5 }),
-  mode(0.40, 0.165, 1.42, { omega: 0.060, phase: 2, skew: 0.5 }),
-  mode(0.30, 0.310, 0.95, { omega: 0.040, phase: 4, skew: 0.5 }),
-]);
-Object.assign(shared, clouds.uniforms, rows.uniforms);
 
 const STARS = 9; // plane waves; a star is wherever nearly all of them happen to agree
 
@@ -94,7 +80,7 @@ vec4 haze(vec3 ray, float lit) {
 export const skyGLSL = /* glsl */ `${mistGLSL}
 uniform float uPixel;
 uniform sampler2D uBow;                                    // what drops send back: rain, and mist
-${clouds.glsl}${rows.glsl}
+${heapsGLSL}
 
 // The rainbow, about the point opposite the sun: where there is rain and the sun shines on it.
 vec3 bow(vec3 d) {
@@ -114,31 +100,27 @@ vec4 veil(vec3 d, float height, float bank) {
   return vec4(mistlight(d, 1.) + back(d), exp(-uMist.x * (much.x * bank + much.y)));
 }
 
-vec3 sky(vec3 d, float spread) {
+/** 'open': how much of what is beyond the clouds you see. */
+vec3 sky(vec3 d, float spread, out float open) {
   vec3 light = air(d);
-  // clouds lie on a plane overhead
-  float up = max(d.y, 0.) + .06;
-  vec2 q = d.xz / up;
-  float haze = 1. - packet(60., sqrt(1. - min(1., up * up)));
-  float gap = (uPixel + 2. * sqrt(spread)) * (1. + dot(q, q));  // between samples on that plane
-  vec2 dx = vec2(gap, 0.), dy = vec2(0., gap);
-  float cover = clouds(q, dx, dy).x;
-  float comb = rows(q + vec2(.36, .93) * cover * .16, dx, dy).x;
-  float veil = .5 + .5 * sin(clamp(.9 * cover, -1.57, 1.57));
-  veil *= haze * veil * (.72 + .5 * comb);
+  vec4 heap = heaps(d, uPixel + 2. * sqrt(spread));
+  // a veil of thin cloud, all of it in the light
   float near = packet(2.5, dot(d, uSun)), down = uHour.y;
   vec3 thin = mix(vec3(470. - 140. * near, mix(.3, .55, near), .5 + 1.35 * near * near), vec3(300., .3, 1.75 + .5 * near), uHour.x);
   vec3 lit = film(thin.x + 38. * down, thin.y) * thin.z * exp(-1.25 * down)
            + film(668., .3) * (.012 + uHour.z * (.02 + .12 * packet(5., dot(d, uMoon))));
   float side = .5 + .5 * dot(d.xz, uSun.xz) / max(1e-4, length(d.xz) * length(uSun.xz));
   float heavy = mix(uWeather.y, uWeather.x, smoothstep(.3, .87, side));
-  light = mix(light, lit, clamp(.62 * veil, 0., 1.) * (1. - heavy));
-  if (heavy > 0.) {
-    light *= 1. + heavy * haze * (.16 * cover + .13 * comb);
-    if (uHour.w > 0.) light += heavy * (1. - uWeather.x) * uHour.w * .3 * bow(d);
-  }
-  return light + (1. - .8 * clamp(veil, 0., 1.)) * sunlight(d, spread);
+  light = mix(light, lit, heap.w * (1. - heavy)) * (1. + heavy * (heap.w - .2));
+  // and below it heaps. The sun makes them white, and gold when it is low. Where it does not get to they have the light of the sky. Thin rims let through what comes from behind
+  lit = (mix(film(366. + 100. * uEmber.x + 30. * down, .86) * 1.8, film(300., .3) * 3.6, uHour.x) * exp(-1.25 * down) + film(668., .3) * uHour.z * (.06 + .15 * packet(5., dot(d, uMoon)))) * (1. - .94 * uWeather.x);
+  light = light * (1. - heap.x) + (heap.y + 1.6 * near * near * heap.x * (1. - heap.x)) * lit
+        + (.5 * heap.x + .5 * heap.z) * uFill * mix(film(662., .3) * .62, film(640., .16) * .8, uHour.x) * mix(1., .8, uWeather.x);
+  if (heavy > 0. && uHour.w > 0.) light += heavy * (1. - uWeather.x) * uHour.w * .3 * bow(d);  // before all of them
+  open = (1. - min(.8, 1.3 * heap.w)) * (1. - heap.x);
+  return light + open * sunlight(d, spread);
 }
+vec3 sky(vec3 d, float spread) { float open; return sky(d, spread, open); }
 `;
 
 const nightGLSL = /* glsl */ `${banks.glsl}
@@ -253,18 +235,19 @@ export function makeSky() {
           vec2 way = d.xz / max(1e-4, length(d.xz)), dx = vec2(2., 0.), dy = dx.yx;
           mist = veil(d, uMist.y, d.y < .2 ? exp((1. - 5. * d.y) * (.8 * banks(way * 50., dx, dy).x + .6 * banks(way * 160., 2. * dx, 2. * dy).x)) : 1.);
         }
-        vec3 light = sky(d, 0.);
+        float open;
+        vec3 light = sky(d, 0., open);
         float dark = 1. / (1. + 60. * dot(light, light));  // the brighter the sky, the less gets through
         if (d.y > 0. && uHour.x < 1.) {
           vec3 at = uStars * d;
-          float clear = (1. - packet(9., sqrt(1. - d.y * d.y))) * dark * (1. - uWeather.x);
+          float clear = (1. - packet(9., sqrt(1. - d.y * d.y))) * dark * (1. - uWeather.x) * open;
           vec3 way = milkyWay(at);
           light += clear * ((2.2 + 60. * way.g) * stars(at) + .085 * min(uHour.y, 3.) * way);
         }
         if (uFill < .75) light += .3 * smoothstep(.75, .25, uFill) * halo(d);
         if (uRay.w > 0.) light += rays(d);
         vec4 disc = moon(d);
-        light += disc.a * disc.rgb * (.25 + .75 * dark) * (1. - .96 * uWeather.x);
+        light += disc.a * disc.rgb * (.25 + .75 * dark) * (1. - .96 * uWeather.x) * open;
         gl_FragColor = vec4(encode(mix(mist.rgb, light, mist.a)) + dither(gl_FragCoord.xy), 1.);
       }`,
   });
