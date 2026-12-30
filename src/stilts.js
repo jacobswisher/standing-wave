@@ -5,7 +5,7 @@ import { psiGLSL, TAU } from './psi.js';
 import { airGLSL, hazeGLSL } from './sky.js';
 import { makeSlots, send } from './slots.js';
 import { pastGLSL } from './trees.js';
-import { land, shared } from './world.js';
+import { land, lens, shared } from './world.js';
 
 // How large birds look that stand on long legs: herons, storks and flamingos. What they do is told in waders.js.
 //
@@ -365,7 +365,7 @@ export function makeStilts(name, most) {
       let straight = 0.02, bent = 1.6 * long; // how far it keeps its direction, so that it is as long as it is
       for (let k = 0; k < 10; k++) { const t = (straight + bent) / 2; if (length(a, u, head, v, t) < long) straight = t; else bent = t; }
       const eye = shared.uEye.value, off = Math.hypot(at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]), [high, gx, gz, gloom, rock] = fall;
-      for (const flock of [off < NEAR && near.count < near.room ? near : far, gloom > 0.01 ? dark : null]) {
+      for (const flock of [off / lens.power < NEAR && near.count < near.room ? near : far, gloom > 0.01 ? dark : null]) {
         if (!flock || flock.count >= flock.room) continue;
         const n = flock.count++, { slots } = flock;
         slots.place.setXYZW(n, ...at, size);

@@ -85,6 +85,7 @@ const check = (name, ok, detail = '') => {
     const [ledges, banks, buried, { later }] = await Promise.all(['ledges', 'banks', 'buried', 'later'].map((name) => import(`/src/${name}.js`)));
     const frames = (n) => new Promise((done) => { (function next() { if (n-- > 0) requestAnimationFrame(next); else done(); })(); });
     const press = async (code, n) => { dispatchEvent(new KeyboardEvent('keydown', { code })); await frames(2); dispatchEvent(new KeyboardEvent('keyup', { code })); await frames(n); };
+    const spy = async (n) => { dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyZ' })); await frames(n); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyZ' })); await frames(8); };
     const go = async (what, x, z, far, n, pitch = -0.25) => { globalThis.doing = what; Object.assign(you, { x: x + 0.6 * far, z: z + 0.8 * far, vx: 0, vz: 0, yaw: Math.atan2(0.6, 0.8), pitch }); await frames(n); };
     const until = async (what, most) => { while (!what() && most-- > 0) await frames(1); return Boolean(what()); }, near = {};
     const tap = async (n) => { for (const type of ['pointerdown', 'pointerup']) dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', clientX: 100, clientY: 220, bubbles: true })); await frames(n); };
@@ -102,6 +103,8 @@ const check = (name, ok, detail = '') => {
     for (const [what, time] of [['in a storm', 1303], ['under northern lights', 1650], ['in the mist', 1890]]) { globalThis.doing = what; hours.time = time; await frames(12); }
     hours.time = 760;
     await go('at a pond', 83, 2268, 9, 14); await go('in the wood', -60, 1330, 0, 12);
+    globalThis.doing = 'through a spyglass, in the wood'; await spy(14); await go('through a spyglass, in a meadow', -22, 2229, 55, 10, -0.05); await spy(14);
+    hours.time = 1560; await go('through a spyglass, by night', -16.8, 348, 0, 6, 0.6); await spy(14); hours.time = 760;
     globalThis.doing = 'with the map'; await press('Tab', 14); await press('Tab', 4);
     globalThis.doing = 'with a card'; await press('KeyP', 8);
     return near;

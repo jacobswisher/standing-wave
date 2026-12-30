@@ -9,7 +9,7 @@ import { placesNear } from './places.js';
 import { psiGLSL, re, TAU } from './psi.js';
 import { EYE } from './walker.js';
 import { water } from './water.js';
-import { gusts, land, mirrorGLSL, shared, view } from './world.js';
+import { gusts, land, lens, mirrorGLSL, shared, view } from './world.js';
 
 // What stands about on the shore: puts it on the sand, or on the sea, and lights its lamps.
 
@@ -258,7 +258,7 @@ export function makeLandmarks() {
       const feet = (you.eye ?? 0) - EYE;
       landmarks.near = near.filter(({ key }) => standingNow.has(key)).map(({ key, away }) => {
         const it = standingNow.get(key), { mesh, kind, c, s } = it;
-        mesh.geometry = shape(it, away > FAR);
+        mesh.geometry = shape(it, away / lens.power > FAR);
         mesh.visible = true;
         const dx = it.x - you.x, dz = it.z - you.z, ground = land.at(dx, dz)[0];
         let height = ground + it.sink, upright = it.up, own = it.x + it.z;
@@ -273,7 +273,7 @@ export function makeLandmarks() {
         mesh.scale.setScalar(grown);
         face(mesh, along.set(c, (it.rise ?? 0), s), up.set(...upright));
         if (it.part) {
-          it.part.geometry = ready(STANCE[kind].moves, away > FAR);
+          it.part.geometry = ready(STANCE[kind].moves, away / lens.power > FAR);
           MOVES[kind](it, Math.min(0.1, Math.max(0, t - last)), { dx, dz, away });
         }
         mesh.updateMatrixWorld();

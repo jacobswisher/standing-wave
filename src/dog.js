@@ -7,7 +7,7 @@ import { makePelt } from './pelt.js';
 import { re, TAU } from './psi.js';
 import { water } from './water.js';
 import { weather } from './weather.js';
-import { land, shared, skyline, sunlit, view } from './world.js';
+import { land, lens, shared, skyline, sunlit, view } from './world.js';
 
 // A dog that lives here somewhere. The first time it keeps its distance, until it has made up its mind about you. From then
 // on it comes along for a while whenever it feels like it, or when you blow a whistle, if you have found one. It runs ahead,
@@ -622,7 +622,7 @@ export function makeDog(hud) {
     const { uniforms, skin, coat, sunk, contact } = pelt, dx = dog.x - you.x, dz = dog.z - you.z, off = away(), inside = view()(dx, dz, 1.1);
     const [ground, gx, gz] = land.at(dx, dz);
     if (!(lit > now)) { sun = sunlit(dx, ground + 0.4, dz); lit = now + 0.5 + 0.4 * chance(); }
-    pelt.look(off, about.fine ?? 1);
+    pelt.look(off / lens.power, about.fine ?? 1);
     skin.visible = coat.visible = inside;
     sunk.visible = inside && dog.depth > 0.04 && off < 40;
     contact.visible = inside && dog.swims < 0.9 && off < 40;

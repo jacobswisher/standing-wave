@@ -311,6 +311,7 @@ export const hud = {
   flies: 0,                  // 1: you hold its string, 2: you see what it sees
   whistles: false,           // whether you have a whistle
   charts: false,             // whether you look at the map: then fingers move that, see input.js
+  glass: false,              // whether you look through your spyglass
   faces: 0,                  // which way you look, radians
   goal: null,                // where you want to go: { turn: how far to the right of that, radians, far: m }
   blow() { blown = 1; },

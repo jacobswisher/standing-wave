@@ -230,6 +230,9 @@ export function skyline(x, z, eye, [dx, dz]) {
   return most;
 }
 
+/** How many times closer everything looks: 1, unless you look through your spyglass. */
+export const lens = { power: 1 };
+
 // Uniforms every shader shares.
 export const shared = {
   uPsi: { value: 1 },
@@ -238,6 +241,8 @@ export const shared = {
   uFan: { value: [0, TAU, 1, 0] }, // heading and spread of what you see of the ground, its mesh's spokes, how far behind you it begins
   uSun: { value: [0, 0.1, -1] },  // unit vector towards the sun
   uMoon: { value: [0, -0.1, 1] },
+  uWander: { value: [0, -1, 0, 0, -1, 0, 0, -1, 0] }, // the same towards three planets
+  uMoons: { value: [0, 0, 0, 0] }, // see wanderers.js
   uLamp: { value: [0, 0.1, -1] }, // towards the one of them that casts the shadows
   uAcross: { value: [-1, 0] },    // level, and square to the way there: how far something is beside the beam
   uBeam: { value: 1 },            // how bright it is; 1 is the low sun
@@ -262,6 +267,7 @@ export const shared = {
   uTide: { value: 0 },            // level of the still sea
   uBrim: { value: 0 },            // that of the water about you, which is where the mirror lies
   uPixel: { value: 0.002 },       // radians one pixel covers
+  uPower: { value: 1 },           // see lens
   uPlace: { value: here },        // where you are in the world, m
   ...landWaves.uniforms, ...ripples.uniforms, ...drift.uniforms, ...wrack.uniforms, ...crumbs.uniforms, ...gusts.uniforms,
   ...clods.uniforms, ...jag.uniforms, ...plates.uniforms,

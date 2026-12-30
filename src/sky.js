@@ -3,8 +3,10 @@ import { mistbow, rainbow, SAMPLES, WIDEST } from './bow.js';
 import { heapsGLSL } from './heaps.js';
 import { later } from './later.js';
 import { banks, mistGLSL } from './mist.js';
+import { moonGLSL, moonUniforms } from './moon.js';
 import { psiGLSL } from './psi.js';
 import { lightGLSL, LIGHTS } from './light.js';
+import { wanderersGLSL } from './wanderers.js';
 import { shared } from './world.js';
 
 const STARS = 9; // plane waves; a star is wherever nearly all of them happen to agree
@@ -123,8 +125,8 @@ vec3 sky(vec3 d, float spread, out float open) {
 vec3 sky(vec3 d, float spread) { float open; return sky(d, spread, open); }
 `;
 
-const nightGLSL = /* glsl */ `${banks.glsl}
-uniform float uTime;
+const nightGLSL = /* glsl */ `${banks.glsl}${moonGLSL}${wanderersGLSL}
+uniform float uTime, uPower;
 uniform mat3 uStars;
 uniform vec3 uEye, uShine[${LIGHTS}];
 uniform vec4 uLight[${LIGHTS}];
@@ -139,6 +141,28 @@ vec3 stars(vec3 d) {
   }
   float agree = dot(z, z);
   return pow(agree, 9.) * film(180. + 200. * fract(agree * 31.), .7);
+}
+
+// Through a spyglass they stay as small as they are, and there are more of them. How fast the waves fall out of step at a
+// place tells where, close by, they agree best, and how well. 'fine': how many of their crests there are in a radian;
+// 'few': the higher, the fewer of them are bright.
+vec3 spied(vec3 d, float fine, float own, float few) {
+  vec2 z = vec2(0.);
+  vec3 a = vec3(0.), b = vec3(0.);
+  for (int i = 0; i < ${STARS}; i++) {
+    float n = float(i), y = 1. - 2. * (n + .5) / ${STARS}.;
+    vec3 k = fine * vec3(sqrt(1. - y * y) * cos(2.39996 * n), y, sqrt(1. - y * y) * sin(2.39996 * n));
+    vec2 w = psi(1. / ${STARS}., dot(k, d) + n * n * (1. + own) + .02 * n * uTime);
+    z += w;
+    a -= w.y * k;
+    b += w.x * k;
+  }
+  float agree = dot(z, z), bends = fine * fine / 3.;
+  vec3 falls = 2. * (z.x * a + z.y * b);
+  falls -= d * dot(falls, d);
+  float best = agree + dot(falls, falls) / (4. * bends * max(.35, agree)), off = length(falls) / (2. * bends * max(.35, best)) * uPower;
+  float bright = few < 9. ? pow(.5 + .5 * psi(1., 61. * best).x, 2.5) * smoothstep(.2, .45, agree) : 1.; // of very many each has its own
+  return bright * pow(min(1., best), few) * exp(-9. * 36300. * off * off) * film(180. + 200. * fract(best * 31.), .7);
 }
 
 // Our galaxy from within: a packet about a great circle, torn by lanes of dust. Every wave of the
@@ -185,27 +209,12 @@ vec3 rays(vec3 d) {
   float wide = .3 + .02 * abs(along);
   return film(330., .35) * uRay.w * .085 * exp(-dot(gap, gap) / (wide * wide) - abs(along) / 150. - seen / 330.) / (wide * sqrt(sine));
 }
-
-// The moon, with its seas, lit by the sun from wherever that is now.
-vec4 moon(vec3 d) {
-  const float SIZE = .023;                                 // radians, five times what it should be
-  if (dot(d, uMoon) < 1. - .52 * SIZE * SIZE) return vec4(0.);
-  vec3 right = normalize(cross(uMoon, vec3(0., 1., 0.))), up = cross(right, uMoon);
-  vec2 q = vec2(dot(d, right), dot(d, up)) / SIZE;
-  float r = length(q);
-  vec3 n = vec3(q, sqrt(max(0., 1. - r * r)));             // z points at you
-  float sunlit = smoothstep(-.03, .22, dot(n, vec3(dot(uSun, right), dot(uSun, up), -dot(uSun, uMoon))));
-  float seas = psi(.5, 3.1 * q.x + 2.3 * q.y + .4).x + psi(.45, 4.7 * q.y - 2.9 * q.x + 2.6).x
-             + psi(.3, 7.9 * q.x + 5.2 * q.y + 1.).x + psi(.16, 17. * q.x - 11. * q.y).x + psi(.12, 13. * q.x + 23. * q.y).x;
-  float there = 1. - smoothstep(1. - uPixel / SIZE, 1. + uPixel / SIZE, r);
-  return vec4(film(300., .35) * sunlit * (1.05 - .42 * smoothstep(-.25, .75, seas)), there);
-}
 `;
 
 export function makeSky() {
   const texels = new Uint16Array(8 * SAMPLES), table = new DataTexture(texels, SAMPLES, 2);
   Object.assign(table, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter });
-  shared.uBow = { value: table };
+  Object.assign(shared, { uBow: { value: table } }, moonUniforms);
   later(function* () { // nobody sees a bow within the first seconds
     const colours = [...yield* rainbow(), ...yield* mistbow()];
     for (let i = 0; i < texels.length; i++) texels[i] = DataUtils.toHalfFloat(i % 4 === 3 ? 1 : colours[3 * (i >> 2) + i % 4]);
@@ -238,15 +247,16 @@ export function makeSky() {
         float open;
         vec3 light = sky(d, 0., open);
         float dark = 1. / (1. + 60. * dot(light, light));  // the brighter the sky, the less gets through
+        vec4 disc = moon(d, uPower);
         if (d.y > 0. && uHour.x < 1.) {
-          vec3 at = uStars * d;
-          float clear = (1. - packet(9., sqrt(1. - d.y * d.y))) * dark * (1. - uWeather.x) * open;
-          vec3 way = milkyWay(at);
-          light += clear * ((2.2 + 60. * way.g) * stars(at) + .085 * min(uHour.y, 3.) * way);
+          vec3 at = uStars * d, way = milkyWay(at), many = uPower > 1. ? (1. + .5 * (uPower - 1.)) * (spied(at, 330., 0., 9.) + .3 * smoothstep(1.2, 4., uPower) * spied(at, 810., .37, 9.)) : stars(at);
+          float fades = smoothstep(3.2, 6.5, uPower);
+          if (fades > 0. && way.g > .004) { many += fades * way.g * (26. * spied(at, 1700., .71, 6.) + 34. * spied(at, 3100., .19, 6.)); way *= 1. - .55 * fades; } // the Milky Way is nothing but stars
+          float open_ = dark * (1. - uWeather.x) * open * (1. - disc.a), level = sqrt(1. - d.y * d.y);
+          light += open_ * ((1. - packet(9., level)) * ((2.2 + 60. * way.g) * many + .085 * min(uHour.y, 3.) * way) + (1. - packet(60., level)) * wanderers(d, uPower));
         }
         if (uFill < .75) light += .3 * smoothstep(.75, .25, uFill) * halo(d);
         if (uRay.w > 0.) light += rays(d);
-        vec4 disc = moon(d);
         light += disc.a * disc.rgb * (.25 + .75 * dark) * (1. - .96 * uWeather.x) * open;
         gl_FragColor = vec4(encode(mix(mist.rgb, light, mist.a)) + dither(gl_FragCoord.xy), 1.);
       }`,

@@ -9,7 +9,7 @@ import { makeSlots, send } from './slots.js';
 import { fallen } from './stilts.js';
 import { FRAMES, LEG, LINE, ROW, WIDE } from './strides.js';
 import { pastGLSL } from './trees.js';
-import { shared } from './world.js';
+import { lens, shared } from './world.js';
 
 // How a roe deer and a rabbit look. Every part of them is a sheet drawn out straight (see forms.js); the graphics card bends it along the lines that strides.js
 // gives it, one row of a table for each animal, so that however many there are, they are drawn all at once. Their hair is short: it is a few waves that run
@@ -335,11 +335,11 @@ export function makeHides(kind, most) {
      */
     put(row, { away, sun = 1, horns = 0, spots = 0, flare = 0, ears = [0, 0, 0, 0], roll = 0, breath = 0, tail = 0, lies = 0, fall = [0, 0, 0, 0], floor = fall }) {
       if (count >= most) return;
-      const at = 4 * WIDE * count, [high, gx, gz, gloom, rock] = fall;
+      const at = 4 * WIDE * count, [high, gx, gz, gloom, rock] = fall, off = away / lens.power;
       data.set(row, at);
       data.set(ears, at + 4 * ROW.ears);
-      data.set([sun, horns, spots, flare, roll, breath, lies, tail, high, gx, gz, rock ? -gloom : gloom, floor[0], floor[1], floor[2], away < 60 ? 0.9 : 0], at + 4 * ROW.marks);
-      for (const set of [away < close ? near : far, gloom > 0.01 ? dark : null, away < 60 ? bed : null]) if (set) set.slots.who.setX(set.count++, count);
+      data.set([sun, horns, spots, flare, roll, breath, lies, tail, high, gx, gz, rock ? -gloom : gloom, floor[0], floor[1], floor[2], off < 60 ? 0.9 : 0], at + 4 * ROW.marks);
+      for (const set of [off < close ? near : far, gloom > 0.01 ? dark : null, off < 60 ? bed : null]) if (set) set.slots.who.setX(set.count++, count);
       count++;
     },
     done() {

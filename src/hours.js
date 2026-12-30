@@ -1,6 +1,7 @@
 import { emission, film } from './light.js';
 import { scatter, TAU } from './psi.js';
 import { weather } from './weather.js';
+import { moonsAt, WANDERERS } from './wanderers.js';
 import { shared } from './world.js';
 
 // The hours. Sun, moon and stars turn about one pole. The sun lingers where it is low: golden light
@@ -69,6 +70,8 @@ export const hours = {
     // one of them casts the shadows; they change places while neither does
     shared.uSun.value = sun;
     shared.uMoon.value = moon;
+    shared.uWander.value = WANDERERS.flatMap(([behind, above]) => heaven(turned - behind, above));
+    shared.uMoons.value = moonsAt(time);
     const [x, , z] = shared.uLamp.value = up ? sun : moon, low = Math.hypot(x, z);
     shared.uAcross.value = [z / low, -x / low];
     shared.uBeam.value = clear * (1 - 0.35 * hours.mist) * (up ? up * (1 + 0.35 * day) : 0.11 * moonlight);

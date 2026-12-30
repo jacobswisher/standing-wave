@@ -9,7 +9,7 @@ import { airGLSL, hazeGLSL, skyGLSL } from './sky.js';
 import { nearGLSL } from './soil.js';
 import { pastGLSL } from './trees.js';
 import { drops, late, nets, RUN, water } from './water.js';
-import { land, shared, sunlitGLSL, view } from './world.js';
+import { land, lens, shared, sunlitGLSL, view } from './world.js';
 
 // How ledges of rock look (where they are, and their shape, is told in ledges.js), and the water that stays on them.
 // Whoever looks into a pool sees its bed where the beam from their eye, bent at the surface, meets it.
@@ -434,7 +434,7 @@ export function makeRock() {
       }
       const seen = view();
       rocks.near = near.filter(({ key, away }) => there.get(key).mesh && away < SEEN).map(({ key, away }) => {
-        const site = there.get(key), { ledge, mesh, over, shapes, sunk } = site, dx = ledge.x - you.x, dz = ledge.z - you.z, which = +(away > NEAR);
+        const site = there.get(key), { ledge, mesh, over, shapes, sunk } = site, dx = ledge.x - you.x, dz = ledge.z - you.z, which = +(away / lens.power > NEAR);
         const grown = Math.sin(Math.PI / 2 * Math.min(1, (SEEN - away) / 30)) ** 2; // out of the sand, while it is far
         mesh.geometry = shapes[which];
         over.geometry = sunk[which];

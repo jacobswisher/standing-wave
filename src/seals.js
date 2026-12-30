@@ -5,7 +5,7 @@ import { makeFur, POINTS, SINCE, STEP, WAKE } from './fur.js';
 import { hours } from './hours.js';
 import { re, scatter, TAU, vacuum } from './psi.js';
 import { water } from './water.js';
-import { land, shared, sunlit, view } from './world.js';
+import { land, lens, shared, sunlit, view } from './world.js';
 
 // Seals. They lie about on banks by the sea (see banks.js) and now and then one of them sings. Whoever comes close
 // gets looked at, and too close, they are off: over the sand by a wave that runs through the whole body, from the
@@ -305,7 +305,7 @@ export function makeSeals() {
     if (!(seal.lit > now)) { seal.sun = sunlit(dx, seal.y + 0.3, dz); seal.lit = now + 0.7 + 0.5 * chance(); }
     let top = -Infinity;
     for (let k = 0; k < POINTS; k++) top = Math.max(top, spine[4 * k + 1]);
-    fur.look(away);
+    fur.look(away / lens.power);
     dry.visible = inside && top + 0.25 * seal.size > level;
     sunk.visible = inside && wade > 0.05 && away < 60;
     glow.visible = Boolean(seal.wake) && away < 60 && shared.uFill.value < 0.75 && seen(dx, dz, 5);

@@ -12,7 +12,7 @@ import { triangles, weave } from './sheets.js';
 import { airGLSL, hazeGLSL } from './sky.js';
 import { makeSlots, send } from './slots.js';
 import { pastGLSL } from './trees.js';
-import { land, shared, sunlit, view, wrack } from './world.js';
+import { land, lens, shared, sunlit, view, wrack } from './world.js';
 
 // What the sea leaves on the sand: shells, pebbles, weed and sticks, most of it in the line where the
 // highest waves end. And among them now and then a gift: see gifts.js.
@@ -263,7 +263,7 @@ export function makeStrewn() {
   NAMES.forEach(prepare);
 
   const cells = new Map(), gifts = giftsAbout(FAR);
-  let near = [], from = [Infinity, 0];
+  let near = [], from = [Infinity, 0], least = REACH; // how far off small things are listed, too, but for 2 m
   /** Lists what lies within reach of (x, z): small things near by, large ones farther off. */
   function look(x, z) {
     from = [x, z];
@@ -275,10 +275,11 @@ export function makeStrewn() {
       if (away > FAR) continue;
       const key = i * 1e6 + j;
       if (!cells.has(key)) cells.set(key, strew(i, j));
-      for (const one of cells.get(key)) if (one.large || away < REACH + 2) near.push(one);
+      for (const one of cells.get(key)) if (one.large || away < least + 2) near.push(one);
     }
   }
-  const reachOf = ({ large, gift }) => (large ? FAR : gift ? GLINTS : REACH);
+  /** Through a spyglass you see small things farther off, and no more of them, as you see less to both sides. */
+  const reachOf = ({ large, gift }) => (large ? FAR : Math.min(FAR - 2, (gift ? GLINTS : REACH) * Math.sqrt(lens.power)));
   /** Bare rock is swept clean by every tide; and what lies in a pool, nobody sees. */
   const swept = (rock) => rock && (rock.stone || rock.level > rock.high);
 
@@ -300,7 +301,8 @@ export function makeStrewn() {
      * spread over an offset.
      */
     gather(you, packets, covered, t) {
-      if (Math.hypot(you.x - from[0], you.z - from[1]) > 1) look(you.x, you.z);
+      const most = reachOf({});
+      if (Math.hypot(you.x - from[0], you.z - from[1]) > 1 || most > least || (most === REACH && least > REACH)) { least = most > REACH ? FAR - 2 : REACH; look(you.x, you.z); }
       for (const pair of Object.values(kinds)) for (const one of pair) one.count = 0;
       const seen = view(), up = Math.max(0, shared.uEye.value[1] - you.eye); // from high up small things are too small to be seen
       for (const thing of near) {
@@ -308,7 +310,7 @@ export function makeStrewn() {
         const dx = x - you.x, dz = z - you.z, away = Math.hypot(dx, dz), reach = reachOf(thing) - (large ? 0 : up);
         if (thing.gone || away > reach || !seen(dx, dz, 0.4, h)) continue;
         if (!kinds[shape]) prepare(shape);
-        const ways = kinds[shape], one = ways[away + up < CLOSE ? 0 : large && away + up > AFAR ? ways.length - 1 : 1]; // of gifts there are only two
+        const ways = kinds[shape], one = ways[(away + up) / lens.power < CLOSE ? 0 : large && (away + up) / lens.power > AFAR ? ways.length - 1 : 1]; // of gifts there are only two
         if (one.count === one.most || covered(dx, dz)) continue;
         const rock = land.rock(dx, dz);
         if (swept(rock)) continue;

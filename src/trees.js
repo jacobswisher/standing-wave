@@ -18,7 +18,7 @@ import { makeShoots, shootsGLSL } from './shoots.js';
 import { makeSlots, send } from './slots.js';
 import { LAIN, SORTS } from './trunks.js';
 import { weather } from './weather.js';
-import { gusts, land, mirrorGLSL, shared, sunlit, view } from './world.js';
+import { gusts, land, lens, mirrorGLSL, shared, sunlit, view } from './world.js';
 
 // Pines on the dunes, and bare wood where the sea has come. All of them are drawn from the same few lines (see boughs.js): the
 // graphics card bends them in the wind, puts bark around them, and at their ends the pictures of shoots (see shoots.js), each
@@ -30,6 +30,7 @@ const SHADY = 95;                // m, no farther are shadows cast
 const MOST = 170;                // trees at once
 const CLOSE = [28, 42], CROWD = 17; // m, up to where you see the tree itself, and beyond which a picture of it: the closer, the more there are than so many within that
 const ABOUT = 118;               // m, within which it matters where they are at any moment
+const SOME = 9;                  // of them you see at most, themselves and not a picture, through a spyglass
 const LYING_MOST = 40;           // trunks that lie, at once
 const THINS = 150;               // m, from where on others hide one of a wood
 // The farther off, the fewer lines and shoots are drawn of a tree, up to how far off, m; what is left of the shoots is larger.
@@ -251,14 +252,14 @@ const crowns = new ShaderMaterial({
   uniforms: shared, side: DoubleSide, alphaToCoverage: true,
   vertexShader: /* glsl */ `
     ${psiGLSL}${hazeGLSL}${mirrorGLSL}${treeGLSL}${shootGLSL}${shootsGLSL}${dressGLSL}
-    uniform float uBeam;
+    uniform float uBeam, uPower;
     ${shedGLSL}${pastGLSL}
     varying vec3 vShoot, vWood, vNeedle, vOther;   // how far along it, and to its side; what it wears; the light that its wood gives back, and its needles
     varying vec4 vHaze;
     void main() {
       vec4 at, way, inside;
       vec3 p;
-      float keep = clamp(pow(${NEAR.toFixed(1)} / max(1., length(root.xz)), 1.1), ${LEAST}, 1.) * (uMirror < 0. ? ${MIRRORED} : 1.);
+      float keep = clamp(pow(${NEAR.toFixed(1)} * uPower / max(1., length(root.xz)), 1.1), ${LEAST}, 1.) * (uMirror < 0. ? ${MIRRORED} : 1.);
       vec3 corner = shoot(keep, uEye, vec3(0.), at, way, inside, p), ray = p - uEye;
       float away = length(ray), tone = inside.w, bare = step(${ALIVE.toFixed(1)}, own.x + .5);
       ray /= max(.01, away);
@@ -392,7 +393,6 @@ export function makeTrees() {
       close = Math.min(CLOSE[1], Math.max(CLOSE[0], CLOSE[1] * Math.sqrt(CROWD / (1 + all.filter(({ alive, far }) => alive && far < CLOSE[1]).length))));
       all = all.filter(({ alive, far }) => far < (alive ? ABOUT : HORIZON) + 8);
     }
-    shared.uClose.value += Math.max(-0.12, Math.min(0.12, close - shared.uClose.value));
     afar.follow(x, z, Math.max(0.08, 0.5 + 0.5 * weather.fair + 0.55 * weather.gloom));
     const found = [], risen = vacuum.amplitude > 0.9999;
     for (const tree of all) {
@@ -485,9 +485,17 @@ export function makeTrees() {
     shared.uCanopyAt.value[3] = shades.reduce((sum, [{ count }]) => sum + count, 0);
   }
 
+  /** Up to how far off you see the trees themselves, m: through a spyglass farther, as long as they are not too many. */
+  function near(seen) {
+    let n = 0;
+    const last = lens.power > 1 ? trees.near.find(({ alive, dx, dz, reach }) => alive && seen(dx, dz, reach) && ++n > SOME) : null;
+    return Math.max(close, Math.min(close * lens.power, ABOUT - 6, last?.away ?? Infinity));
+  }
+
   /** Plants those that you see, and lets those cast shadows whose shadows you see. */
   function look(t) {
-    const seen = view(), lies = lay(here);
+    const seen = view(), lies = lay(here), most = near(seen), fast = lens.power > 1 || shared.uClose.value > CLOSE[1] ? 5 : 0.12;
+    shared.uClose.value += Math.max(-fast, Math.min(fast, most - shared.uClose.value));
     for (const sort of [...drawn.flat(), ...laid]) forget(sort);
     if (timber.texture) {
       if (lies) choose(t, seen, lies);
@@ -495,7 +503,7 @@ export function makeTrees() {
         if (tree.alive && tree.away > shared.uClose.value || !seen(tree.dx, tree.dz, tree.reach + 1, 0, tree.height + tree.rise)) continue;
         ready(tree, t);
         for (const sorts of drawn) {
-          const sort = sorts.find(({ far, count, most }) => tree.away < far && count < most);
+          const sort = sorts.find(({ far, count, most }) => tree.away / lens.power < far && count < most);
           if (sort) put(sort, tree);
         }
       }
@@ -503,7 +511,7 @@ export function makeTrees() {
     if (timber.texture) for (const log of trees.lying) {
       if (!seen(...log.middle, log.reach + 0.5, 0, log.height + 2.5)) continue;
       ready(log, t);
-      const sort = laid.find(({ far, count, most }) => log.away < far && count < most);
+      const sort = laid.find(({ far, count, most }) => log.away / lens.power < far && count < most);
       if (sort) put(sort, log);
     }
     for (const sort of [...drawn.flat(), ...laid]) show(sort);

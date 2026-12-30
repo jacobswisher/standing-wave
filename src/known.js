@@ -44,6 +44,17 @@ export function look(seen, x, z, far) {
   return fresh;
 }
 
+/** The same through a spyglass, [dx, dz] being the way it points: only what no land hides is remembered, but from farther off. */
+export function peer(seen, x, z, eye, [dx, dz], far) {
+  let fresh = 0, steep = -Infinity;
+  for (let r = 12; r < far; r += 12) {
+    const [px, pz] = [x + r * dx, z + r * dz], rise = (Math.max(0, land.survey(px, pz)[0]) - eye) / r;
+    if (rise >= steep) fresh += look(seen, px, pz, 0.72 * cell);
+    steep = Math.max(steep, rise);
+  }
+  return fresh;
+}
+
 /** The squares as text, eight to a letter, and back again. */
 export const fold = (seen) => btoa(Array.from({ length: Math.ceil(ALL / 8) }, (_, n) => String.fromCharCode([0, 1, 2, 3, 4, 5, 6, 7].reduce((sum, bit) => sum + (seen[8 * n + bit] ? 1 << bit : 0), 0))).join(''));
 export function unfold(text) {
