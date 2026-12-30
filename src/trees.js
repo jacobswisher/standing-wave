@@ -3,16 +3,18 @@ import {
 } from 'three';
 import { makeAfar } from './afar.js';
 import { bodyGLSL } from './body.js';
-import { ALIVE, AT, fell, RINGS, SHOOTS, timber } from './boughs.js';
+import { ALIVE, AT, fell, KINDS, RINGS, SHOOTS, timber } from './boughs.js';
 import { SPACING } from './forest.js';
 import { groveAt } from './grove.js';
 import { later } from './later.js';
 import { BLOWS, dressGLSL, limbGLSL, MIRRORED, shootGLSL, skins, squares, treeGLSL } from './limbs.js';
 import { lightGLSL, shedGLSL } from './light.js';
+import { FAR as LYING, logsNear, solidOf, topOf as top } from './logs.js';
 import { im, psiGLSL, re, TAU, vacuum } from './psi.js';
 import { airGLSL, hazeGLSL } from './sky.js';
 import { makeShoots, shootsGLSL } from './shoots.js';
 import { makeSlots, send } from './slots.js';
+import { LAIN, SORTS } from './trunks.js';
 import { weather } from './weather.js';
 import { gusts, land, mirrorGLSL, shared, sunlit, view } from './world.js';
 
@@ -89,7 +91,7 @@ const limbs = new ShaderMaterial({
     ${psiGLSL}${hazeGLSL}${mirrorGLSL}${treeGLSL}${limbGLSL}
     varying vec3 vPos, vNormal;
     varying vec4 vHaze, vBark;     // around it, along it, how thick it is, m; how far up the tree
-    varying vec3 vLight;           // how much of the lamp's light may get there; and of the sky's; whether it is bare wood
+    varying vec3 vLight;           // how much of the lamp's light may get there; and of the sky's (above 1: on a cut, and the more the nearer to its middle); whether it is bare wood (below 0: how much moss)
     void main() {
       vec3 n;
       float thick, away = length(root.xyz - uEye);
@@ -101,6 +103,13 @@ const limbs = new ShaderMaterial({
       vBark = vec4(TAU * grid.w, (grid.x < ${RINGS.trunk.toFixed(1)} ? p.y : 3.6 * length(p - middle.xyz)) * root.w + own.w, max(thick * root.w, .004), p.y);
       float shade = through(p, inside, wide.xyz), deep = smoothstep(1.5, .3, dot(inside, inside));
       vLight = vec3(mix(state.y, state.z, clamp(p.y, 0., 1.)) * mix(mix(shade, 1., .8 * dead), 1., abs(state.w)), 1. - (.62 - .5 * dead) * deep, dead);
+      if (lies() > .5) {
+        vec3 first = timber(own.x, 0.).xyz;
+        float cap = grid.x < .5 || abs(grid.x - ${(RINGS.trunk - 1).toFixed(1)}) < .5 ? 1. : 0., has = step(own.x, ${(KINDS + SORTS.findIndex((sort) => !LAIN[sort].bark) - 0.5).toFixed(1)});
+        vNormal = turned(normalize(vec3(n.x - state.z * n.y, n.yz)));
+        vBark = vec4(TAU * grid.w, distance(p, first) * root.w + own.w, max(thick * root.w, .004), .4 * length(p.xz));
+        vLight = vec3(state.y, 1. + cap, mix(1., state.x, has));
+      }
       vHaze = haze(vPos - uEye, vLight.x);
       gl_Position = projectionMatrix * viewMatrix * vec4(vPos.x, mirrored(vPos.y), vPos.z, 1.);
     }`,
@@ -133,10 +142,10 @@ const limbs = new ShaderMaterial({
     }
     void main() {
       vec3 v = vPos - uEye, n = normalize(vNormal);
-      float away = length(v), dead = vLight.z, up = vBark.w;
+      float away = length(v), dead = max(0., vLight.z), mossy = max(0., -vLight.z), up = vBark.w, cut_ = step(1.001, vLight.y);
       v /= away;
       // bark: plates between furrows, longer than wide; old and grey below, thin and red farther up. Bare wood has cracks along the grain
-      float r = vBark.z, pixel = uPixel * away, fine = smoothstep(.016, .004, pixel), old = smoothstep(.45, .1, up), dark = 0., tone = 0.;
+      float r = vBark.z, pixel = uPixel * away, fine = smoothstep(.016, .004, pixel) * (1. - cut_), old = smoothstep(.45, .1, up), dark = 0., tone = 0.;
       // around it and along it: a place, how far the next pixel is, and how steep it is there
       vec2 q = vec2(vBark.x + dead * .35 * vBark.y, vBark.y), right = dFdx(q) * vec2(r, 1.), up_ = dFdy(q) * vec2(r, 1.), foot = abs(right) + abs(up_), rise = vec2(0.);
       if (fine > 0.) {
@@ -175,12 +184,17 @@ const limbs = new ShaderMaterial({
         ? film(382. - 10. * tone, .1 + .02 * tone) * (1. + .12 * tone) * mix(.82, 1.12, smoothstep(.1, .7, up))
         : film(mix(430., 410., old) + 6. * tone, mix(.42, .24, old)) * mix(.62, .56, old) * (1. + .16 * tone);
       coat *= 1. - mix(.5, .8, max(old, dead)) * dark;
+      if (cut_ > .5) coat = film(384., .14) * (.74 + .13 * smoothstep(.003, .001, pixel) * cos(${(2 * Math.PI / 0.0075).toFixed(1)} * r + 2.5 * cos(3. * vBark.x))) * mix(1., .8, mossy); // rings, one a year
+      if (mossy > 0.) {              // moss sits on top, where the rain stays
+        float much = smoothstep(.1, .8, n.y + psi(.3, 5.3 * q.y + 2. * q.x).x + psi(.22, 13. * q.y - 3. * q.x + 1.).x - 1.1 * (1. - mossy));
+        coat = mix(coat, film(826., .6) * (.4 + .1 * tone + .1 * psi(1., 41. * q.y + 9. * q.x).x), .92 * much);
+      }
       // the tide has left it dark and green as far as it comes
       float wet = smoothstep(.34, .1, vPos.y - uTide);
       coat *= mix(vec3(1.), film(838., .3) * .55, wet);
       float facing = dot(n, uLamp), open = vLight.x;
       if (open * uBeam > .0005 && facing > 0. && away < 90.) open *= past(vPos + .02 * n);
-      vec3 light = coat * (uFill * vLight.y * (.42 + .2 * n.y) + uBeam * open * 1.05 * max(0., facing));
+      vec3 light = coat * (uFill * min(1., vLight.y) * (.42 + .2 * n.y) + uBeam * open * 1.05 * max(0., facing));
       float dusk = smoothstep(.75, .25, uFill);
       if (dusk > 0.) light += coat * (8. * dusk * shed(vPos, n) + 1.6 * torch(vPos, n));
       gl_FragColor = vec4(encode(mix(vHaze.rgb, light, vHaze.a)) + dither(gl_FragCoord.xy), 1.);
@@ -268,7 +282,9 @@ const SHADES = [{ far: 26, most: 14, limbs: 1, shoots: 0.5 }, { far: Infinity, m
 const bends = (tree) => tree.wind * (tree.alive ? 1 : 0.3);
 /** Where a point of a tree is: what `stands` in the shaders tells, too. */
 function stands(tree, [px, py, pz], t) {
-  const { own, turned, flips } = tree, c = Math.cos(turned), s = Math.sin(turned), force = bends(tree), much = force * Math.max(0, py) ** 2, stir = 0.03 * force * Math.hypot(px, pz), beat = 3.1 * t + 9 * px + 14 * pz + own;
+  const { own, turned, flips } = tree, c = Math.cos(turned), s = Math.sin(turned);
+  if (tree.lies) { const size = tree.tall * (tree.grown ?? 1) * vacuum.amplitude; return [tree.dx + (px * c - pz * flips * s) * size, tree.height + (py + px * tree.pitch) * size, tree.dz + (px * s + pz * flips * c) * size]; }
+  const force = bends(tree), much = force * Math.max(0, py) ** 2, stir = 0.03 * force * Math.hypot(px, pz), beat = 3.1 * t + 9 * px + 14 * pz + own;
   const on = 0.014 * much + re(0.009 * much, 1.7 * t + own) + 0.6 * im(stir, beat), aside = re(0.006 * much, 2.3 * t + 1.7 * own), size = tree.tall * (tree.grown ?? 1) * vacuum.amplitude;
   return [tree.dx + (px * c - pz * flips * s + on * BLOWS[0] - aside * BLOWS[1]) * size, tree.height + (py + re(stir, beat)) * size, tree.dz + (px * s + pz * flips * c + on * BLOWS[1] + aside * BLOWS[0]) * size];
 }
@@ -303,7 +319,8 @@ export function makeTrees() {
     const { slots } = sort, n = sort.count++;
     slots.root.setXYZW(n, one.dx, one.height, one.dz, one.tall * one.grown);
     slots.own.setXYZW(n, one.kind, Math.cos(one.turned), Math.sin(one.turned), one.own);
-    slots.state.setXYZW(n, bends(one), one.sun[0], one.sun[1], one.flips * Math.max(0.01, one.cast));
+    if (one.lies) slots.state.setXYZW(n, -one.moss, one.sun[0], one.pitch, one.flips * Math.max(0.01, one.cast));
+    else slots.state.setXYZW(n, bends(one), one.sun[0], one.sun[1], one.flips * Math.max(0.01, one.cast));
   };
   const show = (sort) => {
     sort.mesh.geometry.instanceCount = sort.count;
@@ -342,6 +359,28 @@ export function makeTrees() {
       found.push(tree);
     }
     trees.near = found.sort((a, b) => a.away - b.away);
+
+    for (const log of trees.lying = logsNear(x, z, LYING, 1)) {
+      const c = 0.5 * log.tall * Math.cos(log.turned), s = 0.5 * log.tall * Math.sin(log.turned), up = log.sort === 'stump';
+      log.dx = log.x - x;
+      log.dz = log.z - z;
+      log.away = up ? Math.hypot(log.dx, log.dz) : Math.min(Math.hypot(log.dx, log.dz), Math.hypot(log.dx + c, log.dz + s), Math.hypot(log.dx + 2 * c, log.dz + 2 * s));
+      log.height = log.ground + (risen ? 0 : land.at(log.dx, log.dz)[0] - log.survey);
+      log.middle = up ? [log.dx, log.dz] : [log.dx + c, log.dz + s];
+      log.reach = up ? 0.9 : 0.62 * log.tall;
+      log.rise = 0.5;
+    }
+    trees.lying.sort((a, b) => a.away - b.away);
+  }
+
+  /** How high what lies there is, over an offset from you, if you could step onto it; none: −∞. */
+  function floor(x, z) {
+    let high = -Infinity;
+    for (const log of trees.lying) {
+      if (log.away > 14) break;
+      high = Math.max(high, log.height + top(log, x - log.dx, z - log.dz));
+    }
+    return high;
   }
 
   /** Moves the map of shadows on with you. They sway so slowly that every other frame will do: returns null in between, or else what tells whether something at such an offset from you is on the map. */
@@ -384,6 +423,15 @@ export function makeTrees() {
       ready(tree, t);
       for (const sort of pair) put(sort, tree);
     }
+    for (const log of trees.lying) {
+      log.cast = 0;
+      const [dx, dz] = log.middle, long = 1.6 / Math.max(0.02, ly), sort = shades[log.away < SHADES[0].far && shades[0][0].count < shades[0][0].most ? 0 : 1][0];
+      if (!trees.map || log.away > SHADY - 20 || sort.count >= sort.most || !lies(dx, log.height + 0.4, dz, log.reach)) continue;
+      if (!seen(dx, dz, log.reach + 1, 0, log.height + 2) && !seen(dx - lx * long / 2, dz - lz * long / 2, log.reach + long / 2)) continue;
+      log.cast = Math.min(1, (SHADY - log.away) / 20);
+      ready(log, t);
+      put(sort, log);
+    }
     for (const sort of shades.flat()) show(sort);
     shared.uCanopyAt.value[3] = shades.reduce((sum, [{ count }]) => sum + count, 0);
   }
@@ -403,20 +451,29 @@ export function makeTrees() {
         }
       }
     }
+    if (timber.texture) for (const log of trees.lying) {
+      if (!seen(...log.middle, log.reach + 0.5, 0, log.height + 2.5)) continue;
+      ready(log, t);
+      const sort = drawn[0].find(({ far, count, most }) => log.away < far && count < most);
+      if (sort) put(sort, log);
+    }
     for (const sort of drawn.flat()) show(sort);
   }
 
   /** The sun it has, and how much of it stands there: far trees grow out of the haze as you come closer. */
   function ready(tree, t) {
-    const { dx, dz, height, tall, away } = tree;
-    if (!(tree.until > t)) { tree.sun = [0.4, tall].map((up) => sunlit(dx, height + up, dz)); tree.until = t + 1 + tree.pick; } // it moves slowly
-    tree.grown = Math.sin(TAU / 4 * Math.min(1, (HORIZON - away) / 40)) ** 2;
+    const { height, tall, away } = tree, [dx, dz] = tree.lies ? tree.middle : [tree.dx, tree.dz];
+    if (!(tree.until > t)) { tree.sun = [0.4, tree.lies ? 0.6 : tall].map((up) => sunlit(dx, height + up, dz)); tree.until = t + 1 + tree.pick; } // it moves slowly
+    tree.grown = Math.sin(TAU / 4 * Math.min(1, ((tree.lies ? LYING : HORIZON) - away) / 40)) ** 2;
   }
 
   const scene = new Scene().add(...shades.flat().map(({ mesh }) => mesh)), camera = new Camera(), shoots = makeShoots();
   let painted = false;
   const trees = {
     meshes: [...drawn.flat().map(({ mesh }) => mesh), afar.mesh], casts: [...shades.flat().map(({ mesh }) => mesh), shoots.mesh, ...afar.studies], near: [], gather, look,
+    lying: [], floor,             // what has fallen (see logs.js), nearest first; and what you could step onto of it
+    /** What lies in the way of whoever does not climb, or, with `roots`, what nobody can climb: [{ dx, dz, girth }]. */
+    solid: (roots) => trees.lying.filter(({ away }) => away < 30).flatMap((log) => solidOf(log, roots).map(([a, b, girth]) => ({ dx: log.dx + a, dz: log.dz + b, girth }))),
     built, // a promise: the world can begin with them
     map: null, stale: false,
     /** Draws their shadows. */

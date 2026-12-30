@@ -1,5 +1,6 @@
 import { DataTexture, FloatType, NearestFilter, RGBAFormat } from 'three';
 import { scatter, TAU } from './psi.js';
+import { lain, SORTS } from './trunks.js';
 
 // How a tree is built. On the dunes stand pines that the wind has shaped; where the sea has come, bare wood is left of them.
 // Trunk, boughs and twigs are lines whose bends are waves, and so is how thick they are; at their ends sit the shoots.
@@ -31,6 +32,7 @@ const BARE = [
 ];
 /** Those with needles come first. */
 export const ALIVE = PINES.length, KINDS = ALIVE + BARE.length;
+const ALL = KINDS + SORTS.length;                         // and after them what lies (see trunks.js)
 
 /** How near you can get to one of such a height, m: up to its trunk, unless its boughs begin so far down that they are in your way. */
 export function room(kind, tall) {
@@ -153,11 +155,19 @@ function* grown(kind) {
 /** All of them, as { texture, forms }: of each, the middle of its crown, how wide that is each way, how far it reaches from there, how high it is, and where its trunk ends. */
 export const timber = { texture: null, forms: [] };
 
+/** One that lies. It has no crown, so that nothing of it is in the shade of its own. */
+function fallen(kind) {
+  const all = lain(SORTS[kind - KINDS], { rings: RINGS, boughs: BOUGHS, twigs: TWIGS });
+  let reach = 0, high = 0;
+  for (const { points } of all.limbs) for (const [x, y, z] of points) { reach = max(reach, hypot(x - 0.5, z)); high = max(high, y); }
+  return { ...all, middle: [0, -100, 0], wide: [1, 1, 1], reach, high };
+}
+
 /** Works them out, bit by bit. */
 export function* fell() {
-  const data = new Float32Array(4 * WIDE * ROWS * KINDS), forms = [];
-  for (let kind = 0; kind < KINDS; kind++) {
-    const { limbs, shoots, ...form } = yield* grown(kind), start = kind * ROWS * WIDE;
+  const data = new Float32Array(4 * WIDE * ROWS * ALL), forms = [];
+  for (let kind = 0; kind < ALL; kind++) {
+    const { limbs, shoots = [], ...form } = kind < KINDS ? yield* grown(kind) : fallen(kind), start = kind * ROWS * WIDE;
     /** The direction it sets out in, and how thick it is, go into one number. */
     const lay = (first, { points, thick, way }) => points.forEach((point, k) =>
       data.set([...point, floor(((way / TAU) % 1 + 1) % 1 * 255.99) + min(0.99, 4 * thick[k])], 4 * (start + first + k)));
@@ -173,7 +183,7 @@ export function* fell() {
     forms.push(form);
     yield;
   }
-  const texture = new DataTexture(data, WIDE, ROWS * KINDS, RGBAFormat, FloatType);
+  const texture = new DataTexture(data, WIDE, ROWS * ALL, RGBAFormat, FloatType);
   texture.magFilter = texture.minFilter = NearestFilter;
   texture.needsUpdate = true;
   Object.assign(timber, { texture, forms });

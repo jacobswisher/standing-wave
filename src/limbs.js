@@ -1,7 +1,8 @@
 import { BufferAttribute, InstancedBufferGeometry } from 'three';
-import { AT, BOUGHS, RINGS, SHOOTS, timberGLSL, TWIGS } from './boughs.js';
+import { AT, BOUGHS, KINDS, RINGS, SHOOTS, timberGLSL, TWIGS } from './boughs.js';
 import { TAU } from './psi.js';
 import { ACROSS, BACK } from './shoots.js';
+import { LAIN, SORTS } from './trunks.js';
 import { WIND } from './world.js';
 
 // What the graphics card makes of the lines that boughs.js has worked out: it bends them in the wind, puts bark around them, and
@@ -17,12 +18,16 @@ ${timberGLSL}
 attribute vec4 root;       // its foot, from where you stand, and how tall it is
 attribute vec4 own;        // which kind it is; how it is turned, as cosine and sine; its own phase
 attribute vec4 state;      // how the wind is there; how much sun its foot gets, and its top; how much of its shadow is on the map: below 0, left and right are swapped
+                           // (of what lies: below 0, how much moss is on it; how much sun it gets; how much it rises on 1 m)
 uniform float uTime, uPixel;
 uniform vec3 uEye, uLamp;
 
+/** 1 if it lies, or is a stump. */
+float lies() { return step(${(KINDS - 0.5).toFixed(1)}, own.x); }
 vec3 turned(vec3 d) { d.z *= sign(state.w); return vec3(d.x * own.y - d.z * own.z, d.y, d.x * own.z + d.z * own.y); }
 /** Where a point of a tree is, from where you stand. All of it leans as one wave, and every bough has its own. */
 vec3 stands(vec3 p) {
+  if (lies() > .5) return root.xyz + turned(vec3(p.x, p.y + p.x * state.z, p.z)) * root.w * uPsi;
   float up = max(0., p.y), off = length(p.xz), much = state.x * up * up;
   vec2 lean = vec2(.014 * much + psi(.009 * much, 1.7 * uTime + own.w).x, psi(.006 * much, 2.3 * uTime + 1.7 * own.w).x);
   vec2 bough = psi(.03 * state.x * off, 3.1 * uTime + 9. * p.x + 14. * p.z + own.w);
@@ -40,6 +45,7 @@ float through(vec3 p, vec3 inside, vec3 wide) {
 
 export const limbGLSL = /* glsl */ `
 attribute vec4 grid;       // on the line of a limb: a point, the one before and the one after; and how far around it
+const vec2 TORN[${SORTS.length}] = vec2[${SORTS.length}](${SORTS.map((sort) => `vec2(${LAIN[sort].ends.map((v) => v.toFixed(2)).join(', ')})`).join(', ')}); // how splintered the ends of what lies are
 /** Where a point of the bark is, in the tree, which way it faces; and how thick the limb is there, how far up. */
 vec3 bark(float least, out vec3 facing, out float thick) {
   vec4 here = timber(own.x, grid.x), before = timber(own.x, grid.y), after = timber(own.x, grid.z);
@@ -50,6 +56,15 @@ vec3 bark(float least, out vec3 facing, out float thick) {
   facing = cos(a) * across + sin(a) * cross(ahead, across);
   // at the foot it spreads into roots
   float foot = grid.x < ${(RINGS.trunk - 0.5).toFixed(1)} ? packet(3., 1.) * exp(-26. * max(0., here.y + .02)) : 0.;
+  if (lies() > .5) {               // of that both ends are in sight
+    foot = 0.;
+    facing = normalize(facing - ahead * clamp(.25 * (fract(after.w) - fract(before.w)) / max(1e-5, distance(after.xyz, before.xyz)), -9., 9.));
+    if (grid.x < ${(RINGS.trunk - 0.5).toFixed(1)}) {
+      vec2 torn = TORN[int(own.x) - ${KINDS}];
+      float end = grid.x < ${(RINGS.trunk / 2).toFixed(1)} ? -torn.x * smoothstep(5., 1., grid.x) : torn.y * smoothstep(${(RINGS.trunk - 6).toFixed(1)}, ${(RINGS.trunk - 2).toFixed(1)}, grid.x);
+      here.xyz += ahead * end * thick * (1.3 * cos(3. * a + own.w) + 1.1 * cos(5. * a + 2. * own.w) + .8 * cos(8. * a));
+    }
+  }
   return here.xyz + max(thick, least) * (1. + foot * (.16 + .1 * cos(3. * a + own.w) + .07 * cos(5. * a + 2. * own.w))) * facing;
 }
 `;

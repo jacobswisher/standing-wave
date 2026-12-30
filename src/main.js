@@ -534,7 +534,8 @@ async function main() {
     cards.step(Boolean(ahead || aside), dt);
     chart.step(you, wish.leaf, Boolean(ahead || aside), dt);
     if (digging.still || cloth.busy || rest.still || combing.still || pools.still || kites.still || skim.throws) wish.ahead = wish.aside = 0;
-    const solid = trees.near.concat(landmarks.solid, seals.solid), landed = step(wish, dt, t, hours.tide, solid.concat(dog.solid), landmarks.floor);
+    const stands = trees.near.concat(landmarks.solid, seals.solid), landed = step(wish, dt, t, hours.tide, stands.concat(trees.solid(true), dog.solid), (x, z) => Math.max(landmarks.floor(x, z), trees.floor(x, z)));
+    const solid = stands.concat(trees.solid());
     if (!Number.isFinite(you.x + you.z + you.yaw + you.pitch + you.eye + you.kneel + you.lean)) Object.assign(you, { x: -16.8, z: 348, yaw: 0.4 }, pouch.at, { pitch: GAZE, eye: null, vx: 0, vz: 0, stride: 0, kneel: 0, lean: 0 }); // never
     skim.step(you, solid, dt, t);
     for (const { x, z } of skim.noises) for (const life of [birds, seals, fish]) life.startle(x, z);
@@ -570,7 +571,7 @@ async function main() {
     cast(0, nearest ?? undefined);
     rock.casts(Boolean(nearest) && nearest === rock.shaded);
     cast(1, dog.shaded);
-    arrival.has(birds, () => birds.step(you, landmarks.near, trees.near, t, dt));
+    arrival.has(birds, () => birds.step(you, landmarks.near, trees.near, t, dt, trees.lying));
     arrival.has(crabs, () => crabs.step(you, t, dt, dog.here ? dog : null));
     arrival.has(fish, () => fish.step(you, landmarks.near, t, dt));
     ground.ring(pools.touches.length ? [...pools.touches, ...footfalls].sort((one, other) => other.at - one.at) : footfalls, you, t);
