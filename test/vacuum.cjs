@@ -29,10 +29,10 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
   const requests = [], errors = [];
   const NOON = 800, DUSK = 1385, MIDNIGHT = 1600; // hours.time, in seconds
 
-  /** A page of the app. `pouch` is what an earlier visit would have left in the browser, and `sand` its castles. */
-  async function open(pouch, dogs = false, sand = null) {
+  /** A page of the app. `pouch` is what an earlier visit would have left in the browser, and `sand` its castles. `tells`: a module that tells whoever asks what it knows. */
+  async function open(pouch, tells = null, sand = null) {
     const page = await browser.newPage({ viewport: { width: 320, height: 200 } });
-    if (dogs) await page.route('**/src/dog.js', (route) => route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(src, 'dog.js'), 'utf8').replace(/\n {4}step\(walker, .*\{/, (all) => `${all} Object.assign(globalThis, { you: walker, dog });`) })); // where it is, for whoever asks
+    if (tells) await page.route(`**/src/${tells}.js`, (route) => route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(src, `${tells}.js`), 'utf8').replace(/\n {4}step\(walker, .*\{/, (all) => `${all} Object.assign(globalThis, { you: walker, ${tells} });`) }));
     if (pouch) await page.addInitScript((kept) => localStorage.setItem('standing-wave', kept), JSON.stringify(pouch));
     if (sand) await page.addInitScript((kept) => localStorage.setItem('standing-wave sand', kept), JSON.stringify(sand));
     page.on('request', (r) => requests.push(r.url()));
@@ -155,7 +155,7 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     await press(0.7);              // this one only starts the walk
     const lump = await until(() => press(7), Boolean); // (it takes 3.2 s to come up, and another press in the meantime would knock the crust off)
     const words = (some) => until(() => page.evaluate(async () => (await import('/src/hud.js')).hud.quiet), (quiet) => quiet !== some);
-    check('something comes up in a crust, and you are told what to do', Boolean(lump) && await words(true) === false);
+    check('something comes up in a crust, and you are told that it is one', Boolean(lump) && await words(true) === false);
     await page.keyboard.down('Digit0');
     let light = await until(brightest, (v) => v === 0), sound = await until(loudest, (v) => v < 1e-5);
     check('find in hand: without ψ every pixel is black', light === 0, `brightest pixel ${light}/255`);
@@ -191,7 +191,7 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
   async function visiting() {
     const { placesNear } = await import('../src/places.js');
     const fire = placesNear(-16.8, 348, 3000).find(({ kind, x, z }) => kind === 'fire' && placesNear(x, z, 320).some((other) => other.kind === 'lighthouse'));
-    const { page, loudest, brightest, until } = await open({ at: { x: fire.x + 3, z: fire.z + 3, yaw: Math.PI / 4 }, time: MIDNIGHT, dug: ['0,0'], found: { whistle: 1 }, kept: [['whistle', '3,4']], dog: { trust: 1, met: 1, fetched: 0 } }, true);
+    const { page, loudest, brightest, until } = await open({ at: { x: fire.x + 3, z: fire.z + 3, yaw: Math.PI / 4 }, time: MIDNIGHT, dug: ['0,0'], found: { whistle: 1 }, kept: [['whistle', '3,4']], dog: { trust: 1, met: 1, fetched: 0 } }, 'dog');
     await until(brightest, (v) => v > 200);
     await page.keyboard.press('KeyW');
     const been = await until(() => page.evaluate(async () => (await import('/src/buried.js')).pouch.places.map(([, kind]) => kind).join()), Boolean);
@@ -210,7 +210,7 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
 
   // In weather that is made to last.
   async function weathering(where, at, time, there, sand = null) {
-    const { page, loudest, brightest, until } = await open({ dug: [], found: {}, kept: [], at, time }, false, sand);
+    const { page, loudest, brightest, until } = await open({ dug: [], found: {}, kept: [], at, time }, 'seals', sand);
     const still = () => page.evaluate(async (time) => { const { hours } = await import('/src/hours.js'); hours.time = time; }, time); // so that it lasts
     const holding = setInterval(() => still().catch(() => {}), 500);
     await until(brightest, (v) => v > 200);
@@ -271,7 +271,7 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
   async function herd() {
     const { banksNear } = await import('../src/banks.js'), [bank] = banksNear(-16.8, 348, 300), up = bank.way + Math.PI;
     const at = { x: bank.x + 9 * Math.cos(up), z: bank.z + 9 * Math.sin(up), yaw: Math.atan2(Math.cos(up), Math.sin(up)) };
-    await weathering('among seals', at, MIDNIGHT, async () => !(await import('/src/hud.js')).hud.quiet); // you are told what they are
+    await weathering('among seals', at, MIDNIGHT, () => globalThis.seals?.near?.away < 40);
   }
 
   // By night, up there where the kite is whose string you hold: you see yourself, with your lamp, and the ship under the sand.
@@ -287,7 +287,7 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
   // From one land to the next, at noon, first with ψ and then without. In the last of them you unfold the map.
   async function travelling() {
     const { landOf } = await import('../src/isle.js'), { placesNear } = await import('../src/places.js');
-    const { page, loudest, brightest, until } = await open({ dug: [], found: { 'old key': 1 }, kept: [['old key', '3,4']], at: { x: -85, z: 470, yaw: 0 }, time: NOON }, true);
+    const { page, loudest, brightest, until } = await open({ dug: [], found: { 'old key': 1 }, kept: [['old key', '3,4']], at: { x: -85, z: 470, yaw: 0 }, time: NOON }, 'dog');
     const [door, mill, stones] = ['door', 'mill', 'stones'].map((kind) => placesNear(-85, 1200, 3000).find((one) => one.kind === kind)), beside = ({ x, z }) => [x - 7, z];
     const stops = { shore: [-85, 470], black: [-1000, 420], dunes: beside(door), heath: beside(stones), wood: [-60, 1330], salt: [987, 881], marsh: [-1610, 1953], shallows: [963, 1800], meadow: beside(mill) };
     for (const [land, [x, z]] of Object.entries(stops)) if (landOf(x, z) !== land) check(`${x} ${z} is in the land it should be`, false, `${landOf(x, z)}, not ${land}`);
@@ -315,7 +315,7 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     await page.close();
   }
 
-  const scenes = [travelling, digging, aloft, greeting, visiting, building, shower, storm, morning, breaking, herd]; // four at a time: all at once they keep each other waiting
+  const scenes = [travelling, digging, aloft, greeting, visiting, building, shower, storm, morning, breaking, herd].filter(({ name }) => !process.argv[2] || process.argv.includes(name)); // four at a time: all at once they keep each other waiting
   await Promise.all([0, 1, 2, 3].map(async () => { for (let scene; (scene = scenes.shift());) await scene(); }));
   const foreign = requests.filter((r) => !/^data:/.test(r) && !(r === url || /\/(src|vendor)\/[\w.]+\.js$/.test(r)));
   check('only code was loaded', !foreign.length, foreign.join(', ') || `${requests.length} requests`);
