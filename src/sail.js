@@ -234,7 +234,10 @@ const shapesOf = () => (shapes ??= {
 const halves = Array.from({ length: NOTES }, (_, n) => Float32Array.from({ length: POINTS }, (_, i) => Math.sin((n + 1) * Math.PI * i / (POINTS - 1))));
 const X = new Vector3(), Y = new Vector3(), Z = new Vector3(), way = new Vector3(), from = new Vector3(), to = new Vector3(), sag = new Vector3(), basis = new Matrix4();
 /** What of some light reaches the screen: see encode in light.js. */
-const shown = (light) => (1 - Math.exp(-light * shared.uPupil.value)) ** (1 / 2.2);
+const shown = (light) => {
+  const seen = (1 - Math.exp(-light * shared.uPupil.value)) ** (1 / 2.2);
+  return seen - shared.uKeen.value * Math.sin(TAU * seen) / TAU;
+};
 
 /** The meshes of one kite, `own` is its number, 0..1. */
 export function makeSail(own) {

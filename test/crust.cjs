@@ -180,7 +180,7 @@ async function hands(browser, url) {
     return out;
   }, names);
   const { first, beside, stroke, named, gone, hasty, heavy, watch, gold, pocket, iron, pace } = seen;
-  check('a coin comes up in a crust: you are told that it is round, and no more', first.words.join() === 'something round,' && !first.kept && first.rubs && first.dull && first.whole === 1, first.words.filter(Boolean).join(', '));
+  check('a coin comes up in a crust, and nobody says what it might be', !first.words.length && !first.kept && first.rubs && first.dull && first.whole === 1, first.words.filter(Boolean).join(', '));
   check('and if you do not know what to do, a ring shows you', first.asks.join() === 'true,true,false', first.asks.join());
   check('a finger beside it does nothing', beside === 1);
   check('where you rub, the crust comes off, and nowhere else', stroke.on < 0.1 && stroke.off > 0.98, `${(100 * stroke.on).toFixed(0)} % is left there, ${(100 * stroke.off).toFixed(0)} % elsewhere`);
@@ -188,8 +188,8 @@ async function hands(browser, url) {
   check('then the rest falls, and you see what you have', named.words[0] === 'coin' && named.kept === 'coin' && named.left === 0 && named.rings, `${named.strokes} strokes, ${named.words.filter(Boolean).join(', ')}`);
   check('you put it away, and the hole is filled in', gone.hand && !gone.open && !gone.busy);
   check('whoever does not wait for the coil digs on in the same hole', hasty[0] && hasty[1] === 1, `${hasty[1]}`);
-  check('a press knocks it off at once', heavy[0].startsWith('something') && heavy[1] === 'lead ball' && heavy[2], heavy.slice(0, 2).join(' → '));
-  check('and whoever just walks on can still read what it was', watch[0].startsWith('something') && watch[1] === 'pocket watch' && watch[2] >= 3 && watch[3] && watch[4], watch.slice(0, 2).join(' → '));
+  check('a press knocks it off at once', !heavy[0] && heavy[1] === 'lead ball' && heavy[2], heavy[1]);
+  check('and whoever just walks on can still read what it was', !watch[0] && watch[1] === 'pocket watch' && watch[2] >= 3 && watch[3] && watch[4], watch[1]);
   check('nothing clings to gold', gold[0] === 'gold ring' && !gold[1]);
   check('where one coin was, the hole stays open for the next from the same pocket', /coin$/.test(pocket[0]) && pocket[1] && /coin$/.test(pocket[2]), pocket.join());
   check('so it does if iron lay on something good', iron[2] === iron[0] && iron[3] && iron[4] === iron[1], iron.join());

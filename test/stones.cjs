@@ -161,14 +161,14 @@ async function hands(browser, url) {
     seen.strange = [...new Set(all.join(''))].filter((letter) => !/[ /|]/.test(letter) && !GLYPHS[letter]).join(' ');
     return seen;
   });
-  const { took, along, flight, second, round, spared, fell } = seen, often = /^(twice|\w+ times)(, your best)?$/;
+  const { took, along, flight, second, round, spared, fell } = seen, often = /^\w+ times, your best$/;
   check('you pick one up, and hear that it is a good one', took[0] && took[2] === 1 && /^pebble \/ (flat and round|.*made for skipping)/.test(took[1]), took[1]);
   check('and take it along in your right hand', along.holds && along.free && along.walked && along.right > 0 && along.small < 1.3 && along.hand);
   check('you stand still while you throw', seen.still);
   check('it skips to where you pointed, and rings run out from every place', flight.spots > 2 && flight.wet && flight.turn > 0.8 && flight.turn < 1.2, `${flight.spots} rings`);
   check('each touch sounds, and the last one is a splash', /^pick,whoosh,(skip,)+plop$/.test(flight.heard) && flight.noises === flight.spots, flight.heard.replaceAll('skip,', '·'));
-  check('then you are told how often', flight.empty && flight.best === flight.spots - 1 && often.test(flight.said) && flight.said.endsWith('your best'), flight.said);
-  check('your best throw is kept, and of the next stone you hear no more than its name', second[1] === 99 && /^pebble \| (twice|\w+ times)$/.test(second[0]), second[0]);
+  check('then you are told how often, as you have never thrown better', flight.empty && flight.best === flight.spots - 1 && often.test(flight.said), flight.said);
+  check('your best throw is kept, and about the next stone nobody says a word', second[1] === 99 && !second[0], second[0]);
   check('a round one goes straight down', round[0] === 1 && !round[1] && round[2], round[1]);
   check('you throw nothing at an animal', spared[0] === 'somebody lives there' && spared[1] && !spared[2] && !spared[3] && !spared[4] && spared[5], spared[0]);
   check('and may let go of it, and pick it up again', fell.near && !fell.said && !fell.busy && !fell.holds && seen.again);

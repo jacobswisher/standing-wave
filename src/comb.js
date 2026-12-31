@@ -67,13 +67,15 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
     return -Math.atan2(you.eye - you.kneel - thing.h, distance - you.lean); // how you look at it
   }
 
-  /** What there is to say about something that you do not keep, when it is the first of its kind. */
+  /** What there is to say about something that you do not keep, when it is the first of its kind. Of the others you hear nothing. */
   function remark(thing) {
     const { shape, own } = thing, { says, flies } = KINDS[shape], some = isFlat(thing) ? flies.slice(1) : says;
     if (noted.has(shape)) return '';
     noted.add(shape);
     return some[Math.floor(own * 9.99) % some.length];
   }
+
+  const introduce = (thing, text, seconds) => { if (text) hud.say({ name: thing.name, text }, seconds); };
 
   function* pick(you, thing) {
     combing.leads = !calm && away(you, thing) > ARM;
@@ -93,7 +95,7 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
 
     if (KINDS[thing.shape]?.writes) { // that you take along
       sound()?.pick(thing, TRASH);
-      hud.say({ name: thing.name, text: remark(thing) }, 5);
+      introduce(thing, remark(thing), 5);
       const lookUp = tilting(you, GAZE);
       pen.rises = over(0.6, (s) => { if (!calm) bend(you, thing, 1 - s); lookUp(s); });
       pen.rises.next();
@@ -122,7 +124,7 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
     if (KINDS[thing.shape]?.tosses) { // that goes straight into your hand
       sound()?.pick(thing, TRASH);
       const lookUp = tilting(you, thing.tossed ? -0.16 : GAZE);
-      if (!thing.tossed) hud.say({ name: thing.name, text: remark(thing) }, 5);
+      if (!thing.tossed) introduce(thing, remark(thing), 5);
       carry(0, 0);
       const rises = over(0.5, (s) => { if (!calm) bend(you, thing, 1 - s); lookUp(s); }), holds = skim.bear(you, mesh, thing, ask);
       combing.still = false;
@@ -152,7 +154,7 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
       carry(s, dt);
     });
     const { shape } = thing, { hums, flies } = KINDS[shape] ?? {};
-    hud.say({ name: thing.name, text: words });
+    introduce(thing, words);
     const holding = function* () { for (pressed = false; !pressed && !moving;) carry(1, yield); };
     yield* holding();
 

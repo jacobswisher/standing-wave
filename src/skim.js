@@ -22,7 +22,7 @@ const ROOM = 17;                 // m, from where a stick comes down, to whoever
 const LOFT = 0.68, SHORT = 8;    // radians, how high a stick is thrown; and m, no shorter than that
 const SEEN = 0.0022;             // radians: it is drawn no smaller than that
 
-const TIMES = ['', 'once', 'twice', ...['three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'].map((n) => `${n} times`)];
+const TIMES = ['', '', '', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
 
 /** `alive()`: where in the world something lives that it could hit, or `alive(true)`: that would mind who fetches it. */
 export function makeSkimming(camera, hud, sound, strewn, rings, alive) {
@@ -86,11 +86,12 @@ export function makeSkimming(camera, hud, sound, strewn, rings, alive) {
     return true;
   }
 
-  /** How often it skipped, and whether none of yours has done so more often. */
+  /** How often it skipped, if none of yours has done so more often. */
   function tell(you, { touches }) {
-    const best = touches > pouch.best;
-    if (best) { pouch.best = touches; keep(you); }
-    if (touches > 1) hud.say({ text: `${TIMES[touches] ?? `${touches} times`}${best && touches > 2 ? ', your best' : ''}` }, 4);
+    if (touches <= pouch.best) return;
+    pouch.best = touches;
+    keep(you);
+    if (touches > 2) hud.say({ text: `${TIMES[touches] ?? touches} times, your best` }, 4);
   }
 
   const skim = {

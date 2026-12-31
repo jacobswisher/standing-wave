@@ -90,5 +90,6 @@ export const hours = {
     shared.uSparkle.value = emission(483, 0.55);                    // what stirs in the sea by night
     const pale = film(640, 0.3), dim = 0.12 * pale[0] + 0.44 * (pale[1] + pale[2]);
     shared.uRods.value = [...pale.map((c) => (dim ? c / dim : 0)), 0.92 * hours.night];
+    shared.uKeen.value = (0.35 + 0.15 * day) * (1 - hours.night);
   },
 };

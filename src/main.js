@@ -405,7 +405,7 @@ async function main() {
     hud.whistles = Boolean(pouch.found.whistle) && !kites.above;
     hud.before = cards.shown ? 'a postcard' : chart.open ? (chart.aside ? 'chart' : 'a map') : book.open ? (book.aside ? 'notes' : 'a notebook') : cloth.busy ? 'pouch' : '';
     const gift = kites.above ? null : combing.glint(you, 5), near = gift ?? (kites.above ? null : kites.glint(you, 3.4)), way = near && near.far < 3.6 && Math.abs(near.x) < 0.45;
-    detector.step(you, wish, { busy: full() || glass.up, sits: rest.still, builds: drip.builds, way: way || combing.leads || pools.leads || kites.leads, other: skim.holds && skim.wide, away: pen.holds, clear: digging.clear }, dt, t);
+    detector.step(you, wish, { busy: full() || glass.up, sits: rest.still, builds: drip.builds, way: way || combing.leads || pools.leads || kites.leads, other: skim.holds && skim.wide, away: pen.holds || visit.begun === undefined, clear: digging.clear }, dt, t);
     pen.step(you, dt);
     const mine = skim.hand ?? pen.hand ?? drip.hand ?? (dog.hand && held.set(...dog.hand)), hands = pools.hands ?? (mine ? [detector.hands[0], mine] : detector.hands);
     body.step(you, kites.hand ? [kites.hand, hands[1]] : hands, dt);
@@ -484,13 +484,14 @@ async function main() {
     detector.shine(camera, (detector.out || busy || drip.busy) && (you.sat < 0.5 || drip.busy) ? hours.night : 0, busy || peers, pen.lamp ?? drip.lamp ?? pools.lamp, dt); // you sit in the dark, unless you build
     yours.visible = !peers && lens.power < 1.3;
 
-    const rods = shared.uRods.value, plain = small.filter(({ visible }) => visible);
+    const rods = shared.uRods.value, keen = shared.uKeen.value, plain = small.filter(({ visible }) => visible);
     scene.updateMatrixWorld(); // once for all passes
     const paint = (to = null, pane = mirror) => {
       for (const mirrored of [true, false]) {
         witness.at(mirrored ? 'mirror' : 'screen');
         shared.uMirror.value = mirrored ? -1 : 1;
         shared.uRods.value = mirrored ? [0, 0, 0, 0] : rods; // eyes come after the water
+        shared.uKeen.value = mirrored ? 0 : keen;
         shared.uReflection.value = mirrored ? null : pane.texture;
         shared.uMist.value = [hours.mist, camera.position.y - shared.uTide.value, +mirrored];
         ground.mirrored.visible = mirrored;
