@@ -9,8 +9,8 @@ import { land, lens, shared } from './world.js';
 
 // How large birds look that stand on long legs: herons, storks and flamingos. What they do is told in waders.js.
 //
-// A body swells and thins along itself as half a wave does. A neck is a line of a certain length that is held at two ends, which way it leaves
-// the one and which way it comes to the other. A wing is three bones and some forty feathers: shut, they lie about the body like shingles,
+// A body swells and thins along itself as half a wave does. A neck is a line of a certain length that is held at two ends, and between them it
+// meanders as a river does: which way it goes is a wave along it (see `bend`). A wing is three bones and some forty feathers: shut, they lie about the body like shingles,
 // spread they are a fan, and when it beats, a wave runs out along it.
 
 /** The colour of a path difference (see light.js), made so bright. */
@@ -74,6 +74,7 @@ const NEAR = 24, NEARS = 7;       // m: closer than that every feather is there;
 const KAPPA = [1.25, 0.62];        // where along itself a trunk is thickest, and how blunt it ends
 const girth = (t) => half(Math.min(1, Math.max(0, t)) ** KAPPA[0], KAPPA[1]);
 const PARTS = { trunk: 0, neck: 1, head: 2, leg: 3, toes: 5, wing: 7 }; // (of legs and wings the left one, and then the right)
+const STEPS = 16;                  // a neck is added up from so many pieces
 
 /** All its points: where on which part, see `move`. `far`: with fewer of them, for one that is some way off. */
 function shape({ trunk: [from, to, high, wide, lies, slopes], neck: [, thick], skull, legs: [, , , shin], toes: [toe, broad, web, hind], wing, tail: [tailed, fan, feathers], crest, coats }, far = false) {
@@ -142,17 +143,22 @@ attribute vec4 quill;    // of a feather: on which bone, which way it points, ho
 attribute vec3 shut;     // and where it lies on a wing that is shut
 attribute vec4 place;    // where its hips are, and how large it is
 attribute vec4 pose;     // which way it looks (cosine, sine), how far up its trunk points, how far it leans over
-attribute vec4 head;     // where that is, from its hips; and how far on either side its neck keeps its direction
+attribute vec4 bends;    // of its neck: how much the way it goes swings, over half a wave and over a whole one, up, and aside (see bend, below)
 attribute vec4 look;     // how far up its bill points, and how far aside; how much sun it gets; which way its neck comes to its head
 attribute vec4 beat;     // of its wings: phase, how far, how high it holds them, how far they are spread
 attribute vec4 left;     // where its feet are, and how far its toes hang down
 attribute vec4 right;
 attribute vec4 fall;     // the plane its shadow falls on, y = x + y·X + z·Z, and how dark that is
-attribute vec3 leaves;   // how much farther up its neck leaves its trunk than usual, and how far aside; and the level of the water that mirrors it
+attribute vec4 leaves;   // how much farther up its neck leaves its trunk than usual, and how far aside; how long it is; and the level of the water that mirrors it
 uniform vec4 uTrunk, uSpine, uWingBones, uNape; // see KINDS
 uniform vec3 uShins;
 uniform float uPixel;
 vec2 turned(vec2 p, float a) { vec2 z = psi(1., a); return vec2(z.x * p.x - z.y * p.y, z.y * p.x + z.x * p.y); }
+/** Which way its neck goes, s of its length along: up and aside, both as cosine and sine. */
+vec4 goes(float s) {
+  vec2 h = psi(1., .5 * TAU * s), a = mix(vec2(uNape.z + pose.z + leaves.x, leaves.y), look.wy, s) + bends.xz * h.y + bends.yw * 2. * h.x * h.y;
+  return vec4(psi(1., a.x), psi(1., a.y));
+}
 /** Where a point of it is now, which way it faces there, and how much of a pixel it covers. */
 vec3 move(float away, out vec3 n, out float thin) {
   int part = int(grid.w + .5);
@@ -165,22 +171,14 @@ vec3 move(float away, out vec3 n, out float thin) {
     thin = min(1., r / least); p.yz /= thin;
   }
   if (part == 1 || part == 2) {
-    vec2 way = psi(1., uNape.z + pose.z + leaves.x), off = psi(1., leaves.y), up_ = psi(1., look.w), aside = psi(1., .7 * look.y), c_ = psi(1., look.y);
-    vec3 a = vec3(turned(uNape.xy, pose.z), 0.), d = head.xyz, b = a + head.w * vec3(way.x * off.x, way.y, way.x * off.y);
-    vec3 c = d - head.w * vec3(up_.x * aside.x, up_.y, up_.x * aside.y);
-    if (part == 1) {
-      float s = p.x, r = 1. - s;
-      vec2 t_ = psi(1., s * look.y);
-      vec3 at = r * r * r * a + 3. * r * r * s * b + 3. * r * s * s * c + s * s * s * d, t = normalize(r * r * (b - a) + 2. * r * s * (c - b) + s * s * (d - c) + 1e-5);
-      vec3 z = cross(b - a, d - a);        // square to the plane that it is bent in, or nearly
-      z = normalize((z.z + .3 * z.y < 0. ? -z : z) + .01 * vec3(-t_.y, 0., t_.x));
-      vec3 up = normalize(cross(z, t)); z = cross(t, up);
-      p = at + up * p.y + z * p.z; n = up * n.y + z * n.z;
-    } else {
-      vec2 bill = psi(1., look.x);
-      vec3 z = vec3(-c_.y, 0., c_.x), f = vec3(bill.x * c_.x, bill.y, bill.x * c_.y), up = cross(z, f);
-      p = d + f * p.x + up * p.y + z * p.z; n = f * n.x + up * n.y + z * n.z;
-    }
+    // step by step along it, to where this point is, or to the head
+    float s = part == 1 ? p.x : 1.;
+    vec3 at = vec3(turned(uNape.xy, pose.z), 0.);
+    for (float k = .5; k < ${STEPS}.; k++) { if (k > s * ${STEPS}.) break; vec4 w = goes(k / ${STEPS}.); at += leaves.z / ${STEPS}. * vec3(w.x * w.z, w.y, w.x * w.w); }
+    vec4 w = goes(s);
+    if (part == 2) w.xy = psi(1., look.x);  // (its bill goes another way)
+    vec3 f = vec3(w.x * w.z, w.y, w.x * w.w), z = vec3(-w.w, 0., w.z), up = cross(z, f);
+    p = at + (part == 2 ? f * p.x : vec3(0.)) + up * p.y + z * p.z; n = (part == 2 ? f * n.x : vec3(0.)) + up * n.y + z * n.z;
     stiff = false;
   } else if (part > 2 && part < 7) {       // a leg gives way to behind
     vec4 foot = side < 0. ? left : right;
@@ -245,7 +243,7 @@ const plumes = (kind) => new ShaderMaterial({
       vAt = coat.w < 1.5 ? (grid.w > 6.5 ? grid.xyz : vec3(quill.xy, 9.)) : coat.w < 2.5 ? grid.xyz : quill.xyz;
       vSpot = vec3(look.z, grid.w > 6.5 ? beat.w : 0., thin); vHaze = haze(vPos - uEye, 1.);
       vec3 at = vPos;
-      if (uMirror < 0.) at.y = 2. * leaves.z - at.y;
+      if (uMirror < 0.) at.y = 2. * leaves.w - at.y;
       gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.);
     }`,
   fragmentShader: /* glsl */ `
@@ -329,25 +327,57 @@ export const fallen = (move, uniforms) => new ShaderMaterial({
     }`,
 });
 
-// For a neck that is drawn with so many straight pieces: what each of the four points that make it has to do with the ends of those
-const PIECES = Array.from({ length: 11 }, (_, n) => { const s = n / 10, r = 1 - s; return [r ** 3 + 3 * r * r * s, 3 * r * r * s, 3 * r * s * s, 3 * r * s * s + s ** 3]; });
-/** How long a neck would be that keeps its direction so far on either side: from a, leaving it in the direction u, to d, coming to it in the direction v. */
-function length(a, u, d, v, t) {
-  let sum = 0, x = a[0], y = a[1], z = a[2];
-  for (let n = 1; n <= 10; n++) {
-    const [first, leaves, comes, last] = PIECES[n];
-    const p = first * a[0] + leaves * t * u[0] - comes * t * v[0] + last * d[0], q = first * a[1] + leaves * t * u[1] - comes * t * v[1] + last * d[1], w = first * a[2] + leaves * t * u[2] - comes * t * v[2] + last * d[2];
-    sum += Math.sqrt((p - x) ** 2 + (q - y) ** 2 + (w - z) ** 2);
-    x = p; y = q; z = w;
+// A neck meanders as a river does: which way it goes swings like a wave along its length. From how it leaves the trunk to how it comes to the head
+// that way turns evenly, and to this come half a wave and a whole one, up as well as aside. How strong these four are, and by how much the neck
+// gives in length, comes out of two wishes: it has to end where the head is, and it bends as little as it can.
+const WEIGHS = [1, 4, 1, 4, 300]; // what each of the five costs
+const HALF = Array.from({ length: STEPS }, (_, n) => { const s = (n + 0.5) / STEPS; return [s, Math.sin(TAU / 2 * s), Math.sin(TAU * s)]; });
+/**
+ * A few steps nearer to that, from the `waves` it has (they change in place): [half and whole, up; half and whole, aside; how much longer, ln]. `way`: from where to
+ * where it goes, in lengths of it; `up`, `aside`: which way it goes at either end. Tells how far from the head it still ends, in lengths.
+ */
+export function bend(waves, [dx, dy, dz], up, aside, steps = 2) {
+  const [p, q, r] = [new Float64Array(5), new Float64Array(5), new Float64Array(5)];
+  let off = 0;
+  for (let k = 0; k <= steps; k++) {
+    const piece = Math.exp(waves[4]) / STEPS;
+    let x = 0, y = 0, z = 0;
+    p.fill(0); q.fill(0); r.fill(0);    // by how much its end moves with each of them: ahead, up and aside
+    for (const [s, half_, whole] of HALF) {
+      const a = up[0] + (up[1] - up[0]) * s + waves[0] * half_ + waves[1] * whole, b = aside[0] + (aside[1] - aside[0]) * s + waves[2] * half_ + waves[3] * whole;
+      const ca = piece * Math.cos(a), sa = piece * Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+      x += ca * cb; y += sa; z += ca * sb;
+      p[0] -= half_ * sa * cb; p[1] -= whole * sa * cb; q[0] += half_ * ca; q[1] += whole * ca; r[0] -= half_ * sa * sb; r[1] -= whole * sa * sb;
+      p[2] -= half_ * ca * sb; p[3] -= whole * ca * sb; r[2] += half_ * ca * cb; r[3] += whole * ca * cb;
+    }
+    p[4] = x; q[4] = y; r[4] = z;
+    off = Math.hypot(x - dx, y - dy, z - dz);
+    if (k === steps) break;
+    // the least of them that would end there if all went on evenly, and how to get there from where it is: something between the two
+    const dot = (u, v) => { let sum = 0; for (let n = 0; n < 5; n++) sum += u[n] * v[n] / WEIGHS[n]; return sum; }, times = (u) => { let sum = 0; for (let n = 0; n < 5; n++) sum += u[n] * waves[n]; return sum; };
+    const a = dot(p, p) + 1e-6, b = dot(p, q), c = dot(p, r), d = dot(q, q) + 1e-6, e = dot(q, r), f = dot(r, r) + 1e-6, A = d * f - e * e, B = c * e - b * f, C = b * e - c * d, whole = a * A + b * B + c * C;
+    const l = dx - x + 0.6 * times(p), m = dy - y + 0.6 * times(q), n = dz - z + 0.6 * times(r);
+    const u = (A * l + B * m + C * n) / whole, v = (B * l + (a * f - c * c) * m + (b * c - a * e) * n) / whole, w = (C * l + (b * c - a * e) * m + (a * d - b * b) * n) / whole;
+    let most = 0;
+    const steps_ = WEIGHS.map((weighs, i) => { const by = (p[i] * u + q[i] * v + r[i] * w) / weighs - 0.6 * waves[i]; most = Math.max(most, Math.abs(by)); return by; });
+    for (let i = 0; i < 5; i++) waves[i] += steps_[i] * Math.min(1, 0.5 / most);
   }
-  return sum;
+  return off;
+}
+/** The waves of the neck of one that holds itself like this (see `put`), solved anew, or nearer to it from those it has: they change in place. */
+export function fold(name, { head, pitch = 0, comes = 1.4, turn = 0, leaves = [0, 0], hides = 0 }, waves = []) {
+  const { nape: [x, y, away], neck: [long] } = KINDS[name], c = Math.cos(pitch), s = Math.sin(pitch), fresh = !waves.length;
+  const way = [head[0] - x * c + y * s, head[1] - x * s - y * c, head[2]], shows = long * (1 - hides), reach = Math.min(1, 0.985 * shows / Math.hypot(...way)) / shows;
+  if (fresh) waves.push(0, -0.6, 0.5 * turn, 0, 0); // most leave the trunk ahead, and turn back up
+  bend(waves, way.map((v) => v * reach), [away + pitch + leaves[0], comes], [leaves[1], turn], fresh ? 40 : 2);
+  return waves;
 }
 
 /** Up to `most` birds of a kind. put() adds one to what is drawn next: with all its feathers if it is near you, and there are not too many of those. */
 export function makeStilts(name, most) {
-  const kind = KINDS[name], { nape: [nx, ny, away], neck: [long] } = kind, mesh = new Group();
+  const kind = KINDS[name], { neck: [long] } = kind, mesh = new Group();
   const [near, far, dark] = [[false, Math.min(most, NEARS), plumes(kind)], [true, most, null], [true, most, fallen(moveGLSL, { ...shared, ...measures(kind) })]].map(([few, room, material], n, all) => {
-    const geometry = shape(kind, few), slots = makeSlots(geometry, room, { place: 4, pose: 4, head: 4, look: 4, beat: 4, left: 4, right: 4, fall: 4, leaves: 3 }), one = new Mesh(geometry, material ?? all[0][2]);
+    const geometry = shape(kind, few), slots = makeSlots(geometry, room, { place: 4, pose: 4, bends: 4, look: 4, beat: 4, left: 4, right: 4, fall: 4, leaves: 4 }), one = new Mesh(geometry, material ?? all[0][2]);
     one.frustumCulled = one.matrixAutoUpdate = false;
     if (n < 2) mesh.add(one);
     return { mesh: one, geometry, slots, room, count: 0 };
@@ -358,25 +388,23 @@ export function makeStilts(name, most) {
     clear() { near.count = far.count = dark.count = 0; },
     /**
      * `at`: its hips. `way`, `pitch`, `roll`: how it lies. `head`: where that is, from the hips; `bill`: how far up it points; `turn`: how far aside; `comes`: which way
-     * the neck comes to it, radians up; `leaves`: how much farther up than usual, and how far aside, it leaves the trunk. `phase`, `swing`, `hold`, `spread`: its wings. `left`, `right`: its feet, from the hips, and how far the toes hang.
+     * the neck comes to it, radians up; `leaves`: how much farther up than usual, and how far aside, it leaves the trunk; `hides`: how much of it its plumage hides; or
+     * `neck`: the waves of that, if they are known (see `fold`). `phase`, `swing`, `hold`, `spread`: its wings. `left`, `right`: its feet, from the hips, and how far the toes hang.
      */
-    put({ at, size = 1, way, pitch = 0, roll = 0, head, bill = 0, turn = 0, comes = 1.4, leaves = [0, 0], phase = 0, swing = 0, hold = 0, spread = 0, left, right, sun = 1, fall = [0, 0, 0, 0], level = 0 }) {
-      const c = Math.cos(pitch), s = Math.sin(pitch), a = [nx * c - ny * s, nx * s + ny * c, 0], up = away + pitch + leaves[0], u = [Math.cos(up) * Math.cos(leaves[1]), Math.sin(up), Math.cos(up) * Math.sin(leaves[1])], v = [Math.cos(comes) * Math.cos(0.7 * turn), Math.sin(comes), Math.cos(comes) * Math.sin(0.7 * turn)];
-      let straight = 0.02, bent = 1.6 * long; // how far it keeps its direction, so that it is as long as it is
-      for (let k = 0; k < 10; k++) { const t = (straight + bent) / 2; if (length(a, u, head, v, t) < long) straight = t; else bent = t; }
+    put({ at, size = 1, way, pitch = 0, roll = 0, head, bill = 0, turn = 0, comes = 1.4, leaves = [0, 0], hides = 0, neck = fold(name, { head, pitch, comes, turn, leaves, hides }), phase = 0, swing = 0, hold = 0, spread = 0, left, right, sun = 1, fall = [0, 0, 0, 0], level = 0 }) {
       const eye = shared.uEye.value, off = Math.hypot(at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]), [high, gx, gz, gloom, rock] = fall;
       for (const flock of [off / lens.power < NEAR && near.count < near.room ? near : far, gloom > 0.01 ? dark : null]) {
         if (!flock || flock.count >= flock.room) continue;
         const n = flock.count++, { slots } = flock;
         slots.place.setXYZW(n, ...at, size);
         slots.pose.setXYZW(n, Math.cos(way), Math.sin(way), pitch, roll);
-        slots.head.setXYZW(n, ...head, straight);
+        slots.bends.setXYZW(n, neck[0], neck[1], neck[2], neck[3]);
         slots.look.setXYZW(n, bill, turn, sun, comes);
         slots.beat.setXYZW(n, phase % TAU, swing, hold, spread);
         slots.left.setXYZW(n, ...left);
         slots.right.setXYZW(n, ...right);
         slots.fall.setXYZW(n, high, gx, gz, rock ? -gloom : gloom);
-        slots.leaves.setXYZ(n, ...leaves, level);
+        slots.leaves.setXYZW(n, ...leaves, long * (1 - hides) * Math.exp(neck[4]), level);
       }
     },
     done() {

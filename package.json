@@ -1,12 +1,13 @@
 {
   "name": "standing-wave",
-  "version": "0.41.1",
+  "version": "0.42.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node tools/serve.mjs",
     "test": "node test/all.mjs",
     "spectra": "node tools/spectra.mjs && node tools/forms.mjs",
+    "drawings": "node tools/draw.mjs",
     "offline": "node tools/icon.mjs && node tools/offline.mjs"
   },
   "devDependencies": {

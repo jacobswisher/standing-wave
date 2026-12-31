@@ -113,7 +113,7 @@ async function sunset(browser, url) {
   await until(() => shared.uTime.value > 0 && shared.uEye.value[1] !== 1.7);
   await page.waitForTimeout(1500);
   await page.touchscreen.tap(150, 150); // to begin
-  await page.waitForTimeout(1000);
+  await page.waitForTimeout(500); // (your eyes are on their way down to the sand still)
   const high = await page.evaluate(() => (globalThis.eye = shared.uEye.value[1]));
   await page.touchscreen.tap(34, 90);
   const down = await until(() => shared.uEye.value[1] < eye - 0.8).then(() => page.evaluate(() => shared.uEye.value[1]), () => high);

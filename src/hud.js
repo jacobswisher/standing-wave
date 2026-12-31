@@ -10,7 +10,7 @@ import { TITLE } from './spectra.js';
 // This module does not wait for three.js, so the words are there while the rest loads.
 
 const dial = document.createElement('canvas'), etch = dial.getContext('2d');
-const panes = Object.fromEntries(['words', 'sun', 'seat', 'kite', 'whistle', 'way', 'card', 'chart', 'far', 'pouch', 'ring', 'rub', 'pointer', 'stick', 'thumb'].map((name) => [name, makePane()]));
+const panes = Object.fromEntries(['words', 'sun', 'seat', 'kite', 'whistle', 'way', 'card', 'chart', 'far', 'notes', 'pouch', 'ring', 'rub', 'pointer', 'stick', 'thumb'].map((name) => [name, makePane()]));
 const touch = matchMedia('(pointer: coarse)').matches;
 
 // Whatever is to be read stands in one place, in letters of two sizes, and from line to line it is always as far as those are large.
@@ -27,6 +27,7 @@ let marked = null, mark = 0; // something that you can pick up, and how brightly
 let last = 0, fading = 0;
 let carried = pouch.kept.length, glow = 0; // things in the pouch, and how brightly its sign is lit
 let blown = 0;            // likewise your whistle
+let jots = 0;             // and your notebook
 
 /** Texts as lines, one below the other: [text, size] each. The first of them stands at `from`, or the last one at `to`, px. */
 function column(texts, w, { from, to }) {
@@ -55,7 +56,7 @@ function layout(w, h) {
 /** What the signs are for, beside each. */
 function labels(w) {
   if (!touch) return [];
-  const left = [[SUN, 'skip time'], [[0, SEAT[1] - 8], 'sit'], ...(whistleLight() ? [[[0, whistleAt() - 6], 'whistle']] : [])], right = [...(carried ? [[[29 + 13 * width(`@ ${carried}`), SUN[1]], 'finds']] : []), [CARD, 'postcard'], [CHART, 'map']];
+  const left = [[SUN, 'skip time'], [[0, SEAT[1] - 8], 'sit'], ...(whistleLight() ? [[[0, whistleAt() - 6], 'whistle']] : [])], right = [...(carried ? [[[29 + 13 * width(`@ ${carried}`), SUN[1]], 'finds']] : []), [CARD, 'postcard'], [CHART, 'map'], ...(drawn() ? [[NOTES, 'notes']] : [])];
   return [...left.map(([[, y], line]) => ({ line, size: TEXT, x: BESIDE, y: y + 0.5 * TEXT })),
     ...right.map(([[x, y], line]) => ({ line, size: TEXT, x: w - Math.max(BESIDE, x) - width(line) * TEXT, y: y + 0.5 * TEXT }))];
 }
@@ -65,7 +66,7 @@ const BESIDE = 64, CLEAR = 12; // px from the side, and between that and any oth
 const about = (size) => 12 + 0.55 * size;
 
 /** Strokes what has been drawn: a bright line, readable on any sky for the soft dark halo around it. */
-function glowing(ink, dpr, light, wide, blur, bright = light) {
+export function glowing(ink, dpr, light, wide, blur, bright = light) {
   ink.shadowColor = css(film(545, 0.8).map((c) => c * 0.2), 0.75 * light);
   ink.shadowBlur = blur * dpr;
   ink.lineWidth = wide;
@@ -211,6 +212,23 @@ function chartSign(light, w) {
   letters(panes.far, text, w - right - width(text) * 6.4 / 2, y + 31, 6.4, 0, goal ? light + 0.2 : 0);
 }
 
+/** And below that lies a book, once you have drawn something: tap it to look into it. It is lit up while you draw. */
+const NOTES = [37, 198, 14], drawn = () => { for (const _ in pouch.notes) return true; return false; }, notesLight = () => lit('notes', drawn() ? (hud.reads ? 1 : Math.max(touch ? 0.6 : 0, jots)) : 0);
+function notesSign(light, w) {
+  if (light < 0.02) { panes.notes.hide(); return; }
+  const [right, y, r] = NOTES;
+  panes.notes.show(w - right, y, [30, 26, 30, 26], light.toFixed(2), (ink, dpr) => {
+    ink.beginPath();
+    for (const up of [-0.62, 0.5]) for (let i = 0; i <= 32; i++) { // two pages, and each of them is half of a wave
+      const s = i / 16 - 1;
+      ink[i ? 'lineTo' : 'moveTo'](1.15 * r * s, r * (up + 0.1 - 0.24 * Math.sin(TAU / 2 * Math.abs(s) ** 0.75)));
+    }
+    for (const s of [-1, 0, 1]) { ink.moveTo(1.15 * r * s, -0.52 * r); ink.lineTo(1.15 * r * s, 0.6 * r); }
+    for (const s of [-0.58, 0.58]) for (const up of [-0.3, 0.06]) for (let i = 0; i <= 12; i++) ink[i ? 'lineTo' : 'moveTo'](r * (s + 0.3 * (i / 6 - 1)), r * (up - 0.05 * Math.sin(TAU * i / 12)));
+    glowing(ink, dpr, light, 1.4, 12);
+  });
+}
+
 const SMOOTH = 30; // looks a second for what swings about a finger
 function rings(pane, at, reach, t) {
   if (!at) { pane.hide(); return; }
@@ -254,6 +272,7 @@ function draw(ms) {
   carried = pouch.kept.length;
   glow = Math.max(0, glow - dt / 8);
   blown = Math.max(0, blown - dt / 1.2);
+  jots = toward(jots, hud.jots, 1 - Math.exp(-3 * dt));
   mark = toward(mark, marked ? 1 : 0, 1 - Math.exp(-6 * dt));
 
   const w = innerWidth, purse = `@ ${carried}`;
@@ -265,6 +284,7 @@ function draw(ms) {
   letters(panes.whistle, '~', 26, whistleAt(), 14, 0.02 * blown, whistleLight());
   cardSign(cardLight(), w, t);
   chartSign(chartLight(), w);
+  notesSign(notesLight(), w);
   letters(panes.pouch, purse, w - 18 - width(purse) * 13, 42, 13, 0.3 * Math.max(0, glow - 0.8), pouchLight());
   if (mark > 0.02) halo(halo.at = marked ?? halo.at, mark, t);
   else panes.ring.hide();
@@ -348,7 +368,9 @@ export const hud = {
   flies: 0,                  // 1: you hold its string, 2: you see what it sees
   whistles: false,           // whether you have a whistle
   charts: false,             // whether you look at the map: then fingers move that, see input.js
-  before: '',                // what lies before you, by the sign that puts it away: 'chart', 'pouch', or something else that no sign does
+  reads: false,              // or into your notebook, likewise
+  jots: 0,                   // whether you draw something in it
+  before: '',                // what lies before you, by the sign that puts it away: 'chart', 'notes', 'pouch', or something else that no sign does
   glass: false,              // whether you look through your spyglass
   faces: 0,                  // which way you look, radians
   goal: null,                // where you want to go: { turn: how far to the right of that, radians, far: m }
@@ -363,7 +385,7 @@ export const hud = {
   },
   /** On your way in: how it is done, all of it, as nobody tells you anything later on. */
   greet() {
-    const wide = innerWidth >= 700, has = [pouch.found.whistle && 'b to blow the whistle', pouch.kept.length && 'f for your finds'].filter(Boolean);
+    const wide = innerWidth >= 700, has = [pouch.found.whistle && 'b to blow the whistle', pouch.kept.length && 'f for your finds', drawn() && 'j for your notes'].filter(Boolean);
     const how = touch
       ? wide ? ['left thumb to walk, right thumb to look', 'tap to dig, spread two fingers to look closer'] : ['left thumb to walk', 'right thumb to look', 'spread two fingers to look closer', 'tap to dig']
       : ['w a s d to walk, shift to run', 'mouse to look, wheel to look closer', 'click to dig, q to put the detector away', ['c to sit, t to skip time', ...has].join(', '), 'tab for the map, p for a postcard'];
@@ -390,6 +412,8 @@ export const hud = {
     wanted = 0;
   },
   get quiet() { return !wanted; },
+  /** Where there is room below the last sign on the right, px from there and from the top. */
+  get corner() { return [NOTES[0], NOTES[1] + 50]; },
   /** How far down the view is free above the words, −1..1. */
   get above() { return 1 - 2 * (PLACE - (1.64 * NAME + 8) / innerHeight); },
 
@@ -412,13 +436,14 @@ export const hud = {
     const matrix = [r[0] * 2 / w, r[1] * 2 / w, -u[0] * 2 / h, -u[1] * 2 / h, m[0] - r[0] + u[0], m[1] - r[1] + u[1]];
     dial.style.transform = `matrix(${matrix.map((v) => v.toFixed(4)).join(',')})`;
   },
-  /** Whether a place on the screen is the sun's sign, that of who sits, the kite's, the whistle's, the postcard's, the map's, or the pouch's. */
+  /** Whether a place on the screen is the sun's sign, that of who sits, the kite's, the whistle's, the postcard's, the map's, the notebook's, or the pouch's. */
   onSun: (x, y) => sunLight() > 0.1 && x < 72 && y < 62,
   onSeat: (x, y) => seatLight() > 0.1 && x < 72 && y >= 62 && y < 116,
   onKite: (x, y) => kiteLight() > 0.1 && x < 72 && y >= 116 && y < 184,
   onWhistle: (x, y) => whistleLight() > 0.1 && x < 72 && Math.abs(y - whistleAt() + 8) < 24,
   onCard: (x, y) => cardLight() > 0.1 && x > innerWidth - 76 && y >= 64 && y < 114,
   onChart: (x, y) => chartLight() > 0.1 && x > innerWidth - 76 && y >= 114 && y < (hud.goal ? 180 : 166),
+  onNotes: (x, y) => notesLight() > 0.1 && x > innerWidth - 76 && y >= (hud.goal ? 180 : 166) && y < 226,
   onPouch: (x, y) => pouchLight() > 0.1 && x > innerWidth - 96 && y < 64,
   point(at) { pointer = at; },
   /** Where that points, −1..1 each way: the middle, if you look about with it. */

@@ -31,7 +31,7 @@ const swell = (x, a, b) => Math.sin(TAU / 4 * clamp((x - a) / (b - a), 0, 1)) **
 
 // Of each: how large it is; what its wings are above, about their edges and beneath, as [film, strength, brightness]; how broad those edges
 // are, and how much there is of white dots in them, of eyes, and of that blue; and where one likes to live.
-const KINDS = [
+export const KINDS = [
   { name: 'a blue', size: 0.8, coats: [[640, 0.95, 1.1], [430, 0.2, 0.05], [372, 0.32, 0.75]], marks: [0.1, 0.25, 0, 1], likes: { meadow: 1, heath: 1.4, dunes: 1 } },
   { name: 'a brimstone', size: 1.12, coats: [[888, 0.96, 1.25], [884, 0.9, 1], [866, 0.72, 0.95]], marks: [0.04, 0, 0, 0], likes: { meadow: 1, wood: 1 } },
   { name: 'a tortoiseshell', size: 0.95, coats: [[946, 0.97, 0.95], [430, 0.3, 0.09], [392, 0.55, 0.42]], marks: [0.17, 1, 0.12, 0], likes: { meadow: 1, heath: 0.5 } },
@@ -126,8 +126,8 @@ const material = () => new ShaderMaterial({
         return;
       }
       if (vAt.z > .5) {              // its body, and two feelers
-        float s = q.x, thick = s < .3 ? .052 * sqrt(max(0., 1. - (s + .1) * (s + .1) / .17)) : 0., feeler = abs(abs(q.y) - .62 * (s - .28)), knob = .012 + .02 * smoothstep(.54, .6, s);
-        there = max(smoothstep(soft, -soft, abs(q.y) - thick), s > .28 && s < .61 ? smoothstep(soft + knob, 0., feeler) * min(1., .03 / soft) : 0.);
+        float s = q.x, thick = s < .3 ? .052 * sqrt(max(0., 1. - (s + .1) * (s + .1) / .17)) : 0., feeler = abs(abs(q.y) - .62 * (s - .28)), tip = (s - .572) / .034, knob = max(.012 * step(s, .572), .026 * sqrt(max(0., 1. - tip * tip)));
+        there = max(thick > 0. ? smoothstep(soft, -soft, abs(q.y) - thick) : 0., s > .28 && s < .606 ? smoothstep(soft + knob, 0., feeler) * min(1., .03 / soft) : 0.);
         coat = vEdge.rgb * (1.3 + .5 * cos(60. * s)) + .012 * uPsi;
         light = coat * (uFill + 1.1 * uBeam * vLight.z);
       } else {                       // two wings on either side: a pointed one, and a round one behind it

@@ -403,12 +403,12 @@ export function describe({ name, notes, turns, years, after: [mate, words] = [],
 // met: who of those that live in rock pools you know (see pools.js). seen: the squares of the map that are no longer blank (see known.js).
 // lands: those that you have been to. goal: where you want to go, [x, z, name].
 const KEY = 'standing-wave';
-export const pouch = { dug: new Set(), found: {}, kept: [], places: [], best: 0, written: [], kites: {}, marks: new Set(), dog: { trust: 0, met: 0, fetched: 0, shows: null }, cards: 0, met: [], at: null, seen: unfold(''), lands: ['shore'], goal: null };
+export const pouch = { dug: new Set(), found: {}, kept: [], places: [], best: 0, written: [], kites: {}, marks: new Set(), dog: { trust: 0, met: 0, fetched: 0, shows: null }, cards: 0, met: [], at: null, seen: unfold(''), lands: ['shore'], goal: null, notes: {}, opened: 0 };
 try {
-  const { dug, found, kept, places, best, written, kites, marks, dog, cards, met, at, time, seen, lands, goal } = JSON.parse(localStorage.getItem(KEY)) ?? {};
+  const { dug, found, kept, places, best, written, kites, marks, dog, cards, met, at, time, seen, lands, goal, notes, opened } = JSON.parse(localStorage.getItem(KEY)) ?? {};
   hours.time = time ?? hours.time;
   Object.assign(pouch, { dug: new Set(dug), found: found ?? {}, places: places ?? [], best: best ?? 0, written: unpack(written ?? []), kites: kites ?? {}, marks: new Set(marks), dog: { ...pouch.dog, ...dog }, cards: cards ?? 0, met: met ?? [], at: at ?? null,
-    seen: unfold(seen), lands: lands ?? ['shore'], goal: goal ?? null });
+    seen: unfold(seen), lands: lands ?? ['shore'], goal: goal ?? null, notes: notes ?? {}, opened: opened ?? 0 });
   pouch.kept = kept ?? remember();
 } catch { /* a new pouch, then */ }
 

@@ -55,7 +55,7 @@ const check = (name, ok, detail = '') => {
               const long = foot.tuck < 0.02 ? Math.hypot(foot.x - one.x, foot.y - one.y, foot.z - one.z) / one.long : 0;
               if (long > did.legs) Object.assign(did, { legs: long, which: `${mode} at ${one.speed.toFixed(1)} m/s` });
             }
-            if (![one.x, one.y, one.z, one.way, one.pitch, one.roll, one.bill, one.turn, one.comes, one.phase, one.swing, one.hold, one.spread, ...one.head, ...one.leaves].every(Number.isFinite)) did.invalid++;
+            if (![one.x, one.y, one.z, one.way, one.pitch, one.roll, one.bill, one.turn, one.comes, one.phase, one.swing, one.hold, one.spread, one.hides, ...one.neck, ...one.leaves].every(Number.isFinite)) did.invalid++;
             last.set(one, { x: one.x, y: one.y, z: one.z, flies, feet: one.feet.map(({ x, z, s, tuck }) => [x, z, s >= 1 && tuck < 0.02]) });
           }
           // and all that the graphics card is told

@@ -13,7 +13,7 @@ to, birds, fish in the shallows, seals on the beach, and the footprints of whoev
 butterflies fly in the meadows by day, and fireflies glow there by night. Flamingos wade on the salt flats, herons fish at the ponds, and storks
 walk among the flowers. Roe deer graze in the meadows and between the pines, and rabbits come out of their burrows on the heath and in the dunes. At low tide there are
 pools on the rocks, and somebody lives in them. A small spyglass brings all of that closer, and by night the mountains on the moon. Or
-sit down in the sand and see who comes, or build a castle there. And whatever you see, you can take with you as a postcard.
+sit down in the sand and see who comes, or build a castle there. Whoever you see or hear on the way is drawn in your notebook. And whatever you see, you can take with you as a postcard.
 
 <p>
   <img src="docs/kite.jpg" width="99%" alt="Sunrise. An orange kite with a long tail flies over a lagoon, between a purple sky and the golden glow around the sun. Its string runs down to where you stand at the edge of the foam. Pines lean on the dunes, bare trees stand in the shallows, and the water shows them all again.">
@@ -28,6 +28,7 @@ sit down in the sand and see who comes, or build a castle there. And whatever yo
   <img src="docs/deer.jpg" width="99%" alt="A meadow in the evening, full of poppies, daisies, knapweed and cornflowers. A roe deer and her two fawns have raised their heads and look at you. Pines stand on the right, and your own shadow lies across the flowers.">
   <img src="docs/rabbits.jpg" width="99%" alt="Early morning in the great dunes. Rabbits sit on orange, rippled sand beside their burrows, and their shadows reach far down the slope. A row of small prints leads from one of the holes to where they are.">
   <img src="docs/spyglass.jpg" width="99%" alt="Four round views through a spyglass. A roe deer and her two fawns graze in a meadow full of flowers. A red and white lighthouse stands behind a sandbank with seals on it. The moon shows its dark seas and its craters. Jupiter is a small disc, with four moons in a line.">
+  <img src="docs/notes.jpg" width="99%" alt="A notebook with a wire spine lies open before a meadow full of flowers. On the left page, the meadows, there are drawings of a stork, a roe deer and her fawn; a roebuck is only an outline yet, and the songs of a skylark and of grasshoppers are rows of dark strokes. On the right one, what blooms, are a daisy, a buttercup and a cornflower, a poppy still without its colours, knapweed that is no more than an egg, and a dotted ring for heather, with the words: on the heath.">
   <img src="docs/salt.jpg" width="99%" alt="Evening on the salt flats. Five heaps of white salt stand in a row on ground that has cracked into plates with raised rims. A little water lies on it, and shows the sun once more.">
   <img src="docs/meadow.jpg" width="99%" alt="A meadow before evening, full of daisies, poppies, cornflowers, buttercups and knapweed. A white stork with black wing tips and red legs walks through them. Behind it stand pines, a pond with reeds and a white windmill.">
   <img src="docs/mill.jpg" width="99%" alt="A white windmill with a thatched cap and a red door on a hill full of grass and flowers. Behind it the edge of a wood in the haze.">
@@ -105,12 +106,15 @@ No build step, nothing to install: three.js 0.185.1 (MIT) is in `vendor/`, unmod
 | get up from there | walk on, or C | walk on | walk on |
 | lay out what you kept, roll it up again | F | the pouch in the corner | X |
 | unfold the map, fold it again | Tab or N | the needle in the corner; tap beside the map, or walk on | press the right stick |
-| move it, see it closer | the mouse, and its wheel | one finger, two fingers | right stick, a shoulder button (the trigger below the left one: farther) |
+| move it, see it closer | the mouse, and its wheel | one finger, two fingers | right stick, the left shoulder button (the trigger below it: farther) |
 | have the needle point somewhere | click the map there; click it again for north | tap the map there; tap it again for north | A |
+| open your notebook, close it again | J | the open book in the corner; tap beside the book, or walk on | the right shoulder button |
+| turn its pages | drag, the wheel, or the left and right arrows | one finger, or tap the string below them | left and right on the cross |
+| look at one drawing alone, and back; take waves away from it | click it; drag | tap it; one finger | the right stick moves a ring, A |
 | make a postcard of what you see | P | the little picture in the corner | right on the cross |
 | keep it, or let it go | click it, or walk on | tap it, or walk on | A, or walk on |
 | put the detector away, take it out | Q | | Y |
-| let time run faster | hold T | hold the sun or moon in the corner | hold a shoulder button |
+| let time run faster | hold T | hold the sun or moon in the corner | hold the left shoulder button |
 | sound off, on | M | | Start |
 | set ψ = 0 | hold 0 | hold three fingers | hold Back |
 
@@ -445,6 +449,20 @@ meet (`src/wanderers.js`). The Milky Way is nothing but stars. But never look in
 Nothing in it is a photograph made larger. Everything asks how much closer you look and shows itself as if you stood there: leaves, bark, feathers, fur
 (`src/spyglass.js`). Since it shows less of the world at a time, there is about as much to draw as without it.
 
+## A notebook
+
+What you see and hear goes into it by itself. Look at somebody, and they are drawn: first a closed line, hardly more than an egg, then with a beak and with legs, and after some ten seconds you know all about them, colours
+and all. From far off there is less to see, so walk up to them, or take your glass. Whom you only hear, a cuckoo or a frog, is drawn as those do it who listen to birds: time goes to the right, and what is higher stands higher.
+There are 65 to get to know, from the red anemone in a pool to the green flash, and for each there is one thing to know about it, which is true. Where somebody is still missing, the page says where to look. Nothing pops up, and
+nobody tells you that there is something new: a small drawing of light grows below the sign in the corner, and fades.
+
+Tap a drawing, and it has the page for itself. It grows once more from its first wave, and whoever sings does so again. Draw a finger across it, and you take its waves away one by one, or give them back.
+
+For that is how all of it is drawn. A pen that goes round and comes back to where it was, z(t) = x + iy, makes a sum of turning circles, z(t) = Σ cₖ e^{ikt}. Ptolemy had the planets run like that, and Fourier showed that every closed line does.
+With one circle or two it is an ellipse, and each one after them tells finer things. How well you know somebody is how many of these waves you have, up to 150, and on the first page you see them at work. The numbers cₖ are all that is written down
+(`src/sketch.js`, `src/curves.js`). They come from the island itself: gulls, seals and butterflies sat for their drawings as the game shows them, one after the other before an empty ground (`tools/draw.mjs`), and a song is drawn from the
+same notes that you hear.
+
 ## Day and night
 
 A day lasts 27 minutes. Sun, moon and stars turn about one pole; the sun lingers near the horizon, so
@@ -580,7 +598,7 @@ northern lights in the finished picture, takes postcards and reads what is on th
 take it all away, plays with the dog until it goes home and holds a ruler to its legs meanwhile, kneels at rock pools, touches whoever lives there and keeps still until they come, flies kites in gusts and in mist, looks for what lies under the beach from above and from where you stand, walks a labyrinth to its middle and tries to cheat in it, watches your shadow walk, sends a quarter of a million rays of light
 through the ripples to see where they land, wades out until the sea lets it go no farther and finds back from everywhere, stands among the breakers and listens to them, holds the shadow of each tree against its wood, looks under every fallen trunk and balances along on some, takes the graphics card away and gives it back, makes sure that all files
 are asked for at once, that no shader is used before it is ready and that none is new to the graphics card once you walk, looks for room
-between the words on windows of seven shapes, measures how far every two letters stand apart, makes sure that nobody talks to you when they need not, unfolds the map, moves it with one finger and with two and looks whether there is water where it shows water, and compares the land, water and sunlight worked out in JavaScript
+between the words on windows of seven shapes, measures how far every two letters stand apart, makes sure that nobody talks to you when they need not, looks at a gull from near and far and reads what is in the notebook then, turns its pages with slow, quick and shaky fingers, wheel and keys, unfolds the map, moves it with one finger and with two and looks whether there is water where it shows water, and compares the land, water and sunlight worked out in JavaScript
 with those in the shaders. All of it takes about a quarter of an hour.
 It cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a plain grey light
 on a tree trunk, whose thickness is then zero.
@@ -610,6 +628,9 @@ wave amplitudes, and the amplitudes are all the app gets.
 | `src/mist.js` | mist: how dense it is where, and the light in it |
 | `src/sky.js`, `src/moon.js`, `src/wanderers.js` | air, sun, stars, the Milky Way; the moon with its seas and craters; three planets, and the moons of Jupiter |
 | `src/spyglass.js` | a spyglass: how much closer it looks, what puts it away, and what there is to see in it |
+| `src/notice.js`, `src/glance.js` | whom you see and hear, and how well you know them then; how large things look, and whether the land hides them |
+| `src/book.js`, `src/notes.js` | the notebook: how it lies before you, and how a page turns; who is in it, on which page, and what there is to know |
+| `src/sketch.js`, `src/drawn.js`, `src/curves.js`, `src/paper.js` | its drawings, with as many waves as you have; those waves; closed lines as sums of turning circles; paper and ink |
 | `src/heaps.js` | clouds, painted on a map of the sky; how much of the sun they hide from you, and from the land |
 | `src/aurora.js` | northern lights: curtains that hang from a curve drawn by ψ |
 | `src/forest.js`, `src/grove.js` | where trees stand, and what has become of them: pines, alone or in groups, and bare wood where the sea has come |
@@ -681,6 +702,8 @@ wave amplitudes, and the amplitudes are all the app gets.
   keeping.
 - **Another animal on four legs:** draw it in `tools/life.mjs`, then give its bones, its gaits and how it holds itself to `FRAMES` in `src/strides.js`, its colours to `COATS` and `LOOKS` in
   `src/hides.js`, and what it likes and what it fears to `HABITS` in `src/grazers.js`.
+- **Somebody for the notebook:** give them a line in `NOTES` in `src/notes.js` (their name, one true sentence, where to look for them), a place in `PAGES` there, and a line in `GROUPS` in
+  `src/notice.js` that says where they are and how large. Those who stand on the island can sit for their drawing: a line in `SITTERS` in `tools/draw.mjs`, then `npm run drawings -- name`. Whatever cannot is drawn in `tools/strokes.mjs`, and whoever only sings needs no drawing.
 - **Shape or motion of the land:** a `new Field(name, [mode(amplitude, wavelength, heading, …)])`. Call
   `observe(x, z, t)` each frame, then use `field.at(x, z)` in JS or `name(p, dx, dy)` in GLSL.
 - **Colour:** `film()`, never a literal.

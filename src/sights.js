@@ -1,20 +1,15 @@
 import { Vector3 } from 'three';
 import { dogTag, pouch, tally } from './buried.js';
+import { glance, heavens } from './glance.js';
 import { DAY, hours } from './hours.js';
 import { landOf } from './isle.js';
 import { MARKS } from './marks.js';
 import { PLACES } from './places.js';
-import { TAU } from './psi.js';
 import { squall } from './squall.js';
 import { land, shared, sunlit } from './world.js';
 
 // What there is to see in a picture, in words, for the back of a postcard, if it had one. Nothing is named that is not
 // really there: each thing has to be large enough in the picture, and no dune may stand before it.
-
-const EDGE = 0.94;                 // so far from the middle of the picture a thing may be, 1 being its rim
-const BOW = 0.727;                 // radians from the point opposite the sun: see bow.js
-
-const PART = 0.35;                 // and so much of it has to be in there
 
 // Where there is nothing else, there is land, and something under your feet
 const GROUNDS = {
@@ -42,7 +37,7 @@ const spot = new Vector3();
 const a = (name) => (/^something|^spectacles|^petrified/.test(name) ? name : `${/^[aeio]/.test(name) ? 'an' : 'a'} ${name}`);
 
 /** Where the sun is, or how dark it is without it. */
-function when() {
+export function when() {
   const [, high] = shared.uSun.value, late = hours.time % DAY > DAY / 2, { value: [gloom, , rain] } = shared.uWeather;
   if (squall.storm && gloom > 0.7) return 'in a thunderstorm';
   if (rain > 0.35) return 'in the rain';
@@ -59,35 +54,7 @@ function when() {
  * What else it wants is whatever could be in the picture: see main.js. Lengths in m, and places are offsets from you.
  */
 export function sights({ camera, you, above, still, holds, finds, places, marks, trees = [], seals, dog, gulls, flock, crabs, pools, castles, played, kites, lights, insects = [], glows: glowing = [], agree = 0, blooms = [], waders = [], grazers = [], doors = [] }) {
-  const { elements } = camera.projectionMatrix, all = [];
-  const inside = () => spot.z < 1 && Math.abs(spot.x) < EDGE && Math.abs(spot.y) < EDGE;
-  /** How much of what is so large and has its middle there lies within the picture, along one of its sides. */
-  const part = (at, half) => Math.max(0, Math.min(EDGE, at + half) - Math.max(-EDGE, at - half)) / Math.min(2 * half, 2 * EDGE);
-
-  /** Whether the land hides a place. */
-  function hidden(dx, y, dz) {
-    const { x, y: from, z } = camera.position;
-    for (let n = 1; n < 40; n++) {
-      const s = n / 40;
-      if (land.at(x + (dx - x) * s, z + (dz - z) * s)[0] > from + (y - from) * s) return true;
-    }
-    return false;
-  }
-  /** How large a thing is in the picture, as a share of its height, and how near its middle. 0: it is not in there. `tall`: from foot to top; `sure`: nothing is before it. */
-  function shows(dx, y, dz, size, tall = 0, sure = false) {
-    const far = spot.set(dx, y, dz).distanceTo(camera.position), half = 0.5 * size / far;
-    spot.project(camera);
-    if (spot.z >= 1 || (hours.mist > 0.4 && far > 50)) return 0;
-    const whole = part(spot.x, half * elements[0]) * part(spot.y, half * elements[5]), aside = Math.min(1, Math.hypot(spot.x, spot.y));
-    if (whole < PART) return 0;
-    const clear = sure ? 1 : tall ? [-0.35, 0, 0.35].filter((s) => !hidden(dx, y + s * tall, dz)).length / 3 : hidden(dx, y, dz) ? 0 : 1;
-    return clear * Math.min(1, half * elements[5]) * whole * (1 - 0.3 * aside);
-  }
-  /** How much of what is in the sky is in the picture: `ways` there, each a direction. */
-  const spans = (ways) => ways.filter(([x, y, z]) => {
-    spot.set(x, y, z).multiplyScalar(900).add(camera.position).project(camera);
-    return inside() && y > 0.02;
-  }).length / ways.length;
+  const view = glance(camera), { hidden, shows } = view, all = [];
   /** Something that is there: how much it is worth, how large it has to be, and how large it is. */
   function add(name, more, worth, least, share, kind = 'thing') {
     if (share > least) all.push({ name, more, kind, worth: worth * (0.45 + 0.55 * Math.min(1, share / 0.3)) });
@@ -97,41 +64,20 @@ export function sights({ camera, you, above, still, holds, finds, places, marks,
   if (holds) add(a(holds.name), holds.more, 14, 0, 1, 'mine');
   if (finds) add('what i have found', tally(52), 12, 0, 1, 'mine');
 
-  // the sky
-  const [gloom, beyond] = shared.uWeather.value, [sx, sy, sz] = shared.uSun.value, [, , , shines] = shared.uHour.value, { flash } = squall;
-  const [ember, glows] = [shared.uEmber.value[3], shared.uStorm.value];
-  if (ember > 0.8) add('the green flash', 'who has seen it knows their own heart', 15, 0.5, spans([[sx, Math.max(sy, 0.021), sz]]), 'sky');
-  if (flash && flash.since < 0.7) {
-    const ways = flash.ways.filter(({ first }) => !first || flash.since < 0.3).flatMap(({ points }) => points).filter((_, n) => n % 5 === 0);
-    add('lightning', `${(flash.far / 1000).toFixed(1)} km away. i counted`, 15, 0.1, spans(ways.map((way) => new Vector3(...way).normalize().toArray())), 'sky');
-  }
-  const back = [-sx, -sy, -sz];    // the point opposite the sun
-  if (shines * (beyond - gloom) > 0.25) {
-    const side = new Vector3(back[2], 0, -back[0]).normalize(), up = new Vector3(...back).cross(side).normalize();
-    if (up.y < 0) up.negate();
-    const arc = Array.from({ length: 48 }, (_, n) => TAU * n / 48).map((turn) => [0, 1, 2].map((i) =>
-      Math.cos(BOW) * back[i] + Math.sin(BOW) * (Math.cos(turn) * up.getComponent(i) + Math.sin(turn) * side.getComponent(i))));
-    add('a rainbow', 'with the sun at my back', 13, 0.06, spans(arc), 'sky');
-  }
-  if (hours.mist > 0.5 && shines > 0.6 && sy > 0.035) {
-    spot.set(...back).multiplyScalar(900).add(camera.position).project(camera);
-    if (inside()) add('a glory', 'rings of light about the head of my shadow', 11, 0.5, 1);
-  }
-  if (lights && glows[0] * (1 - gloom) > 0.35) {
-    const ways = [0.25, 0.4, 0.6, 0.85].flatMap((up) => [-1.3, -0.9, -0.45, 0, 0.45, 0.9, 1.3].map((way) => [Math.cos(up) * Math.cos(way), Math.sin(up), Math.cos(up) * Math.sin(way)]));
-    add('northern lights', glows[1] > 0.5 ? 'they came right over my head' : 'a quiet arc in the north, and it moves', 13, 0.07, spans(ways), 'sky');
-  }
-
-  // what you only see with a spyglass: how large something round up there is in the picture, that has such a radius, or how near the middle a dot is
-  const power = shared.uPower.value, round = (way, radius) => {
-    spot.set(...way).multiplyScalar(900).add(camera.position).project(camera);
-    return inside() && way[1] > 0.02 && gloom < 0.5 ? (radius ? radius * elements[5] : 0.3 * Math.max(0, 1 - 2 * Math.hypot(spot.x, spot.y))) : 0;
-  };
-  if (power > 2 && sy < 0) {
-    add('the moon', 'mountains, and seas without any water', 13, 0.05, round(shared.uMoon.value, 0.023), 'sky');
-    [['the evening star', 'a crescent, like a very small moon'], ['jupiter', 'three of its moons keep time'], ['saturn', 'galileo thought that it had ears']]
-      .forEach(([name, more], n) => power > 3 && add(name, more, 13, 0.1, round(shared.uWander.value.slice(3 * n, 3 * n + 3)), 'sky'));
-  }
+  // the sky; and what of it you only see with a spyglass
+  const up = heavens(view, you, lights), [gloom] = shared.uWeather.value, [sx, sy, sz] = shared.uSun.value, [, , , shines] = shared.uHour.value, power = shared.uPower.value;
+  const heaven = (who, name, more, worth, least, kind = 'sky') => add(name, more, worth, least, up[who] ?? 0, kind);
+  heaven('green flash', 'the green flash', 'who has seen it knows their own heart', 15, 0.5);
+  heaven('lightning', 'lightning', `${((squall.flash?.far ?? 0) / 1000).toFixed(1)} km away. i counted`, 15, 0.1);
+  heaven('rainbow', 'a rainbow', 'with the sun at my back', 13, 0.06);
+  heaven('white bow', 'a white bow', 'a rainbow that has lost its colours', 12, 0.06);
+  heaven('glory', 'a glory', 'rings of light about the head of my shadow', 11, 0.5, 'thing');
+  heaven('northern lights', 'northern lights', shared.uStorm.value[1] > 0.5 ? 'they came right over my head' : 'a quiet arc in the north, and it moves', 13, 0.07);
+  if (power > 2) heaven('moon', 'the moon', 'mountains, and seas without any water', 13, 0.05);
+  heaven('venus', 'the evening star', 'a crescent, like a very small moon', 13, 0.1);
+  heaven('jupiter', 'jupiter', 'three of its moons keep time', 13, 0.1);
+  heaven('saturn', 'saturn', 'galileo thought that it had ears', 13, 0.1);
+  heaven('milky way', 'the milky way', power > 2 ? 'it is nothing but stars' : 'our own wheel of stars, from within', 9, 0.1);
 
   // places, and what only shows from above
   for (const { kind, dx, dz, height, mesh: { geometry: { boundingBox: { min, max } } } } of places) {

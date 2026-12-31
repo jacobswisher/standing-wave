@@ -1,5 +1,7 @@
 import { vacuum } from './psi.js';
 
+const LARGE = 1e5; // pixels: whoever has more of them gives them back while there is nothing to be seen
+
 /**
  * Above the world hang panes of glass, each with one thing on it: words, a sign, the rings around your thumb. A pane is
  * no larger than that, and painted again only when the thing looks different. One sheet as large as the screen, painted
@@ -35,7 +37,9 @@ export function makePane() {
     },
 
     hide() {
-      if (looks !== null) canvas.style.display = 'none';
+      if (looks === null) return;
+      canvas.style.display = 'none';
+      if (canvas.width * canvas.height > LARGE) canvas.width = canvas.height = 0;
       looks = null;
     },
   };

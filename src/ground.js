@@ -393,7 +393,7 @@ export function makeGround() {
           s.xyz = vec3(vShore.z + swash.x, rolling - swash.y * vLand.yz);
           if (vShore.x > 0.) {
             float rest = settled(vShore.x);
-            if (rest > .012) s += sea(p, dx, dy) * vec4(vec3(rest), rest * rest);
+            if (rest > .012) { rest *= smoothstep(.012, .05, rest); s += sea(p, dx, dy) * vec4(vec3(rest), rest * rest); } // (they begin so gently that no line shows)
           }
           if (near < 14.) {
             vec2 rings = .55 * wake(p, 1.1, 1.3);
@@ -414,7 +414,7 @@ export function makeGround() {
         float seen = 32. + 1.4 * max(0., uEye.y - 6.);   // m, how far: farther from high up
         if (depth > .01 && path < 3. && dist < seen && uBeam * vSunlit > .0005) { // (farther down there is little to see)
           vec2 slope;
-          float clear = smoothstep(3., 1.8, path) * smoothstep(seen, .56 * seen, dist) * (1. - swash.z) * exp(-.4 * depth), focus = nets(p + uPlot + .7 * path * v.xz, depth, length(dx) + length(dy), slope, net.xy);
+          float clear = smoothstep(.01, .05, depth) * smoothstep(3., 1.8, path) * smoothstep(seen, .56 * seen, dist) * (1. - swash.z) * exp(-.4 * depth), focus = nets(p + uPlot + .7 * path * v.xz, depth, length(dx) + length(dy), slope, net.xy);
           net.z = mix(1., focus, clear);
           s.yz += .15 * clear * slope;
         }

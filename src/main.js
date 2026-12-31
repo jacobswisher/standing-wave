@@ -5,6 +5,7 @@ import { makeArrival } from './arrival.js';
 import { makeAurora } from './aurora.js';
 import { makeBirds } from './birds.js';
 import { makeBody } from './body.js';
+import { makeBook } from './book.js';
 import { keep, pouch } from './buried.js';
 import { makeCastle } from './castle.js';
 import { makeChart } from './chart.js';
@@ -34,6 +35,7 @@ import { makeLightning } from './lightning.js';
 import { caked, heldTo } from './metal.js';
 import { banks } from './mist.js';
 import { renew, settle } from './offline.js';
+import { makeNotice } from './notice.js';
 import { makePace } from './pace.js';
 import { makePen } from './pen.js';
 import { PLACES } from './places.js';
@@ -115,7 +117,8 @@ async function main() {
   const body = makeBody(pastGLSL), rest = makeRest(hud, () => sound, traces), kites = makeKites(camera, hud, () => sound), stains = makeStains(), streaks = makeStreaks();
   const pools = makePools(camera, hud, () => sound, rock);
   const wonder = makeWonder(camera, () => sound, stains), drip = makeDrip(camera, hud, () => sound, digging), cards = makePostcards(hud, () => sound), chart = makeChart(hud, () => sound), glass = makeSpyglass();
-  renderer.domElement.after(cards.canvas, ...chart.canvases); // over the world, and under all words
+  const notice = makeNotice(camera), book = makeBook(hud, () => sound, notice);
+  renderer.domElement.after(cards.canvas, ...chart.canvases, ...book.canvases); // over the world, and under all words
   /** You blow the whistle that you have dug up. */
   function blow(t) {
     if (!pouch.found.whistle) return;
@@ -135,8 +138,8 @@ async function main() {
     };
   }
   const held = new Vector3(), placeOf = (mesh) => { camera.localToWorld(held.copy(mesh.position)); return { x: you.x + held.x, y: held.y, z: you.z + held.z }; };
-  const full = () => digging.busy || cloth.busy || combing.busy || kites.busy || pools.busy || chart.open; // your hands
-  const free = () => hud.quiet && (!full() || pen.idle) && !skim.flies && !kites.above && !drip.busy && !cards.shown && !chart.busy; // and nothing else is going on: you can be told something
+  const full = () => digging.busy || cloth.busy || combing.busy || kites.busy || pools.busy || chart.open || book.open; // your hands
+  const free = () => hud.quiet && (!full() || pen.idle) && !skim.flies && !kites.above && !drip.busy && !cards.shown && !chart.busy && !book.busy; // and nothing else is going on: you can be told something
   const yours = new Group().add(detector.mesh, digging.mesh, cloth.mesh, camera); // what you hold up hangs on the camera
 
   /** A phone leaves its screen on as long as you walk here, if it can be asked to. */
@@ -164,7 +167,7 @@ async function main() {
   });
 
   /** What is going on, for whoever watches that something does. */
-  const doings = { digs: digging, cloth, combs: combing, 'flies a kite': kites, 'looks into a pool': pools, sits: rest, builds: drip, 'reads the map': chart };
+  const doings = { digs: digging, cloth, combs: combing, 'flies a kite': kites, 'looks into a pool': pools, sits: rest, builds: drip, 'reads the map': chart, 'reads its notes': book };
   function doing() {
     if (digging.held) return digging.held.fresh ? 'a find comes up' : 'holds a find';
     for (const what in doings) if (doings[what].busy) return what;
@@ -220,18 +223,21 @@ async function main() {
     shared.uPixel.value = fov * TAU / 360 / h / lens.power;
   }
 
-  /** What there is about you that one could take a picture of: see sights.js. */
-  function motifs() {
-    const from = ({ x, z }, more) => ({ x: x - you.x, z: z - you.z, ...more });
-    return {
-      camera, you, above: kites.above, still: rest.still, holds: digging.tells, finds: cloth.busy, places: landmarks.near, marks: stains.near, trees: trees.near, lights: Boolean(aurora.mesh.parent),
-      seals: seals.groups.flatMap(({ bank, all }) => (bank ? all.filter(({ mode }) => mode !== 'under') : [])).map((one) => from(one, { y: (one.y ?? 0) + 0.2, size: one.size })),
-      dog: dog.here ? from(dog, { y: Math.max(dog.level, land.survey(dog.x, dog.z)[0]) + 0.35, digs: dog.digs > 0.5, swims: dog.swims > 0.5 }) : null,
-      gulls: birds.gulls.filter(({ mode }) => mode === 'sat').map((one) => from(one, { y: one.y + 0.15 })), flock: birds.flock.mode === 'feeding' ? birds.flock.birds.map((one) => from(one, { y: one.y + 0.06 })) : [],
-      crabs: crabs.out, pools: pools.seen, castles: drip.solid, played: castle.at, kites: kites.sails(you),
-      insects: insects.about, glows: insects.glows, agree: insects.order, blooms: plants.sweet, waders: waders.about, grazers: grazers.about, doors: grazers.doors,
-    };
-  }
+  /** What there is about you to be seen: for postcards (sights.js), and for your notebook (notice.js). Whoever asks for some of it has only that looked for. */
+  const from = ({ x, z }, more) => ({ x: x - you.x, z: z - you.z, ...more });
+  const motifs = {
+    camera, you,
+    get above() { return kites.above; }, get still() { return rest.still; }, get holds() { return digging.tells; }, get finds() { return cloth.busy; },
+    get places() { return landmarks.near; }, get marks() { return stains.near; }, get trees() { return trees.near; }, get lights() { return Boolean(aurora.mesh.parent); },
+    get seals() { return seals.groups.flatMap(({ bank, all }) => (bank ? all.filter(({ mode }) => mode !== 'under') : [])).map((one) => from(one, { y: (one.y ?? 0) + 0.2, size: one.size })); },
+    get dog() { return dog.here ? from(dog, { y: Math.max(dog.level, land.survey(dog.x, dog.z)[0]) + 0.35, digs: dog.digs > 0.5, swims: dog.swims > 0.5 }) : null; },
+    get gulls() { return birds.gulls.filter(({ mode }) => mode === 'sat').map((one) => from(one, { y: one.y + 0.15 })); },
+    get flock() { return birds.flock.mode === 'feeding' ? birds.flock.birds.map((one) => from(one, { y: one.y + 0.06 })) : []; },
+    get fish() { return fish.there && fish.shown > 0.5 ? { dx: fish.x - you.x, y: shared.uTide.value - 0.1, dz: fish.z - you.z } : null; },
+    get crabs() { return crabs.out; }, get pools() { return pools.seen; }, get castles() { return drip.solid; }, get played() { return castle.at; }, get kites() { return kites.sails(you); },
+    get insects() { return insects.about; }, get glows() { return insects.glows; }, get agree() { return insects.order; }, get blooms() { return plants.sweet; },
+    get waders() { return waders.about; }, get grazers() { return grazers.about; }, get doors() { return grazers.doors; },
+  };
   /** A picture that was painted aside, as a canvas. */
   function develop(plate) {
     const { width, height } = plate, sheet = Object.assign(document.createElement('canvas'), { width, height }), ink = sheet.getContext('2d', { willReadFrequently: true });
@@ -253,7 +259,9 @@ async function main() {
     }
     if (!kites.above) body.aim(you, [idle && !kites.hand, idle && !mine]);
     paint(plate, pane);
-    cards.take(develop(plate), sights(motifs()));
+    const picture = develop(plate);
+    cards.take(picture, sights(motifs));
+    picture.width = picture.height = 0; // on a phone that is 5 MB, and it is on the card by now
     for (const one of [plate, pane]) one.dispose();
     stage(...seen, fov, mirror);
     detector.mesh.visible = out;
@@ -313,7 +321,7 @@ async function main() {
     resize();
 
     const wish = input(dt);
-    if (glass.up && (wish.dig || wish.finds || wish.stow || wish.kite || wish.chart)) { glass.lower(); wish.dig = undefined; }
+    if (glass.up && (wish.dig || wish.finds || wish.stow || wish.kite || wish.chart || wish.notes)) { glass.lower(); wish.dig = undefined; }
     const wide = Math.tan(camera.fov * TAU / 720);
     if (glass.step(wish, visit.begun !== undefined && (!full() || pen.idle) && !kites.above && !cards.shown, dt, you, [wide * camera.aspect, wide])) stage(...shared.uScreen.value, camera.fov, mirror);
     if (hud.glass !== glass.up) sound?.tube(hud.glass = glass.up);
@@ -348,6 +356,9 @@ async function main() {
     if (wish.chart && (chart.open || !full()) && !kites.above && !cards.shown) chart.toggle(you);
     else if (chart.open && (wish.sit || wish.finds || wish.stow || wish.kite || wish.card)) chart.close();
     if (chart.open && wish.dig) { chart.press(you, wish.dig); wish.dig = undefined; }
+    if (wish.notes && (book.open || !full()) && !kites.above && !cards.shown) book.toggle(you);
+    else if (book.open && (wish.sit || wish.finds || wish.stow || wish.kite || wish.card || wish.chart)) book.close();
+    if (book.open && wish.dig) { book.press(wish.dig); wish.dig = undefined; }
     if (wish.blow && !kites.above) blow(t);
     if (wish.dig && cards.press(wish.dig)) wish.dig = undefined;
     else if (wish.sit || wish.finds || wish.stow || wish.blow || wish.kite) cards.drop();
@@ -370,6 +381,7 @@ async function main() {
     combing.step(you, wish, digging.busy || cloth.busy || rest.busy || kites.busy || pools.busy, dt, t);
     pools.step(you, wish, digging.busy || cloth.busy || rest.busy || kites.busy || combing.busy || combing.leads, dt, t);
     kites.wish(you, wish, digging.busy || cloth.busy || pools.busy || (combing.busy && !pen.idle), rest.busy, dt);
+    if (full() || rest.busy) nod = 0;   // whoever already does something looks at that
     const tilt = nod * (calm ? 1 : 1 - Math.exp(-2.2 * dt));
     you.pitch += tilt;
     nod -= tilt;
@@ -378,6 +390,7 @@ async function main() {
     const { ahead, aside } = wish;
     cards.step(Boolean(ahead || aside), dt);
     chart.step(you, wish.leaf, Boolean(ahead || aside), dt);
+    book.step(you, wish.leaf, wish.page, Boolean(ahead || aside), dt);
     if (digging.still || cloth.busy || rest.still || combing.still || pools.still || kites.still || skim.throws) wish.ahead = wish.aside = 0;
     const stands = trees.near.concat(landmarks.solid, seals.solid), landed = step(wish, dt, t, hours.tide, stands.concat(trees.solid(true), dog.solid), (x, z) => Math.max(landmarks.floor(x, z), trees.floor(x, z)));
     if (landed) footfalls[0].trunk = you.aloft && trees.floor(0, 0) > landmarks.floor(0, 0);
@@ -390,7 +403,7 @@ async function main() {
     drip.step(you, wish, rest.still, dt, weather.rain);
     hud.seated = rest.still;
     hud.whistles = Boolean(pouch.found.whistle) && !kites.above;
-    hud.before = cards.shown ? 'a postcard' : chart.open ? (chart.aside ? 'chart' : 'a map') : cloth.busy ? 'pouch' : '';
+    hud.before = cards.shown ? 'a postcard' : chart.open ? (chart.aside ? 'chart' : 'a map') : book.open ? (book.aside ? 'notes' : 'a notebook') : cloth.busy ? 'pouch' : '';
     const gift = kites.above ? null : combing.glint(you, 5), near = gift ?? (kites.above ? null : kites.glint(you, 3.4)), way = near && near.far < 3.6 && Math.abs(near.x) < 0.45;
     detector.step(you, wish, { busy: full() || glass.up, sits: rest.still, builds: drip.builds, way: way || combing.leads || pools.leads || kites.leads, other: skim.holds && skim.wide, away: pen.holds, clear: digging.clear }, dt, t);
     pen.step(you, dt);
@@ -522,7 +535,9 @@ async function main() {
     if (!kites.above) for (const tick of pools.ticks) sound?.tick(tick, you);
     for (const bird of birds.calls) sound?.call(bird, ears);
     voices.step(ears, trees.near, t);
-    for (const song of voices.calls.concat(waders.calls, grazers.calls)) sound?.sing(song, ears);
+    const songs = voices.calls.concat(waders.calls, grazers.calls);
+    for (const song of songs) sound?.sing(song, ears);
+    notice.step(you, motifs, songs, visit.begun !== undefined && vacuum.amplitude > 0.5 && !(digging.busy || cloth.busy || chart.open || book.open || cards.shown || kites.above), t, dt);
     for (const dip of waders.dips) sound?.plop(dip, ears, 0.35);
     if (!kites.above) for (const crab of crabs.calls) sound?.scuttle(crab, you);
     for (const seal of seals.calls) sound?.seal(seal, ears);
