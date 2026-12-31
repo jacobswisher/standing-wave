@@ -85,9 +85,9 @@ check('a stroll brings a signal every now and then', signals > MINUTES && signal
 
 // some things were not lost alone
 const lost = ({ key }) => key.split(',', 2).join(), together = Object.values(Object.groupBy(things.map(([thing]) => thing), lost)).filter((some) => some.length > 1);
-const spills = together.filter(([{ out }]) => out), purses = spills.filter(([{ name }]) => name === 'silver penny'), hidden = together.filter(([{ out }]) => !out);
+const COIN = /^((nickel )?coin|silver penny)$/, spills = together.filter((some) => some.every(({ name }) => COIN.test(name))), purses = spills.filter(([{ name }]) => name === 'silver penny'), hidden = together.filter((some) => !spills.includes(some));
 const wide = (some) => Math.max(...some.flatMap((a) => some.map((b) => Math.hypot(a.x - b.x, a.z - b.z))));
-const change = things.filter(([{ name }]) => /^(nickel )?coin$/.test(name)), lies = change.filter(([thing]) => thing.out).length / change.length;
+const change = things.filter(([{ name }]) => /^(nickel )?coin$/.test(name)), lies = change.filter(([thing]) => spills.some((some) => some.includes(thing))).length / change.length;
 check('many a coin has others beside it, out of the same pocket', lies > 0.2 && lies < 0.6 && spills.every((some) => some.length < 7 && wide(some) < 0.7), `${(100 * lies).toFixed(0)} %, ${spills.length} pockets, ${purses.length} purses`);
 check('a purse of old silver is a rare thing', purses.length > 5 && purses.length < spills.length / 5);
 const pocket = spills.find((some) => some.length > 2), [penny, ...rest] = pocket;
@@ -120,8 +120,11 @@ check('and some of them know each other', describe(lock, [['old key', '1,1']]) =
   && describe(key, [['padlock', '1,1']]) === key.after[1], describe(lock, [['old key', '1,1']]));
 const nails = remains.filter(([{ name }]) => name === 'clench nail').slice(0, 12).map(([nail]) => nail), row = nails.map((nail, n) => describe(nail, nails.slice(0, n).map(({ name, key }) => [name, key])));
 check('of a ship each nail has something new to say, at first', new Set(row.slice(0, 8)).size === 8 && row.every((note, n) => !n || note !== row[n - 1]), row[4]);
-const strange = new Set([...things, ...remains].flatMap(([{ name, notes, after = [], missed = '', lump = '', out = '' }]) => [name, ...notes, ...after, missed, lump, out]).flatMap((text) => [...text]).filter((letter) => letter !== ' ' && !GLYPHS[letter]));
+const lines = [...new Set([...things, ...remains, ...elsewhere].flatMap(([{ name, notes, after = [], lump = '' }]) => [name, ...notes, ...after, lump]))], strange = new Set(lines.flatMap((text) => [...text]).filter((letter) => letter !== ' ' && !GLYPHS[letter]));
 check('there is a letter for everything that is said', !strange.size, [...strange].join(' '));
+// where the rest of it lies, or what else, is for the detector to tell
+const hints = lines.filter((text) => /\b(dig|detector|steps|paces|metres|to the (north|south|east|west)|deeper|nearby|look for|search|more of (it|them)|still (here|lies|lie)|was lost here)\b/.test(text));
+check('no find tells you where to dig for the next', !hints.length, hints.join('; ') || `${lines.length} lines`);
 
 // whoever comes back with a pouch from before each find was kept by itself loses nothing
 const found = Object.fromEntries(Object.entries(said).map(([name, stories]) => [name, stories.length]));

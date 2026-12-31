@@ -1,5 +1,6 @@
 // Skipping stones: whether a flat one leaps over the water and a round one does not, and whether you can take one along,
 // throw it where you like, and hear how often it came up again.
+const { readFileSync } = require('node:fs'), { join } = require('node:path');
 const { chromium } = require('playwright');
 
 let failed = 0;
@@ -52,7 +53,7 @@ async function hands(browser, url) {
     const [{ PerspectiveCamera, Scene, Vector3 }, { makeCombing }, { makeStrewn, KINDS }, { makeWalker }, { hours }, { pouch }, { land, landWaves }, { water }, { makeRings }, { makeSkimming }, { GLYPHS }] =
       await Promise.all(['three', ...['comb', 'strewn', 'walker', 'hours', 'buried', 'world', 'water', 'rings', 'skim', 'spectra'].map((name) => `/src/${name}.js`)].map((path) => import(path)));
     const said = [], heard = [], all = [], sound = new Proxy({}, { get: (_, name) => () => { heard.push(name); } });
-    const hud = { touch: true, quiet: true, say: (lines) => { for (const { text } of lines) if (text) { said.push(text); all.push(text); } }, hush() {} };
+    const hud = { touch: true, quiet: true, say: ({ name, text }) => { const line = [name, text].filter(Boolean).join(' / '); said.push(line); all.push(line); }, hush() {} };
     const camera = new PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 900), strewn = makeStrewn(), rings = makeRings(), alive = [], noises = [];
     const skim = makeSkimming(camera, hud, () => sound, strewn, rings, () => alive), combing = makeCombing(camera, hud, () => sound, strewn, rings, skim);
     const { you, step } = makeWalker({ x: -16, z: 340, yaw: 0 }), DT = 1 / 30;
@@ -113,20 +114,20 @@ async function hands(browser, url) {
     seen.still = skim.throws;
     live(8);
     const spots = [...rings.all].reverse();
-    seen.flight = { best: pouch.best, spots: spots.length, wet: count(), turn: bearing(spots[0]) / -Math.atan(0.4 * camera.aspect * Math.tan(Math.PI / 6)), heard: heard.join(), said: said.slice(-2).join(' / '), noises: noises.length, empty: !camera.children.length && !combing.busy && !skim.holds && !skim.flies };
+    seen.flight = { best: pouch.best, spots: spots.length, wet: count(), turn: bearing(spots[0]) / -Math.atan(0.4 * camera.aspect * Math.tan(Math.PI / 6)), heard: heard.join(), said: said.slice(1).join(' | '), noises: noises.length, empty: !camera.children.length && !combing.busy && !skim.holds && !skim.flies };
 
-    // one that you threw no farther than before is told as well, but no more than that
+    // one that you threw no farther than before
     pouch.best = 99;
     pick(0.45);
     combing.press(you, { x: 0, y: 0 });
     live(8);
-    seen.second = [said.slice(1).join(' / '), pouch.best];
+    seen.second = [said.join(' | '), pouch.best];
 
     // a round one
     pick(1.4);
     combing.press(you, { x: 0, y: 0 });
     live(6);
-    seen.round = [rings.all.length, said.at(-1), heard.includes('plop')];
+    seen.round = [rings.all.length, said.slice(1).join(), heard.includes('plop')];
 
     // nothing is thrown at whoever lives there
     pick(0.45);
@@ -157,19 +158,19 @@ async function hands(browser, url) {
     seen.again = combing.press(you, at(dropped));
     live(3);
     seen.again &&= camera.children.length === 1;
-    seen.strange = [...new Set(all.join(''))].filter((letter) => letter !== ' ' && !GLYPHS[letter]).join(' ');
+    seen.strange = [...new Set(all.join(''))].filter((letter) => !/[ /|]/.test(letter) && !GLYPHS[letter]).join(' ');
     return seen;
   });
-  const { took, along, flight, second, round, spared, fell } = seen, named = /^(once|twice|\w+ times)/;
-  check('you pick one up, and hear that it is a good one', took[0] && took[2] === 1 && /flat and round|made for skipping/.test(took[1]) && took[1].includes('throw'), took[1]);
+  const { took, along, flight, second, round, spared, fell } = seen, often = /^(twice|\w+ times)(, your best)?$/;
+  check('you pick one up, and hear that it is a good one', took[0] && took[2] === 1 && /^pebble \/ (flat and round|.*made for skipping)/.test(took[1]), took[1]);
   check('and take it along in your right hand', along.holds && along.free && along.walked && along.right > 0 && along.small < 1.3 && along.hand);
   check('you stand still while you throw', seen.still);
   check('it skips to where you pointed, and rings run out from every place', flight.spots > 2 && flight.wet && flight.turn > 0.8 && flight.turn < 1.2, `${flight.spots} rings`);
   check('each touch sounds, and the last one is a splash', /^pick,whoosh,(skip,)+plop$/.test(flight.heard) && flight.noises === flight.spots, flight.heard.replaceAll('skip,', '·'));
-  check('then you are told how often', flight.empty && flight.best === flight.spots - 1 && named.test(flight.said), flight.said);
-  check('your best throw is kept', second[1] === 99 && named.test(second[0].split(' / ').at(-1)), second[0]);
-  check('a round one goes straight down, and you hear why', round[0] === 1 && round[1].startsWith('straight down') && round[2], round[1]);
-  check('you throw nothing at an animal', spared[0].startsWith('not that way') && spared[1] && !spared[2] && !spared[3] && !spared[4] && spared[5], spared[0]);
+  check('then you are told how often', flight.empty && flight.best === flight.spots - 1 && often.test(flight.said) && flight.said.endsWith('your best'), flight.said);
+  check('your best throw is kept, and of the next stone you hear no more than its name', second[1] === 99 && /^pebble \| (twice|\w+ times)$/.test(second[0]), second[0]);
+  check('a round one goes straight down', round[0] === 1 && !round[1] && round[2], round[1]);
+  check('you throw nothing at an animal', spared[0] === 'somebody lives there' && spared[1] && !spared[2] && !spared[3] && !spared[4] && spared[5], spared[0]);
   check('and may let go of it, and pick it up again', fell.near && !fell.said && !fell.busy && !fell.holds && seen.again);
   check('there is a letter for all that is said', !seen.strange, seen.strange);
 }
@@ -206,15 +207,15 @@ async function phone(browser, url) {
     return found;
   });
   if (!place) return check('there is a flat stone near the water', false);
+  const main = readFileSync(join(__dirname, '../src/main.js'), 'utf8').replace('const visit = { begun: undefined };', (line) => `${line} Object.assign(globalThis, { skim, combing, hud });`);
+  await page.route('**/src/main.js', (route) => route.fulfill({ contentType: 'text/javascript', body: main }));
   await page.addInitScript((kept) => { if (!localStorage.getItem('standing-wave')) localStorage.setItem('standing-wave', kept); }, JSON.stringify({ dug: ['0,0'], found: {}, kept: [], at: place, time: 1000 }));
   await page.goto(url);
   await page.evaluate(async () => {
     globalThis.shared = (await import('/src/world.js')).shared;
-    const { hud } = await import('/src/hud.js'), { say } = hud;
-    globalThis.said = [];
-    hud.say = (lines, ...rest) => { said.push(...lines.map(({ text }) => text)); say.call(hud, lines, ...rest); };
+    globalThis.pouch = (await import('/src/buried.js')).pouch;
   });
-  const until = (words, seconds) => page.waitForFunction((words) => said.some((text) => new RegExp(words).test(text)), words, { timeout: 1000 * seconds, polling: 100 }).then(() => true, () => false);
+  const until = (what, seconds) => page.waitForFunction(what, null, { timeout: 1000 * seconds, polling: 100 }).then(() => true, () => false);
   await page.waitForFunction(() => shared.uTime.value > 0 && shared.uEye.value[1] !== 1.7, null, { timeout: 150000, polling: 100 });
   /** Lets time go by: so many seconds, and frames, for on a busy machine those are few. */
   const wait = (seconds) => page.evaluate((seconds) => new Promise((done) => { let left = 10 * seconds; const end = performance.now() + 1000 * seconds, frame = () => (--left > 0 || performance.now() < end ? requestAnimationFrame(frame) : done()); frame(); }), seconds);
@@ -222,11 +223,11 @@ async function phone(browser, url) {
   await page.touchscreen.tap(150, 240);
   await wait(3.5);
   await page.touchscreen.tap(150, 240 + 300 * Math.tan(place.down - 0.35)); // see comb.cjs
-  const picked = await until('tap to throw it', 30);
+  const picked = await until(() => combing.still && !hud.quiet, 30);
   await wait(1.2);
   await page.touchscreen.tap(150, 200);
-  const told = await until('^(once|twice|\\w+ times|straight down.*|a wave took it)$', 30), said = await page.evaluate(() => said.join(' / '));
-  check('on a phone, a tap picks up a stone and another one throws it', picked && told, said);
+  const thrown = await until(() => skim.flies, 30) && await until(() => pouch.best > 0, 60);
+  check('on a phone, a tap picks up a stone and another one throws it', picked && thrown, `${await page.evaluate(() => pouch.best)} skips`);
 }
 
 (async () => {

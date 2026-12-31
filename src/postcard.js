@@ -12,6 +12,7 @@ import { calm } from './walker.js';
 
 const LONG = 1800, SHORT = 1200;   // px, how large a card is
 const RIM = 56, FOOT = 176;        // px, how wide its white rim is; and below the picture
+const SMALL = 17;                  // px, how high a small letter is below the line
 const PAPER = [320, 0.1, 3.05], INK = [592, 0.92, 0.1]; // path difference, strength, brightness
 const STAMP = [176, 214], TEETH = [10, 12], DEEP = 5; // px: how large; how many holes along its sides; and how deep these are
 const MARK = 80;                   // px, half as wide is the postmark
@@ -33,16 +34,14 @@ function write(ink, text, x, y, size, { bend = 0, alpha = 0.92, thick = 0.105 } 
   ink.beginPath();
   if (!bend) trace(ink, text, x, y, size);
   else {
-    let along = -width(text) * size / 2;
-    for (const letter of text) {
-      const wide = width(letter) * size;
+    const all = width(text);
+    width(text, (letter, at, { wide }) => {
       ink.save();
       ink.translate(x, y);
-      ink.rotate((along + wide / 2) / bend);
-      trace(ink, letter, -wide / 2, -bend, size);
+      ink.rotate((at + (wide - all) / 2) * size / bend);
+      trace(ink, letter, -wide * size / 2, -bend, size);
       ink.restore();
-      along += width(`${letter}n`) * size - width('n') * size;
-    }
+    });
   }
   ink.lineWidth = size * thick;
   ink.strokeStyle = inked(1, alpha);
@@ -138,12 +137,11 @@ function compose(picture, { line, more }, now) {
   stamp(ink, x, y);
   postmark(ink, x - MARK - 10, h - FOOT / 2, now, -0.27 + 0.05 * Math.cos(7 * own));
 
-  const room = x - 2 * MARK - 10 - 30 - RIM, foot = h - FOOT, size = Math.min(33, room / width(line)), lines = wrap(more, room / 17);
-  const small = Math.min(17, ...lines.map((one) => room / width(one))), high_ = size * 1.64 + 34 + lines.length * small * 2.1;
-  let down = foot + (FOOT - high_) / 2 + size * 1.5;
+  const room = x - 2 * MARK - 10 - 30 - RIM, size = Math.min(33, room / width(line)), lines = wrap(more, room / SMALL), next = 2.2 * SMALL;
+  let down = h - FOOT + (FOOT - 1.55 * size - (lines.length + 0.45) * next) / 2 + 1.55 * size;
   write(ink, line, RIM + 4, down, size);
-  down += 34 + small * 1.1;
-  for (const one of lines) { write(ink, one, RIM + 4, down, small, { alpha: 0.75 }); down += small * 2.1; }
+  down += 0.45 * next;
+  for (const one of lines) write(ink, one, RIM + 4, down += next, SMALL, { alpha: 0.75 });
   return card;
 }
 
@@ -191,8 +189,8 @@ export function makePostcards(hud, sound) {
     const large = Math.min(innerWidth / (width - 2 * RIM), innerHeight / (height - RIM - FOOT));
     return { x: innerWidth / 2, y, w: Math.round(scale * width), h: Math.round(scale * height), first: [large / scale, innerHeight / 2 + (FOOT - RIM) / 2 * large - y] };
   }
-  const below = () => { const { y, h } = place(); return (y + h / 2 + 46) / innerHeight; };
-  const say = (text, seconds) => hud.say([{ text, y: below(), size: 10 }], seconds);
+  const below = () => { const { y, h } = place(); return y + h / 2 + 46; };
+  const say = (text, seconds) => hud.say({ text, y: below() }, seconds);
 
   async function keep() {
     const mine = card;
@@ -206,7 +204,7 @@ export function makePostcards(hud, sound) {
       leave('up');
       say(went, 3);
       sound()?.card('post');
-    } else say("in here it can't be saved    but you can take a screenshot");
+    } else say("it can't be saved in here, but you can take a screenshot");
   }
   function leave(way) {
     if (!card || card.goes) return;
@@ -223,7 +221,7 @@ export function makePostcards(hud, sound) {
 
     /** Makes one of a picture, and of what there is to say about it: { line, more }. */
     take(picture, words) {
-      card = { sheet: compose(picture, words, new Date()), since: 0, age: 0, goes: null, ready: false, asks: false, told: false, own: now };
+      card = { sheet: compose(picture, words, new Date()), since: 0, age: 0, goes: null, ready: false, asks: false, told: pouch.cards > 0, own: now }; // who has kept one knows how
       hud.hush();
       sound()?.card('taken');
       shake(12, 2, 60);
@@ -254,7 +252,7 @@ export function makePostcards(hud, sound) {
       card.ready ||= !moves;
       if (!card.told && !card.goes && card.age > 0.8 * COMES) {
         card.told = true;
-        say(hud.touch ? 'tap it to keep it    or just walk on' : 'click to keep it    or just walk on');
+        say(`${hud.touch ? 'tap it' : 'click'} to keep it`);
       }
       if (moves && !card.asks && (card.ready || card.age > PATIENCE)) cards.drop();
       const { goes, since } = card, s = goes ? swell(since / GOES) : 1 - swell(since / COMES), { x, y, w, h, first: [large, low] } = place();

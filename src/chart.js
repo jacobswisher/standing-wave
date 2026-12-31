@@ -24,6 +24,7 @@ import { land, shared } from './world.js';
 // your screen points from then on.
 
 const SIZE = [SHEET.rows * SHEET.cell, SHEET.columns * SHEET.cell], MIDDLE = [SHEET.south + SIZE[0] / 2, SHEET.west + SIZE[1] / 2]; // m, from south to north, and from west to east
+const CLEAR = 14;                     // px that are left free between you and the name of a land
 const RIM = 13, FOOT = 24, AWAY = 8;  // px: the paper around the map, and more of it below; and how far that keeps from the rim of the window
 const MOST = 7;                    // so many times larger than when all of it is to be seen
 const COMES = 0.5, GOES = 0.32;    // s
@@ -175,7 +176,7 @@ const WINDS = ['north', 'north east', 'east', 'south east', 'south', 'south west
 /** How far something is, and which way, in words. */
 export function wayTo(dx, dz) {
   const far = Math.hypot(dx, dz), round = far < 300 ? 10 : 50;
-  return `${Math.max(10, Math.round(far / round) * round)} m to the ${WINDS[Math.round(Math.atan2(dz, dx) / (TAU / 8) + 8) % 8]}`;
+  return `${Math.max(10, Math.round(far / round) * round)} m ${WINDS[Math.round(Math.atan2(dz, dx) / (TAU / 8) + 8) % 8]}`;
 }
 
 export function makeChart(hud, sound) {
@@ -247,10 +248,10 @@ export function makeChart(hud, sound) {
   function caption(you) {
     if (pouch.goal) {
       const [x, z, name] = pouch.goal, way = wayTo(x - you.x, z - you.z);
-      return `${name ? `${name}    ` : ''}${way}`;
+      return name ? `${name}, ${way}` : way;
     }
     const part = Math.floor(100 * share(pouch.seen)), { length } = pouch.places;
-    return `${isCounted() ? `${part < 100 ? `${part} of 100 parts` : 'all of it'} seen` : ''}${length ? `    ${length} place${length > 1 ? 's' : ''}` : ''}`;
+    return [isCounted() && part > 0 && `${part < 100 ? `${part} of 100 parts` : 'all of it'} seen`, length && `${length} place${length > 1 ? 's' : ''}`].filter(Boolean).join(', ');
   }
 
   /** The sheet, with whatever is written on it. */
@@ -295,9 +296,12 @@ export function makeChart(hud, sound) {
         ink.fill();
       }
     }
+    const [mx, my] = at(you.x, you.z);
     if (isCounted()) for (const name of pouch.lands) {
-      const [x, y] = at(...heart(name)), size = Math.max(4.6, Math.min(8, w / 72)) * Math.min(1.5, 0.8 + 0.2 * view.by), lines = wrap(NAMES[name][0], view.by < 2.5 ? 11 : 99);
-      lines.forEach((line, n) => write(ink, line, x, y + 2.9 * size * (n - (lines.length - 1) / 2), size, { alpha: 0.95, apart: 0.42 * size }));
+      const [x, y] = at(...heart(name)), size = Math.max(5.4, Math.min(8, w / 64)) * Math.min(1.5, 0.8 + 0.2 * view.by), lines = wrap(NAMES[name], view.by < 2.5 ? 11 : 99);
+      const half = Math.max(...lines.map((line) => width(line))) * size / 2, rise = 1.45 * size * (lines.length - 1), top = y - rise - 1.64 * size;
+      const by = Math.abs(x - mx) < half + CLEAR && my > top - CLEAR && my < y + rise + 0.66 * size + CLEAR ? my + CLEAR - top : 0; // not over where you are, but below that
+      lines.forEach((line, n) => write(ink, line, x, y + by + 2.9 * size * n - rise, size, { alpha: 0.95 }));
     }
     if (pouch.goal) {              // a pennant in the wind
       const [px, py] = at(...pouch.goal);
@@ -353,7 +357,7 @@ export function makeChart(hud, sound) {
     }
     ink.stroke();
     ink.lineCap = 'round';
-    const words = caption(you), size = Math.min(7.6, (w - 6) / Math.max(1, width(words)));
+    const words = caption(you), size = Math.min(7.4, (w - 6) / Math.max(1, width(words))); // (the longest fits, except into a very small window)
     write(ink, words, 0, -top + 3 + FOOT * 0.72, size, { alpha: 0.95, colour: pouch.goal ? red : inked });
     if (hours.night > 0.02) {      // in the dark there is little light on it
       ink.fillStyle = css([0, 0, 0], 0.55 * hours.night);
@@ -370,6 +374,8 @@ export function makeChart(hud, sound) {
     get busy() { return there > 0; },
     /** Whether it is drawn as it is to be seen now. */
     get settled() { return Boolean(picture) && there === 1 && !asked && !stale && picture.x === view.x && picture.z === view.z && picture.by === view.by; },
+    /** Whether there is room beside it for the sign that folds it: it must not lie under the map. */
+    get aside() { return innerWidth / 2 - place().w / 2 - RIM > 60; },
     /** How many px a metre is, if it is so many times larger than all of it. */
     scale: (by) => by * place().scale / view.by,
     /** Where a place on the island is on the screen, px. */

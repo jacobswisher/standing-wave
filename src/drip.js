@@ -209,7 +209,6 @@ class Castle {
   late = 0;                          // s, for which it should have stood in water long ago
   passed = 0; soaked = 0;            // s since water last did something to it, and s of rain
   deep = [-9, -9];                   // m, how deep the water has been since then at its middle and at its lower edge
-  washed = false;                    // whether the sea has reached it
   sunlit = 1;
 
   constructor(x, z, towers = new Towers(), late = 0) {
@@ -235,15 +234,13 @@ class Castle {
 export function makeDrip(camera, hud, sound, digging) {
   const stages = Array.from({ length: MOST + 1 }, makeStage), drops = makeDrops(), mesh = new Group().add(drops.mesh, ...stages.map((stage) => stage.mesh));
   const spot = new Vector3(), falling = [];
-  let castles = [], best = 0, built = false, changed = false, act = null, looks = null, will = null, wanted = null, dt = 0, last = hours.time, times = 0, taken = false, mourned = false;
+  let castles = [], changed = false, act = null, looks = null, will = null, wanted = null, dt = 0, last = hours.time;
   let bows = 0;                      // m, how far you shall bend forward
   let hand = null, chance = 0;       // { x, y, z, holds, shown }: where in the world it is, how much is left in it, how much of it you see
 
   try {
-    const { all, high } = JSON.parse(localStorage.getItem(KEY)) ?? {};
+    const { all } = JSON.parse(localStorage.getItem(KEY)) ?? {};
     castles = (all ?? []).map(({ x, z, sand, late }) => new Castle(x, z, unpack(sand), late));
-    best = high ?? 0;
-    built = castles.length > 0 || best > 0;
   } catch { castles = []; }
 
   const stageOf = (castle) => stages.find((stage) => stage.castle === castle);
@@ -288,11 +285,9 @@ export function makeDrip(camera, hud, sound, digging) {
     const off = Math.hypot(castle.x - you.x, castle.z - you.z) - you.lean;
     bows = calm ? 0 : Math.max(0, Math.min(BOW, off - NEAR));
     const look = tilting(you, 0.08 - Math.atan2(camera.position.y - castle.base, off - bows));
-    const cursor = { x: 0, y: 0 }, say = (...lines) => hud.say(lines.map((text, n) => ({ text, y: 0.1 + 0.06 * n, size: 10 })), 7);
-    let down = false, wipes = false, held = null, since = 0, fetch = 0, high = castle.most, highest = false, rests = 0, away = 0;
-    if (++times === 1) say(hud.touch ? 'hold a finger on it    wet sand drips from your hand' : 'hold the button down    wet sand drips from your hand', hud.touch ? 'tap beside it when you are done' : document.pointerLockElement ? 'look up when you are done' : 'click beside it when you are done');
-    else if (times === 2) say(hud.touch ? 'two fingers press it flat' : 'the other button presses it flat');
-    else hud.hush();
+    const cursor = { x: 0, y: 0 };
+    let down = false, wipes = false, held = null, since = 0, fetch = 0, away = 0;
+    hud.hush();
     hand = { ...there, y: castle.ground(there.x, there.z) + castle.towers.at(there.x - castle.x, there.z - castle.z) + OVER, holds: 1, shown: 0 };
     yield* over(0.6, (s) => { look(s); you.yaw = yaw + s * turned; });
 
@@ -356,15 +351,6 @@ export function makeDrip(camera, hud, sound, digging) {
         const box = castle.towers.press(hand.x - castle.x, hand.z - castle.z, PALM, 1 - Math.exp(-3.2 * dt));
         if (box) { stageOf(castle)?.change(box); changed = true; }
       }
-
-      // what there is to be said about it
-      rests = down || wipes ? 0 : rests + dt;
-      if (castle.most > high + 0.02 && castle.most > 0.15 && rests > 0.7 && !falling.length) {
-        high = castle.most;
-        highest ||= best > 0.2 && high > best + 0.005;
-        best = Math.max(best, high);
-        hud.say([{ text: `${Math.round(100 * high)} cm${highest ? '    your highest' : ''}`, y: 0.79, size: 10 }], 4);
-      }
     }
   }
 
@@ -377,13 +363,6 @@ export function makeDrip(camera, hud, sound, digging) {
     drip.at = null;
     if (up) { const look = tilting(you, UP); looks = over(1.1, look); looks.next(); }
     if (!castle.towers.box && !falling.length) castles = castles.filter((one) => one !== castle);
-    else {
-      built = true;
-      let until = 0;
-      while (until < 1300 && tideAt(hours.tide + until) + 0.85 * RUN < castle.low) until += 5;
-      const minutes = Math.round(until / 60);
-      if (castle.most > 0.06) hud.say([{ text: until >= 1300 ? 'the sea does not come up here    the rain does' : minutes < 1 ? 'the sea is on its way' : `the sea will be here in about ${minutes} minute${minutes > 1 ? 's' : ''}`, y: 0.1, size: 10 }], 6);
-    }
     drip.keep();
   }
 
@@ -409,8 +388,6 @@ export function makeDrip(camera, hud, sound, digging) {
       if (Math.max(middle, edge) > 0) for (let n = 0; n < Math.min(4, castle.passed / SOAK - 0.5); n++) wets.push([middle, -more * gx, -more * gz]);
       castle.passed = 0;
       castle.deep = [-9, -9];
-      castle.washed ||= Math.max(middle, edge) > 0.3;
-      if (castle.washed && away < 14 && castle !== drip.at && hud.quiet && !taken) { taken = true; hud.say([{ text: 'the sea has come for your castle', y: 0.7, size: 10 }], 5); }
     }
     const stage = stageOf(castle);
     for (const wet of wets) {
@@ -422,7 +399,6 @@ export function makeDrip(camera, hud, sound, digging) {
     }
     if (!wets.length || castle.most > 0.004 || castle === drip.at) return;
     castles = castles.filter((one) => one !== castle);
-    if (castle.washed && !mourned && away < 14 && hud.quiet) { mourned = true; hud.say([{ text: 'and there is a beach again', y: 0.7, size: 10 }], 5); }
   }
 
   /** You begin with a castle, or go on with one, where you have pressed. Tells whether that is possible. */
@@ -445,8 +421,6 @@ export function makeDrip(camera, hud, sound, digging) {
     at: null,                        // that one
     /** All there are, for whoever walks about here: [{ dx, dz, girth }]. */
     solid: [],
-    /** Whether you have ever built one. */
-    get built() { return built; },
     /** By night: where you put your lamp down, and what it shines at. */
     lamp: null,
     /** Where your hand is, from you. */
@@ -541,7 +515,7 @@ export function makeDrip(camera, hud, sound, digging) {
     keep() {
       if (!changed) return;
       changed = false;
-      try { localStorage.setItem(KEY, JSON.stringify({ all: castles.map(({ x, z, towers, late }) => ({ x, z, sand: pack(towers), late })), high: best })); } catch { /* they last until you leave */ }
+      try { localStorage.setItem(KEY, JSON.stringify({ all: castles.map(({ x, z, towers, late }) => ({ x, z, sand: pack(towers), late })) })); } catch { /* they last until you leave */ }
     },
   };
   return drip;

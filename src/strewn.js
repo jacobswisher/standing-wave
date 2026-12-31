@@ -36,9 +36,9 @@ export const KINDS = {
   whelk: { common: [6, 5, 9], size: [0.7, 1.4], hums: true, says: ['hold it to your ear'], tones: [[330, 0.55, 0.85, 45, 9], [400, 0.6, 0.62, 60, 11], [300, 0.3, 0.8, 20, 6]] },
   'moon snail': { common: [6, 8, 6], size: [0.65, 1.3], hums: true, says: ['hold it to your ear'], tones: [[350, 0.6, 0.75, 50, 8], [420, 0.55, 0.55, 50, 7], [580, 0.35, 0.45, 40, 6]] },
   starfish: { common: [2, 5, 0.3], size: [0.8, 1.4], says: ['it is alive'], tones: [[432, 0.92, 0.8, 24, 3], [462, 0.9, 0.6, 24, 3]] },
-  pebble: { common: [8, 24, 14], size: [0.5, 1.3], thick: [0.42, 1.42], flies: [15, 'flat and round    a good one', 'as if it were made for skipping'], says: ['it was a mountain once', 'the sea has been working on it for ten thousand years'], tones: [[350, 0.25, 0.4, 20, 2], [560, 0.2, 0.2, 30, 3], [450, 0.45, 0.36, 24, 2], [300, 0.2, 0.75, 12, 2]] },
+  pebble: { common: [8, 24, 14], size: [0.5, 1.3], thick: [0.42, 1.42], flies: [15, 'flat and round, a good one', 'as if it were made for skipping'], says: ['it was a mountain once', 'the sea has been working on it for ten thousand years'], tones: [[350, 0.25, 0.4, 20, 2], [560, 0.2, 0.2, 30, 3], [450, 0.45, 0.36, 24, 2], [300, 0.2, 0.75, 12, 2]] },
   branch: { common: [0.6, 0, 1.7], size: [1, 1.2], large: true, writes: true, long: 0.6, name: 'long stick', says: ['good for writing in the sand'], tones: [[372, 0.42, 0.42, 16, 9], [396, 0.46, 0.36, 14, 7]] },
-  cobble: { common: [5, 19, 12], size: [0.6, 1.5], thick: [0.6, 1.3], flies: [11.5, 'flat    but it takes a strong arm'], says: ['the sea is not done with it yet', 'it was a mountain once'], tones: [[380, 0.25, 0.3, 24, 2], [600, 0.25, 0.16, 30, 2], [330, 0.2, 0.5, 40, 6]] },
+  cobble: { common: [5, 19, 12], size: [0.6, 1.5], thick: [0.6, 1.3], flies: [11.5, 'flat, but it takes a strong arm'], says: ['the sea is not done with it yet', 'it was a mountain once'], tones: [[380, 0.25, 0.3, 24, 2], [600, 0.25, 0.16, 30, 2], [330, 0.2, 0.5, 40, 6]] },
 };
 /** Whether a thing is a stone that will skip. */
 export const isFlat = ({ shape, thick }) => Boolean(KINDS[shape]?.flies && !KINDS[shape].tosses) && thick < 0.68;

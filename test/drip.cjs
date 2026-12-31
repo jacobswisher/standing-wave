@@ -62,7 +62,7 @@ async function hands(browser, url) {
     const [{ PerspectiveCamera, Vector3 }, { makeDrip }, { makeWalker }, { hours, EVENING }, { land }, { makeGround }, { GLYPHS }, { N, unpack }] = await eval(load);
     makeGround();                  // it knows of the light
     const said = [], heard = [], sound = new Proxy({}, { get: (_, name) => () => { heard.push(name); } }), filled = [];
-    const hud = { touch: true, writes: false, quiet: true, say: (lines) => said.push(lines.map(({ text }) => text).join(' / ')), hush() {} };
+    const hud = { touch: true, writes: false, quiet: true, say: ({ name, text }) => said.push([name, text].filter(Boolean).join(' / ')), hush() {} };
     const camera = new PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 900), DT = 1 / 30, RISING = EVENING + 640 + 400; // a minute before high water
     const make = () => makeDrip(camera, hud, () => sound, { level: (...where) => filled.push(where) });
     let drip = make(), t = 1000, rain = 0;
@@ -113,7 +113,6 @@ async function hands(browser, url) {
     out.early = [early(false), early(true)];
     out.press = [drip.press(you, { x: 0, y: -0.2 }), hud.writes, drip.busy, filled.length];
     live(1);
-    out.words = said.at(-1);
     // a finger stays where it is: a tower grows, above the finger
     live(0.1, [{ x: 0, y: -0.3, down: true }]);
     const middle = { ...drip.at };
@@ -121,7 +120,6 @@ async function hands(browser, url) {
     out.falling = [drip.hand !== null, heard.filter((what) => what === 'drip').length, heard.includes('dip')];
     lift();
     out.tower = top();
-    out.high = said.at(-1);
     // a wall, from the left to the right
     for (let n = 0; n <= 60; n++) live(DT * 2, [{ ...finger(-0.27 + 0.009 * n, -0.2), down: true }]);
     lift();
@@ -140,7 +138,7 @@ async function hands(browser, url) {
     out.flat = [out.tower.high, kept()[0].sand.at(out.tower.right * Math.cos(you.yaw) - out.tower.ahead * Math.sin(you.yaw) + you.x - middle.x, -out.tower.right * Math.sin(you.yaw) - out.tower.ahead * Math.cos(you.yaw) + you.z - middle.z)];
     // beside it
     live(0.1, [{ x: 0, y: 0.95, down: true }]);
-    out.done = [drip.busy, hud.writes, said.at(-1)];
+    out.done = [drip.busy, hud.writes];
     live(2);
     out.up = you.pitch;
     out.solid = drip.solid.map(({ dx, dz, girth }) => [Math.hypot(dx, dz), girth]);
@@ -150,7 +148,6 @@ async function hands(browser, url) {
     hud.touch = false;
     out.again = [drip.press(you, { x: 0, y: -0.7 }), kept().length];
     live(1);
-    out.hint = said.at(-1);
     live(0.1, [{ dx: -60, dy: 0, down: false }, { down: true }]);
     live(9);
     lift();
@@ -158,14 +155,14 @@ async function hands(browser, url) {
     live(0.1, [{ dx: 0, dy: -190, down: false }]);
     out.edge = drip.busy;
     live(0.1, [{ dx: 0, dy: -160, down: false }]);
-    out.away = [drip.busy, said.at(-1)];
+    out.away = drip.busy;
 
     // another visit
     const before = kept()[0].sand, second = make();
     drip = second;
     live(0.1);
     const after = kept()[0]?.sand ?? JSON.parse(localStorage.getItem('standing-wave sand')).all.map((one) => unpack(one.sand))[0];
-    out.visit = [drip.solid.length, before.high.every((v, n) => Math.abs(v - after.high[n]) < 2e-5), drip.built];
+    out.visit = [drip.solid.length, before.high.every((v, n) => Math.abs(v - after.high[n]) < 2e-5)];
 
     // somebody steps on it; it rains; the sea comes
     const share = () => { drip.tread(1e3, 1e3); drip.keep(); return JSON.parse(localStorage.getItem('standing-wave sand')).all.map((one) => unpack(one.sand).most); };
@@ -203,14 +200,12 @@ async function hands(browser, url) {
     live(4);
     lift();
     const { at } = drip, lies = () => kept().find(({ x, z }) => x === at.x && z === at.z)?.sand.most ?? 0;
-    said.length = 0;
     live(0.1, null, false);
-    out.soon = said[0];
     out.tide = [lies()];
     live(60, null, false);
     out.tide.push(lies());
     live(130, null, false);
-    out.tide.push(lies(), said.join(' | '));
+    out.tide.push(lies());
     // one that nobody looks after
     hours.time = EVENING + 1440;
     sit(0.15);
@@ -226,33 +221,30 @@ async function hands(browser, url) {
     you.x -= 300;
     live(12, null, false);
     out.gone = drip.solid.length;
-    out.spelled = said.every((line) => [...line].every((letter) => letter === ' ' || letter === '~' || GLYPHS[letter]));
+    out.said = said;
     return out;
   }, LOAD(['drip', 'walker', 'hours', 'world', 'ground', 'spectra', 'towers']));
 
   check('you can build where the sand is damp', !seen.dry[0] && !seen.dry[1] && seen.damp[0], `${seen.dry}; ${seen.damp}`);
   check('pressed before you have quite sat down, it begins when you have', String(seen.early) === 'true,false,false,true,false,true', String(seen.early));
   check('and where you reach it, not in the sky', !seen.damp[1] && !seen.damp[2] && seen.press.every(Boolean), String(seen.press));
-  check('it tells how', /hold a finger on it.* \/ tap beside it/.test(seen.words), seen.words);
   check('drops fall, and you hear them', seen.falling[0] && seen.falling[1] > 60 && seen.falling[1] < 120 && seen.falling[2], `${seen.falling[1]} in 5 s`);
   check('a tower grows where you hold a finger', seen.tower.high > 0.1 && Math.abs(seen.tower.right) < 0.03 && seen.tower.ahead > 0.6, `${cm(seen.tower.high)}, ${seen.tower.ahead.toFixed(2)} m ahead`);
-  check('and you are told how high', seen.high === `${Math.round(100 * seen.tower.high)} cm`, seen.high);
   check('a finger that moves makes a wall', seen.wall[0] < 6 && Math.max(seen.wall[1], seen.wall[2]) > 0.4, `${seen.wall[0]} cm open while the hand was empty, ${cm(Math.hypot(seen.wall[1], seen.wall[2]))} across`);
   check('it ends where there is no more room', seen.far > 0.35 && seen.far < 0.47, cm(seen.far));
   check('two fingers press a tower flat', seen.flat[1] < 0.2 * seen.flat[0], seen.flat.map(cm).join(' to '));
-  check('a tap beside it, and you are done', !seen.done[0] && !seen.done[1] && /^the (sea|rain)/.test(seen.done[2]), seen.done[2]);
+  check('a tap beside it, and you are done', !seen.done[0] && !seen.done[1]);
   check('and look up', Math.abs(seen.up + 0.34) < 0.02, `${seen.up.toFixed(2)} radians`);
   check('others go around it', seen.solid.length === 1 && seen.solid[0][1] > 0.1 && seen.covers[0] && !seen.covers[1]);
-  check('a mouse builds on, on the same castle', seen.again[0] && seen.again[1] === 1 && seen.mouse.right < -0.03 && /the other button/.test(seen.hint), `${cm(seen.mouse.right)} aside; ${seen.hint}`);
-  check('whoever looks away is done', seen.edge && !seen.away[0], String(seen.away));
-  check('it is still there on another visit', seen.visit[0] === 1 && seen.visit[1] && seen.visit[2]);
+  check('a mouse builds on, on the same castle', seen.again[0] && seen.again[1] === 1 && seen.mouse.right < -0.03, `${cm(seen.mouse.right)} aside`);
+  check('whoever looks away is done', seen.edge && !seen.away);
+  check('it is still there on another visit', seen.visit[0] === 1 && seen.visit[1]);
   check('half a minute of rain rounds it', seen.rain[1] < 0.97 * seen.rain[0] && seen.rain[1] > 0.5 * seen.rain[0], seen.rain.map(cm).join(' to '));
   check('a foot flattens it', seen.trod[0] > 0.05 && seen.trod[1] < 0.3 * seen.trod[0], seen.trod.map(cm).join(' to '));
   check('there are three at most', seen.many === 3 && !seen['more2.7'], `${seen.many}`);
-  check('it tells when the sea will come', /the sea (is on its way|will be here in about \d+ minutes?)/.test(seen.soon), seen.soon);
-  check('and then the sea takes it', seen.tide[1] <= seen.tide[0] && seen.tide[2] < 0.2 * seen.tide[0] && /the sea has come for your castle/.test(seen.tide[3]), `${seen.tide.slice(0, 3).map(cm).join(' to ')}; ${seen.tide[3]}`);
+  check('when it rises, the sea takes it', seen.tide[1] <= seen.tide[0] && seen.tide[2] < 0.2 * seen.tide[0], seen.tide.map(cm).join(' to '));
   check('it takes one while you are away, too', seen.gone < seen.left && seen.gone > 0, `${seen.gone} of ${seen.left} left`);
-  check('all of it can be spelled', seen.spelled);
+  check('and nobody says a word about it', !seen.said.length, seen.said.join(', '));
   await page.close();
 }
 
@@ -273,7 +265,7 @@ async function phone(browser, url) {
       globalThis.hud = (await import('/src/hud.js')).hud;
       const { say } = hud;
       globalThis.said = [];
-      hud.say = (lines, ...rest) => { said.push(...lines.map(({ text }) => text)); say.call(hud, lines, ...rest); };
+      hud.say = (what, ...rest) => { said.push(what.text); say.call(hud, what, ...rest); };
     });
     await page.waitForFunction(() => shared.uTime.value > 0 && shared.uEye.value[1] !== 1.7, null, { timeout: 150000, polling: 100 });
     await wait(1.5);
@@ -311,12 +303,12 @@ async function phone(browser, url) {
   await page.touchscreen.tap(150, 30);
   const done = await until(() => !hud.writes, 20);
   await wait(2);
-  check('a tap at the sky, and you are done, but still sit there', done && await page.evaluate((eye) => shared.uEye.value[1] < eye - 0.8 && hud.seated, eye), await page.evaluate(() => said.at(-1)));
+  check('a tap at the sky, and you are done, but still sit there', done && await page.evaluate((eye) => shared.uEye.value[1] < eye - 0.8 && hud.seated, eye));
   check('it is kept', await kept() === 1);
   await enter();
   check('and there again when you come back', await kept() === 1 && await until(() => hud.seated === false, 20));
   await page.keyboard.press('KeyF');
-  check('the cloth is not laid over it', await until(() => said.some((text) => text.includes('there stands a castle')), 20), await page.evaluate(() => said.at(-1)));
+  check('the cloth is not laid over it', await until(() => said.includes('a castle stands there'), 20), await page.evaluate(() => said.at(-1)));
 }
 
 (async () => {

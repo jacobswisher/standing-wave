@@ -17,7 +17,7 @@ async function visit(browser, url, reducedMotion) {
   const page = await browser.newPage({ viewport: { width: 320, height: 220 }, reducedMotion }), seen = {};
   page.on('pageerror', (e) => check('no errors', false, e.message));
   await page.route('**/src/pace.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export const makePace = () => ({ quality: 0.3, restart() {}, look() {}, lap() {} });' }));
-  const main = readFileSync(join(__dirname, '../src/main.js'), 'utf8').replace('const hint = makeHint();', (line) => `${line} Object.assign(globalThis, { you, camera, hours, shared, digging, combing, lightning });`);
+  const main = readFileSync(join(__dirname, '../src/main.js'), 'utf8').replace('const visit = { begun: undefined };', (line) => `${line} Object.assign(globalThis, { you, camera, hours, shared, digging, combing, lightning });`);
   await page.route('**/src/main.js', (route) => route.fulfill({ contentType: 'text/javascript', body: main }));
   await page.addInitScript(() => localStorage.setItem('standing-wave', JSON.stringify({ dug: ['0,0'], found: { nail: 1 }, kept: [], at: { x: -16.8, z: 346, yaw: 0.4 }, time: 1100 })));
   await page.goto(url);

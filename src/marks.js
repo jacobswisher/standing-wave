@@ -48,7 +48,7 @@ const dot = (x, z, r) => [[x - r, z], [x, z], [x + r, z]];
 export const MARKS = {
   ship: {
     common: 1.3, size: [SHIP.long + 0.6, SHIP.wide + 0.5],
-    words: ['a buried ship', 'the wood is long gone. its nails still lie in rows'],
+    words: ['a buried ship', 'the wood is long gone. the sand has kept its shape'],
     drawn({ mound }) {
       const { long } = SHIP, strakes = PLANKS.flatMap((share, n) => [1, -1].map((side) => [along(-long, long, (x) => side * share * hull(x)), n ? 0.17 : 0.32, n ? 0.45 : 1]));
       const ribs = Array.from({ length: 17 }, (_, n) => (n - 8) * RIB).map((x) => [straight([x, -hull(x)], [x, hull(x)]), 0.21, 0.6]);
@@ -92,7 +92,7 @@ export const MARKS = {
   },
   labyrinth: {
     common: 1.8, size: [REACH + 0.3, REACH + 0.3], faces: 'sea',
-    words: ['a labyrinth', 'fishermen walked it for a good wind    one way in, and no choice'],
+    words: ['a labyrinth', 'fishermen walked it for a good wind'],
     drawn: () => [                // its open side is ahead, and so many feet have worn its way
       [path.filter((_, n) => n % 2 === 0 || n === path.length - 1).map(([x, z]) => [z, x]), 0.36, 0.5, { soft: true }],
       ...lines.map((points) => [points.map(([x, z]) => [z, x]), 0.21, -1, { stones: true }]),

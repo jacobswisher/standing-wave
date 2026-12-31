@@ -15,19 +15,20 @@ const SHUFFLE = 18121;      // another number, another coast
 // to rest on, m above the still sea. `steep`: the flattest and steepest slope it stands on. `turned`: which way it
 // faces, radians from straight downhill, and how much that varies. `reach`: how far around it people lost things, m;
 // `more`: how many times as common those are there; `own`: what lies nowhere else, and its share; nothing lies nearer
-// than `core`. `room`: how far from its middle people set out, m. `words`: what you are told when you first come
-// within `near` metres, `heart`: what else right in the middle of it, or up there, if you are no farther from it than `aloft`. `of`: in which lands it stands, and how often one of their
-// sites is its own; `up`: it stands on top of the next rise; `wet`: or in the water there; `faces`: which way, over the ground, wherever downhill is.
+// than `core`. `room`: how far from its middle people set out, m. `near`: how close you have to come to have been there,
+// m. `words`: what it is, and what a postcard says of it. `of`: in which lands it stands, and how often one of their
+// sites is its own; `up`: it stands on top of the next rise; `wet`: or in the water there; `faces`: which way, over the
+// ground, wherever downhill is.
 export const PLACES = {
   wreck: {
     common: 1.4, height: 0.55, steep: [0, 0.12], turned: [TAU / 4, 0.5], reach: 17, room: 8, near: 10,
-    words: ['a wreck', 'the sea took the cargo. some of it came back'],
+    words: ['a wreck', 'the sea took the cargo, and most of the ship'],
     more: { nail: 6, 'lead ball': 9, 'brass button': 7, 'shoe buckle': 12, 'silver penny': 9, 'gold coin': 12, 'small bell': 4,
       'pocket watch': 3, teaspoon: 3, "ship's nail": 30, compass: 8, padlock: 3, 'bottle with a letter': 3, 'can tab': 0.4, 'ring pull': 0.5, 'screw cap': 0.5, 'scrap of foil': 0.4 },
   },
   jetty: {
     common: 5, height: 0.6, steep: [0.02, 0.2], turned: [0, 0], reach: 22, room: 1, near: 7,
-    words: ['an old jetty', 'whatever slipped through the gaps is still down there'],
+    words: ['an old jetty', 'it has outlived whoever built it'],
     more: { 'fishing weight': 4, 'fish hook': 5, 'twist of wire': 2, coin: 3, 'old key': 5, 'gold ring': 3, 'silver ring': 2.5,
       'pocket watch': 3, 'crushed can': 2, spectacles: 7, padlock: 4, 'gold chain': 3, lighter: 3 },
   },
@@ -57,14 +58,14 @@ export const PLACES = {
   },
   organ: {
     height: -0.15, steep: [0.03, 0.12], turned: [0, 0], reach: 16, room: 6, near: 10,
-    words: ['a sea organ', 'the waves play it. some people have left them a coin'],
+    words: ['a sea organ', 'the waves play it, and never the same way twice'],
     own: ['tuning fork', 0.05],
     more: { coin: 6, 'nickel coin': 6, 'mouth organ': 9, 'small bell': 6, whistle: 5, 'music box': 5, 'silver ring': 1.5 },
   },
   bones: {
     height: 0.5, steep: [0, 0.12], turned: [TAU / 4, 0.7], reach: 13, core: 0.5, room: 9, near: 10,
     words: ['a whale', 'it lost its way here. these are its bones'],
-    own: ['harpoon head', 0.06], heart: 'here beat its heart    it was heavier than you are',
+    own: ['harpoon head', 0.06],
     more: { nail: 2, 'fish hook': 3, 'fishing weight': 2, 'lead ball': 4, "ship's nail": 3 },
   },
   stones: {
@@ -100,7 +101,7 @@ export const PLACES = {
   },
   refuge: {
     of: { shallows: 0.6, marsh: 0.34 }, height: -0.05, steep: [0, 0.09], turned: [TAU / 2, 0.4], reach: 15, room: 7, near: 9,
-    words: ['a refuge', 'for whoever the tide catches out here'], heart: 'a bench, a blanket, and a book that nobody has finished', aloft: 2.6,
+    words: ['a refuge', 'for whoever the tide catches out here'],
     more: { 'fishing weight': 2, teaspoon: 6, compass: 8, spectacles: 6, 'old key': 3, 'tealight cup': 5, 'bottle with a letter': 2 },
   },
 };

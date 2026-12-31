@@ -24,12 +24,10 @@ export function lift(ink, dpr, much = 14) {
   ink.shadowBlur = much * dpr;
 }
 
-/** Writes on paper. `x`: the middle of the line, or where it begins; `size`: how high a small letter is, px; `apart`: how much farther its letters are from each other; `ground`: how much of what lies below is taken away about it. */
-export function write(ink, text, x, y, size, { colour = inked, alpha = 0.9, middle = true, apart = 0, ground = 0.5 } = {}) {
+/** Writes on paper. `x`: the middle of the line, or where it begins; `size`: how high a small letter is, px; `ground`: how much of what lies below is taken away about it. */
+export function write(ink, text, x, y, size, { colour = inked, alpha = 0.9, middle = true, ground = 0.5 } = {}) {
   ink.beginPath();
-  let along = x - (middle ? (width(text) * size + apart * (text.length - 1)) / 2 : 0);
-  if (!apart) trace(ink, text, along, y, size);
-  else for (const letter of text) { trace(ink, letter, along, y, size); along += (width(`${letter}n`) - width('n')) * size + apart; }
+  trace(ink, text, x - (middle ? width(text) * size / 2 : 0), y, size);
   if (ground) {
     ink.strokeStyle = paper(ground * alpha);
     for (const wide of [0.3 * size + 4, 0.2 * size + 2]) { ink.lineWidth = wide; ink.stroke(); }

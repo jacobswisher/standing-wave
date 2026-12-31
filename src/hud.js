@@ -1,4 +1,4 @@
-import { pouch, tally } from './buried.js';
+import { pouch } from './buried.js';
 import { hours } from './hours.js';
 import { trace, width, wrap } from './letters.js';
 import { css, film } from './light.js';
@@ -10,37 +10,56 @@ import { TITLE } from './spectra.js';
 // This module does not wait for three.js, so the words are there while the rest loads.
 
 const dial = document.createElement('canvas'), etch = dial.getContext('2d');
-const panes = Object.fromEntries(['words', 'sun', 'seat', 'kite', 'whistle', 'card', 'chart', 'far', 'pouch', 'ring', 'pointer', 'stick', 'thumb'].map((name) => [name, makePane()]));
+const panes = Object.fromEntries(['words', 'sun', 'seat', 'kite', 'whistle', 'way', 'card', 'chart', 'far', 'pouch', 'ring', 'rub', 'pointer', 'stick', 'thumb'].map((name) => [name, makePane()]));
 const touch = matchMedia('(pointer: coarse)').matches;
 
-let words = [];           // [{ text, y, size }], y in screen heights, size = x-height in px
+// Whatever is to be read stands in one place, in letters of two sizes, and from line to line it is always as far as those are large.
+const NAME = 15, TEXT = 10, PITCH = 2.9;      // how high a small letter of a name is, and of all else, px; and how many times as high a line
+const PLACE = 0.78, SIDE = 20, LEAST = 26;    // where the first line stands, as a share of the height; px that are left free beside, and below
+const PAUSE = 60;                             // s without a word, before you are told something that you have not asked for
+
+let words = {};           // { name, text, y }, or what greets you: { title, how, begin }
+let said = '';            // the same, to tell it from what comes next
 let clock = 0.35;         // how far out of step the letters are
-let shown = 0, wanted = 0;
+let shown = 0, wanted = 0, ended = 0; // how clearly they are there, and are meant to be; and when they were let go, s
 let pointer = null, stick = null;
 let marked = null, mark = 0; // something that you can pick up, and how brightly it is ringed
 let last = 0, fading = 0;
 let carried = pouch.kept.length, glow = 0; // things in the pouch, and how brightly its sign is lit
 let blown = 0;            // likewise your whistle
 
-/** Where every line goes, in px: as far down as it should, but never into the next, nor off the screen. */
-function layout(w, h) {
-  const rows = words.flatMap(({ text, y, size }) => {
-    const lines = wrap(text, 1.15 * (w - 40) / size);
-    return lines.map((line, n) => ({
-      line, y: y * h + 3 * size * (n - (lines.length - 1) / 2), size: size * Math.min(1, (w - 40) / (width(line) * size)),
-    }));
-  });
-  // what would run into the signs on the left comes below them
-  const low = signs(), hits = rows.find(({ line, y, size }) => y < 0.3 * h && y - 1.64 * size < low && (w - width(line) * size) / 2 < 62);
-  if (hits) {
-    const by = low + 1.64 * hits.size - hits.y;
-    for (const row of rows) if (row.y < 0.3 * h) row.y += by;
-  }
-  const apart = (n) => (n > 0 ? 0.9 * rows[n - 1].size + 2 * rows[n].size : 0);
-  for (let n = 1; n < rows.length; n++) rows[n].y = Math.max(rows[n].y, rows[n - 1].y + apart(n));
-  for (let n = rows.length - 1, low = h - 12; n >= 0; low = rows[n].y - apart(n), n--) rows[n].y = Math.min(rows[n].y, low);
+/** Texts as lines, one below the other: [text, size] each. The first of them stands at `from`, or the last one at `to`, px. */
+function column(texts, w, { from, to }) {
+  const rows = texts.filter(([text]) => text).flatMap(([text, size]) => wrap(text, (w - 2 * SIDE) / size).map((line) => ({ line, size, x: (w - width(line) * size) / 2 })));
+  let y = 0;
+  rows.forEach((row, n) => { row.y = y += n ? PITCH * (rows[n - 1].size + row.size) / 2 : 0; });
+  const by = Math.min(from ?? Infinity, (to ?? Infinity) - y);
+  for (const row of rows) row.y += by;
   return rows;
 }
+
+/** Where every line goes, px. */
+function layout(w, h) {
+  const { title, how, begin, name, text, y = PLACE * h } = words, apart = 1.6 * PITCH * TEXT;
+  if (!title) return column([[name, NAME], [text, TEXT]], w, { from: y, to: h - LEAST });
+  // on the way in: how it is done, and above that the title, clear of what stands beside the signs
+  const last = column([[begin, TEXT]], w, { to: 0.92 * h }), low = column(how.map((line) => [line, TEXT]), w, { to: last[0].y - apart }), large = Math.min(44, 0.048 * w, 0.062 * h), signs = labels(w);
+  /** Whether a line is as low as a sign on its side, or what that is for. */
+  const meets = ({ x, y, size }) => signs.some((one) => y - 1.64 * size < one.y + 0.66 * TEXT + CLEAR && (one.x < w / 2 ? x < one.x + width(one.line) * TEXT + CLEAR : w - x > one.x - CLEAR));
+  for (let from = 0.3 * h; ; from += 4) {
+    const high = column([[title, large]], w, { from });
+    if (!high.some(meets)) return [...high, ...low, ...last, ...signs];
+  }
+}
+
+/** What the signs are for, beside each. */
+function labels(w) {
+  if (!touch) return [];
+  const left = [[SUN, 'skip time'], [[0, SEAT[1] - 8], 'sit'], ...(whistleLight() ? [[[0, whistleAt() - 6], 'whistle']] : [])], right = [...(carried ? [[[29 + 13 * width(`@ ${carried}`), SUN[1]], 'finds']] : []), [CARD, 'postcard'], [CHART, 'map']];
+  return [...left.map(([[, y], line]) => ({ line, size: TEXT, x: BESIDE, y: y + 0.5 * TEXT })),
+    ...right.map(([[x, y], line]) => ({ line, size: TEXT, x: w - Math.max(BESIDE, x) - width(line) * TEXT, y: y + 0.5 * TEXT }))];
+}
+const BESIDE = 64, CLEAR = 12; // px from the side, and between that and any other line
 
 /** How far a line of `size` reaches beyond its place, with the dark about it: it is never quite in step. */
 const about = (size) => 12 + 0.55 * size;
@@ -70,16 +89,22 @@ function letters(pane, text, x, y, size, clock, light) {
 }
 
 /** The lines of words. */
+let laid = null;
 function speak(w, h) {
   if (shown < 0.01) { panes.words.hide(); return; }
-  const rows = layout(w, h), top = Math.floor(Math.min(...rows.map(({ y, size }) => y - 1.64 * size - about(size)))), low = Math.ceil(Math.max(...rows.map(({ y, size }) => y + 0.66 * size + about(size))));
-  panes.words.show(0, top, [0, 0, w, low - top], `${rows.map(({ line, y, size }) => `${line} ${y} ${size}`)} ${clock.toFixed(4)} ${shown.toFixed(3)}`, (ink, dpr) => {
-    for (const { line, y, size } of rows) write(ink, dpr, line, (w - width(line) * size) / 2, y - top, size, clock, shown);
+  const key = [said, w, h, carried, whistleLight() > 0].join(' ');
+  if (laid?.key !== key) laid = { key, rows: layout(w, h) };
+  const { rows } = laid, top = Math.floor(Math.min(...rows.map(({ y, size }) => y - 1.64 * size - about(size)))), low = Math.ceil(Math.max(...rows.map(({ y, size }) => y + 0.66 * size + about(size))));
+  panes.words.show(0, top, [0, 0, w, low - top], `${key} ${clock.toFixed(4)} ${shown.toFixed(3)}`, (ink, dpr) => {
+    for (const { line, x, y, size } of rows) write(ink, dpr, line, x, y - top, size, clock, shown);
   });
 }
 
+/** How bright a sign is. While something lies before you, there is none but the one that puts it away. */
+const lit = (sign, light) => (hud.before && hud.before !== sign ? 0 : light);
+
 /** In the other corner, on a phone: the sun, or the moon. Hold it, and time runs faster. */
-const SUN = [34, 34, 9], sunLight = () => (touch ? 0.6 : 0);
+const SUN = [34, 34, 9], sunLight = () => lit('sun', touch ? 0.6 : 0);
 function sunSign(light, t) {
   if (!light) { panes.sun.hide(); return; }
   const [x, y, r] = SUN, moon = hours.night, hurry = (hours.rate - 1) / 44, often = hurry > 0.01 ? 60 : 6; // looks a second
@@ -101,10 +126,10 @@ function sunSign(light, t) {
  * Below it somebody sits in the sand: tap them to sit down as well, and again to get up. While you hold a stick, there is one
  * that writes: tap it to walk on, and again to lay it down.
  */
-const SEAT = [27, 96, 13], seatLight = () => (touch ? (hud.seated || hud.writes ? 1 : 0.6) : 0);
+const SEAT = [27, 96, 13], seatLight = () => lit('seat', touch ? (hud.seated || hud.writes ? 1 : 0.6) : 0);
 
 /** And if you hold the string of a kite, there is one below that. Tap it to see what yours sees, and again to come down; hold it to tie yours down. */
-const KITE = [34, 144, 12], kiteLight = () => (touch && hud.flies ? (hud.flies > 1 ? 1 : 0.6) : 0);
+const KITE = [34, 144, 12], kiteLight = () => lit('kite', touch && hud.flies ? (hud.flies > 1 ? 1 : 0.6) : 0);
 function kiteSign(light, t) {
   if (!light) { panes.kite.hide(); return; }
   const [x, y, r] = KITE;
@@ -128,16 +153,25 @@ function kiteSign(light, t) {
 }
 
 /** And once you have a whistle, there is that: tap it to blow it. */
-const whistleAt = () => (kiteLight() ? 200 : 152), whistleLight = () => (touch && hud.whistles ? Math.min(1, 0.6 + blown) : 0);
+const whistleAt = () => (kiteLight() ? 200 : 152), whistleLight = () => lit('whistle', touch && hud.whistles ? Math.min(1, 0.6 + blown) : 0);
 
-/** How far down there are signs, px. */
-const signs = () => (whistleLight() ? whistleAt() + 12 : kiteLight() ? 190 : touch ? 108 : 0);
+/** Beside the sign that is lit stands what a tap on it does now, the first times and for a little while. */
+const WAY = { times: {}, now: '', since: 0, light: 0, least: 6, most: 2 }; // s, and times
+function wayOut(t, dt) {
+  const now = !touch || hud.before ? '' : hud.flies > 1 ? 'come down' : hud.writes ? 'done' : hud.seated ? 'get up' : '';
+  if (now !== WAY.now) {
+    if (now) { WAY.times[now] = (WAY.times[now] ?? 0) + 1; WAY.text = now; }
+    Object.assign(WAY, { now, since: t });
+  }
+  WAY.light = toward(WAY.light, now && WAY.times[now] <= WAY.most && t < WAY.since + WAY.least ? 1 : 0, 1 - Math.exp(-4 * dt));
+  letters(panes.way, WAY.text ?? '', BESIDE, (WAY.text === 'come down' ? KITE[1] : SEAT[1] - 8) + 0.5 * TEXT, TEXT, 0, WAY.light);
+}
 
 /** How bright the pouch in the corner is: there to be tapped, or lit up when something goes in. */
-const pouchLight = () => (carried ? Math.min(1, Math.max(touch ? 0.6 : 0, 4 * glow)) : 0);
+const pouchLight = () => lit('pouch', carried ? Math.min(1, Math.max(touch ? 0.6 : 0, 4 * glow)) : 0);
 
 /** Below that is a picture of the sea: tap it, and what you see becomes a postcard. */
-const CARD = [37, 88, 15, 10], cardLight = () => (touch ? 0.6 : 0); // px from the right, and from the top; half as wide and as high as it is
+const CARD = [37, 88, 15, 10], cardLight = () => lit('card', touch ? 0.6 : 0); // px from the right, and from the top; half as wide and as high as it is
 function cardSign(light, w, t) {
   if (!light) { panes.card.hide(); return; }
   const [right, y, wide, high] = CARD;
@@ -153,7 +187,7 @@ function cardSign(light, w, t) {
 }
 
 /** And below that is a needle, which points north. Tap it to see the map. If you want to go somewhere, a drop on the ring around it is where that lies, and how far it is stands below. */
-const CHART = [37, 137, 14], chartLight = () => (hud.charts ? 1 : touch || hud.goal ? 0.6 : 0);
+const CHART = [37, 137, 14], chartLight = () => lit('chart', hud.charts ? 1 : touch || hud.goal ? 0.6 : 0);
 function chartSign(light, w) {
   if (!light) { panes.chart.hide(); panes.far.hide(); return; }
   const [right, y, r] = CHART, { goal } = hud, north = Math.atan2(Math.cos(hud.faces), -Math.sin(hud.faces)); // from straight ahead to the right
@@ -215,7 +249,7 @@ function draw(ms) {
   const t = ms / 1000, dt = Math.min(0.1, t - last);
   last = t;
   shown = toward(shown, wanted, 1 - Math.exp(-dt * (wanted ? 2.2 : 3.5)));
-  clock = toward(clock, wanted ? 0 : 0.5, 1 - Math.exp(-dt * (wanted ? 2.6 : 0.9)));
+  clock = toward(clock, wanted ? 0 : 0.5, 1 - Math.exp(-dt * (!wanted ? 0.12 : words.title ? 2.6 : 9))); // only the title takes its time: whatever else can be seen can be read
   if (pouch.kept.length > carried) glow = 1;
   carried = pouch.kept.length;
   glow = Math.max(0, glow - dt / 8);
@@ -224,15 +258,18 @@ function draw(ms) {
 
   const w = innerWidth, purse = `@ ${carried}`;
   speak(w, innerHeight);
+  wayOut(t, dt);
   sunSign(sunLight(), t);
   letters(panes.seat, hud.holds ? '/' : '_', ...SEAT, 0, seatLight());
   kiteSign(kiteLight(), t);
   letters(panes.whistle, '~', 26, whistleAt(), 14, 0.02 * blown, whistleLight());
-  cardSign(hud.charts ? 0 : cardLight(), w, t);
+  cardSign(cardLight(), w, t);
   chartSign(chartLight(), w);
   letters(panes.pouch, purse, w - 18 - width(purse) * 13, 42, 13, 0.3 * Math.max(0, glow - 0.8), pouchLight());
   if (mark > 0.02) halo(halo.at = marked ?? halo.at, mark, t);
   else panes.ring.hide();
+  const { rubs } = hud;
+  rings(panes.rub, rubs?.asks && { x: rubs.x + 0.6 * rubs.r * Math.sin(2.6 * t), y: rubs.y + 0.16 * rubs.r * Math.sin(5.2 * t) }, 16, t);
   rings(panes.pointer, pointer, 20, t);
   rings(panes.stick, stick && { x: stick.x0, y: stick.y0 }, 58, t * 0.5);
   rings(panes.thumb, stick, 20, t);
@@ -306,11 +343,12 @@ export const hud = {
   seated: false,             // whether you sit
   holds: false,              // whether you hold a stick
   writes: false,             // and write with it: then what you do goes there, see input.js
-  rubs: null,                // where something is that you can rub: { x, y, r }, px
+  rubs: null,                // where something is that you can rub: { x, y, r }, px, and whether it `asks` you to
   leads: null,               // where your kite is, if you can lead it, likewise
   flies: 0,                  // 1: you hold its string, 2: you see what it sees
   whistles: false,           // whether you have a whistle
   charts: false,             // whether you look at the map: then fingers move that, see input.js
+  before: '',                // what lies before you, by the sign that puts it away: 'chart', 'pouch', or something else that no sign does
   glass: false,              // whether you look through your spyglass
   faces: 0,                  // which way you look, radians
   goal: null,                // where you want to go: { turn: how far to the right of that, radians, far: m }
@@ -323,31 +361,37 @@ export const hud = {
     this.greet();
     requestAnimationFrame(draw);
   },
+  /** On your way in: how it is done, all of it, as nobody tells you anything later on. */
   greet() {
-    const small = innerWidth < 700, have = tally(small ? 36 : 70), kept = pouch.kept.length;
-    if (!have.length) have.push('people have lost things here for centuries');
-    const lines = touch
-      ? ['left thumb to walk', 'right thumb to look', 'tap to dig', 'tap to begin']
-      : small ? ['w a s d to walk    shift to run', 'mouse to look', `click to dig    c to sit${kept ? '    f for your finds' : ''}`, 'click to begin']
-        : ['w a s d to walk    mouse to look    shift to run    tab for the map',
-          `click to dig    q to put the detector away    c to sit down${kept ? '    f to look at your finds' : ''}`, 'click to begin'];
-    this.say([
-      { text: 'standing wave', y: 0.25, size: Math.min(44, innerWidth * 0.048) },
-      ...have.map((text, n) => ({ text, y: 0.36 + n * 0.05, size: 10 })),
-      ...lines.map((text, n) => ({ text, y: 0.9 - (lines.length - 1 - n) * 0.062, size: 10 })),
-    ]);
+    const wide = innerWidth >= 700, has = [pouch.found.whistle && 'b to blow the whistle', pouch.kept.length && 'f for your finds'].filter(Boolean);
+    const how = touch
+      ? wide ? ['left thumb to walk, right thumb to look', 'tap to dig, spread two fingers to look closer'] : ['left thumb to walk', 'right thumb to look', 'spread two fingers to look closer', 'tap to dig']
+      : ['w a s d to walk, shift to run', 'mouse to look, wheel to look closer', 'click to dig, q to put the detector away', ['c to sit, t to skip time', ...has].join(', '), 'tab for the map, p for a postcard'];
+    this.say({ title: 'standing wave', how, begin: `${touch ? 'tap' : 'click'} to begin` });
   },
 
-  /** Shows lines of words, for some seconds or until hushed. */
-  say(lines, seconds) {
+  /** Shows a `name`, or a `text`, or one and below it the other, for some seconds or until hushed; `y`: where, px, if not in its usual place. */
+  say(what, seconds) {
     clearTimeout(fading);
     if (seconds) fading = setTimeout(() => this.hush(), seconds * 1000);
-    if (words[0]?.text !== lines[0].text) clock = Math.max(clock, 0.35); // new words come into focus
-    words = lines.filter(({ text }) => text);
+    const next = JSON.stringify(what);
+    if (said !== next) clock = what.title ? 0.35 : 0.16; // new words come into focus
+    [words, said] = [what, next];
     wanted = 1;
   },
-  hush() { wanted = 0; },
+  /** The same for what you have not asked for: only if there has been nothing to read for a good while. Tells whether you are told. */
+  tell(what, seconds = 5, pause = PAUSE) {
+    if (wanted || performance.now() / 1000 < ended + pause) return false;
+    this.say(what, seconds);
+    return true;
+  },
+  hush() {
+    if (wanted) ended = performance.now() / 1000;
+    wanted = 0;
+  },
   get quiet() { return !wanted; },
+  /** How far down the view is free above the words, −1..1. */
+  get above() { return 1 - 2 * (PLACE - (1.64 * NAME + 8) / innerHeight); },
 
   /**
    * Draws the detector's display where the camera sees it (see detector.screen), or in a corner
@@ -373,7 +417,7 @@ export const hud = {
   onSeat: (x, y) => seatLight() > 0.1 && x < 72 && y >= 62 && y < 116,
   onKite: (x, y) => kiteLight() > 0.1 && x < 72 && y >= 116 && y < 184,
   onWhistle: (x, y) => whistleLight() > 0.1 && x < 72 && Math.abs(y - whistleAt() + 8) < 24,
-  onCard: (x, y) => cardLight() > 0.1 && !hud.charts && x > innerWidth - 76 && y >= 64 && y < 114,
+  onCard: (x, y) => cardLight() > 0.1 && x > innerWidth - 76 && y >= 64 && y < 114,
   onChart: (x, y) => chartLight() > 0.1 && x > innerWidth - 76 && y >= 114 && y < (hud.goal ? 180 : 166),
   onPouch: (x, y) => pouchLight() > 0.1 && x > innerWidth - 96 && y < 64,
   point(at) { pointer = at; },

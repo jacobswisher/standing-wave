@@ -49,7 +49,7 @@ const { inflateSync } = require('node:zlib');
 
   let page = await visit();
   check('it begins', await begins(page));
-  check('it is kept, and says so once', await settled(page) === true && await settled(page) === false);
+  check('it is kept, once', await settled(page) === true && await settled(page) === false);
   const kept = await page.evaluate(async () => (await (await caches.open((await caches.keys())[0])).keys()).map(({ url }) => url));
   const files = [...String(read('sw.js')).matchAll(/^  '([^']+)': '/gm)].map(([, path]) => path);
   check('all of it', kept.length === files.length && [...asked].every((path) => files.includes(path) || /^(sw\.js|manifest\.webmanifest|icons\/.*|favicon\.ico)$/.test(path)), `${kept.length} files; asked for ${asked.size}`);

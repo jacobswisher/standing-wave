@@ -18,14 +18,6 @@ const RIM = [0.8, 1.03];          // where its edge begins, and where it is all 
 const STEPS = 48;
 const GLARE = 0.035;              // so high the sun is too bright for it, as a sine
 
-// What there is to look at by night: which way, how low the sun has to be, how strong a glass it takes, and what to say of it.
-const planet = (n) => () => shared.uWander.value.slice(3 * n, 3 * n + 3);
-const NIGHT = {
-  moon: [() => shared.uMoon.value, 0.02, 2.5, 'mountains on the moon    and seas that never had any water'],
-  venus: [planet(0), -0.01, 4, 'the evening star is a small crescent    the sun stands behind it'],
-  jupiter: [planet(1), -0.05, 3.5, 'jupiter    three of its moons keep time, one to two to four'],
-  saturn: [planet(2), -0.05, 5, 'saturn    galileo thought that it had ears'],
-};
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** Which way you look. */
 const gaze = ({ yaw, pitch }) => [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
@@ -118,16 +110,6 @@ export function makeSpyglass() {
     opens(you) {
       const { value: to } = shared.uMoon, off = Math.acos(Math.min(1, dot(gaze(you), to))) * lens.power, much = to[1] > -0.02 ? Math.min(1, (lens.power - 1) / 3) : 0;
       return 1 - 0.68 * much * (1 - 0.9 * weather.gloom) * Math.exp(-((off / 0.62) ** 4));
-    },
-    /** What you look at in the sky that has not been told yet: [name, words]. `know(name)`: whether it has. */
-    meets(know, you) {
-      const way = gaze(you), { value: [, high] } = shared.uSun;
-      if (wants < 2 || weather.gloom > 0.35) return null;
-      for (const [name, [there, low, least, words]] of Object.entries(NIGHT)) {
-        const to = there();
-        if (!know(name) && high < low && lens.power > least && to[1] > 0.04 && dot(way, to) > Math.cos(0.3 / lens.power)) return [name, words];
-      }
-      return !know('milky way') && high < -0.13 && way[1] > 0.4 && lens.power > 4 && offMilky(way) < 0.07 ? ['milky way', 'the milky way    it is nothing but stars'] : null;
     },
   };
   return glass;

@@ -73,7 +73,7 @@ async function beach(browser, url, kept) {
   await page.evaluate(async () => {
     const names = ['dog', 'birds', 'landmarks', 'trees', 'walker', 'water', 'hours', 'world', 'buried', 'strewn', 'toy', 'places', 'banks'];
     const it = globalThis.it = Object.assign({}, ...await Promise.all(names.map((name) => import(`/src/${name}.js`)))), { Group } = await import('three');
-    const { land, water, pouch, hours } = it, DT = 1 / 30, said = [], hud = { say: (lines) => said.push(lines.map(({ text }) => text).join(' / ')), touch: true };
+    const { land, water, pouch, hours } = it, DT = 1 / 30, said = [], hud = { say: ({ name, text }) => said.push([name, text].filter(Boolean).join(' / ')), touch: true };
     hours.step(0, false);
     const dog = it.makeDog(hud), birds = it.makeBirds(), landmarks = it.makeLandmarks(), trees = it.makeTrees(), strewn = it.makeStrewn(), { you, step } = it.makeWalker(pouch.at);
     let toy = null, bank = null, fly = () => {};
@@ -110,7 +110,6 @@ async function beach(browser, url, kept) {
             solid: trees.near.concat(landmarks.solid, landmarks.low(0.9)), gulls: birds.gulls.filter(({ mode, perch }) => mode === 'sat' && !perch?.key), shy: bank ?? null, toy, holds: false, stone: false,
             hand: null, flying: null, pit: null, held: null, busy: false, aloft: you.aloft, seeks: false, begun: 1000, fine: 1, ...it.situation,
           }, t, DT);
-          dog.tell();
           for (const { kind } of dog.calls) it.calls[kind] = (it.calls[kind] ?? 0) + 1;
           if (dog.here) {
             if (was.here) it.worst.fast = Math.max(it.worst.fast, Math.hypot(dog.x - was.x, dog.z - was.z) / DT);
@@ -156,7 +155,7 @@ async function beach(browser, url, kept) {
   return page;
 }
 
-/** It comes by itself, takes its time to trust you, and shows you where the whistle lies that it was called with. */
+/** It comes by itself, takes its time to trust you, and then there is a whistle to be found. */
 async function stranger(browser, url) {
   const page = await beach(browser, url), seen = await page.evaluate(() => {
     const { you, dog, pouch, land, around } = it, out = {};
@@ -180,24 +179,24 @@ async function stranger(browser, url) {
     out.met = [...it.said];
     out.kept = JSON.parse(localStorage.getItem('standing-wave')).dog;
     it.wish = (t) => (t % 60 < 40 ? it.along(3.4 + 0.35 * Math.sin(t / 9), 0.5)() : {}); // you walk about with your detector
-    out.shows = it.live(300, () => pouch.dog.shows && dog.sit > 0.9 && dog.holes[0]?.key === pouch.dog.shows[2]);
-    const [x, z, key] = pouch.dog.shows ?? [], lies = around({ x, z }, 0.3).find((one) => one.key === key);
-    out.lies = lies && [lies.name, lies.deep, Math.hypot(dog.x - x, dog.z - z), it.far({ x, z }), it.land.survey(x, z)[0]];
-    out.dug = dog.dug.length;
-    it.wish = () => it.to({ x: x + 1, z }, 0.5);
-    it.live(70);
-    out.waits = [Math.hypot(dog.x - x, dog.z - z), dog.sit, it.far({ x, z })];
-    if (lies) it.take(lies);
-    it.live(3);
-    out.over = [Math.hypot(dog.x - x, dog.z - z) > 1.2 || dog.sit < 0.5, around({ x, z }, 0.3).some((one) => one.key === key), dog.holes[0]?.deep];
+    const { t } = it, laid = () => { const [x, z, key] = pouch.dog.shows ?? [], lies = around({ x, z }, 0.3).find((one) => one.key === key), ahead = -(x - you.x) * Math.sin(you.yaw) - (z - you.z) * Math.cos(you.yaw); return lies && { lies, off: it.far({ x, z }), ahead, high: land.survey(x, z)[0] }; };
+    it.live(5, () => pouch.dog.shows);
+    out.first = laid();
+    let farthest = 0;
+    it.live(240, () => { const [x, z] = pouch.dog.shows; if (x !== out.first.lies.x) return true; farthest = Math.max(farthest, it.far({ x, z })); });
+    out.again = { ...laid(), farthest, after: it.t - t };
+    it.take(out.again.lies);
+    it.live(90);
+    out.over = [pouch.dog.shows[0] === out.again.lies.x, around(out.again.lies, 0.3).some(({ key }) => key === out.again.lies.key)];
     return { ...out, worst: it.worst, calls: it.calls, said: it.said };
   });
-  const { comes, shy, flees, off, trusts, met, kept, shows, lies, dug, waits, over, worst } = seen;
+  const { comes, shy, flees, off, trusts, met, kept, first, again, over, worst, said } = seen;
   check('after a while a dog comes, and keeps its distance', comes > 120 && comes < 250 && shy[0] > 4 && shy[1] < 0.5, `after ${comes.toFixed(0)} s, no nearer than ${shy[0].toFixed(1)} m`);
   check('it runs if you go for it, and comes to you if you sit still', flees && off > 2.5 && trusts > 8 && trusts < 60 && worst.near > 0.5, `after ${trusts.toFixed(0)} s`);
-  check('you are told so, and it is remembered', met.join(' ') === 'a dog    all by itself it is shy    keep still for a while, or throw it a stick it has made up its mind    it comes along' && kept.trust === 1, met.at(-1));
-  check('it shows you where the whistle lies that somebody called it with', shows < 200 && lies?.[0] === 'whistle' && lies[1] < 0.12 && lies[2] < 1.4 && lies[4] > 0.25 && dug === 2, lies && `after ${shows.toFixed(0)} s, ${cm(lies[1])} deep, ${lies[3].toFixed(1)} m from you`);
-  check('and sits there until you have dug it up', waits[0] < 2 && waits[1] > 0.9 && waits[2] < 1.6 && over[0] && !over[1] && over[2] < 0.04);
+  check('it is remembered, and nothing is said about it', !met.length && kept.trust === 1 && kept.met === 1, met.join());
+  check('now somebody has lost its whistle, ahead of you as you search, and not deep', first?.lies.name === 'whistle' && first.lies.deep < 0.12 && first.off < 11 && first.ahead > 3 && first.high > 0.2, first && `${first.off.toFixed(1)} m from you, ${cm(first.lies.deep)} deep`);
+  check('nobody shows you where, but if you have walked past it, it lies ahead of you again', again.farthest > 24.5 && again.farthest < 26 && again.off < 11 && again.ahead > 3 && !said.length, `after ${again.after.toFixed(0)} s, ${again.farthest.toFixed(1)} m from the first`);
+  check('until you have found it', over[0] && !over[1]);
   await page.close();
 
   const other = await beach(browser, url), late = await other.evaluate(() => {
@@ -253,10 +252,9 @@ async function friend(browser, url) {
     out.naps = dog.neck;
     you.sat = 0;
     it.situation = {};
-    out.words = [...it.said];
     it.wish = it.shore(1.3, 0.3);
     out.leaves = it.live(500, () => !dog.here);
-    out.said = it.said.at(-1);
+    out.said = it.said;
     out.back = it.live(500, () => dog.here);
     return { ...out, worst: it.worst, calls: it.calls, places: landmarks.near.length };
   });
@@ -266,7 +264,7 @@ async function friend(browser, url) {
   check('it watches you dig', watches[0] === 'watches' && watches[1] < 1.3 && watches[3] < 0.2, `${watches[1].toFixed(1)} m from the hole`);
   check('a stone is no stick: it sits by you as it flies', stone[0] === 'heels' && stone[1] > 0.9 && stone[2] < 2.2 && flying < 2.2);
   check('sit down, and it lies down beside you, and naps', lies[0] === 'lies' && lies[1] > 0.9 && lies[2] < 1.8 && lies[3] === 2 && naps < -1.2, `${lies[2].toFixed(1)} m off`);
-  check('in the end it goes home for supper, and comes back some other time', leaves > 100 && leaves < 500 && said.startsWith('it goes home') && back > 150, `after ${(back / 60).toFixed(0)} minutes`);
+  check('in the end it goes home for supper, and comes back some other time', leaves > 100 && leaves < 500 && !said.length && back > 150, `after ${(back / 60).toFixed(0)} minutes`);
   check('it goes through nothing, nor through you', worst.inside < 0 && worst.near > 0.4 && worst.fast < 10.1, `${cm(-worst.inside)} from a tree, ${cm(worst.near)} from your middle`);
   await page.close();
 }
@@ -311,7 +309,7 @@ async function sticks(browser, url) {
   check('it runs for it and lays it at your feet, each time', throws.every(({ landed, lies }) => landed === 'lies' && lies[0] === 'lies' && lies[1] < 2.2), throws.map(({ off, taken, back }) => `${off.toFixed(0)} m in ${(taken + back).toFixed(0)} s`).join(', '));
   check('it swims for one that floats', sea.landed === 'floats' && sea.swam > 0.95 && sea.lies[0] !== 'held' && sea.lies[1] < 2.6 && calls.splash > 0, `${sea.off.toFixed(0)} m out, ${(sea.taken + sea.back).toFixed(0)} s, back ${sea.wet > 0.5 ? 'dripping' : 'dry'}`);
   check('the stick is where its mouth is, on its way back', all.every(({ astray }) => astray > 0.3 && astray < 0.75), `${cm(Math.max(...all.map(({ astray }) => astray)))} ahead of its middle`);
-  check('you hear once that it would like to go on, and it is counted', words.join().startsWith('it wants you to throw it again') && words.length < 3 && fetched === 4 && kept.fetched === 4 && worst.inside < 0, words.join(', '));
+  check('it is counted how often', !words.length && fetched === 4 && kept.fetched === 4 && worst.inside < 0, words.join(', '));
   await page.close();
 }
 
@@ -345,7 +343,7 @@ async function thunder(browser, url) {
     return { ...out, worst: it.worst, calls: it.calls, said: it.said };
   });
   const { distant, comes, sits, turned, beside, plays, over, worst, calls, said } = seen;
-  check('when it thunders nearby, it comes to your side and sits down there', distant !== 'shelters' && comes < 10 && sits[0] > 0.9 && sits[1] < 1 && sits[2] < 0 && calls.whine > 0 && said.at(-1).startsWith('it does not care for thunder'), `after ${comes.toFixed(1)} s, ${cm(sits[1])} from you`);
+  check('when it thunders nearby, it comes to your side and sits down there', distant !== 'shelters' && comes < 10 && sits[0] > 0.9 && sits[1] < 1 && sits[2] < 0 && calls.whine > 0 && !said.length, `after ${comes.toFixed(1)} s, ${cm(sits[1])} from you`);
   check('stays there as you turn round, and goes with you as you walk', turned < 0.3 && beside < 1.8 && worst.near > 0.4, `${cm(turned)}, ${beside.toFixed(1)} m off at most, ${cm(worst.near)} at least`);
   check('but a stick helps, and afterwards all is well', plays === 'begs' && over === 'along');
   await page.close();
@@ -414,7 +412,7 @@ async function phone(browser, url) {
     globalThis.pouch = (await import('/src/buried.js')).pouch;
     const { say } = hud;
     globalThis.said = [];
-    hud.say = (lines, ...rest) => { said.push(...lines.map(({ text }) => text)); say.call(hud, lines, ...rest); };
+    hud.say = (what, ...rest) => { if (!what.title) said.push(what.name ?? what.text); say.call(hud, what, ...rest); };
     globalThis.off = () => Math.hypot(dog.x - you.x, dog.z - you.z);
   }, stick);
   const until = (what, seconds = 90) => page.waitForFunction(what, null, { timeout: 1000 * seconds, polling: 50 }).then(() => true, () => false), seen = {};
@@ -438,7 +436,6 @@ async function phone(browser, url) {
   await until(() => dog.sit > 0.9 && !dog.speed, 40);
   await press('dog');
   seen.stroked = await until(() => dog.hand, 10);
-  seen.good = await until(() => said.includes('good dog'), 10);
   times.push(`stroked ${clock()}`);
   await until(() => !dog.hand, 10);
   // and now the stick
@@ -453,8 +450,9 @@ async function phone(browser, url) {
   seen.back = await until(() => situation.toy.state === 'lies', 30);
   times.push(`fetched ${clock()}`);
   const [said, far, fetched] = await page.evaluate(() => [globalThis.said, situation.toy && Math.hypot(situation.toy.x - you.x, situation.toy.z - you.z), pouch.dog.fetched]);
-  check('on a phone, a tap on the whistle calls it', seen.sign && seen.came && said[0] === 'to blow the whistle    tap the little one up there', said[0]);
-  check('one on the dog strokes it', seen.stroked && seen.good, said[1]);
+  check('on a phone, a tap on the whistle calls it', seen.sign && seen.came);
+  check('one on the dog strokes it', seen.stroked);
+  check('and of all that nothing is said', said.every((one) => one === 'stick'), said.join());
   check('and one on a stick and one into the air have it running', seen.held && seen.begs && seen.thrown && seen.fetches && seen.back && far < 2.5 && fetched === 1, times.join(', '));
   await context.close();
 }
