@@ -118,7 +118,6 @@ export function makeDigging(camera, hud, sound) {
 
   /** You rub it until it is bare, or knock it against your boot, or walk off. As long as you do not, a ring goes to and fro on it as your finger might. */
   function* rub(thing, show) {
-    hud.say({ name: thing.lump });
     let on = 0, felt = 0, waits = 0;
     for (pressed = false; !pressed && !moving && crust.bare < ENOUGH;) {
       const dt = yield, rubs = crust.rub(will.nib, dt);

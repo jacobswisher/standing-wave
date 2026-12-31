@@ -215,7 +215,7 @@ async function hands(browser, url, { GLYPHS, texts }) {
   check('you may change your mind on the way, and nobody walks off for what is too far, or from a jetty', change === 'true,true,true,true,true', change);
   check('while the coil sings, a press by a shell means dig', seen.sings === false && shell[0] === true);
   check('what is common you look at, and put back where it was', shell[1] === 1 && shell[2] === true && shell[3].startsWith('cockle') && shell.slice(4).join() === '0,false,false,1', shell[3]);
-  check('of the second of a kind you hear no more than its name', seen.again.join() === 'cockle,', seen.again.join());
+  check('about the second of a kind nobody says a word', !seen.again.length, seen.again.join());
   check('a snail\'s shell you can hold to your ear', ear[0].startsWith('whelk') && ear[1] === 1 && ear[2] === 0 && ear[3] === false && ear[4] === false);
   check('a starfish goes back into the sea', star.gone && !star.busy && star.ring && star.depth > 0.05 && star.heard === 'whoosh,plop', `into ${(100 * star.depth).toFixed(0)} cm of water`);
   check('what the sea takes back at night it does not take from under your eyes', seen.night.join() === 'true,true,true,true,false', seen.night.join());

@@ -65,14 +65,17 @@ const BESIDE = 64, CLEAR = 12; // px from the side, and between that and any oth
 /** How far a line of `size` reaches beyond its place, with the dark about it: it is never quite in step. */
 const about = (size) => 12 + 0.55 * size;
 
-/** Strokes what has been drawn: a bright line, readable on any sky for the soft dark halo around it. */
+const dark = (alpha) => css(film(600, 0.5).map((c) => c * 0.1), alpha);
+
+/** Strokes what has been drawn: a bright line, readable on any sky for the dark around it, which is close at first and then soft. */
 export function glowing(ink, dpr, light, wide, blur, bright = light) {
-  ink.shadowColor = css(film(545, 0.8).map((c) => c * 0.2), 0.75 * light);
-  ink.shadowBlur = blur * dpr;
+  ink.shadowColor = dark(light / bright);
   ink.lineWidth = wide;
   ink.strokeStyle = css(film(262), bright);
-  ink.stroke();
-  ink.stroke();
+  for (const share of [0.3, 1]) {
+    ink.shadowBlur = share * blur * dpr;
+    ink.stroke();
+  }
 }
 
 function write(ink, dpr, text, x, y, size, clock, light) {
@@ -193,8 +196,8 @@ function chartSign(light, w) {
   if (!light) { panes.chart.hide(); panes.far.hide(); return; }
   const [right, y, r] = CHART, { goal } = hud, north = Math.atan2(Math.cos(hud.faces), -Math.sin(hud.faces)); // from straight ahead to the right
   panes.chart.show(w - right, y, [30, 30, 30, 30], `${light} ${north.toFixed(2)} ${goal?.turn.toFixed(2)}`, (ink, dpr) => {
-    ink.shadowColor = css(film(545, 0.8).map((c) => c * 0.2), 0.75 * light);
-    ink.shadowBlur = 12 * dpr;
+    ink.shadowColor = dark(1);
+    ink.shadowBlur = 6 * dpr;
     needle(ink, 0, 0, 0.8 * r, north, (alpha) => css(film(262), light * alpha));
     ink.beginPath();
     for (let i = 0; i <= 72; i++) { // it hangs in a ring, which is a little higher at each of the four winds

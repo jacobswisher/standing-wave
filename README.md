@@ -46,7 +46,7 @@ sit down in the sand and see who comes, or build a castle there. Whoever you see
   <img src="docs/storm.jpg" width="99%" alt="The end of a storm, on the first evening. A lightning strikes behind a lagoon, in the middle of a double rainbow, and the water mirrors it. The cloud above it glows violet, a pale moon hangs beside it, and a few last drops of rain fall.">
   <img src="docs/thunder.jpg" width="99%" alt="Before sunrise. On one side the sky is gold and purple over the dunes, on the other a storm cloud still hangs, and a lightning runs down from its rim. Water, trees and lightning are all there twice, once in the mirror of the lagoon.">
   <img src="docs/rainbow.jpg" width="99%" alt="A double rainbow over the water, mirrored in it, with trees on the shore and grey cloud behind.">
-  <img src="docs/crust.jpg" width="99%" alt="A lump of sand held up before the setting sun, a lagoon and a lighthouse. Its upper half has been rubbed off, and out of it looks the dial of a silver watch. The words say: something round and heavy.">
+  <img src="docs/crust.jpg" width="99%" alt="A lump of sand held up before the setting sun, a lagoon and a lighthouse. Its upper half has been rubbed off, and out of it looks the dial of a silver watch.">
   <img src="docs/company.jpg" width="99%" alt="Sitting on the beach before sunset. The sun is gold and the sky orange to violet. A gull stands on the rippled sand a few steps away and throws a long shadow, a pale crab feeds nearer by, a bare tree stands in the shallows, and the coil of the detector lies in front of you.">
   <img src="docs/glass.jpg" width="99%" alt="A smooth piece of green glass held up before the setting sun over a lagoon. Its rim is pale where the light has little way to go through it. The words say: green glass, somebody had a good summer, and this is left of it.">
   <img src="docs/skip.jpg" width="99%" alt="Night at the edge of a lagoon. Where a stone has skipped over the water, rings of blue light run out one behind the other, the last with a small spray above it. Behind them a lighthouse sends out its beam under the moon and northern lights.">
@@ -122,7 +122,7 @@ A phone shakes in your hand when the detector sings, when the trowel goes in and
 out.
 
 How all of this is done stands on the first screen, and beside the signs there. After that hardly anybody talks to you. What you
-pick up tells its name and, if there is one, its story. If something cannot be done where you are, you hear why, in a few words. Of what
+pick up tells its name and, if there is one, its story; pebbles, shells and sticks do so only the first time. If something cannot be done where you are, you hear why, in a few words. Of what
 you have not asked for there is only the name of a land when you first come to it, whom you see in a rock pool, and that the sea is too deep to go on, and
 never within a minute of the last words. Where to dig nobody tells you, neither people nor dog: that is what the detector is for.
 
@@ -477,8 +477,9 @@ glowing after it is gone. The air bends short waves more than long ones, so the 
 the red one. Watch the last of it over the sea on a clear evening, and for three seconds it is green.
 
 Light falls by a factor of thirty from noon to night and the picture's exposure opens to make up for
-it, losing colour as eyes do in the dark. So nothing is switched on at nightfall: the surf always sparkles where it
-breaks, and the dark shows it. Only the lamp on the detector is lit by the hour.
+it, losing colour as eyes do in the dark. By day it tells light from shade more sharply: between black and white lies one
+whole wave, which takes from what is dark and gives to what is bright, until night falls. So nothing is switched on then: the
+surf always sparkles where it breaks, and the dark shows it. Only the lamp on the detector is lit by the hour.
 
 On some nights, the first among them, there are northern lights. At first a quiet arc stands in the north.
 Around midnight it breaks up into folds and rays that come almost overhead, lie on the water, and turn the

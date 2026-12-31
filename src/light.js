@@ -63,15 +63,17 @@ float torch(vec3 p, vec3 n) {
 }
 
 // Light → eye → screen, and back (the reflection pass is stored encoded). Where it is dark, the
-// eye sees brightness but hardly any colour.
-uniform float uPupil;
+// eye sees brightness but hardly any colour. By day it tells light from shade more sharply: one
+// whole wave between black and white takes from what is dark and gives to what is bright.
+uniform float uPupil, uKeen;
 uniform vec4 uRods;
 vec3 encode(vec3 light) {
   light *= uPupil;
   float dim = dot(light, vec3(.12, .44, .44));
   float most = max(light.r, max(light.g, light.b));
   light = mix(light, dim * uRods.rgb, uRods.a / (1. + 5. * most * most));
-  return pow(1. - exp(-light), vec3(1. / 2.2));
+  vec3 seen = pow(1. - exp(-light), vec3(1. / 2.2));
+  return seen - uKeen * uPsi * sin(TAU * seen) / TAU;
 }
 vec3 decode(vec3 stored) { return -log(1. - pow(min(stored, .997), vec3(2.2))) / uPupil; }
 

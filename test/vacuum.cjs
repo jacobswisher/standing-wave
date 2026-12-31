@@ -155,7 +155,7 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     await press(0.7);              // this one only starts the walk
     const lump = await until(() => press(7), Boolean); // (it takes 3.2 s to come up, and another press in the meantime would knock the crust off)
     const words = (some) => until(() => page.evaluate(async () => (await import('/src/hud.js')).hud.quiet), (quiet) => quiet !== some);
-    check('something comes up in a crust, and you are told that it is one', Boolean(lump) && await words(true) === false);
+    check('something comes up in a crust, and nobody says what it might be', Boolean(lump) && await words(false) === true);
     await page.keyboard.down('Digit0');
     let light = await until(brightest, (v) => v === 0), sound = await until(loudest, (v) => v < 1e-5);
     check('find in hand: without ψ every pixel is black', light === 0, `brightest pixel ${light}/255`);
@@ -239,11 +239,15 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     await weathering('at a castle of wet sand', { x, z, yaw }, NOON, async () => {
       const [{ hud }, { shared }] = await Promise.all(['hud', 'world'].map((name) => import(`/src/${name}.js`))), now = shared.uTime.value;
       const finger = (...types) => { for (const type of types) dispatchEvent(new PointerEvent(type, { pointerType: 'touch', pointerId: 7, clientX: innerWidth / 2, clientY: 0.7 * innerHeight })); };
+      if (!globalThis.you) return false;
       if (!hud.seated) { // (another press too soon, and you stand up again)
         globalThis.down = undefined;
         if (!(now < globalThis.sat + 3)) { globalThis.sat = now; for (const type of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(type, { code: 'KeyC' })); }
       }
-      else if (!hud.writes) { if (now > (globalThis.down ??= now) + 2) { finger('pointerdown', 'pointerup'); globalThis.down = now; } } // once you sit
+      else if (!hud.writes) { // once you sit
+        you.pitch = -0.45; // and look at the sand before you
+        if (now > (globalThis.down ??= now) + 2) { finger('pointerdown', 'pointerup'); globalThis.down = now; }
+      }
       else if (hud.writes && !globalThis.drips) { finger('pointerdown'); globalThis.drips = performance.now(); }
       return globalThis.drips && performance.now() > drips + 4000;
     }, { all: [{ x: x - Math.sin(yaw), z: z - Math.cos(yaw), sand: pack(towers), late: 0 }], high: towers.most });

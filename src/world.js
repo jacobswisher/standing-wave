@@ -263,6 +263,7 @@ export const shared = {
   uSparkle: { value: [0, 0, 0] },  // the light of small things in the sea
   uPupil: { value: 1 },           // how wide your eyes are open
   uRods: { value: [0, 0, 0, 0] }, // the one colour they see in the dark, and how much they do
+  uKeen: { value: 0 },            // how sharply they tell light from shade by day
   uMirror: { value: 1 },          // −1 while drawing the world's reflection
   uTide: { value: 0 },            // level of the still sea
   uBrim: { value: 0 },            // that of the water about you, which is where the mirror lies
