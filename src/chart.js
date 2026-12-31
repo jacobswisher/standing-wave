@@ -6,11 +6,12 @@ import { count, heart, isCounted, look, NAMES, share, SHEET } from './known.js';
 import { LANDS, sharesGLSL } from './isle.js';
 import { later } from './later.js';
 import { ledgeOf } from './ledges.js';
-import { trace, width, wrap } from './letters.js';
-import { css, film, lightGLSL } from './light.js';
+import { width, wrap } from './letters.js';
+import { css, lightGLSL } from './light.js';
 import { MARKS, markOf } from './marks.js';
 import { stand } from './metal.js';
 import { makePane, needle } from './panes.js';
+import { INK, inked, inks, lift, PAPER, paper, pen, red, torn, write } from './paper.js';
 import { PLACES, placeOf } from './places.js';
 import { psiGLSL, TAU, vacuum } from './psi.js';
 import { calm } from './walker.js';
@@ -30,15 +31,13 @@ const REACH = 22;                  // px, from the middle of a sign: so far off 
 const THERE = 14;                  // m, from where you wanted to go: you are there
 
 // Path difference, strength, brightness
-const PAPER = [332, 0.18, 2.615], INK = [592, 0.24, 0.13], RED = [480, 0.98, 0.879], FLAME = [425, 0.95, 1.1];
 const WASHES = {
   black: [528, 0.08, 1.392], shore: [340, 0.82, 1.074], dunes: [932, 0.36, 1.895], heath: [524, 0.24, 2.539], wood: [812, 0.28, 1.053], salt: [224, 0.1, 2.842],
   marsh: [880, 0.22, 1.564], meadow: [848, 0.24, 1.941], shallows: [812, 0.1, 2.69],
 };
 const SEA = [712, 0.16, 2.087], DEEP = [692, 0.22, 1.521], PATH = [440, 0.54, 0.45];
 const SIGNS = { black: [592, 0.24, 0.11], shore: [440, 0.54, 0.62], dunes: [440, 0.6, 0.55], heath: [528, 0.44, 0.62], wood: [796, 0.74, 0.12], salt: [692, 0.22, 0.8], marsh: [880, 0.42, 0.22], meadow: [820, 0.6, 0.3], shallows: [692, 0.4, 0.7] };
-const inks = ([nm, v, bright]) => film(nm, v).map((c) => c * bright), vec = (colour) => `vec3(${inks(colour).map((c) => c.toFixed(5)).join(', ')})`;
-const [paper, inked, red, flame] = [PAPER, INK, RED, FLAME].map((colour) => (alpha = 1) => css(inks(colour), alpha));
+const vec = (colour) => `vec3(${inks(colour).map((c) => c.toFixed(5)).join(', ')})`, flame = pen([425, 0.95, 1.1]);
 const swell = (s) => Math.sin(TAU / 4 * Math.min(1, Math.max(0, s))) ** 2;
 
 const fragment = /* glsl */ `
@@ -235,18 +234,6 @@ export function makeChart(hud, sound) {
     for (const kind of Object.keys(SEEN)) { tiles[kind] = yield* engrave(kind); pictures++; yield; }
   }
 
-  const write = (ink, text, x, y, size, { colour = inked, alpha = 0.9, middle = true, apart = 0 } = {}) => {
-    ink.beginPath();
-    let along = x - (middle ? (width(text) * size + apart * (text.length - 1)) / 2 : 0);
-    if (!apart) trace(ink, text, along, y, size);
-    else for (const letter of text) { trace(ink, letter, along, y, size); along += (width(`${letter}n`) - width('n')) * size + apart; }
-    ink.strokeStyle = paper(0.5 * alpha);
-    for (const wide of [0.3 * size + 4, 0.2 * size + 2]) { ink.lineWidth = wide; ink.stroke(); }
-    ink.strokeStyle = colour(alpha);
-    ink.lineWidth = 0.75 + 0.045 * size;
-    ink.stroke();
-  };
-
   /** The places that you have been to, or have seen from above. */
   function known() {
     for (const one of pouch.places) if (!spots.has(one[0])) spots.set(one[0], whereIs(one));
@@ -268,17 +255,10 @@ export function makeChart(hud, sound) {
 
   /** The sheet, with whatever is written on it. */
   function draw(ink, dpr, { w, h, scale }, you) {
-    const [left, top] = [-w / 2, -h / 2], wavy = (along, own) => 1.1 * Math.cos(0.071 * along + own) + 0.7 * Math.cos(0.173 * along + 2 * own);
+    const [left, top] = [-w / 2, -h / 2], [x0, x1, y0, y1] = [left - RIM, -left + RIM, top - RIM, -top + RIM + FOOT];
     ink.globalAlpha = vacuum.amplitude;
-    ink.shadowColor = css(film(545, 0.8).map((c) => c * 0.05), 0.7);
-    ink.shadowBlur = 14 * dpr;
-    ink.beginPath();               // the paper has been torn off a larger one
-    const [x0, x1, y0, y1] = [left - RIM, -left + RIM, top - RIM, -top + RIM + FOOT];
-    for (let x = x0; x < x1; x += 6) ink.lineTo(x, y0 + wavy(x, 1));
-    for (let y = y0; y < y1; y += 6) ink.lineTo(x1 + wavy(y, 2), y);
-    for (let x = x1; x > x0; x -= 6) ink.lineTo(x, y1 + wavy(x, 3));
-    for (let y = y1; y > y0; y -= 6) ink.lineTo(x0 + wavy(y, 4), y);
-    ink.closePath();
+    lift(ink, dpr);
+    torn(ink, x0, y0, x1, y1);
     ink.fillStyle = paper();
     ink.fill();
     ink.shadowBlur = 0;

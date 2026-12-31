@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Mesh, ShaderMaterial } from 'three';
+import { offMilky } from './glance.js';
 import { psiGLSL, TAU } from './psi.js';
 import { calm } from './walker.js';
 import { weather } from './weather.js';
@@ -25,7 +26,6 @@ const NIGHT = {
   jupiter: [planet(1), -0.05, 3.5, 'jupiter    three of its moons keep time, one to two to four'],
   saturn: [planet(2), -0.05, 5, 'saturn    galileo thought that it had ears'],
 };
-const POLE = [-0.817, 0.077, -0.572]; // that of the milky way: see sky.js
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** Which way you look. */
 const gaze = ({ yaw, pitch }) => [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
@@ -127,8 +127,7 @@ export function makeSpyglass() {
         const to = there();
         if (!know(name) && high < low && lens.power > least && to[1] > 0.04 && dot(way, to) > Math.cos(0.3 / lens.power)) return [name, words];
       }
-      const { value: m } = shared.uStars, among = [0, 1, 2].map((i) => m[i] * way[0] + m[3 + i] * way[1] + m[6 + i] * way[2]);
-      return !know('milky way') && high < -0.13 && way[1] > 0.4 && lens.power > 4 && Math.abs(dot(among, POLE)) < 0.07 ? ['milky way', 'the milky way    it is nothing but stars'] : null;
+      return !know('milky way') && high < -0.13 && way[1] > 0.4 && lens.power > 4 && offMilky(way) < 0.07 ? ['milky way', 'the milky way    it is nothing but stars'] : null;
     },
   };
   return glass;

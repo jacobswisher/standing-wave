@@ -126,8 +126,8 @@ const material = () => new ShaderMaterial({
         return;
       }
       if (vAt.z > .5) {              // its body, and two feelers
-        float s = q.x, thick = s < .3 ? .052 * sqrt(max(0., 1. - (s + .1) * (s + .1) / .17)) : 0., feeler = abs(abs(q.y) - .62 * (s - .28)), knob = .012 + .02 * smoothstep(.54, .6, s);
-        there = max(smoothstep(soft, -soft, abs(q.y) - thick), s > .28 && s < .61 ? smoothstep(soft + knob, 0., feeler) * min(1., .03 / soft) : 0.);
+        float s = q.x, thick = s < .3 ? .052 * sqrt(max(0., 1. - (s + .1) * (s + .1) / .17)) : 0., feeler = abs(abs(q.y) - .62 * (s - .28)), tip = (s - .572) / .034, knob = max(.012 * step(s, .572), .026 * sqrt(max(0., 1. - tip * tip)));
+        there = max(thick > 0. ? smoothstep(soft, -soft, abs(q.y) - thick) : 0., s > .28 && s < .606 ? smoothstep(soft + knob, 0., feeler) * min(1., .03 / soft) : 0.);
         coat = vEdge.rgb * (1.3 + .5 * cos(60. * s)) + .012 * uPsi;
         light = coat * (uFill + 1.1 * uBeam * vLight.z);
       } else {                       // two wings on either side: a pointed one, and a round one behind it
