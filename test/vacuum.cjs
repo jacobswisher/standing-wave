@@ -284,10 +284,10 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     });
   }
 
-  // From one land to the next, at noon, first with ψ and then without. In the last of them you unfold the map.
+  // From one land to the next, at noon, first with ψ and then without. In the last of them you unfold the map, and open your notebook.
   async function travelling() {
     const { landOf } = await import('../src/isle.js'), { placesNear } = await import('../src/places.js');
-    const { page, loudest, brightest, until } = await open({ dug: [], found: { 'old key': 1 }, kept: [['old key', '3,4']], at: { x: -85, z: 470, yaw: 0 }, time: NOON }, 'dog');
+    const { page, loudest, brightest, until } = await open({ dug: [], found: { 'old key': 1 }, kept: [['old key', '3,4']], at: { x: -85, z: 470, yaw: 0 }, time: NOON, notes: { gull: [1, 1, 'in the evening', 'shore', 3] } }, 'dog');
     const [door, mill, stones] = ['door', 'mill', 'stones'].map((kind) => placesNear(-85, 1200, 3000).find((one) => one.kind === kind)), beside = ({ x, z }) => [x - 7, z];
     const stops = { shore: [-85, 470], black: [-1000, 420], dunes: beside(door), heath: beside(stones), wood: [-60, 1330], salt: [987, 881], marsh: [-1610, 1953], shallows: [963, 1800], meadow: beside(mill) };
     for (const [land, [x, z]] of Object.entries(stops)) if (landOf(x, z) !== land) check(`${x} ${z} is in the land it should be`, false, `${landOf(x, z)}, not ${land}`);
@@ -312,6 +312,13 @@ const FOREIGN = /\b(TextureLoader|FileLoader|AudioLoader|ImageLoader|FontLoader|
     await page.keyboard.press('Tab');
     for (const [land, at] of Object.entries(stops)) { await go(at); if (await brightest()) lit.push(land); if (await loudest() > 1e-5) loud.push(land); }
     check('and without ψ all nine are black, and silent', !lit.length && !loud.length, `${lit.join(', ')} ${loud.join(', ')}`.trim());
+    await page.keyboard.press('KeyJ');
+    await page.waitForFunction(async () => (await import('/src/hud.js')).hud.reads, null, { timeout: 60000 });
+    await page.waitForTimeout(3000);
+    light = await until(brightest, (v) => v === 0);
+    await page.keyboard.up('Digit0');
+    const back = await until(brightest, (v) => v > 200);
+    check('the notebook: without ψ every pixel is black, and with it there is light', light === 0 && back > 200, `${light}/255, ${back}/255`);
     await page.close();
   }
 

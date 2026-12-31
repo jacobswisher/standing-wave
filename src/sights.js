@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { dogTag, pouch, tally } from './buried.js';
-import { bowed, glance, LIGHTS, offMilky } from './glance.js';
+import { glance, heavens } from './glance.js';
 import { DAY, hours } from './hours.js';
 import { landOf } from './isle.js';
 import { MARKS } from './marks.js';
@@ -54,7 +54,7 @@ export function when() {
  * What else it wants is whatever could be in the picture: see main.js. Lengths in m, and places are offsets from you.
  */
 export function sights({ camera, you, above, still, holds, finds, places, marks, trees = [], seals, dog, gulls, flock, crabs, pools, castles, played, kites, lights, insects = [], glows: glowing = [], agree = 0, blooms = [], waders = [], grazers = [], doors = [] }) {
-  const { hidden, shows, spans, sees, round } = glance(camera), all = [];
+  const view = glance(camera), { hidden, shows } = view, all = [];
   /** Something that is there: how much it is worth, how large it has to be, and how large it is. */
   function add(name, more, worth, least, share, kind = 'thing') {
     if (share > least) all.push({ name, more, kind, worth: worth * (0.45 + 0.55 * Math.min(1, share / 0.3)) });
@@ -64,27 +64,20 @@ export function sights({ camera, you, above, still, holds, finds, places, marks,
   if (holds) add(a(holds.name), holds.more, 14, 0, 1, 'mine');
   if (finds) add('what i have found', tally(52), 12, 0, 1, 'mine');
 
-  // the sky
-  const [gloom, beyond] = shared.uWeather.value, [sx, sy, sz] = shared.uSun.value, [, , , shines] = shared.uHour.value, { flash } = squall;
-  const [ember, glows] = [shared.uEmber.value[3], shared.uStorm.value];
-  if (ember > 0.8) add('the green flash', 'who has seen it knows their own heart', 15, 0.5, spans([[sx, Math.max(sy, 0.021), sz]]), 'sky');
-  if (flash && flash.since < 0.7) {
-    const ways = flash.ways.filter(({ first }) => !first || flash.since < 0.3).flatMap(({ points }) => points).filter((_, n) => n % 5 === 0);
-    add('lightning', `${(flash.far / 1000).toFixed(1)} km away. i counted`, 15, 0.1, spans(ways.map((way) => new Vector3(...way).normalize().toArray())), 'sky');
-  }
-  if (shines * (beyond - gloom) > 0.25) add('a rainbow', 'with the sun at my back', 13, 0.06, spans(bowed()), 'sky');
-  if (hours.mist > 0.5 && shines > 0.6 && sy > 0.035 && sees([-sx, -sy, -sz])) add('a glory', 'rings of light about the head of my shadow', 11, 0.5, 1); // about the point opposite the sun
-  if (lights && glows[0] * (1 - gloom) > 0.35) add('northern lights', glows[1] > 0.5 ? 'they came right over my head' : 'a quiet arc in the north, and it moves', 13, 0.07, spans(LIGHTS), 'sky');
-
-  // what you only see with a spyglass
-  const power = shared.uPower.value;
-  if (power > 2 && sy < 0) {
-    add('the moon', 'mountains, and seas without any water', 13, 0.05, round(shared.uMoon.value, 0.023), 'sky');
-    [['the evening star', 'a crescent, like a very small moon'], ['jupiter', 'three of its moons keep time'], ['saturn', 'galileo thought that it had ears']]
-      .forEach(([name, more], n) => power > 3 && add(name, more, 13, 0.1, round(shared.uWander.value.slice(3 * n, 3 * n + 3)), 'sky'));
-  }
-  const gaze = [-Math.sin(you.yaw) * Math.cos(you.pitch), Math.sin(you.pitch), -Math.cos(you.yaw) * Math.cos(you.pitch)];
-  if (sy < -0.13 && gloom < 0.35 && gaze[1] > 0.4 && offMilky(gaze) < (power > 2 ? 0.07 : 0.2)) add('the milky way', power > 2 ? 'it is nothing but stars' : 'our own wheel of stars, from within', 9, 0.1, 0.4, 'sky');
+  // the sky; and what of it you only see with a spyglass
+  const up = heavens(view, you, lights), [gloom] = shared.uWeather.value, [sx, sy, sz] = shared.uSun.value, [, , , shines] = shared.uHour.value, power = shared.uPower.value;
+  const heaven = (who, name, more, worth, least, kind = 'sky') => add(name, more, worth, least, up[who] ?? 0, kind);
+  heaven('green flash', 'the green flash', 'who has seen it knows their own heart', 15, 0.5);
+  heaven('lightning', 'lightning', `${((squall.flash?.far ?? 0) / 1000).toFixed(1)} km away. i counted`, 15, 0.1);
+  heaven('rainbow', 'a rainbow', 'with the sun at my back', 13, 0.06);
+  heaven('white bow', 'a white bow', 'a rainbow that has lost its colours', 12, 0.06);
+  heaven('glory', 'a glory', 'rings of light about the head of my shadow', 11, 0.5, 'thing');
+  heaven('northern lights', 'northern lights', shared.uStorm.value[1] > 0.5 ? 'they came right over my head' : 'a quiet arc in the north, and it moves', 13, 0.07);
+  if (power > 2) heaven('moon', 'the moon', 'mountains, and seas without any water', 13, 0.05);
+  heaven('venus', 'the evening star', 'a crescent, like a very small moon', 13, 0.1);
+  heaven('jupiter', 'jupiter', 'three of its moons keep time', 13, 0.1);
+  heaven('saturn', 'saturn', 'galileo thought that it had ears', 13, 0.1);
+  heaven('milky way', 'the milky way', power > 2 ? 'it is nothing but stars' : 'our own wheel of stars, from within', 9, 0.1);
 
   // places, and what only shows from above
   for (const { kind, dx, dz, height, mesh: { geometry: { boundingBox: { min, max } } } } of places) {

@@ -31,7 +31,7 @@ const swell = (x, a, b) => Math.sin(TAU / 4 * clamp((x - a) / (b - a), 0, 1)) **
 
 // Of each: how large it is; what its wings are above, about their edges and beneath, as [film, strength, brightness]; how broad those edges
 // are, and how much there is of white dots in them, of eyes, and of that blue; and where one likes to live.
-const KINDS = [
+export const KINDS = [
   { name: 'a blue', size: 0.8, coats: [[640, 0.95, 1.1], [430, 0.2, 0.05], [372, 0.32, 0.75]], marks: [0.1, 0.25, 0, 1], likes: { meadow: 1, heath: 1.4, dunes: 1 } },
   { name: 'a brimstone', size: 1.12, coats: [[888, 0.96, 1.25], [884, 0.9, 1], [866, 0.72, 0.95]], marks: [0.04, 0, 0, 0], likes: { meadow: 1, wood: 1 } },
   { name: 'a tortoiseshell', size: 0.95, coats: [[946, 0.97, 0.95], [430, 0.3, 0.09], [392, 0.55, 0.42]], marks: [0.17, 1, 0.12, 0], likes: { meadow: 1, heath: 0.5 } },

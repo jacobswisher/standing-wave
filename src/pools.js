@@ -642,7 +642,7 @@ export function makePools(camera, hud, sound, rock) {
         homes: (pools.still ? [] : site?.homes ?? []).filter((pool) => pool.high < pool.level + 0.02).map((pool) => ({ ...at(pool), y: pool.now, size: 2 * Math.sqrt(pool.area / PI) })),
         folk: (site?.lives ?? []).filter(({ away, shown, mode }) => away < 2.4 && shown > 0.7 && mode !== 'in' && mode !== 'hide').map((one) => {
           const { name, card: [more, worth] } = LIVES[one.kind];
-          return { ...at(one), y: one.y + 0.3 * one.size, size: one.size, name, more: one.picks ? 'it cleans my finger. it tickles' : more, worth };
+          return { ...at(one), kind: one.kind, y: one.y + 0.3 * one.size, size: one.size, name, more: one.picks ? 'it cleans my finger. it tickles' : more, worth };
         }),
       };
     },

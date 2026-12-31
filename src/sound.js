@@ -576,9 +576,14 @@ export function makeSound(ctx) {
       for (const [n, delay] of [[5, 0.16], [8, 0.3]]) strike({ from: TONES[n], to: TONES[n], delay, length: 1.3, level: 0.04, skew: 0.2, side: 0.2 });
     },
 
-    /** The map: you open it, or fold it again, or put a mark on it. */
+    /** Paper: you unfold the map or open your notebook, or put it away again; you put a mark on it, or turn a page. */
     leaf(what) {
       steps++;
+      if (what === 'turn') {
+        strike({ name: 'wash', length: 0.3, level: 0.075, skew: 0.6 });
+        for (let n = 0; n < 3; n++) strike({ name: 'sand', delay: 0.05 + 0.07 * n + 0.03 * scatter(steps + 3.7 * n), length: 0.03 + 0.04 * scatter(steps + n), level: 0.05 + 0.05 * scatter(steps + 5.1 * n), skew: 0.3, side: 0.3 - 0.3 * n });
+        return;
+      }
       if (what === 'mark') { strike({ name: 'sand', length: 0.05, level: 0.12, skew: 0.3 }); strike({ from: 1500, to: 900, delay: 0.03, length: 0.03, level: 0.05, skew: 0.2 }); return; }
       const many = what ? 7 : 4;
       for (let n = 0; n < many; n++) { // each crease snaps by itself

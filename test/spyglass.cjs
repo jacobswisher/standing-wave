@@ -28,7 +28,7 @@ const round = (v, digits = 2) => (typeof v === 'number' ? Number(v.toFixed(digit
       const { makeInput } = await import('/src/input.js'), no = () => false;
       let clock = performance.now(), held = null, pad = null;
       navigator.getGamepads = () => [pad];
-      const hud = { touch: true, glass: false, rubs: null, writes: false, leads: null, flies: 0, onSun: no, onSeat: no, onPouch: no, onKite: no, onWhistle: no, onCard: no, onChart: no, point() {}, hold(stick) { held = stick; }, say() {}, greet() {} };
+      const hud = { touch: true, glass: false, rubs: null, writes: false, leads: null, flies: 0, onSun: no, onSeat: no, onPouch: no, onKite: no, onWhistle: no, onCard: no, onChart: no, onNotes: no, point() {}, hold(stick) { held = stick; }, say() {}, greet() {} };
       const read = makeInput(hud, () => {});
       const send = (type, id, x, y, after = 8, pointerType = 'touch') => { clock += after; const e = new PointerEvent(type, { pointerId: id, pointerType, clientX: x, clientY: y, bubbles: true }); Object.defineProperty(e, 'timeStamp', { value: clock }); dispatchEvent(e); };
       /** Fingers that go from somewhere to somewhere else: { id: [[x, y], [x, y]] }. Tells what that did in all. */

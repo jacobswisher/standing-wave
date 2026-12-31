@@ -30,7 +30,7 @@ const MESSAGES = {
     await page.route('**/src/main.js', (route) => route.fulfill({ contentType: 'text/javascript', body: "import { hud } from './hud.js'; globalThis.hud = hud; hud.start();" }));
     await page.route('**/src/letters.js', (route) => route.fulfill({ contentType: 'text/javascript', body: read('letters.js').replace(/export function trace\(pen, text, x, y, size.*\{/, '$& (globalThis.traced ??= []).push({ pen, text, x, y, size, wide: width(text) * size });') }));
     await page.addInitScript((kept) => localStorage.setItem('standing-wave', kept), JSON.stringify({
-      dug: [], kept: [['whistle', '3,4'], ['coin', '1,1'], ['gold ring', '2,2']], at: null, places: [['a', 'wreck'], ['b', 'jetty'], ['c', 'fire']],
+      dug: [], kept: [['whistle', '3,4'], ['coin', '1,1'], ['gold ring', '2,2']], at: null, places: [['a', 'wreck'], ['b', 'jetty'], ['c', 'fire']], notes: { gull: [1, 1, 'in the evening', 'shore', 3] },
       found: { 'ring pull': 12, whistle: 1, coin: 3, 'gold ring': 1, 'pocket watch': 1, 'iron meteorite': 1, 'gold ring with a stone': 1 },
     }));
     await page.goto(url);
@@ -67,7 +67,7 @@ const MESSAGES = {
       left.push(...await page.evaluate(async () => {
         const count = () => [...document.querySelectorAll('canvas')].filter((one) => getComputedStyle(one).display !== 'none' && one.width > 1).length, soon = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))), out = [];
         hud.hush();
-        for (const before of ['', 'a map', 'chart', 'pouch', 'a postcard', '']) {
+        for (const before of ['', 'a map', 'chart', 'a notebook', 'notes', 'pouch', 'a postcard', '']) {
           hud.before = before;
           await new Promise((done) => setTimeout(done, before ? 0 : 1500)); // (the words fade)
           await soon();
@@ -80,12 +80,12 @@ const MESSAGES = {
   }));
   check('lines of words touch neither each other, nor a sign, nor the edge of the window', !wrong.length, wrong.join('; ') || `${lines} lines in 7 windows`);
   check('and are large enough to read', !small.length, small.join('; '));
-  check('there is no sign on a map, a postcard or your cloth, but one that puts it away', left.length === 5 && left.every((signs) => signs === '5,0,1,1,0,5'), left.join(' / '));
+  check('there is no sign on a map, a notebook, a postcard or your cloth, but one that puts it away', left.length === 5 && left.every((signs) => signs === '6,0,1,0,1,1,0,6'), left.join(' / '));
 
   // whatever is not in the usual place for words is a sign; the words themselves have two sizes, and lines of them stand equally far apart
   const page = await open(411, 757, true);
   const seen = await page.evaluate(async (messages) => {
-    const { strokes, width } = await import('/src/letters.js'), { GLYPHS } = await import('/src/spectra.js'), { STORIES } = await import('/src/trails.js'), { LIVES } = await import('/src/pools.js'), { NAMES } = await import('/src/known.js'), { KINDS } = await import('/src/strewn.js'), { PLACES } = await import('/src/places.js');
+    const { strokes, width } = await import('/src/letters.js'), { GLYPHS } = await import('/src/spectra.js'), { STORIES } = await import('/src/trails.js'), { LIVES } = await import('/src/pools.js'), { NAMES } = await import('/src/known.js'), { KINDS } = await import('/src/strewn.js'), { PLACES } = await import('/src/places.js'), { NOTES, PAGES } = await import('/src/notes.js');
     const next = (n) => new Promise((done) => { const go = () => (n-- ? requestAnimationFrame(go) : done()); go(); }), sizes = new Set(), leaps = new Set();
     for (const message of Object.values(messages)) {
       hud.hush();
@@ -97,7 +97,7 @@ const MESSAGES = {
     }
 
     // How much is empty between two letters that stand beside each other: on average over the height of a small one, what is farther open than half of that counts no more.
-    const said = [...Object.values(STORIES).flatMap(({ says: [text] = [''] }) => text), ...Object.values(LIVES).flatMap(({ name, feels, card: [line] }) => [name, feels, line]), ...Object.values(NAMES), ...Object.values(KINDS).flatMap(({ says = [] }) => says), ...Object.values(PLACES).flatMap(({ words }) => words), ...Object.values(messages).flatMap(({ name = '', text = '' }) => [name, text])].filter((text) => typeof text === 'string');
+    const said = [...Object.values(STORIES).flatMap(({ says: [text] = [''] }) => text), ...Object.values(LIVES).flatMap(({ name, feels, card: [line] }) => [name, feels, line]), ...Object.values(NAMES), ...Object.values(KINDS).flatMap(({ says = [] }) => says), ...Object.values(PLACES).flatMap(({ words }) => words), ...Object.values(NOTES).flat().filter(Boolean), ...PAGES.flatMap(([title, , how = '']) => [title, how]), ...Object.values(messages).flatMap(({ name = '', text = '' }) => [name, text])].filter((text) => typeof text === 'string');
     const pairs = new Map(), ROWS = 16, letter = (one) => /[a-z]/.test(one);
     for (const text of said) for (let n = 1; n < text.length; n++) {
       const [one, other] = [text[n - 1], text[n]], pair = other === ' ' && text[n + 1] ? text.slice(n - 1, n + 2) : one === ' ' ? '' : one + other;

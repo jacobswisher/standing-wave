@@ -77,7 +77,7 @@ async function ways(browser, url) {
   check('a phone asks who is to have it', gone(shared, 'on its way') && handed.join() === 'standing wave.jpg,image/jpeg' && stays(aborted), `${handed}`);
   check('or saves it, as everything else does', gone(unable, 'saved') && gone(desk, 'saved') && unable.links === 'standing wave.jpg' && desk.links === 'standing wave.jpg');
   check('tap beside it, and it is gone', !beside.shown && !beside.more && !beside.links);
-  check('or just walk on', !walks[0] && walks[1] && !walks[2] && walks[3] === 1, `${walks}`);
+  check('or just walk on', !walks[0] && walks[1] && !walks[2] && walks[3] === 0, `${walks}`);
   await page.close();
 }
 

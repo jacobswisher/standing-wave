@@ -259,7 +259,7 @@ async function fingers(browser, url) {
     let locked = null, pad = null;
     Object.defineProperty(document, 'pointerLockElement', { get: () => locked });
     navigator.getGamepads = () => [pad];
-    const no = () => false, hud = { touch: true, rubs: null, writes: false, leads: null, flies: 0, onSun: no, onSeat: no, onPouch: no, onKite: (x, y) => hud.touch && hud.flies > 0 && x < 72 && y < 184, onWhistle: no, onCard: no, onChart: no, point() {}, hold() {}, say() {}, greet() {} };
+    const no = () => false, hud = { touch: true, rubs: null, writes: false, leads: null, flies: 0, onSun: no, onSeat: no, onPouch: no, onKite: (x, y) => hud.touch && hud.flies > 0 && x < 72 && y < 184, onWhistle: no, onCard: no, onChart: no, onNotes: no, point() {}, hold() {}, say() {}, greet() {} };
     const read = makeInput(hud, () => {}), begun = performance.now();
     const send = (type, x, y, ms = 0, id = 1, pointerType = 'touch') => { const e = new PointerEvent(type, { pointerId: id, pointerType, clientX: x, clientY: y, bubbles: true }); Object.defineProperty(e, 'timeStamp', { value: begun + ms }); dispatchEvent(e); };
     const look = () => { const { nib, turn, tilt, ahead, aside, dig, kite } = read(1 / 30), went = nib ?? []; return { leads: went.some(({ down }) => down), ends: went.some(({ down }) => down === false), turn: Math.abs(turn) + Math.abs(tilt), walks: Math.abs(ahead) + Math.abs(aside), digs: Boolean(dig), kite }; };

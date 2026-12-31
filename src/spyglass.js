@@ -1,5 +1,4 @@
 import { BufferAttribute, BufferGeometry, Mesh, ShaderMaterial } from 'three';
-import { offMilky } from './glance.js';
 import { psiGLSL, TAU } from './psi.js';
 import { calm } from './walker.js';
 import { weather } from './weather.js';

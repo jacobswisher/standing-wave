@@ -257,9 +257,9 @@ export function makePostcards(hud, sound) {
       if (moves && !card.asks && (card.ready || card.age > PATIENCE)) cards.drop();
       const { goes, since } = card, s = goes ? swell(since / GOES) : 1 - swell(since / COMES), { x, y, w, h, first: [large, low] } = place();
       if (goes && since > GOES) {
+        card.sheet.width = card.sheet.height = 0;
         card = null;
         pane.hide();
-        pane.canvas.width = 1;     // it takes up more than all the others together
         return;
       }
       // your whole view shrinks until it is a card; and it falls out of your hand, or goes up and away
