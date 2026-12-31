@@ -74,7 +74,7 @@ const check = (name, ok, detail = '') => {
   check('that is little of the island at first, and all of it in the end', facts.small > 0 && facts.small < 0.02 && facts.all === 1, `${(100 * facts.small).toFixed(2)} of 100 parts`);
   check('nothing that you can walk to is beside the sheet', facts.rim === 0);
   check('the name of each land stands on it', !facts.hearts.length, facts.hearts.join());
-  check('ways are told in words', facts.ways.join() === '1000 m to the east,1000 m to the north,60 m to the south east,10 m to the west', facts.ways.join(', '));
+  check('ways are told in words', facts.ways.join() === '1000 m east,1000 m north,60 m south east,10 m west', facts.ways.join(', '));
 
   const wait = (ms) => page.waitForTimeout(ms), tap = async (x, y) => { await page.touchscreen.tap(x, y); await wait(120); };
   const fingers = (type, ...at) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) });

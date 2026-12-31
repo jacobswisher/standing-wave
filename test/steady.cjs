@@ -85,7 +85,7 @@ const check = (name, ok, detail = '') => {
   const visit = async () => {
     const one = await others.newPage();
     await one.addInitScript(() => { globalThis.claude = { use: async (what) => (what === 'db' ? { doc: (path) => ({ set: async (stop) => { globalThis.told = [path, stop]; } }) } : null) }; }); // as on claude.ai
-    await one.route('**/src/main.js', (route) => route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(__dirname, '../src/main.js'), 'utf8').replace('const pace = makePace(', '$&globalThis.fine = ').replace('const hint = makeHint();', '$& globalThis.here = () => called.filter(([, one]) => arrival?.here.has(one)).map(([name]) => name);') }));
+    await one.route('**/src/main.js', (route) => route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(__dirname, '../src/main.js'), 'utf8').replace('const pace = makePace(', '$&globalThis.fine = ').replace('const visit = { begun: undefined };', '$& globalThis.here = () => called.filter(([, one]) => arrival?.here.has(one)).map(([name]) => name);') }));
     await one.goto(url);
     await one.waitForFunction(() => globalThis.fine && globalThis.here, null, { timeout: 60000 });
     return one;

@@ -41,7 +41,7 @@ export function makeRest(hud, sound, traces) {
     toggle(you, digging) {
       if (act) { up = true; return; }
       if (you.depth > 0.03) {
-        hud.say([{ text: 'not here    you would get wet', y: 0.7, size: 10 }], 4);
+        hud.say({ text: 'too wet to sit here' }, 4);
         return;
       }
       digging.level(you.x, you.z, 0);
@@ -60,7 +60,6 @@ export function makeRest(hud, sound, traces) {
         if (!up && you.depth > 0.05) {
           up = true;
           sound()?.step({ depth: 0.2, force: 1 });
-          hud.say([{ text: 'the sea has found you', y: 0.7, size: 10 }], 4);
         }
         if (act.next(dt).done) { act = null; rest.busy = false; }
         if (!calm) you.bob = [you.bob[0], you.bob[1] + re(0.0035 * you.sat, TAU * t / 4.4)]; // your breath

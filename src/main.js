@@ -5,7 +5,7 @@ import { makeArrival } from './arrival.js';
 import { makeAurora } from './aurora.js';
 import { makeBirds } from './birds.js';
 import { makeBody } from './body.js';
-import { hasDug, keep, missing, pouch } from './buried.js';
+import { keep, pouch } from './buried.js';
 import { makeCastle } from './castle.js';
 import { makeChart } from './chart.js';
 import { makeCloth } from './cloth.js';
@@ -15,20 +15,18 @@ import { makeDetector } from './detector.js';
 import { makeDigging } from './dig.js';
 import { makeDog } from './dog.js';
 import { makeDrip } from './drip.js';
-import { dark, out } from './dregs.js';
 import { makeFish } from './fish.js';
 import { makeFloor } from './floor.js';
 import { makeHeaps } from './heaps.js';
-import { GIFTS } from './gifts.js';
-import { makeGrazers, TOLD as SHY } from './grazers.js';
+import { makeGrazers } from './grazers.js';
 import { makeGround } from './ground.js';
 import { hud } from './hud.js';
-import { DAY, hours } from './hours.js';
+import { hours } from './hours.js';
 import { makeInput } from './input.js';
 import { makeInsects } from './insects.js';
-import { landOf, LANDS, shareOf } from './isle.js';
+import { landOf, shareOf } from './isle.js';
 import { makeKites } from './kites.js';
-import { isCounted, look, NAMES, peer, share, sight } from './known.js';
+import { look, NAMES, peer, sight } from './known.js';
 import { makeLandmarks } from './landmarks.js';
 import { until } from './later.js';
 import { css, film } from './light.js';
@@ -54,26 +52,25 @@ import { shake } from './shake.js';
 import { sights } from './sights.js';
 import { makeSkimming } from './skim.js';
 import { soils } from './soil.js';
-import { SONGS } from './songs.js';
 import { makeSound, rehearse } from './sound.js';
 import { makeSpyglass } from './spyglass.js';
 import { squall } from './squall.js';
 import { makeStains } from './stains.js';
 import { makeLoop, mishap } from './steady.js';
 import { makeStreaks } from './streaks.js';
-import { isFlat, KINDS, makeStrewn } from './strewn.js';
+import { makeStrewn } from './strewn.js';
 import { isToy } from './toy.js';
 import { makeTraces } from './traces.js';
-import { STORIES, trails } from './trails.js';
+import { trails } from './trails.js';
 import { makeTrees, pastGLSL } from './trees.js';
 import { ashore, calm, GAZE, makeWalker, WADES } from './walker.js';
 import { drops, foam } from './water.js';
-import { makeVoices, SAYS } from './voices.js';
-import { makeWaders, TOLD as TALL } from './waders.js';
+import { makeVoices } from './voices.js';
+import { makeWaders } from './waders.js';
 import { weather } from './weather.js';
 import { makeWitness } from './witness.js';
 import { makeWonder } from './wonder.js';
-import { clods, crumbs, drift, gusts, jag, land, lens, plates, ripples, shared, skyline, wrack } from './world.js';
+import { clods, crumbs, drift, gusts, jag, land, lens, plates, ripples, shared, wrack } from './world.js';
 
 const MOST_PIXELS = 3.2e6;
 
@@ -87,38 +84,6 @@ function favicon() {
     pen.fillRect(x, y, 1, 1);
   }
   document.querySelector('link[rel=icon]').href = tile.toDataURL();
-}
-
-/**
- * A few words for whoever holds a detector for the first time, until something is out, and for
- * whoever has the first thing worth keeping.
- */
-function makeHint() {
-  let said = 0, still = 0, had = pouch.kept.length, dark = hours.night > 0.5, blown = false;
-  const say = (stage, text, seconds) => {
-    said = stage;
-    hud.say([{ text, y: 0.7, size: 10 }], seconds);
-  };
-  return function hint({ level, under }, pace, { open, busy }, t) {
-    if (!busy && !had && hud.quiet && pouch.kept.length) {
-      hud.say([{ text: hud.touch ? 'tap the pouch to look at what you kept' : 'press f to look at what you kept', y: 0.7, size: 10 }], 7);
-      had = 1;
-    }
-    if (!blown && hud.whistles && !busy && hud.quiet) {
-      if (!pouch.dog.called) hud.say([{ text: `to blow the whistle    ${hud.touch ? 'tap the little one up there' : 'press b'}`, y: 0.7, size: 10 }], 7);
-      blown = true;
-    }
-    if (!dark && hours.night > 0.5 && !busy && hud.quiet) {
-      hud.say([{ text: `night falls    hold ${hud.touch ? 'the moon' : 't'} to hurry it along`, y: 0.7, size: 10 }], 6);
-      dark = true;
-    }
-    if (hint.begun === undefined || busy || said > 3 || hasDug()) return;
-    still = pace < 0.2 && under > 0.4 ? still + 1 : 0; // frames
-    if (!said && t > hint.begun + 1.5 && hud.quiet) say(1, 'sweep the sand and listen', 6);
-    else if (said === 1 && level > 0.3) say(2, 'something is down there    stand still and look for the loudest spot', 9);
-    else if (said === 2 && still > 20) say(3, hud.touch ? 'tap to dig' : 'click to dig', 9);
-    else if (said === 3 && still > 20 && open) say(4, 'it lies deeper    dig again', 6);
-  };
 }
 
 async function main() {
@@ -149,7 +114,7 @@ async function main() {
   const combing = makeCombing(camera, hud, () => sound, strewn, rings, skim, pen);
   const body = makeBody(pastGLSL), rest = makeRest(hud, () => sound, traces), kites = makeKites(camera, hud, () => sound), stains = makeStains(), streaks = makeStreaks();
   const pools = makePools(camera, hud, () => sound, rock);
-  const wonder = makeWonder(camera, hud, () => sound, stains), drip = makeDrip(camera, hud, () => sound, digging), cards = makePostcards(hud, () => sound), chart = makeChart(hud, () => sound), glass = makeSpyglass();
+  const wonder = makeWonder(camera, () => sound, stains), drip = makeDrip(camera, hud, () => sound, digging), cards = makePostcards(hud, () => sound), chart = makeChart(hud, () => sound), glass = makeSpyglass();
   renderer.domElement.after(cards.canvas, ...chart.canvases); // over the world, and under all words
   /** You blow the whistle that you have dug up. */
   function blow(t) {
@@ -166,7 +131,7 @@ async function main() {
       solid: [...solid, ...landmarks.low(0.9), ...drip.solid], gulls: birds.gulls.filter(({ mode, perch }) => mode === 'sat' && !perch?.key), shy: bank?.away < 60 ? bank : null,
       toy, holds: stick, stone: Boolean(flying || (what && !stick)), flying, hand: hand && { x: you.x + hand.x, y: hand.y, z: you.z + hand.z },
       pit: digging.pit, held: digging.held && placeOf(digging.held), busy: rest.still || cloth.busy || pools.still, aloft: you.aloft || kites.above,
-      thunder: squall.thunder, seeks: detector.out, begun: hint.begun, fine: Math.min(1, 0.4 + 0.6 * pace.quality), calm,
+      thunder: squall.thunder, seeks: detector.out, begun: visit.begun, fine: Math.min(1, 0.4 + 0.6 * pace.quality), calm,
     };
   }
   const held = new Vector3(), placeOf = (mesh) => { camera.localToWorld(held.copy(mesh.position)); return { x: you.x + held.x, y: held.y, z: you.z + held.z }; };
@@ -178,13 +143,13 @@ async function main() {
   const stayAwake = () => navigator.wakeLock?.request('screen').catch(() => {});
 
   const { you, footfalls, step } = makeWalker(ashore(pouch.at ?? { x: -16.8, z: 348, yaw: 0.4 }));
-  const hint = makeHint();
-  renew(() => hint.begun !== undefined).catch(mishap);
+  const visit = { begun: undefined }; // when you set out, s
+  renew(() => visit.begun !== undefined).catch(mishap);
   const input = makeInput(hud, function begin(first) {
     if (first) {
       hud.hush();
       if (you.pitch > -0.1) nod = GAZE - you.pitch;
-      hint.begun ??= performance.now() / 1000;
+      visit.begun ??= performance.now() / 1000;
       stayAwake();
     }
     try {
@@ -195,7 +160,7 @@ async function main() {
   document.addEventListener('visibilitychange', () => {
     sound?.ctx[document.hidden ? 'suspend' : 'resume']();
     if (document.hidden) { keep(you); drip.keep(); }
-    else if (hint.begun !== undefined) stayAwake(); // it forgets when you go elsewhere
+    else if (visit.begun !== undefined) stayAwake(); // it forgets when you go elsewhere
   });
 
   /** What is going on, for whoever watches that something does. */
@@ -205,14 +170,12 @@ async function main() {
     for (const what in doings) if (doings[what].busy) return what;
     return 'walks';
   }
-  const news = [];              // what you are told as soon as you have an ear for it
   let frames = 0, longest = 0, sized = 0, lost = 0; // how many there were in the last second; how long the longest took; how often the picture has changed its size; and how often the graphics card was lost
   const witness = makeWitness(() => {
     const facts = { x: Math.round(you.x), z: Math.round(you.z), hour: Math.round(hours.time), fine: pace.quality, frames, longest, went: Math.round(performance.now() / 1000), sized, lost };
     frames = longest = 0;
     return facts;
   }, () => {
-    news.push('last time the world stood still    it takes things easier now');
     pace.quality = Math.min(pace.quality, witness.fine);
     pace.look();
   });
@@ -291,7 +254,6 @@ async function main() {
     if (!kites.above) body.aim(you, [idle && !kites.hand, idle && !mine]);
     paint(plate, pane);
     cards.take(develop(plate), sights(motifs()));
-    admired = true;
     for (const one of [plate, pane]) one.dispose();
     stage(...seen, fov, mirror);
     detector.mesh.visible = out;
@@ -312,268 +274,33 @@ async function main() {
   screen.addEventListener('webglcontextlost', () => { lost++; screen.style.visibility = 'hidden'; clearTimeout(gone); wait(); });
   screen.addEventListener('webglcontextrestored', () => { screen.style.visibility = ''; clearTimeout(gone); rise().catch((error) => { mishap(error); loop.anew(); }); });
 
-  /** Tells you what it is that you have come to, the first time, and every time what is missing there. */
-  let heard = null, felt = null; // where you heard that last; and where a heart was
+  /** Remembers where you have been. */
   function arrive() {
     const [here] = landmarks.near;
-    if (!here || hint.begun === undefined || !free()) return;
-    const { words: [name, more], near, heart, aloft } = PLACES[here.kind];
-    if (heart && (aloft ? you.aloft && here.away < aloft : here.away < 0.9) && felt !== here.key && heard === here.key) {
-      felt = here.key;
-      hud.say([{ text: heart, y: 0.79, size: 10 }], 8);
-      return;
-    }
-    if (here.away > 4 * near) heard = null;
-    if (here.away > near || heard === here.key) return;
-    if (!pouch.places.some(([key]) => key === here.key)) {
-      pouch.places.push([here.key, here.kind, Math.round(here.x), Math.round(here.z)]);
-      hud.say([{ text: name, y: 0.76, size: 20 }, { text: more, y: 0.84, size: 10 }], 7);
-      sound?.arrive();
-      return;
-    }
-    heard = here.key;
-    const thing = missing(here);
-    if (!thing) return;
-    if (!pouch.missed.includes(thing.key)) pouch.missed.push(thing.key);
-    hud.say(thing.words.map((text, n) => ({ text, y: 0.79 + 0.065 * n, size: 10 })), 11);
+    if (!here || visit.begun === undefined || !free() || here.away > PLACES[here.kind].near || pouch.places.some(([key]) => key === here.key)) return;
+    pouch.places.push([here.key, here.kind, Math.round(here.x), Math.round(here.z)]);
+    sound?.arrive();
   }
 
-  /** Remembers what you have seen of the island, and tells you when you first come to one of its lands, and when you know all of it. */
-  let glanced = 0, folded = pouch.lands.length > 1 || pouch.goal !== null, strayed = pouch.at && Math.hypot(pouch.at.x - you.x, pouch.at.z - you.z) > 160;
+  /** Remembers what you have seen of the island, and tells you what one of its lands is called when you first come there. */
+  let glanced = 0, unnamed = null;
   function explore(t) {
-    if (Math.abs(t - glanced) < 0.5 || hint.begun === undefined) return;
+    if (Math.abs(t - glanced) < 0.5 || visit.begun === undefined) return;
     glanced = t;
-    const far = sight(you.x, you.z, camera.position.y);
+    const here = landOf(you.x, you.z), far = sight(you.x, you.z, camera.position.y);
     if (look(pouch.seen, you.x, you.z, far) + (glass.up ? peer(pouch.seen, you.x, you.z, camera.position.y, [-Math.sin(you.yaw), -Math.cos(you.yaw)], far * Math.sqrt(lens.power)) : 0)) chart.grow();
-    if (!free()) return;
-    const here = landOf(you.x, you.z), whole = isCounted() && [here, LANDS[Math.floor(t) % LANDS.length]].find((name) => !pouch.whole.includes(name) && share(pouch.seen, name) > 0.985);
-    if (strayed) {                 // where you were last time is nothing but sea by now
-      strayed = false;
-      hud.say([{ text: 'washed ashore', y: 0.76, size: 20 }, { text: 'this coast used to go on forever. now it is an island', y: 0.84, size: 10 }], 8);
-      sound?.arrive();
-    } else if (!pouch.lands.includes(here) && shareOf(here, you.x, you.z) > 0.72) {
-      const [name, more] = NAMES[here];
-      pouch.lands.push(here);
+    if (!pouch.lands.includes(here) && shareOf(here, you.x, you.z) > 0.72) {
+      pouch.lands.push(unnamed = here);
       chart.grow();
-      hud.say([{ text: name, y: 0.76, size: 20 }, { text: more, y: 0.84, size: 10 }], 7);
       sound?.arrive();
-    } else if (whole) {
-      pouch.whole.push(whole);
-      const all = pouch.whole.length === LANDS.length;
-      hud.say([{ text: all ? 'you have seen all of the island' : `${NAMES[whole][0]}    you have seen all of it`, y: 0.7, size: 10 }], 7);
-      sound?.arrive();
-    } else if (!folded && t > hint.begun + 100 && you.pace > 1) {
-      hud.say([{ text: `${hud.touch ? 'tap the needle up there' : 'press tab'} to look at the map`, y: 0.7, size: 10 }], 7);
-      folded = true;
     }
-  }
-
-  /** A door that has stood there by itself for years opens to whoever has found a key: tells you so, once. */
-  let fits = 0;                    // 1: it opened, 2: and you know why
-  function open() {
-    if (!fits && landmarks.creaks.some(({ what }) => what === 'door')) fits = 1;
-    if (fits !== 1 || !free()) return;
-    hud.say([{ text: 'one of your old keys fits    behind it is more sand', y: 0.7, size: 10 }], 7);
-    fits = 2;
-  }
-
-  /**
-   * Tells you what the rain is good for, once, what sounds in the mist, and once of a rainbow and of northern lights, if
-   * you look the other way. And if you look at the sun as it sets: to go on looking.
-   */
-  let rained = false, bowed = false, danced = false, horned = false, ringed = false, watched = 0; // 1: told to, 2: seen it, 3: told what it was
-  function skies() {
-    if (!free()) return;
-    const say = (text) => hud.say([{ text, y: 0.7, size: 10 }], 6);
-    if (!rained && weather.rain > 0.6) {
-      say('rain    the coil hears deeper in damp sand');
-      rained = true;
-      return;
-    }
-    if (!danced && shared.uStorm.value[1] > 0.8 && weather.gloom < 0.3) {
-      if (Math.sin(you.yaw) > -0.5 || you.pitch < -0.35) say('northern lights    look up');
-      danced = true;
-    }
-    if (!horned && landmarks.horn) {
-      say('a horn    somewhere in the mist is a lighthouse');
-      horned = true;
-      return;
-    }
-    const [x, y, z] = shared.uSun.value, shines = shared.uHour.value[3] * (weather.beyond - weather.gloom);
-    if (!ringed && hours.mist > 0.6 && shared.uHour.value[3] > 0.8 && y > 0.035) {
-      say('a glory    look at the head of your shadow');
-      ringed = true;
-      return;
-    }
-    const far = Math.hypot(x, z), facing = -Math.sin(you.yaw) * x - Math.cos(you.yaw) * z > 0.75 * far;
-    if (watched < 3 && y < 0.0175 && y > -0.035 && hours.time % DAY > DAY / 2 && hours.rate < 2) {
-      const open = facing && weather.gloom < 0.2 && hours.mist < 0.2;
-      if (!watched && open && y > 0.004 && skyline(you.x, you.z, you.eye - you.kneel, [x / far, z / far]) < 0.004) {
-        say('watch the last of the sun');
-        watched = 1;
-      } else if (watched === 1 && open && shared.uEmber.value[3] > 3) watched = 2;
-      else if (watched === 2 && y < -0.013) {
-        say('the green flash    who has seen it knows their own heart');
-        watched = 3;
-      }
-    }
-    if (bowed || shines < 0.6 || y > 0.5) return;
-    if (-Math.sin(you.yaw) * x - Math.cos(you.yaw) * z > -0.4 * Math.hypot(x, z)) say('a rainbow    with the sun at your back');
-    bowed = true;
-  }
-
-  /** Tells you what a lightning is good for, what a storm leaves on the beach, and what that is when you stand on it, each once. */
-  let counted = false, passed = null, dredged = false, tried = false;
-  function storms() {
-    passed = squall.storm?.n ?? passed;
-    if (!free() || hint.begun === undefined) return;
-    const say = (text) => hud.say([{ text, y: 0.7, size: 10 }], 7);
-    if (!counted && squall.flash?.since < 2) {
-      say('lightning    count to the thunder    three seconds are a kilometre');
-      counted = true;
-    } else if (!tried && kites.flown && squall.flash?.since < 2) { // so did franklin, or so he said
-      say(pouch.found['old key'] ? 'a kite, a key and a thunderstorm    franklin did that in 1752' : 'a kite in a thunderstorm    now all you need is a key');
-      tried = true;
-    } else if (!dredged && dark(you.x, you.z) > 0.25) {
-      hud.say([{ text: 'black sand', y: 0.76, size: 20 }, { text: 'the storm took the light sand with it    heavy things stay', y: 0.84, size: 10 }], 7);
-      sound?.arrive();
-      dredged = true;
-    } else if (passed && !dredged && out()[0] === passed && out()[1] > 0.95 && weather.rain < 0.05) {
-      say('the storm is over    look for black sand, where heavy things lie');
-      passed = null;
-    }
-  }
-
-  /** Tells you how to meet seals, and what becomes of them if you go about it too fast, each once. */
-  let met = false, scared = false;
-  function meet(t) {
-    if (!free() || hint.begun === undefined) return;
-    const say = (text) => hud.say([{ text, y: 0.7, size: 10 }], 6), { resting, fled } = seals;
-    if (!met && resting && resting.away < 48 && -Math.sin(you.yaw) * resting.dx - Math.cos(you.yaw) * resting.dz > 0.8 * Math.hypot(resting.dx, resting.dz)) {
-      say('seals    go slowly and they let you come closer');
-      met = true;
-    } else if (!scared && t > fled + 5) {
-      if (t < fled + 30) say('they come back once you are gone');
-      scared = met = true;
-    }
-  }
-
-  /** Tells you once that you can sit down, if you stand about for a while, and who comes to see you then. */
-  let idle = 0;
-  const told = { sit: false, still: false, sand: false, crab: false, gull: false };
-  function linger(t, dt) {
-    idle = you.pace < 0.1 && !full() ? idle + dt : 0;
-    if (!free() || hint.begun === undefined) return;
-    const say = (what, text) => { told[what] = true; hud.say([{ text, y: 0.7, size: 10 }], 6); };
-    const close = ({ dx, dz, away }, most) => away < most && -Math.sin(you.yaw) * dx - Math.cos(you.yaw) * dz > 0.75 * away;
-    if (rest.still) {
-      told.sit = true;
-      const gull = birds.gulls.filter(({ mode }) => mode === 'sat').map(({ x, z }) => ({ dx: x - you.x, dz: z - you.z, away: Math.hypot(x - you.x, z - you.z) })).find((one) => close(one, 5));
-      if (!told.still && you.sat === 1) say('still', 'whoever keeps still has visitors');
-      else if (!told.sand && you.sat === 1 && !drip.built) say('sand', !drip.fits(you) ? 'nearer to the water the sand is damp enough for castles' : `the sand here is damp    ${hud.touch ? 'tap' : 'click on'} it to build a castle`);
-      else if (!told.crab && crabs.out && close(crabs.out, 6)) say('crab', 'a ghost crab    it takes you for a rock');
-      else if (!told.gull && gull) say('gull', 'a gull    it wonders whether you have brought something to eat');
-    } else if (!told.sit && idle > 14 && t > hint.begun + 45 && you.depth < 0.03) {
-      say('sit', hud.touch ? 'to sit down for a while    tap the little figure' : 'to sit down for a while    press c');
-    }
-  }
-
-  /** Tells you whom you hear, or see, when it is the first time: those who sing, the large birds, deer and rabbits, butterflies, and fireflies. */
-  const TOLD = { ...TALL, ...SHY };
-  let latest = 0;
-  function listen(t) {
-    const know = (what) => pouch.heard.includes(what), say = (what, text) => { pouch.heard.push(what); hud.say([{ text, y: 0.7, size: 10 }], 7); latest = t; };
-    if (hint.begun === undefined || !free()) return;
-    const found = glass.meets(know, you);
-    if (found) say(...found);
-    const { lit, order, about } = insects;
-    if (!know('knee') && about.some(({ guest, mode }) => guest && mode === 'sits')) say('knee', 'whoever keeps still is a flower    look at your knee');
-    else if (!know('in step') && lit > 12 && order > 0.93 && you.quiet > 0.6) say('in step', 'they have fallen into step    each of them waits for the others');
-    if (t < Math.max(latest + 40, hint.begun + 50)) return;
-    const [song] = voices.calls.filter(({ kind, away }) => !know(kind) && away < 1.3 * SONGS[kind].carries), met = waders.meets(know) ?? grazers.meets(know);
-    if (!know('fireflies') && lit > 12) say('fireflies', 'fireflies    sit down with them for a while');
-    else if (met) say(met, TOLD[met]);
-    else if (song && sound) say(song.kind, SAYS[song.kind]);
-  }
-
-  /** Tells you once that you have a spyglass, when there is somebody over there, or the moon; and what not to look at with it. */
-  const WHO = { deer: 'roe deer', rabbit: 'rabbits', heron: 'a heron', flamingo: 'flamingos', stork: 'storks', seal: 'seals' };
-  let peered = 0, blinded = -Infinity;
-  function spy(t) {
-    if (glass.up && glass.dazzled(you, camera.fov)) {
-      glass.lower();
-      if (t > blinded + 8) hud.say([{ text: 'never look into the sun through a glass', y: 0.7, size: 10 }], 5);
-      blinded = t;
-    }
-    if (pouch.heard.includes('glass')) return;
-    if (glass.up) { pouch.heard.push('glass'); return; }
-    if (!free() || hint.begun === undefined || t < Math.max(peered, hint.begun + 40)) return;
-    peered = t + 0.5;
-    const ahead = (dx, dz, away) => -Math.sin(you.yaw) * dx - Math.cos(you.yaw) * dz > 0.94 * away, eye = camera.position.y;
-    const clear = (dx, dz, y) => [0.15, 0.3, 0.45, 0.6, 0.75, 0.9].every((s) => land.at(dx * s, dz * s)[0] < eye + (y - eye) * s);
-    const one = [...waders.about, ...grazers.about, ...(seals.resting ? [{ kind: 'seal', y: land.at(seals.resting.dx, seals.resting.dz)[0] + 0.4, ...seals.resting }] : [])]
-      .find(({ kind, dx, y, dz, away }) => WHO[kind] && away > (kind === 'rabbit' ? 9 : 22) && away < 170 && ahead(dx, dz, away) && clear(dx, dz, y));
-    const [mx, my, mz] = shared.uMoon.value, moon = hours.night > 0.5 && weather.gloom < 0.3 && my > 0.08 && ahead(mx, mz, Math.hypot(mx, mz)) && you.pitch > Math.asin(my) - 0.6;
-    if (!one && !moon) return;
-    pouch.heard.push('glass');
-    hud.say([{ text: `${one ? `${WHO[one.kind]} over there` : 'the moon'}    ${hud.touch ? 'spread two fingers' : 'turn the wheel'} to look closer`, y: 0.7, size: 10 }], 7);
+    if (unnamed && (unnamed !== here || (free() && hud.tell({ name: NAMES[here] })))) unnamed = null;
   }
 
   /** Tells you why you get no farther, where the water is too deep. */
   let halted = -Infinity;
   function halt(t) {
-    if (you.held < 0.7 || t < halted + 120 || !free()) return;
-    halted = t;
-    hud.say([{ text: you.aloft ? 'it is deep down there' : 'up to your shoulders    it is too deep to go on', y: 0.7, size: 10 }], 5);
-  }
-
-  /** Tells you once that you can take a picture, when you stand and look at something that is worth one. */
-  let admired = pouch.cards > 0, gazed = 0;
-  function admire(t) {
-    if (admired || idle < 2.5 || !free() || hint.begun === undefined || t < Math.max(gazed, hint.begun + 75)) return;
-    gazed = t + 1;
-    if (sights(motifs()).worth < 4.4) return;
-    hud.say([{ text: `worth a postcard    ${hud.touch ? 'tap the little picture up there' : 'press p'}`, y: 0.7, size: 10 }], 7);
-    admired = true;
-  }
-
-  /** Tells you once that there is something for the eye, too. */
-  let shown = pouch.kept.some(([name]) => GIFTS[name]);
-  function show(gift) {
-    if (shown || !gift || !free() || hint.begun === undefined) return;
-    hud.say([{ text: `something lies in the sand    ${hud.touch ? 'tap it to pick it up' : 'look at it and click to pick it up'}`, y: 0.7, size: 10 }], 7);
-    shown = true;
-  }
-
-  /** Tells you what a flat stone is good for, once, at the water, and what a long stick is. */
-  let skipped = pouch.best > 0, wrote = pouch.written.length > 0, sought = 0;
-  function toys(t) {
-    if ((skipped && wrote) || !free() || pen.holds || hint.begun === undefined || t < Math.max(sought, hint.begun + 60)) return;
-    sought = t + 0.4;
-    const say = (what, use) => hud.say([{ text: `${what}    ${hud.touch ? 'tap it' : 'look at it and click'}    ${use}`, y: 0.7, size: 10 }], 7);
-    if (!skipped && skim.faced(you) && combing.glint(you, 2.2, isFlat)) {
-      say('a flat stone', 'it wants to skip over the water');
-      skipped = true;
-    } else if (!wrote && combing.glint(you, 4.5, ({ shape }) => KINDS[shape]?.writes)) {
-      say('a long stick', 'to write in the sand');
-      wrote = true;
-    }
-  }
-
-  /** Tells you what there is to read in the sand: once that somebody was here, and whenever you come to where they stopped. */
-  let followed = false, looked = 0;
-  const seen = new Set();
-  function track(t) {
-    if (!free() || hint.begun === undefined || t < Math.max(looked, hint.begun + 9) || trails.left < 0.5) return;
-    looked = t + 0.5;
-    const say = (text) => { followed = true; hud.say([{ text, y: 0.7, size: 10 }], 6); };
-    const [spot] = trails.spots(you, 4), { words, says } = STORIES[spot?.kind] ?? {};
-    if (spot && !seen.has(spot.key)) {
-      seen.add(spot.key);
-      say(words ?? `written in the sand    ${says[0]}`);
-    } else if (!followed && (hasDug() || t > hint.begun + 40) && trails.near.some(({ prints }) => prints.some(({ x, z }, n) => n % 5 === 0 && Math.hypot(x - you.x, z - you.z) < 5))) {
-      say('footprints    somebody was here before you');
-    }
+    if (you.held > 0.7 && t > halted + 120 && free() && hud.tell({ text: 'too deep to go on' }, 4)) halted = t;
   }
 
   function frame() {
@@ -588,7 +315,7 @@ async function main() {
     const wish = input(dt);
     if (glass.up && (wish.dig || wish.finds || wish.stow || wish.kite || wish.chart)) { glass.lower(); wish.dig = undefined; }
     const wide = Math.tan(camera.fov * TAU / 720);
-    if (glass.step(wish, hint.begun !== undefined && (!full() || pen.idle) && !kites.above && !cards.shown, dt, you, [wide * camera.aspect, wide])) stage(...shared.uScreen.value, camera.fov, mirror);
+    if (glass.step(wish, visit.begun !== undefined && (!full() || pen.idle) && !kites.above && !cards.shown, dt, you, [wide * camera.aspect, wide])) stage(...shared.uScreen.value, camera.fov, mirror);
     if (hud.glass !== glass.up) sound?.tube(hud.glass = glass.up);
     all += ((wish.vacuum ? 0 : 1) - all) * (1 - Math.exp(-passed * (wish.vacuum ? 5 : 1.4)));
     dawn += (1 - dawn) * (1 - Math.exp(-Math.min(0.5, passed) * 1.4));
@@ -605,7 +332,7 @@ async function main() {
 
     if (arrival.step(passed)) {
       pace.look();              // it may have taken all that for slowness
-      settle().then((first) => { if (first) news.push('all of this is on your device now    it opens without a net, too'); }).catch(mishap);
+      settle().catch(mishap);
     }
     if (pen.holds && (wish.sit || wish.stow)) { pen.back(); wish.stow = undefined; }
     else if (wish.sit && pools.busy) pools.rise();
@@ -617,8 +344,8 @@ async function main() {
     else if (unroll && combing.busy) combing.press(you);
     else if (unroll && rest.busy) rest.rise();
     else if (unroll && pools.busy) pools.rise();
-    else if (unroll) { cloth.toggle(you, digging, (x, z) => (rock.covers(x, z) ? 'there is rock' : castle.covers(x, z) || drip.covers(x, z) ? 'there stands a castle' : null)); unroll = false; }
-    if (wish.chart && (chart.open || !full()) && !kites.above && !cards.shown) { chart.toggle(you); folded = true; }
+    else if (unroll) { cloth.toggle(you, digging, (x, z) => (rock.covers(x, z) ? 'the ground is rock here' : castle.covers(x, z) || drip.covers(x, z) ? 'a castle stands there' : null)); unroll = false; }
+    if (wish.chart && (chart.open || !full()) && !kites.above && !cards.shown) chart.toggle(you);
     else if (chart.open && (wish.sit || wish.finds || wish.stow || wish.kite || wish.card)) chart.close();
     if (chart.open && wish.dig) { chart.press(you, wish.dig); wish.dig = undefined; }
     if (wish.blow && !kites.above) blow(t);
@@ -636,9 +363,9 @@ async function main() {
       digging.press(you, detector.at);
       drip.tread(detector.at.x, detector.at.z, 0.22);
     }
-    else if (wish.dig && detector.out && you.awash > WADES) hud.say([{ text: 'too deep to dig here', y: 0.7, size: 10 }], 4);
+    else if (wish.dig && detector.out && you.awash > WADES) hud.say({ text: 'too deep to dig here' }, 4);
     else if (wish.stow || (wish.dig && !detector.out)) detector.out = !detector.out;
-    if (wish.mute && sound) hud.say([{ text: sound.mute() ? 'sound off    m turns it on again' : 'sound on', y: 0.7, size: 10 }], 3);
+    if (wish.mute && sound) hud.say({ text: sound.mute() ? 'sound off' : 'sound on' }, 2);
     const packets = digging.step(you, wish, dt);
     combing.step(you, wish, digging.busy || cloth.busy || rest.busy || kites.busy || pools.busy, dt, t);
     pools.step(you, wish, digging.busy || cloth.busy || rest.busy || kites.busy || combing.busy || combing.leads, dt, t);
@@ -663,13 +390,14 @@ async function main() {
     drip.step(you, wish, rest.still, dt, weather.rain);
     hud.seated = rest.still;
     hud.whistles = Boolean(pouch.found.whistle) && !kites.above;
+    hud.before = cards.shown ? 'a postcard' : chart.open ? (chart.aside ? 'chart' : 'a map') : cloth.busy ? 'pouch' : '';
     const gift = kites.above ? null : combing.glint(you, 5), near = gift ?? (kites.above ? null : kites.glint(you, 3.4)), way = near && near.far < 3.6 && Math.abs(near.x) < 0.45;
     detector.step(you, wish, { busy: full() || glass.up, sits: rest.still, builds: drip.builds, way: way || combing.leads || pools.leads || kites.leads, other: skim.holds && skim.wide, away: pen.holds, clear: digging.clear }, dt, t);
     pen.step(you, dt);
     const mine = skim.hand ?? pen.hand ?? drip.hand ?? (dog.hand && held.set(...dog.hand)), hands = pools.hands ?? (mine ? [detector.hands[0], mine] : detector.hands);
     body.step(you, kites.hand ? [kites.hand, hands[1]] : hands, dt);
     trails.step(you, dt);
-    packets.push(...dog.dug, ...trails.dug(you));
+    packets.push(...trails.dug(you));
     ground.dig(packets, you);
     for (const field of [ripples, drift, wrack, crumbs, clods, jag, gusts, foam, banks, plates, soils]) field.observe(you.x, you.z, t);
     drops.observe(you.x, you.z);
@@ -770,28 +498,14 @@ async function main() {
     witness.at('tells');
 
     hud.meter(detector.reading, detector.screen(camera, innerWidth, innerHeight), dt);
-    hint(detector.reading, you.pace, { open: digging.open, busy: busy || peers || kites.above || drip.busy }, t);
-    if (!peers) show(gift);
-    if (free() && hint.begun !== undefined) kites.tell(you);
-    if (free() && hint.begun !== undefined) pools.tell(you);
+    if (visit.begun !== undefined) pools.arrive(you);
     explore(t);
     hud.faces = you.yaw;
     hud.goal = pouch.goal && { turn: Math.atan2((pouch.goal[0] - you.x) * Math.cos(you.yaw) - (pouch.goal[1] - you.z) * Math.sin(you.yaw), -(pouch.goal[0] - you.x) * Math.sin(you.yaw) - (pouch.goal[1] - you.z) * Math.cos(you.yaw)), far: Math.hypot(pouch.goal[0] - you.x, pouch.goal[1] - you.z) };
     arrive();
-    open();
-    wonder.step(you, hint.begun !== undefined && hud.quiet && !full() && !drip.busy, dt);
-    skies();
-    storms();
-    track(t);
-    toys(t);
-    meet(t);
-    if (hint.begun !== undefined && free()) dog.tell();
-    linger(t, dt);
-    listen(t);
-    spy(t);
+    wonder.step(you, dt);
+    if (glass.up && glass.dazzled(you, camera.fov)) glass.lower();
     halt(t);
-    if (news.length && hint.begun !== undefined && t > hint.begun + 2 && free()) hud.say([{ text: news.shift(), y: 0.7, size: 10 }], 7);
-    admire(t);
     const singing = detector.reading.under > 0.25;
     hud.mark(peers || (busy && !pen.idle) || rest.busy || combing.leads || pools.leads || kites.leads || kites.above ? null : hud.touch ? near && near.far < 3.2 && near
       : combing.aim(you, hud.aim, pen.idle || singing) || kites.aim(you, hud.aim, singing) || (!rest.busy && pools.aim(you, hud.aim, singing)));
@@ -863,5 +577,5 @@ async function main() {
 favicon();
 main().catch((error) => {
   console.error(error);
-  hud.say([{ text: 'this world needs webgl', y: 0.5, size: 22 }]);
+  hud.say({ text: 'this world needs webgl', y: innerHeight / 2 });
 });

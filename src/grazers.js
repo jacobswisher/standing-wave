@@ -17,17 +17,16 @@ import { land, shared, sunlit, view } from './world.js';
 // and all are gone; but they come out again, one after the other, if you sit still, and then you may see them from much closer.
 
 // Of each: the lands they like; one group lives in a square of so many metres, if any; from how far off they are there, m; how near you may come before they look up, and
-// before they run, m; how fast they walk and run, m/s; how far off they stop, m; from how close you are told who that is, and what.
+// before they run, m; how fast they walk and run, m/s; and how far off they stop, m.
 const HABITS = {
   deer: {
-    lands: { meadow: 1, wood: 0.9, heath: 0.55 }, cell: 240, often: 0.9, reach: 215, shy: [42, 19], walks: 0.62, runs: 9.2, goes: [65, 150], known: 46, says: 'roe deer    they knew that you were coming',
+    lands: { meadow: 1, wood: 0.9, heath: 0.55 }, cell: 240, often: 0.9, reach: 215, shy: [42, 19], walks: 0.62, runs: 9.2, goes: [65, 150],
   },
   rabbit: {
-    lands: { heath: 1, dunes: 1, meadow: 0.35 }, cell: 130, often: 0.9, reach: 95, shy: [19, 10.5], walks: 0.8, runs: 6.4, goes: [0, 0], known: 21, says: 'rabbits    sit still, and they come out again',
+    lands: { heath: 1, dunes: 1, meadow: 0.35 }, cell: 130, often: 0.9, reach: 95, shy: [19, 10.5], walks: 0.8, runs: 6.4, goes: [0, 0],
   },
 };
 const kinds = Object.keys(HABITS);
-export const TOLD = Object.fromEntries(kinds.map((kind) => [kind, HABITS[kind].says]));
 // Who goes together: how large each is, whether it has antlers, whether it has spots; and how often such a group is met with
 const FAMILIES = [
   [0.4, [{ size: 1 }, { size: 0.64, spots: 1 }, { size: 0.61, spots: 1 }]],
@@ -406,11 +405,6 @@ export function makeGrazers() {
     get about() { return groups.flatMap(({ beasts }) => beasts.filter(({ mode }) => mode !== 'inside').map((one) => ({ kind: one.kind, dx: one.x - you.x, y: land.at(one.x - you.x, one.z - you.z)[0] + (one.kind === 'deer' ? 0.5 : 0.1), dz: one.z - you.z, away: away(one), mode: one.mode, size: one.size, horns: one.horns, spots: one.spots }))); },
     /** Where the holes of rabbits are: [{ dx, y, dz }]. */
     get doors() { return groups.flatMap(({ mouths }) => mouths.map(({ x, z, h }) => ({ dx: x - you.x, y: h + 0.15, dz: z - you.z }))); },
-    /** Who of them you have before your eyes, near enough to tell what it is, if that is none of those you `know`. */
-    meets(know) {
-      const seen = view();
-      return kinds.find((kind) => !know(kind) && groups.some((group) => group.kind === kind && group.beasts.some((one) => one.mode !== 'inside' && away(one) < HABITS[kind].known && seen(one.x - you.x, one.z - you.z, -0.4))));
-    },
     /** Something falls down there, or somebody runs by. */
     startle(x, z, reach = 1) { for (const group of groups) if (group.beasts.some((one) => one.mode !== 'inside' && Math.hypot(one.x - x, one.z - z) < 13 * reach)) (group.kind === 'deer' ? flush : thump)(group, { x, z }); },
 

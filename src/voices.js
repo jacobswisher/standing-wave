@@ -16,25 +16,24 @@ const swell = (x, a, b) => Math.sin(TAU / 4 * Math.min(1, Math.max(0, (x - a) / 
 
 // Of each: in which lands it is at home, and how much so; one lives in a square of so many metres, if at all; where it sits, and if in the
 // air, how high, m; when it likes to sing (`late` and `early`: about sunset and sunrise); how long it rests between two songs, s; for how long
-// it is about it, and what share of that time it sings; how near you may come, m; and what you are told when you hear it for the first time.
+// it is about it, and what share of that time it sings; and how near you may come, m.
 const CAST = {
-  chaffinch: { lands: { wood: 1 }, cell: 52, often: 0.75, sits: 'tree', likes: ({ day, early }) => Math.max(day, early), rests: [5, 11], turn: [110, 0.6], shy: 9, says: 'a chaffinch    it always stumbles at the end' },
-  blackbird: { lands: { wood: 1, meadow: 0.4 }, cell: 95, often: 0.8, sits: 'tree', likes: ({ day, early, late, fresh }) => Math.max(early, late, fresh, 0.35 * day), rests: [2.5, 6], turn: [150, 0.5], shy: 10, says: 'a blackbird    it never sings the same song twice' },
-  'coal tit': { lands: { wood: 1 }, cell: 70, often: 0.7, sits: 'tree', likes: ({ day, early }) => Math.max(early, 0.7 * day), rests: [4, 12], turn: [90, 0.4], shy: 7, says: 'a coal tit    like a pump that wants oil' },
-  cuckoo: { lands: { wood: 1, meadow: 0.3, heath: 0.2 }, cell: 330, often: 0.9, sits: 'tree', likes: ({ day, early }) => Math.max(early, 0.7 * day), rests: [6, 25], turn: [170, 0.35], shy: 45, says: 'a cuckoo    it is always farther off than you think' },
-  woodpecker: { lands: { wood: 1 }, cell: 170, often: 0.8, sits: 'tree', likes: ({ day, early }) => Math.max(early, 0.7 * day), rests: [7, 20], turn: [140, 0.35], shy: 14, says: 'a woodpecker    it drums because this wood is taken' },
-  skylark: { lands: { meadow: 1, heath: 0.4, dunes: 0.5 }, cell: 170, often: 0.85, sits: 45, likes: ({ day, early }) => Math.max(early, day), rests: [0.1, 0.9], turn: [160, 0.5], shy: 0, says: 'a skylark    somewhere up there' },
-  curlew: { lands: { marsh: 1, heath: 0.4, salt: 0.35 }, cell: 210, often: 0.9, sits: 12, likes: ({ day, early, late, night }) => Math.max(early, late, 0.55 * day, 0.35 * night), rests: [9, 30], turn: [140, 0.6], shy: 25, says: 'a curlew    who hears it knows that this is marsh' },
-  oystercatcher: { lands: { black: 1, shore: 0.4, marsh: 0.3, shallows: 0.4 }, cell: 190, often: 0.8, sits: 3, likes: ({ day, early, late, night }) => Math.max(early, late, day, 0.3 * night), rests: [10, 40], turn: [120, 0.5], shy: 22, says: 'an oystercatcher    louder than the surf' },
-  owl: { lands: { wood: 1 }, cell: 210, often: 0.95, sits: 'tree', likes: ({ night }) => night, rests: [9, 28], turn: [200, 0.65], shy: 13, says: 'an owl    it asks, and answers itself' },
-  nightjar: { lands: { heath: 1, dunes: 0.6 }, cell: 190, often: 0.9, sits: 1, likes: ({ late, night }) => Math.max(night, 0.8 * late), rests: [0.4, 5], turn: [130, 0.55], shy: 11, says: 'a nightjar    it sings all night without taking breath' },
-  bittern: { lands: { marsh: 1 }, cell: 330, often: 0.95, sits: 1, likes: ({ early, late, night }) => Math.max(early, late, 0.8 * night), rests: [14, 40], turn: [150, 0.6], shy: 40, says: 'a bittern    it blows over the neck of its bottle' },
-  frog: { lands: { marsh: 0.55, meadow: 1, wood: 1, heath: 1 }, cell: 11, often: 0.75, sits: 'water', likes: ({ late, night, rain }) => Math.max(night, 0.7 * late, 0.8 * rain), rests: [0.4, 3.4], turn: [21, 0.55], among: 40, shy: 8, says: 'frogs    they fall silent when you come near' },
-  toad: { lands: { marsh: 1, meadow: 1, dunes: 1 }, cell: 26, often: 0.5, sits: 'water', likes: ({ late, night }) => Math.max(0.9 * night, 0.6 * late), rests: [2, 7], turn: [33, 0.5], among: 70, shy: 7, says: 'a toad    it purrs like a cat' },
-  grasshopper: { lands: { meadow: 1, heath: 0.6, dunes: 0.25 }, cell: 7, often: 0.55, sits: 'grass', likes: ({ sun }) => sun, rests: [1.6, 7], turn: [40, 0.5], shy: 1.6, says: 'grasshoppers    they fiddle for as long as the sun is on them' },
+  chaffinch: { lands: { wood: 1 }, cell: 52, often: 0.75, sits: 'tree', likes: ({ day, early }) => Math.max(day, early), rests: [5, 11], turn: [110, 0.6], shy: 9 },
+  blackbird: { lands: { wood: 1, meadow: 0.4 }, cell: 95, often: 0.8, sits: 'tree', likes: ({ day, early, late, fresh }) => Math.max(early, late, fresh, 0.35 * day), rests: [2.5, 6], turn: [150, 0.5], shy: 10 },
+  'coal tit': { lands: { wood: 1 }, cell: 70, often: 0.7, sits: 'tree', likes: ({ day, early }) => Math.max(early, 0.7 * day), rests: [4, 12], turn: [90, 0.4], shy: 7 },
+  cuckoo: { lands: { wood: 1, meadow: 0.3, heath: 0.2 }, cell: 330, often: 0.9, sits: 'tree', likes: ({ day, early }) => Math.max(early, 0.7 * day), rests: [6, 25], turn: [170, 0.35], shy: 45 },
+  woodpecker: { lands: { wood: 1 }, cell: 170, often: 0.8, sits: 'tree', likes: ({ day, early }) => Math.max(early, 0.7 * day), rests: [7, 20], turn: [140, 0.35], shy: 14 },
+  skylark: { lands: { meadow: 1, heath: 0.4, dunes: 0.5 }, cell: 170, often: 0.85, sits: 45, likes: ({ day, early }) => Math.max(early, day), rests: [0.1, 0.9], turn: [160, 0.5], shy: 0 },
+  curlew: { lands: { marsh: 1, heath: 0.4, salt: 0.35 }, cell: 210, often: 0.9, sits: 12, likes: ({ day, early, late, night }) => Math.max(early, late, 0.55 * day, 0.35 * night), rests: [9, 30], turn: [140, 0.6], shy: 25 },
+  oystercatcher: { lands: { black: 1, shore: 0.4, marsh: 0.3, shallows: 0.4 }, cell: 190, often: 0.8, sits: 3, likes: ({ day, early, late, night }) => Math.max(early, late, day, 0.3 * night), rests: [10, 40], turn: [120, 0.5], shy: 22 },
+  owl: { lands: { wood: 1 }, cell: 210, often: 0.95, sits: 'tree', likes: ({ night }) => night, rests: [9, 28], turn: [200, 0.65], shy: 13 },
+  nightjar: { lands: { heath: 1, dunes: 0.6 }, cell: 190, often: 0.9, sits: 1, likes: ({ late, night }) => Math.max(night, 0.8 * late), rests: [0.4, 5], turn: [130, 0.55], shy: 11 },
+  bittern: { lands: { marsh: 1 }, cell: 330, often: 0.95, sits: 1, likes: ({ early, late, night }) => Math.max(early, late, 0.8 * night), rests: [14, 40], turn: [150, 0.6], shy: 40 },
+  frog: { lands: { marsh: 0.55, meadow: 1, wood: 1, heath: 1 }, cell: 11, often: 0.75, sits: 'water', likes: ({ late, night, rain }) => Math.max(night, 0.7 * late, 0.8 * rain), rests: [0.4, 3.4], turn: [21, 0.55], among: 40, shy: 8 },
+  toad: { lands: { marsh: 1, meadow: 1, dunes: 1 }, cell: 26, often: 0.5, sits: 'water', likes: ({ late, night }) => Math.max(0.9 * night, 0.6 * late), rests: [2, 7], turn: [33, 0.5], among: 70, shy: 7 },
+  grasshopper: { lands: { meadow: 1, heath: 0.6, dunes: 0.25 }, cell: 7, often: 0.55, sits: 'grass', likes: ({ sun }) => sun, rests: [1.6, 7], turn: [40, 0.5], shy: 1.6 },
 };
 const kinds = Object.keys(CAST);
-export const SAYS = Object.fromEntries(kinds.map((kind) => [kind, CAST[kind].says]));
 
 /** What hour it is for somebody who sings, all from 0 to 1. */
 export function hour() {

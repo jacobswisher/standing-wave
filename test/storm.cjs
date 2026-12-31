@@ -107,7 +107,7 @@ async function open(browser, url, pouch) {
   page.on('pageerror', (e) => check('no errors', false, e.message));
   page.on('console', (message) => { if (message.type() === 'error') check('no errors', false, message.text().slice(0, 300)); });
   await page.route('**/src/pace.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export const makePace = () => ({ quality: 0.5, restart() {}, look() {}, lap() {} });' }));
-  const main = readFileSync(join(__dirname, '../src/main.js'), 'utf8').replace('const hint = makeHint();', (line) => `${line} Object.assign(globalThis, { you, camera, hours, shared, digging, detector, streaks, arrived: () => arrival.here.has(lightning) });`);
+  const main = readFileSync(join(__dirname, '../src/main.js'), 'utf8').replace('const visit = { begun: undefined };', (line) => `${line} Object.assign(globalThis, { you, camera, hours, shared, digging, detector, streaks, arrived: () => arrival.here.has(lightning) });`);
   await page.route('**/src/main.js', (route) => route.fulfill({ contentType: 'text/javascript', body: main }));
   await page.addInitScript((kept) => {
     localStorage.setItem('standing-wave', kept);
@@ -126,7 +126,7 @@ async function open(browser, url, pouch) {
     Object.assign(globalThis, await import('/src/squall.js'), { pouch: (await import('/src/buried.js')).pouch });
     const { hud } = await import('/src/hud.js'), { say } = hud;
     globalThis.said = [];
-    hud.say = (lines, ...rest) => { said.push(lines.map(({ text }) => text).join(' / ')); return say.call(hud, lines, ...rest); };
+    hud.say = (what, ...rest) => { said.push([what.name, what.text].filter(Boolean).join(' / ')); return say.call(hud, what, ...rest); };
     globalThis.frames = (n) => new Promise((done) => { (function next() { if (n--) requestAnimationFrame(next); else done(); })(); });
     /** How light the window is, from 0 to 1, about each of some points of it, or as a whole. No words count. */
     globalThis.light = async (png, points) => {
@@ -148,7 +148,7 @@ async function open(browser, url, pouch) {
   return { page, picture, until };
 }
 
-/** A lightning: how bright, when you are told what, and when its thunder comes. */
+/** A lightning: how bright, and when its thunder comes. */
 async function flash(browser, url) {
   const { lightnings, squalls } = await import('../src/squall.js'), [storm] = squalls(EVENING, 2000), all = lightnings(storm), one = all.filter(({ strikes }) => strikes).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0]; // the nearest
   const yaw = -(Math.atan2(one.z, one.x) + Math.PI / 2), { page, picture, until } = await open(browser, url, { at: { x: -86, z: 378, yaw }, time: Math.round(one.time - 60) });
@@ -167,9 +167,9 @@ async function flash(browser, url) {
     globalThis.since = 0.05;
     squall.step = () => {}; // no other
     you.pitch = 0.12;
-    const told = () => said.filter((text) => text.startsWith('lightning'));
-    for (let n = 0; n < 600 && !(thunders.length && told().length); n++) await frames(1);
-    return { said: told(), thunder: thunders[0], far: flash.far, began };
+    for (let n = 0; n < 600 && !thunders.length; n++) await frames(1);
+    await frames(20);
+    return { said: said.join(' | '), thunder: thunders[0], far: flash.far, began };
   });
   const rises = [];
   for (const time of [one.time, 1600]) {
@@ -179,14 +179,14 @@ async function flash(browser, url) {
     const [with_] = await picture();
     rises.push([without, with_]);
   }
-  check('a lightning is seen, and you are told to count', seen && told.said.length === 1, told.said[0]);
+  check('a lightning is seen, and nothing said', seen && !told.said, told.said);
   const late = told.thunder && told.thunder.when - told.began;
   check('its thunder is on its way, and will come when it should', Math.abs(late - told.far / 340) < 0.5 && told.thunder.long > 4, `${late?.toFixed(1)} s after it, from ${km(told.far)} km; it rolls for ${told.thunder?.long.toFixed(0)} s`);
   check('it lights up the land and the sky, but does not dazzle', rises.every(([a, b]) => b - a > 0.02 && b - a < 0.12), rises.map(([a, b]) => `${(100 * a).toFixed(1)} to ${(100 * b).toFixed(1)}`).join(', at night ') + ' % of white');
   await page.close();
 }
 
-/** Black sand: how dark, what you are told, and a hole in it. */
+/** Black sand: how dark, and a hole in it. */
 async function streak(browser, url) {
   const { holds, inside, streaksOf } = await import('../src/dregs.js'), { squalls } = await import('../src/squall.js'), { land } = await import('../src/world.js'), { hours } = await import('../src/hours.js'), { around, TRASH } = await import('../src/buried.js');
   const [storm] = squalls(EVENING, 2000);
@@ -198,7 +198,7 @@ async function streak(browser, url) {
   const at = { x: thing.x + 2.1 * up[0], z: thing.z + 2.1 * up[1], yaw: Math.atan2(up[0], up[1]) };
   const { page, picture, until } = await open(browser, url, { at: { ...at, x: thing.x, z: thing.z }, time: 1950 });
   await page.evaluate(() => { globalThis.holding = setInterval(() => { hours.time = 2200; }, 200); }); // by day, when the mist is gone
-  const there = await until(() => said.some((text) => text.startsWith('black sand')) && streaks.near.length && streaks.mesh.children.length > streaks.near.length, 60);
+  const there = await until(() => streaks.near.length && streaks.mesh.children.length > streaks.near.length, 60);
   /** Where a place in the world is in the window, in pixels. */
   const project = (places) => page.evaluate(async (places) => {
     const { Vector3 } = await import('three'), { land } = await import('/src/world.js');
@@ -214,7 +214,6 @@ async function streak(browser, url) {
   const lights = await picture(places.map(([, at]) => at)), value = (test) => mean(places.map(([place], n) => [inside(one, ...place), lights[n]]).filter(([deep]) => test(deep)).map(([, light]) => light));
   const [black, white] = [value((deep) => deep > 0.5), value((deep) => deep < -0.9)];
   check('it is dark in the light sand', there && black < 0.62 * white && black > 0.1 * white, `${(100 * black).toFixed(0)} % of white, beside it ${(100 * white).toFixed(0)} %`);
-  check('and you are told what it is', there, (await page.evaluate(() => said)).find((text) => text.startsWith('black sand')));
 
   await page.evaluate(() => { you.pitch = -0.35; });
   await page.evaluate(() => frames(12));
@@ -222,7 +221,7 @@ async function streak(browser, url) {
   await page.keyboard.press('KeyE');
   const got = await until(() => pouch.kept.length > 0, 30);
   const words = await page.evaluate(() => said.at(-1));
-  check('what you dig up there the storm laid free', got && words.startsWith(thing.name) && words.endsWith('the storm laid it free'), words);
+  check('what the storm laid free is there to be dug up', got && words.startsWith(thing.name), words);
   await page.evaluate(async (at) => { Object.assign(you, { x: at.x - 0.8 * Math.cos(at.yaw), z: at.z + 0.8 * Math.sin(at.yaw), yaw: at.yaw, pitch: -0.75 }); await frames(8); }, at); // from one step to the left, before it is filled again
   const spots = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => [thing.x + 0.09 * Math.cos(n * Math.PI / 4), thing.z + 0.09 * Math.sin(n * Math.PI / 4)]), hole = Math.max(...await picture((await project(spots)))); // half of it is in the shade
   check('and the hole in it shows light sand', hole > 1.25 * black, `${(100 * hole).toFixed(0)} % of white, heard at ${heard.level.toFixed(2)}`);

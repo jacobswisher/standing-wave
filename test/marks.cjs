@@ -81,11 +81,10 @@ async function eyes(browser, url, { first, second }) {
   await page.addInitScript(() => localStorage.setItem('standing-wave', JSON.stringify({ dug: [], found: {}, kept: [], places: [], time: 730 })));
   await page.goto(url);
   const seen = await page.evaluate(async ([ship, maze]) => {
-    const [{ Color, PerspectiveCamera, Scene, WebGLRenderer }, { makeStains }, { makeWonder }, { hours }, { weather }, { pouch, keep, tally }, { land, shared }, { placed }, { way }, { gusts }] =
+    const [{ Color, PerspectiveCamera, Scene, WebGLRenderer }, { makeStains }, { makeWonder }, { hours }, { weather }, { pouch, keep }, { land, shared }, { placed }, { way }, { gusts }] =
       await Promise.all(['three', ...['stains', 'wonder', 'hours', 'weather', 'buried', 'world', 'marks', 'maze', 'world'].map((name) => `/src/${name}.js`)].map((path) => import(path)));
-    const said = [], heard = [], sound = new Proxy({}, { get: (_, name) => (...with_) => { heard.push([name, ...with_].join(' ')); } });
-    const hud = { touch: false, quiet: true, say: (lines) => said.push(lines.map(({ text }) => text).join('    ')), hush() {} };
-    const camera = new PerspectiveCamera(60, 1.6, 0.05, 900), stains = makeStains(), wonder = makeWonder(camera, hud, () => sound, stains), you = { x: ship.x + 20, z: ship.z, yaw: 0 };
+    const heard = [], sound = new Proxy({}, { get: (_, name) => (...with_) => { heard.push([name, ...with_].join(' ')); } });
+    const camera = new PerspectiveCamera(60, 1.6, 0.05, 900), stains = makeStains(), wonder = makeWonder(camera, () => sound, stains), you = { x: ship.x + 20, z: ship.z, yaw: 0 };
     shared.uPsi.value = 1;
     /** Some seconds in which your eyes are at a place, as metres from where you stand, and look at another. */
     function live(seconds, [x, y, z] = [0, 1.7, 0], look = [ship.x - you.x, 0, ship.z - you.z]) {
@@ -98,56 +97,51 @@ async function eyes(browser, url, { first, second }) {
         hours.step(0, false);
         land.observe?.(you.x, you.z, 0);
         stains.gather(you, shared.uEye.value, pouch.marks);
-        wonder.step(you, true, 0.1);
+        wonder.step(you, 0.1);
       }
     }
     const out = {}, mark = (key) => stains.near.find((one) => one.key === key), mesh = (key) => stains.mesh.children.filter(({ visible }) => visible).length && mark(key);
     live(8);
-    out.there = [stains.near.length > 0, Boolean(mesh(ship.key)), said.splice(0).join(), pouch.marks.size];
+    out.there = [stains.near.length > 0, Boolean(mesh(ship.key)), pouch.marks.size];
     live(5, [0, 24, 0], [60, 0, 20]);            // up there, but looking away
-    out.away = [said.splice(0).join(), pouch.marks.size];
+    out.away = pouch.marks.size;
     hours.time = 290;                            // a misty morning
     live(5, [0, 24, 0]);
-    out.mist = [hours.mist, said.splice(0).join(), pouch.marks.size];
+    out.mist = [hours.mist, pouch.marks.size];
     hours.time = 730;
     live(0.5, [0, 24, 0]);
-    out.glance = said.splice(0).join();
+    out.glance = pouch.marks.size;
     live(1, [0, 24, 0]);
-    out.seen = [said.splice(0).join(), pouch.marks.has(ship.key), Boolean(mesh(ship.key))];
+    out.seen = [pouch.marks.has(ship.key), Boolean(mesh(ship.key))];
     live(3);
-    out.down = [said.splice(0).join(), Boolean(mesh(ship.key))];
+    out.down = Boolean(mesh(ship.key));
     Object.assign(you, { x: ship.x + 0.5, z: ship.z });
     heard.length = 0;
     live(1);
-    out.inside = [said.splice(0).join(), heard.splice(0).join(), pouch.places.map(([key, kind]) => `${key} ${kind}`).join()];
+    out.inside = [heard.splice(0).join(), pouch.places.map(([key, kind]) => `${key} ${kind}`).join()];
     live(3);
-    out.again = [said.splice(0).join(), heard.length];
+    out.again = heard.length;
     keep({ ...you });
     out.kept = JSON.parse(localStorage.getItem('standing-wave')).marks.join();
 
-    // a hint for whoever has found what it left, and wonders
+    // whoever has not seen it from above does not know of it, whatever they find there
     pouch.marks.clear();
     pouch.places.length = 0;
-    pouch.found['clench nail'] = 2;
-    live(1);
-    out.few = said.splice(0).join();
     pouch.found['clench nail'] = 3;
-    live(1);
-    out.nails = [said.splice(0).join(), pouch.places.length];
     live(5);
-    out.nails.push(said.splice(0).join());
+    out.nails = pouch.places.length;
 
     // through the labyrinth
     const go = (n, back = 0) => { const [x, z] = placed(maze, [way[n][1] + back, way[n][0]]); Object.assign(you, { x, z }); };
     go(0, 4);
     pouch.marks.add(maze.key);
     live(6);
-    heard.length = said.length = 0;
+    heard.length = 0;
     out.before = weather.fair;
     for (let n = 0; n < way.length; n += 4) { go(n); live(0.1); }
     go(way.length - 1);
     live(0.3);
-    out.walk = { notes: heard.splice(0).filter((name) => name !== 'arrive').join(', '), said: said.splice(0).join(' / '), at: wonder.walk.ring };
+    out.walk = { notes: heard.splice(0).filter((name) => name !== 'arrive').join(', '), at: wonder.walk.ring };
     const wind = [];
     for (let s = 0; s < 170; s += 10) { wind.push(weather.fair); live(10); }
     out.wind = [...wind, weather.fair];
@@ -155,7 +149,7 @@ async function eyes(browser, url, { first, second }) {
     out.still = [];
     for (const ring of [0, 1]) { go(0, 4); live(0.3); if (ring) for (let n = 0; n < way.length; n += 4) { go(n); live(0.1); } live(11); out.still.push(hours.mist); }
     hours.time = 730;
-    out.been = tally(70).at(-1);
+    out.been = pouch.places.filter(([, kind]) => kind === 'labyrinth').length;
 
     // and how much of it there is: over sand that is all the same grey
     const renderer = new WebGLRenderer({ antialias: false, preserveDrawingBuffer: true }), scene = new Scene().add(stains.mesh), gl = renderer.getContext(), GREY = 0.62;
@@ -192,18 +186,18 @@ async function eyes(browser, url, { first, second }) {
     return out;
   }, [first, second]);
 
-  const { there, away, mist, glance, seen: up, down, inside, again, kept, few, nails, before, walk, wind, still, been, high, low, known, vacuum, stones } = seen;
-  check('from where you stand there is nothing to see', there[0] && !there[1] && !there[2] && !there[3]);
-  check('nor from up high, if you look somewhere else, or in the mist', !away[0] && !away[1] && mist[0] > 0.8 && !mist[1] && !mist[2]);
-  check('from up high you see that something lies there', !glance && /something lies under the sand/.test(up[0]) && up[1] && up[2], up[0]);
-  check('and once you know, a little of it from the ground, too', !down[0] && down[1]);
-  check('when you come to it you are told what it was, once', /^a buried ship/.test(inside[0]) && inside[1] === 'arrive' && inside[2] === `${first.key} ship` && !again[0] && !again[1], inside[0]);
+  const { there, away, mist, glance, seen: up, down, inside, again, kept, nails, before, walk, wind, still, been, high, low, known, vacuum, stones } = seen;
+  check('from where you stand there is nothing to see', there[0] && !there[1] && !there[2]);
+  check('nor from up high, if you look somewhere else, or in the mist', !away && mist[0] > 0.8 && !mist[1]);
+  check('from up high you see that something lies there, if you look for a moment', !glance && up[0] && up[1]);
+  check('and once you know, a little of it from the ground, too', down);
+  check('when you come to it, it is one of your places, and you hear so once', inside[0] === 'arrive' && inside[1] === `${first.key} ship` && !again, inside.join());
   check('and it is remembered', kept === first.key);
-  check('whoever finds nail after nail there is told where to look from', !few && /so many nails/.test(nails[0]) && nails[1] === 0 && !nails[2], nails[0]);
-  check('each ring of the labyrinth has its note, and the middle a chord', walk.notes === 'tread 3 false, tread 2 false, tread 1 false, tread 4 false, tread 7 false, tread 6 false, tread 5 false, tread 8 true', walk.said);
-  check('and then a good wind blows for a while', before === 0 && /a good wind/.test(walk.said) && Math.max(...wind) === 1 && wind.filter((v) => v > 0.95).length > 5 && wind.at(-1) < 0.01, wind.map((v) => v.toFixed(1)).join(' '));
+  check('from the ground alone nobody gets to know of it', nails === 0);
+  check('each ring of the labyrinth has its note, and the middle a chord', walk.notes === 'tread 3 false, tread 2 false, tread 1 false, tread 4 false, tread 7 false, tread 6 false, tread 5 false, tread 8 true', walk.notes);
+  check('and then a good wind blows for a while', before === 0 && Math.max(...wind) === 1 && wind.filter((v) => v > 0.95).length > 5 && wind.at(-1) < 0.01, wind.map((v) => v.toFixed(1)).join(' '));
   check('which takes the mist with it', still[0] > 0.8 && still[1] < 0.2, still.map((v) => v.toFixed(2)).join(', then '));
-  check('and you have been to a labyrinth', been === 'been to a labyrinth', been);
+  check('and you have been to a labyrinth', been === 1, been);
   check('from above its lines are a little darker than the sand', high.darkest > 0.6 && high.darkest < 0.93 && high.some > 0.004, `down to ${(100 * high.darkest).toFixed(0)} %, on ${(100 * high.some).toFixed(1)} % of the picture`);
   check('and stones a little paler', stones.brightest > 1.05 && stones.brightest < 1.5, `up to ${(100 * stones.brightest).toFixed(0)} %`);
   check('from the ground there is nothing at all until you know', low.some === 0 && known.some > 0.001, `then on ${(100 * known.some).toFixed(1)} %`);

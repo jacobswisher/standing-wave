@@ -45,7 +45,7 @@ async function gifts() {
   check('the cloth tells what you heard when you picked it up', stories.length === names.length && stories.every((story, n) => story === told[n]) && told.every((text) => text && !/undefined|NaN/.test(text)));
   check('and gifts of days gone by take no room', kept.kept.length === names.length && !kept.dug.length);
   for (const { name } of mine) pouch.found[name] = 2;
-  const lines = tally(200).join(' ');
+  const lines = tally(2000);
   check('several are more than one', ['14 pieces of sea glass', '2 stones with a hole', "2 shark's teeth", '2 pieces of amber', '2 rubber ducks'].every((words) => lines.includes(words)), lines.slice(0, 90));
   return { GLYPHS, texts: Object.entries(GIFTS).flatMap(([name, { notes }]) => [name, ...notes]) };
 }
@@ -60,7 +60,7 @@ async function hands(browser, url, { GLYPHS, texts }) {
     const [{ PerspectiveCamera, Scene, Vector3 }, { makeCombing }, { makeStrewn, KINDS }, { makeWalker }, { DAY, hours }, { pouch }, { giftsNear }, { land }, { water }, { makeRings }, { makeSkimming }] =
       await Promise.all(['three', ...['comb', 'strewn', 'walker', 'hours', 'buried', 'gifts', 'world', 'water', 'rings', 'skim'].map((name) => `/src/${name}.js`)].map((path) => import(path)));
     const said = [], heard = [], sound = new Proxy({}, { get: (_, name) => (...what) => { heard.push([name, what[0]]); } });
-    const hud = { touch: true, say: (lines) => said.push(...lines.map(({ text }) => text)), hush() {} };
+    const hud = { touch: true, say: ({ name = '', text = '' }) => said.push(name, text), hush() {} };
     const camera = new PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 900), strewn = makeStrewn(), rings = makeRings();
     const combing = makeCombing(camera, hud, () => sound, strewn, rings, makeSkimming(camera, hud, () => sound, strewn, rings, () => []));
     const { you, step } = makeWalker({ x: -16, z: 340, yaw: 0 }), DT = 1 / 30;
@@ -142,6 +142,12 @@ async function hands(browser, url, { GLYPHS, texts }) {
     combing.press(you, { x: 0, y: 0 });
     live(1);
     seen.shell.push(holds(), shell.gone, combing.busy, pouch.kept.length);
+    before(shell, 1.8);
+    combing.press(you, at(shell), false);
+    live(3);
+    seen.again = said.splice(0);
+    combing.press(you, { x: 0, y: 0 });
+    live(1);
 
     // a snail's shell goes to your ear first
     const snail = nearest('whelk');
@@ -165,7 +171,7 @@ async function hands(browser, url, { GLYPHS, texts }) {
     combing.press(you, { x: 0, y: 0 });
     live(6);
     const [ring] = rings.all, ground = ring && land.at(ring.x - you.x, ring.z - you.z)[0];
-    seen.star = { gone: star.gone, busy: combing.busy, ring: Boolean(ring), depth: ring && water.at(ring.x - you.x, ring.z - you.z, ground)[0] - ground, heard: heard.map(([name]) => name).filter((name) => name !== 'pick').join(), said: said.splice(0).at(-1) };
+    seen.star = { gone: star.gone, busy: combing.busy, ring: Boolean(ring), depth: ring && water.at(ring.x - you.x, ring.z - you.z, ground)[0] - ground, heard: heard.map(([name]) => name).filter((name) => name !== 'pick').join() };
 
     // a night goes by: what lies near you stays, and as you walk on along the shore you come to what is new
     before(other, 4);
@@ -209,8 +215,9 @@ async function hands(browser, url, { GLYPHS, texts }) {
   check('you may change your mind on the way, and nobody walks off for what is too far, or from a jetty', change === 'true,true,true,true,true', change);
   check('while the coil sings, a press by a shell means dig', seen.sings === false && shell[0] === true);
   check('what is common you look at, and put back where it was', shell[1] === 1 && shell[2] === true && shell[3].startsWith('cockle') && shell.slice(4).join() === '0,false,false,1', shell[3]);
-  check('a snail\'s shell you can hold to your ear', ear[0].includes('you hear the sea') && ear[1] === 1 && ear[2] === 0 && ear[3] === false && ear[4] === false);
-  check('a starfish goes back into the sea', star.gone && !star.busy && star.ring && star.depth > 0.05 && star.heard === 'whoosh,plop' && star.said.startsWith('back in the sea'), `into ${(100 * star.depth).toFixed(0)} cm of water`);
+  check('of the second of a kind you hear no more than its name', seen.again.join() === 'cockle,', seen.again.join());
+  check('a snail\'s shell you can hold to your ear', ear[0].startsWith('whelk') && ear[1] === 1 && ear[2] === 0 && ear[3] === false && ear[4] === false);
+  check('a starfish goes back into the sea', star.gone && !star.busy && star.ring && star.depth > 0.05 && star.heard === 'whoosh,plop', `into ${(100 * star.depth).toFixed(0)} cm of water`);
   check('what the sea takes back at night it does not take from under your eyes', seen.night.join() === 'true,true,true,true,false', seen.night.join());
   check('whatever lies there is drawn from under your nose to as far as you see it', !seen.farOff.length, seen.farOff.length ? seen.farOff.slice(0, 4).join(', ') : `${seen.many} shapes`);
   const strange = new Set([...texts, ...seen.words].flatMap((text) => [...text]).filter((letter) => letter !== ' ' && !GLYPHS[letter]));

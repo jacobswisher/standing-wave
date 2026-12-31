@@ -1,5 +1,5 @@
 import { Box3, Group, Vector3 } from 'three';
-import { around as buried, dogTag, KEEPER, keep, pouch, shows } from './buried.js';
+import { around as buried, keep, pouch, shows } from './buried.js';
 import { wooded } from './forest.js';
 import { beat, chances, makeGait, POINTS } from './gait.js';
 import { hours } from './hours.js';
@@ -10,7 +10,7 @@ import { weather } from './weather.js';
 import { land, lens, shared, skyline, sunlit, view } from './world.js';
 
 // A dog that lives here somewhere. The first time it keeps its distance, until it has made up its mind about you. From then
-// on it comes along for a while whenever it feels like it, or when you blow a whistle, if you have found one. It runs ahead,
+// on it comes along for a while whenever it feels like it, or when you blow its whistle, if you have found that. It runs ahead,
 // sniffs, looks where you stay, watches you dig, lies down beside you, and it would do nothing but bring back sticks.
 //
 // What it does is told as it does it: each doing is a tale that says, from one frame to the next, what it wants, as `will`.
@@ -21,7 +21,6 @@ const LOST = 80;                 // m, from where on it is no longer there
 const STAYS = [400, 240], GONE = [200, 260]; // s, at least, and at most so much longer
 const SHY = 0.95;                // trust, 0..1, from where on it is your friend
 const SEALS = 24;                // m, how near it goes to them: it knows better
-const HOLE = 0.13;               // m, how wide one is that it digs
 const LOUD = 4200;               // m, from how near thunder is too much for it
 const LONG = 0.24;               // m, from its middle to its hips and its chest
 
@@ -37,12 +36,11 @@ export function makeDog(hud) {
   mesh.add(pelt.skin);
   flat.add(pelt.coat, pelt.sunk, pelt.contact);
   const life = pouch.dog;        // what of it is remembered: see buried.js
-  const told = {}, smelled = new Set(); // what you have been told about it, and what it has shown you
   let you, about = {}, now = 0, will = {}, act = null;
   let ahead = [1, 0], still = 0; // the way you go, or look; for how long you have stood
   let next = null, until = 0;    // when it comes, and how long it means to stay
-  let called = -Infinity, answered = -Infinity, fond = false, nosed = 0, chased = 0, played = 0; // when you whistled, and when it last let you know that it heard; whether it is to be stroked; until when it leaves noses and gulls alone; when you last threw something
-  let barks = [], whines = Infinity, uneasy = -9, snap = 0, heat = 0, sun = 1, lit = 0, strokes = 0, mouthful = null, words = null, wades = 0, brave = 0, splashed = -99, met = 0, came = 0, noticed = 0, stoned = -9, stroked = -9, bent = 0;
+  let called = -Infinity, answered = -Infinity, fond = false, chased = 0, played = 0; // when you whistled, and when it last let you know that it heard; whether it is to be stroked; until when it leaves gulls alone; when you last threw something
+  let barks = [], whines = Infinity, uneasy = -9, snap = 0, heat = 0, sun = 1, lit = 0, strokes = 0, mouthful = null, wades = 0, brave = 0, splashed = -99, came = 0, noticed = 0, stoned = -9, stroked = -9, bent = 0;
 
   const far = ({ x, z }) => Math.hypot(x - dog.x, z - dog.z), away = () => Math.hypot(you.x - dog.x, you.z - dog.z);
   const towards = ({ x, z }) => Math.atan2(z - dog.z, x - dog.x);
@@ -50,7 +48,6 @@ export function makeDog(hud) {
   const by = (on, right) => ({ x: you.x + on * ahead[0] - right * ahead[1], z: you.z + on * ahead[1] + right * ahead[0] });
   const eyes = () => ({ x: you.x, y: you.eye - you.kneel - 0.08, z: you.z });
   const friend = () => life.trust >= SHY, missed = () => !life.met && noticed < 1 && now > came + 12; // it has been here for a while, and you have not seen it
-  const say = (key, text, lasts = 25) => { if (!told[key] && !(words?.until > now)) words = { key, lines: [text], until: now + lasts }; };
   const call = (kind, more) => dog.calls.push({ kind, dx: dog.x - you.x, dz: dog.z - you.z, away: away(), ...more });
   const bark = (times = 1) => { for (let n = 0; n < times; n++) barks.push(now + 0.08 + n * (0.36 + 0.12 * chance())); };
 
@@ -165,9 +162,7 @@ export function makeDog(hud) {
       act.firm = true;
       call('sniff');
       life.trust = life.met = 1;
-      nosed = Math.min(nosed, now + 25);
       keep(you);
-      greet('friend', 'it has made up its mind    it comes along');
       yield* joy(3.2);
     },
     /** You called, or it has come by itself, and you know each other. */
@@ -176,7 +171,6 @@ export function makeDog(hud) {
       let round = chance() < 0.5 ? 1 : -1;
       yield* go(() => by(1.9, 0.5 * round), (left) => clamp(1.1 * left + 1.1 * you.pace, 1.4, HASTE), 0.8, 40, (left) => Object.assign(will, { look: eyes(), wag: left < 12 ? 0.8 : 0.2, tail: 0.5 }));
       act.firm = true;
-      greet('again', '');
       called = -Infinity;
       yield* joy(2.6);
     },
@@ -185,7 +179,6 @@ export function makeDog(hud) {
       yield* go(() => by(1.12, 0.1), (left) => clamp(1.4 * left + you.pace, 0.8, LOPE), 0.35, 8, () => Object.assign(will, { look: eyes(), wag: 0.7, tail: 0.4 }));
       if (away() > 1.9) { fond = false; return; }
       stroked = now;
-      greet(null, 'good dog');
       drop();
       yield* stay(3.4, (t) => {
         Object.assign(will, { face: towards(you), look: eyes(), wag: 0.9, tail: 0.45, ears: 0.9, shut: soft(2 * Math.sin(1.9 * t)) * 0.85, neck: 0.12, roll: 0.22 * Math.cos(2.1 * t), pose: t > 0.4 ? 'sit' : null });
@@ -231,7 +224,6 @@ export function makeDog(hud) {
         act.firm = false;
         if (!seen++) { life.fetched++; if (!friend()) life.trust = Math.min(SHY - 0.005, life.trust + 0.34); keep(you); }
         drop();
-        say('again', `it wants you to throw it again    ${hud.touch ? 'tap' : 'click'} the stick`);
         played = now;
         if (dog.wet > 0.6 && dog.depth < 0.15) yield* shake();
         // it waits, a little way back, with one eye on you and one on the stick
@@ -257,7 +249,6 @@ export function makeDog(hud) {
       yield* stay(0.7, () => { Object.assign(will, { look: about.thunder && sees(), ears: 0.2, tail: -0.2 }); });
       let to = by(0, 0.68 * side);
       yield* go(() => (to = by(0, 0.68 * side)), (left) => clamp(1.4 * left + you.pace, 1, RUN), 0.3, 20, () => Object.assign(will, { look: eyes(), ears: 0.9, tail: -0.55, neck: -0.2 }));
-      say('thunder', 'it does not care for thunder    it would rather be close to you');
       whines = now + 0.6;
       let way = Math.atan2(ahead[1], ahead[0]);
       for (;;) {
@@ -362,7 +353,6 @@ export function makeDog(hud) {
     *leaves() {
       act.firm = true;
       yield* stay(1.3, () => { will.look = gazing(Math.atan2(-ahead[1], -ahead[0])); will.tail = 0.3; });
-      say('leaves', 'it goes home for supper    it will be back', 12);
       yield* stay(0.9, () => { Object.assign(will, { face: towards(you), look: eyes(), wag: 0.8, tail: 0.4 }); });
       bark(1);
       const a = Math.atan2(-ahead[1], -ahead[0]), to = find((n) => { const b = a + (chance() - 0.5) * (0.6 + 0.3 * n); return { x: you.x + 95 * Math.cos(b), z: you.z + 95 * Math.sin(b) }; }, 0.1, 24) ?? { x: you.x + 95 * Math.cos(a), z: you.z + 95 * Math.sin(a) };
@@ -382,16 +372,9 @@ export function makeDog(hud) {
       else Object.assign(will, { face: towards(you), look: eyes(), wag: 1, tail: 0.6, ears: 0.5, pose: t > seconds - 0.9 ? null : t > 1.9 && chance() < 0.02 ? 'bow' : null });
     });
   }
-  function greet(key, text) {
-    const name = dogTag();
-    if (key && told[key]) return;
-    const waits = key === 'friend' ? 60 : 9;     // for you to be free to listen
-    if (name || text) words = { key, lines: [name ?? '', text], until: now + waits };
-  }
 
   /** What there is to do at a place, when it got there before you. */
   function* pastime() {
-    if (now > nosed && (yield* scent())) return;
     const gull = now > chased && chance() < 0.5 && about.gulls.find((one) => far(one) < 26 && Math.hypot(one.x - you.x, one.z - you.z) > 5 && fine(one.x, one.z, 0.3));
     const what = chance();
     if (gull) yield* chase(gull);
@@ -411,42 +394,11 @@ export function makeDog(hud) {
     bark(2);
     yield* stay(1.8, () => { Object.assign(will, { look: gull, tail: 0.7, wag: 0.5 }); });
   }
-  /** Now and then it smells something good under the sand near you, digs a little, and shows you. First of all the whistle that it used to run to. */
-  function* scent() {
-    nosed = now + 25;
-    if (!about.seeks) return false;
-    if (friend() && !pouch.found.whistle && !(life.shows && Math.hypot(life.shows[0] - you.x, life.shows[1] - you.z) < 25)) {
-      const there = Array.from({ length: 20 }, () => by(4 + 5 * chance(), 9 * (chance() - 0.5))).find((one) => fine(one.x, one.z, -0.2) && !buried(one, 0.9).length);
-      if (there) shows(there.x, there.z);
-    }
-    const [thing] = buried(by(5, 0), 8).filter(({ kind, key, x, z }) => kind >= KEEPER && !smelled.has(key) && fine(x, z, 0)).sort((a, b) => (b.name === 'whistle') - (a.name === 'whistle') || far(a) - far(b));
-    if (!thing) return false;
-    if (thing.name !== 'whistle') smelled.add(thing.key);
-    nosed = now + 210 + 170 * chance();
-    act.open = false;
-    if (!(yield* go(() => thing, TROT, 0.55, 9, () => { will.sniffs = 0.4; }))) return true;
-    yield* sniff(1.2);
-    yield* go(() => thing, 0.8, 0.55, 3);
-    const back = [Math.cos(dog.way), Math.sin(dog.way)], hole = { x: thing.x, z: thing.z, key: thing.key, deep: 0, heap: { x: thing.x - 0.85 * back[0], z: thing.z - 0.85 * back[1] } }; // between its hind legs
-    dog.holes.unshift(hole);
-    dog.holes.length = Math.min(2, dog.holes.length);
-    let sound = 0;
-    yield* stay(2.8, (t) => {
-      Object.assign(will, { digs: 1, face: towards(thing), look: { ...thing, y: thing.h }, tail: 0.7, wag: 0.6 });
-      hole.deep = 0.075 * soft(t / 2.6);
-      if (t > sound) { call('dig'); sound = t + 0.23; }
-    });
-    bark(1);
-    say('scent', 'it has smelled something');
-    const from = Math.atan2(dog.z - thing.z, dog.x - thing.x), to = { x: thing.x + 1.05 * Math.cos(from + 0.5), z: thing.z + 1.05 * Math.sin(from + 0.5) };
-    yield* go(() => to, 0.9, 0.2, 3);
-    act.open = false;
-    const waits = thing.name === 'whistle' && !pouch.found.whistle ? 60 : 24, off = () => Math.hypot(thing.x - you.x, thing.z - you.z);
-    yield* stay(150, (t) => {
-      Object.assign(will, { face: towards(thing), pose: t > 0.6 ? 'sit' : null, look: t % 3.4 < 1.7 ? eyes() : { ...thing, y: land.at(thing.x - you.x, thing.z - you.z)[0] }, wag: 0.6, tail: 0.3 });
-      return !pouch.dug.has(thing.key) && off() < 20 && (t < waits || off() < 3);
-    });
-    return true;
+  /** Somebody lost the whistle that it runs to. It lies ahead of you, and if you have walked past it, ahead of you again, until you find it. */
+  function lose() {
+    if (pouch.found.whistle || (life.shows && Math.hypot(life.shows[0] - you.x, life.shows[1] - you.z) < 25)) return;
+    const there = by(4 + 5 * chance(), 9 * (chance() - 0.5));
+    if (fine(there.x, there.z, -0.2) && !buried(there, 0.9).length) shows(there.x, there.z);
   }
 
   /** What it ought to do now, how important that is, and by what it can be told from something else of the same kind. */
@@ -653,7 +605,6 @@ export function makeDog(hud) {
     until = now + STAYS[0] + STAYS[1] * chance();
     came = now;
     noticed = 0;
-    nosed = now + 50 + 60 * chance();
     chased = now + 25;
     if (friend() && called < now - 60) called = now - 3.5; // it comes to say hello
     return true;
@@ -678,9 +629,6 @@ export function makeDog(hud) {
     scares: null,                // where it has just run at somebody, or by: { x, z, reach }
     hand: null,                  // where yours is while you stroke it, from where you stand
     solid: [],                   // where you cannot walk
-    holes: [],                   // that it has dug: { x, z, deep, heap }
-    /** Those as the ground wants them: see `packets` in dig.js. */
-    get dug() { return dog.holes.flatMap(({ x, z, deep, heap }) => (deep > 0.002 ? [[x, z, -deep, HOLE], [heap.x, heap.z, 0.6 * deep, 0.3]] : [])); },
     /** What it is doing. */
     get does() { return act?.what ?? ''; },
 
@@ -698,7 +646,6 @@ export function makeDog(hud) {
       const goal = you.pace > 0.5 ? [you.vx / you.pace, you.vz / you.pace] : [-Math.sin(you.yaw), -Math.cos(you.yaw)];
       const turned = Math.atan2(ahead[1], ahead[0]), a = turned + around(Math.atan2(goal[1], goal[0]) - turned) * (1 - Math.exp(-4 * dt));
       ahead = [Math.cos(a), Math.sin(a)];
-      for (const hole of dog.holes) if (Math.hypot(hole.x - you.x, hole.z - you.z) > 14 || pouch.dug.has(hole.key)) hole.deep *= Math.exp(-0.7 * dt);
 
       if (!dog.here) {
         pelt.skin.visible = pelt.coat.visible = pelt.sunk.visible = pelt.contact.visible = false;
@@ -725,28 +672,15 @@ export function makeDog(hud) {
 
       const dx = dog.x - you.x, dz = dog.z - you.z, seen = away() < 30 && -dx * Math.sin(you.yaw) - dz * Math.cos(you.yaw) > 0.7 * away();
       noticed += seen ? dt : 0;
-      if (!life.met && seen && !friend()) say('met', 'a dog    all by itself');
-      else if (life.met && !friend() && seen && now > met + 14) say('shy', 'it is shy    keep still for a while, or throw it a stick');
+      if (noticed > 1.5) life.met = 1;
+      if (friend() && about.seeks) lose();
       stroke(dt);
-    },
-
-    /** You are free to listen: what is there to say about it? */
-    tell() {
-      if (!words) return;
-      const { key, lines, until: most } = words;
-      words = null;
-      if (now > most || told[key]) return;
-      if (key) told[key] = true;
-      if (key === 'met') { life.met = 1; met = now; }
-      const [name, text = name] = lines, large = lines.length > 1 && name;
-      hud.say([large && { text: name, y: 0.76, size: 20 }, { text, y: large ? 0.84 : 0.7, size: 10 }].filter(Boolean), 6);
     },
 
     /** You blow the whistle. Who does not know you yet would like to know who that is. */
     hear(t) {
       if (!friend() && t > called + 10) life.trust = Math.min(SHY - 0.005, life.trust + 0.08);
       called = t;
-      life.called = 1;
     },
 
     /** What casts its shadow, for makeShade: { mesh, still, box, own }. */
@@ -769,7 +703,7 @@ export function makeDog(hud) {
       });
       if (!hit) return false;
       if (friend()) fond = true;
-      else words = { key: null, lines: ['not yet    it does not know you'], until: now + 3 };
+      else hud.say({ text: 'it does not know you yet' }, 4);
       return true;
     },
   };

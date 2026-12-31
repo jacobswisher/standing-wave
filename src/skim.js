@@ -23,13 +23,12 @@ const LOFT = 0.68, SHORT = 8;    // radians, how high a stick is thrown; and m, 
 const SEEN = 0.0022;             // radians: it is drawn no smaller than that
 
 const TIMES = ['', 'once', 'twice', ...['three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'].map((n) => `${n} times`)];
-const WHY = { round: 'straight down    the flat ones skip', steep: 'straight down    go closer to the water', wobbly: 'straight down    it wobbled', wave: 'a wave took it', slow: 'straight down' };
 
 /** `alive()`: where in the world something lives that it could hit, or `alive(true)`: that would mind who fetches it. */
 export function makeSkimming(camera, hud, sound, strewn, rings, alive) {
   const hand = new Vector3(...inHand), palm = new Vector3(), behind = new Vector3(), letGo = new Vector3(), spot = new Vector3(), angles = new Euler(), held = new Quaternion();
   const flights = [];
-  let thrown = 0, skipped = 0, mine = null; // what you hold
+  let thrown = 0, mine = null;   // what you hold
 
   /** The way to a place on the screen, as a yaw. */
   function wayTo(at) {
@@ -53,7 +52,7 @@ export function makeSkimming(camera, hud, sound, strewn, rings, alive) {
     const way = wayTo(at), { size, thick, shape } = thing, { flies: [most], tosses } = KINDS[shape], { down, look } = tosses ? HIGH : FLAT;
     const far = tosses && reach(at, most ** 2 / 9), falls = { x: you.x - far * Math.sin(way), z: you.z - far * Math.cos(way) };
     if (tosses ? alive(true).some(({ x, z }) => Math.hypot(x - falls.x, z - falls.z) < ROOM) : inTheWay(you, way)) {
-      hud.say([{ text: 'not that way    somebody lives there', y: 0.7, size: 10 }], 4);
+      hud.say({ text: 'somebody lives there' }, 4);
       return false;
     }
     hud.hush();
@@ -80,7 +79,6 @@ export function makeSkimming(camera, hud, sound, strewn, rings, alive) {
     } else {
       const speed = most * chance / size ** 0.25, up = Math.max(loft(way, speed, y), you.pitch > 0.25 ? you.pitch : -1); // who looks up, throws it up
       flights.push({ mesh, thing, small: 1.1 * size, turned: 0, stone: fling({ x: you.x + x, y, z: you.z + z, way, up, speed, flat: flatness(thick), seed: 13 * thrown }) });
-      skipped++;
     }
     shake(34);
     yield* over(0.4, (s) => low(1 - s));
@@ -88,12 +86,11 @@ export function makeSkimming(camera, hud, sound, strewn, rings, alive) {
     return true;
   }
 
-  /** What became of it. */
-  function tell(you, { touches, lies, why }) {
-    const best = touches > pouch.best, times = TIMES[touches] ?? `${touches} times`;
+  /** How often it skipped, and whether none of yours has done so more often. */
+  function tell(you, { touches }) {
+    const best = touches > pouch.best;
     if (best) { pouch.best = touches; keep(you); }
-    if (touches) hud.say([{ text: times, y: 0.76, size: 17 }, { text: lies ? 'and ashore' : best && touches > 2 ? 'none of yours has come so far before' : why === 'wave' ? WHY.wave : '', y: 0.84, size: 10 }], 5);
-    else if (!lies) hud.say([{ text: WHY[why], y: 0.79, size: 10 }], 4);
+    if (touches > 1) hud.say({ text: `${TIMES[touches] ?? `${touches} times`}${best && touches > 2 ? ', your best' : ''}` }, 4);
   }
 
   const skim = {
@@ -114,13 +111,6 @@ export function makeSkimming(camera, hud, sound, strewn, rings, alive) {
     /** Whether you face water that is near enough. */
     faced: (you) => shore(you.yaw) < FACED,
 
-    /** What to do with it, for whoever does not know yet. */
-    hint(you, { shape }) {
-      const { tosses } = KINDS[shape];
-      if (tosses ? thrown > skipped + 1 : skipped > 1 || pouch.best > 3) return '';
-      return `${tosses || skim.faced(you) ? '' : 'take it to the water    '}${hud.touch ? 'tap' : 'click'} to throw it`;
-    },
-
     /**
      * You take it along until `asked()` tells where on the screen it is to go, or null: then you let it fall. Until then
      * that gives undefined.
@@ -128,7 +118,7 @@ export function makeSkimming(camera, hud, sound, strewn, rings, alive) {
     *bear(you, mesh, thing, asked) {
       const { tosses } = KINDS[thing.shape], { turned: [x, y = null, z], ...way } = tosses ? HIGH : FLAT;
       const large = mesh.scale.x, small = (tosses ? 0.85 : 1.15) * thing.size, turn = y ?? mesh.rotation.y, begun = mesh.position.clone(), lay = mesh.quaternion.clone();
-      let told = tosses, wish;
+      let wish;
       palm.set(...way.palm);
       behind.set(...way.behind);
       letGo.set(...way.letGo);
@@ -146,10 +136,6 @@ export function makeSkimming(camera, hud, sound, strewn, rings, alive) {
         mesh.position.y -= 0.5 * e * bob + 0.004 * e * Math.cos(1.3 * passed);
         mesh.scale.setScalar(mix(large, small, e));
         mesh.quaternion.slerpQuaternions(lay, held.setFromEuler(angles.set(x, turn + (tosses ? 0.06 : 0.3) * Math.sin(0.7 * passed), z)), e);
-        if (!told && s === 1 && !skipped && hud.quiet && skim.faced(you)) {
-          hud.say([{ text: skim.hint(you, thing), y: 0.7, size: 10 }], 6);
-          told = true;
-        }
         if (wish === null) break;
         if (!wish || s < 1) continue;
         if (yield* hurl(you, mesh, thing, wish)) return;

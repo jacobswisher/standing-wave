@@ -66,7 +66,7 @@ async function yours(browser, url) {
     const [{ PerspectiveCamera, Vector3, WebGLRenderer, Scene, ShaderMaterial }, { makeKites }, { makeWalker, EYE }, { hours }, { pouch, keep }, { gusts, land, shared }, { kitesNear }, { LINE }, { makeBody }, { pastGLSL }, { water }] =
       await Promise.all(['three', ...['kites', 'walker', 'hours', 'buried', 'world', 'pegs', 'flight', 'body', 'trees', 'water'].map((name) => `/src/${name}.js`)].map((path) => import(path)));
     const said = [], heard = [], sound = new Proxy({}, { get: (_, name) => () => { heard.push(name); } });
-    const hud = { touch: false, say: (lines) => said.push(...lines.map(({ text }) => text)), hush() {}, leads: null, flies: 0 };
+    const hud = { touch: false, say: ({ text }) => said.push(text), hush() {}, leads: null, flies: 0 };
     const camera = new PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 900), kites = makeKites(camera, hud, () => sound);
     const [peg] = kitesNear(-16.8, 348, 200), { you, step } = makeWalker({ x: peg.x + 3, z: peg.z + 2, yaw: 0 }), DT = 1 / 30;
     let t = 700;
@@ -85,7 +85,6 @@ async function yours(browser, url) {
         kites.rise(you, DT);
         camera.updateMatrixWorld();
         kites.show(you, t);
-        kites.tell(you);
       }
     }
     const project = (x, y, z) => { const at = new Vector3(x - you.x, y, z - you.z).project(camera); return { x: at.x, y: at.y, front: at.z < 1 }; };
@@ -98,7 +97,6 @@ async function yours(browser, url) {
     live(0.1);
 
     // from some metres away
-    out.told = said.splice(0).join();
     const beside = { x: pegAt().x + 80 / innerWidth, y: pegAt().y };
     out.press = [kites.press(you, { x: 0.8, y: 0.8 }), kites.press(you, beside, true), Boolean(kites.aim(you, beside)), Boolean(kites.aim(you, pegAt(), true))];
     you.aloft = true;
@@ -114,7 +112,7 @@ async function yours(browser, url) {
     live(0.2);
     kites.press(you, pegAt());
     live(6);
-    out.taken = { flies: hud.flies, busy: kites.busy, up: you.kneel, taken: own().taken, words: said.splice(0), at: where(), far: Math.hypot(where()[0] - you.x, where()[1] - you.z), away: Math.hypot(you.x - peg.x, you.z - peg.z), circle: hud.leads };
+    out.taken = { flies: hud.flies, busy: kites.busy, up: you.kneel, taken: own().taken, at: where(), far: Math.hypot(where()[0] - you.x, where()[1] - you.z), away: Math.hypot(you.x - peg.x, you.z - peg.z), circle: hud.leads };
 
     // and off with it, some way against the wind
     you.yaw = Math.atan2(Math.cos(1.2), Math.sin(1.2));
@@ -144,7 +142,7 @@ async function yours(browser, url) {
     live(0.1, { kite: true });
     live(3.4);
     const me = project(you.x, you.eye - 0.8, you.z), before = [you.x, you.z];
-    out.above = { above: kites.above, flies: hud.flies, eye: camera.position.y - you.eye, me, said: said.splice(0).join() };
+    out.above = { above: kites.above, flies: hud.flies, eye: camera.position.y - you.eye, me };
     live(3, { ahead: 1 });
     const after = project(you.x, you.eye - 0.8, you.z), [dx, dz] = [you.x - before[0], you.z - before[1]], { y: looks } = camera.rotation;
     out.above.went = [Math.hypot(dx, dz), (-Math.sin(looks) * dx - Math.cos(looks) * dz) / Math.hypot(dx, dz), after.y, me.y];
@@ -161,7 +159,7 @@ async function yours(browser, url) {
     let dry = null;
     for (let n = 0; n < 60 && Math.hypot(sea.x - you.x, sea.z - you.z) > 1.5; n++) { face(sea, -0.35); live(0.5, { ahead: 1, run: true }); if (you.depth < 0.03) dry = [you.x, you.z]; }
     live(0.5);
-    said.length = 0;
+    out.quiet = !said.length;
     live(0.6, { kite: true });
     live(1);
     out.wet = [hud.flies, said.splice(0).join(), you.depth, Math.hypot(where()[0] - dry[0], where()[1] - dry[1]), land.survey(...where())[0]];
@@ -171,7 +169,7 @@ async function yours(browser, url) {
     out.sits = [kites.ties, kites.busy, hud.flies];
     live(3);
     const [tx, tz] = where();
-    out.tied = { flies: hud.flies, busy: kites.busy, up: you.kneel, far: Math.hypot(tx - you.x, tz - you.z), taken: own().taken, ahead: -Math.sin(you.yaw) * (tx - you.x) - Math.cos(you.yaw) * (tz - you.z), stored: JSON.parse(localStorage.getItem('standing-wave')).kites[peg.key], said: said.splice(0).join() };
+    out.tied = { flies: hud.flies, busy: kites.busy, up: you.kneel, far: Math.hypot(tx - you.x, tz - you.z), taken: own().taken, ahead: -Math.sin(you.yaw) * (tx - you.x) - Math.cos(you.yaw) * (tz - you.z), stored: JSON.parse(localStorage.getItem('standing-wave')).kites[peg.key] };
     live(8, { ahead: -1 });
     out.tied.stays = [where().join() === [tx, tz].map((v) => +v.toFixed(2)).join(), own().y - you.eye, kitesNear(you.x, you.z, 60, pouch.kites).some(({ key }) => key === peg.key), kitesNear(peg.x, peg.z, 5, pouch.kites).length];
 
@@ -229,19 +227,19 @@ async function yours(browser, url) {
     return { ...out, line: LINE, heard, me: [target.x, water.at(0, 0, 0)[0]] };
   });
   const { press, taken, walked, led, above, wet, sits, tied, calm, body, own } = seen;
-  check('you are told what it is', seen.told.startsWith('a kite,'), seen.told);
   check('a press on its peg is for its string; elsewhere, on boards, or beside it while the coil sings, it is not', press.slice(0, 7).join() === 'false,false,true,true,false,true,true', press.join());
   check('and on the way there you may change your mind', press.slice(7).join() === 'false,false,0');
-  check('then you have it at your belt, and your hands free', taken.flies === 1 && !taken.busy && taken.up < 0.01 && taken.taken === 1 && taken.away < 1.1 && Boolean(taken.circle), taken.words[0]);
+  check('then you have it at your belt, and your hands free', taken.flies === 1 && !taken.busy && taken.up < 0.01 && taken.taken === 1 && taken.away < 1.1 && Boolean(taken.circle));
+  check('nothing is said that you have not asked for', seen.quiet);
   check('it comes along, and if you leave it stays with you', walked.by > 20 && walked.kept < 0.05 && walked.high > 15, `${walked.by.toFixed(0)} m on, ${walked.high.toFixed(0)} m up`);
   check('it goes where your finger is', led.was > 120 && led.off < 45 && led.hand && !led.after, `${led.was.toFixed(0)} px, ${led.off.toFixed(0)} px off`);
   check('and you turn when it would leave the picture', led.turned > 0.12, `by ${led.turned.toFixed(2)}`);
-  check('you see what it sees: yourself, from high up', above.above && above.flies === 2 && above.eye > 14 && above.me.front && Math.abs(above.me.x) < 0.3 && Math.abs(above.me.y) < 0.6, `${above.eye.toFixed(0)} m; ${above.said}`);
+  check('you see what it sees: yourself, from high up', above.above && above.flies === 2 && above.eye > 14 && above.me.front && Math.abs(above.me.x) < 0.3 && Math.abs(above.me.y) < 0.6, `${above.eye.toFixed(0)} m`);
   check('from there you walk away from it, up the picture', above.went[0] > 6 && above.went[1] > 0.9, `${above.went[0].toFixed(0)} m, ${above.went.slice(2).map((v) => v.toFixed(2)).join(' from ')}`);
   check('a press brings you down, and does nothing else until you are', above.down.join() === 'true,true' && above.back[0] === false && Math.abs(above.back[1]) < 0.1 && above.back[2] === false);
-  check('it cannot be tied down in the water, and if you leave now it will be where the sand was last dry', wet[0] === 1 && wet[1].startsWith('not here') && wet[2] > 0.2 && wet[3] < 4 && wet[4] > -0.1, `${wet[1]}, ${wet[2].toFixed(2)} m deep, ${wet[3].toFixed(1)} m`);
+  check('it cannot be tied down in the water, and if you leave now it will be where the sand was last dry', wet[0] === 1 && wet[1] === 'the peg needs dry sand' && wet[2] > 0.2 && wet[3] < 4 && wet[4] > -0.1, `${wet[1]}, ${wet[2].toFixed(2)} m deep, ${wet[3].toFixed(1)} m`);
   check('nor before you get up', sits.join() === 'true,false,1', sits.join());
-  check('but on dry sand it can, right before you', tied.flies === 0 && !tied.busy && tied.up < 0.01 && tied.taken === 0 && Math.abs(tied.far - 0.72) < 0.1 && tied.ahead > 0.6 && Array.isArray(tied.stored), tied.said);
+  check('but on dry sand it can, right before you', tied.flies === 0 && !tied.busy && tied.up < 0.01 && tied.taken === 0 && Math.abs(tied.far - 0.72) < 0.1 && tied.ahead > 0.6 && Array.isArray(tied.stored));
   check('there it stays, and is nowhere else', tied.stays[0] && tied.stays[1] > 14 && tied.stays[2] && tied.stays[3] === 0, tied.stays.join());
   check('without wind it lies in the sand, and you stay below', calm[0] > 0.7 && calm[1] > 0.8 && !calm[2] && calm[3].includes('not enough wind') && calm[4] < 0.05 && calm[5] > 14, calm.map((v) => v.toFixed?.(2) ?? v).join('; '));
   check('you have a body, standing or sitting', body[0] > 200 && body[1] > 110 && body[1] < body[0], `${body[0]} and ${body[1]} pixels`);

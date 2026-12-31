@@ -61,7 +61,7 @@ async function folk(browser, url) {
     makeGround();                  // it knows of the light
     const said = [], ever = [], heard = [], sound = new Proxy({}, { get: (_, name) => () => { heard.push(name); } });
     let quiet = 0;
-    const hud = { touch: true, get quiet() { return quiet <= 0; }, say: (lines, seconds) => { const line = lines.map(({ text }) => text).join(' / '); said.push(line); ever.push(line); quiet = seconds; }, hush() { quiet = 0; } };
+    const hud = { touch: true, get quiet() { return quiet <= 0; }, say: ({ name, text }, seconds) => { const line = [name, text].filter(Boolean).join(' / '); said.push(line); ever.push(line); quiet = seconds; }, tell: (what, seconds, pause) => { if (quiet > -pause) return false; hud.say(what, seconds); return true; }, hush() { quiet = 0; } };
     const camera = new PerspectiveCamera(66, innerWidth / innerHeight, 0.05, 900), DT = 1 / 30, LOW = EVENING - 480;
     const rock = makeRock(), pools = makePools(camera, hud, () => sound, rock), [ledge] = ledgesNear(-16.8, 340, 200), c = Math.cos(ledge.way), s = Math.sin(ledge.way);
     const put = (a, b) => ({ x: ledge.x + a * c - b * s, z: ledge.z + a * s + b * c }), { you, step } = makeWalker({ ...put(-6, 0), yaw: 0 });
@@ -82,7 +82,7 @@ async function folk(browser, url) {
         camera.updateMatrixWorld();
         shared.uEye.value = camera.position.toArray();
         pools.gather(you, t, DT);
-        if (hud.quiet && !pools.busy) pools.tell(you);
+        pools.arrive(you);
         each();
       }
     }
@@ -116,7 +116,7 @@ async function folk(browser, url) {
     const pool = homes.toSorted((p, q) => folk(q, 'prawn').length * 3 + folk(q, 'beadlet').length + folk(q, 'hermit').length * 2 - folk(p, 'prawn').length * 3 - folk(p, 'beadlet').length - folk(p, 'hermit').length * 2)[0];
     stand(pool, 1.7);
     live(9);
-    out.told = said.slice();
+    out.told = said.splice(0);
     out.places = pouch.places.map(([, kind]) => kind);
     // it is not for you while the detector sings, nor in the sky
     out.no = [pools.press(you, at(pool), true), pools.press(you, { x: 0, y: 0.95 })];
@@ -128,7 +128,7 @@ async function folk(browser, url) {
     out.hands = pools.hands.map(({ x, y, z }) => { const ground = land.at(x, z)[0]; return y - ground; });
     live(12);
     out.met = pouch.met.slice();
-    out.words = said.slice(out.told.length);
+    out.words = said.slice();
 
     // where the water is free a finger, and the prawns come
     said.length = 0;
@@ -217,13 +217,14 @@ async function folk(browser, url) {
     said.length = 0;
     out.flood = [pools.still];
     for (let k = 0; k < 500 && pools.busy; k++) { if (low.high < low.level + 0.02) hours.time += 4; live(0.5); } // and then the tide takes its time
-    out.flood.push(pools.busy, low.high - low.level, ever.filter((line) => /the sea/.test(line)).join(' | '), you.kneel); // it says so once
+    out.flood.push(pools.busy, low.high - low.level, you.kneel);
+    out.ever = ever.slice();
     hours.time = EVENING - 160;    // high water
     live(20);
     out.high = [low.high > low.level + 0.05, pools.press(you, at(low)), Boolean(pools.aim(you, at(low), false))];
 
-    const lines = Object.values(LIVES).flatMap(({ words, feels, card: [line] }) => [...words, feels, line]).concat(out.told, said, out.words);
-    out.spelled = lines.filter((line) => ![...line].every((letter) => letter === ' ' || letter === '~' || GLYPHS[letter]));
+    const lines = Object.values(LIVES).flatMap(({ name, feels, card: [line] }) => [name, feels, line]).concat(ever);
+    out.spelled = lines.filter((line) => ![...line].every((letter) => letter === ' ' || GLYPHS[letter]));
     out.long = Object.values(LIVES).map(({ card: [line] }) => line).filter((line) => line.length > 44);
     return out;
   }, LOAD(['pools', 'rock', 'walker', 'hours', 'world', 'water', 'ground', 'spectra', 'ledges', 'later', 'buried', 'sights']));
@@ -231,11 +232,12 @@ async function folk(browser, url) {
   const kinds = Object.keys(seen.count).length;
   check('every ledge has its inhabitants', kinds > 9 && seen.count.beadlet > 10 && seen.count.limpet > 40 && seen.count.prawn > 5, Object.entries(seen.count).map(([kind, many]) => `${many} ${kind}`).join(', '));
   check('each where it can live, and with room about it, always the same ones', !seen.wrong && !seen.crowded && seen.same, `${seen.wrong} wrong, ${seen.crowded} crowded`);
-  check('you hear what this is, and that there is somebody', /rock pools/.test(seen.told[0]) && seen.told.some((line) => /tap the water to kneel/.test(line)) && seen.places.join() === 'pools', seen.told.join(' | '));
+  check('that you have come to one is remembered, and nobody says a word', !seen.told.length && seen.places.join() === 'pools', seen.told.join(' | '));
   check('a tap on the water, and nowhere else', !seen.no[0] && !seen.no[1] && seen.aims && seen.yes[0], `${seen.no}; ${seen.yes}`);
   check('takes you there and down on your knees', seen.knees[0] && seen.knees[1] > 0.6 && seen.knees[2] > 0.27 && seen.knees[2] < 0.8 && seen.knees[5] === 1, `${cm(seen.knees[1])} down, eyes ${cm(seen.knees[2])} over the water, after ${cm(seen.knees[3])}`);
   check('with your hands on the rock', seen.hands.every((high) => high > -0.02 && high < 0.12), seen.hands.map(cm).join(', '));
-  check('whoever you look at for a while, you get to know', seen.met.length > 0 && seen.words.some((line) => line.split(' / ').length === 2), `${seen.met.join(', ')}: ${seen.words.join(' | ')}`);
+  check('whoever you look at for a while, you get to know, one after the other', seen.met.length > 0 && seen.words.length === seen.met.length && seen.words.length < 3 && seen.words.every((line) => !line.includes('/')), `${seen.met.join(', ')}: ${seen.words.join(' | ')}`);
+  check('each only once, and what they feel like once', new Set(seen.ever).size === seen.ever.length, seen.ever.join(' | '));
   check('your hand takes a moment, then there is a ripple', !seen.wait && seen.dipped[0] && !seen.dipped[1] && seen.dipped[2] > 0 && seen.dipped[3], String(seen.dipped));
   check('prawns come to a finger that keeps still', seen.prawns === 0 || (seen.picks[1] && seen.picks[0] > 0), `${seen.picks[0]} of ${seen.picks[2]} near it`);
   check('and it tickles', Boolean(seen.tickles), seen.tickles);
@@ -248,7 +250,7 @@ async function folk(browser, url) {
   check('a step, and you stand again', seen.up[0] > 0.5 && seen.up[1] === 0 && seen.up[2] === 0 && !seen.up[3] && !seen.up[4], String(seen.up));
   check('and on your way there you may change your mind', seen.goes[0] && !seen.goes[1] && !seen.goes[2] && !seen.goes[3], String(seen.goes));
   check('the sign for sitting lets you get up, too', seen.sign[0] && !seen.sign[1] && seen.sign[2] === 0, String(seen.sign));
-  check('it tells when the sea comes, and then you get up', seen.flood[0] && !seen.flood[1] && seen.flood[2] > 0.1 && /the sea is coming back/.test(seen.flood[3]) && seen.flood[4] === 0, `${cm(seen.flood[2])} of it; ${seen.flood[3]}`);
+  check('when the sea comes back you get up', seen.flood[0] && !seen.flood[1] && seen.flood[2] > 0.1 && seen.flood[3] === 0, `${cm(seen.flood[2])} of it`);
   check('at high water there is only the sea', seen.high[0] && !seen.high[1] && !seen.high[2], String(seen.high));
   check('all of it can be spelled, and fits', !seen.spelled.length && !seen.long.length, [...seen.spelled, ...seen.long].join(' | '));
   await page.close();
@@ -277,7 +279,7 @@ async function phone(browser, url) {
       globalThis.hud = (await import('/src/hud.js')).hud;
       const { say } = hud;
       globalThis.said = [];
-      hud.say = (lines, ...rest) => { said.push(...lines.map(({ text }) => text)); say.call(hud, lines, ...rest); };
+      hud.say = (what, ...rest) => { said.push([what.name, what.text].filter(Boolean).join(' / ')); say.call(hud, what, ...rest); };
     });
     await page.waitForFunction(() => shared.uTime.value > 0 && shared.uEye.value[1] !== 1.7, null, { timeout: 150000, polling: 100 });
     await wait(1.5);
@@ -286,8 +288,7 @@ async function phone(browser, url) {
   const until = (what, seconds) => page.waitForFunction(what, null, { timeout: 1000 * seconds, polling: 100 }).then(() => true, () => false);
   const wait = (seconds) => page.evaluate((seconds) => new Promise((done) => { let left = 10 * seconds; const end = performance.now() + 1000 * seconds, frame = () => (--left > 0 || performance.now() < end ? requestAnimationFrame(frame) : done()); frame(); }), seconds);
   await enter();
-  check('on a phone, you are told that there are rock pools', await until(() => said.includes('rock pools'), 180), await page.evaluate(() => said.join(' | ')));
-  check('and that somebody lives in there', await until(() => said.some((text) => text.includes('tap the water to kneel down')), 180));
+  check('on a phone, too, you have come to a place', await until(() => pouch.places.some(([, kind]) => kind === 'pools'), 180), await page.evaluate(() => pouch.places.join(' | ')));
   await wait(1);
   const eye = await page.evaluate(() => shared.uEye.value[1]);
   let down = false;
@@ -319,9 +320,9 @@ async function phone(browser, url) {
   check('a step, and you stand again', up);
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await wait(1);
+  const had = await page.evaluate(() => pouch.met.length);
   await enter();
-  await wait(8);
-  check('another day nobody tells you again', await page.evaluate(() => pouch.met.length > 0 && !said.some((text) => /tap the water to kneel down|^rock pools$/.test(text))), await page.evaluate(() => said.join(' | ')));
+  check('another day you still know them', had > 0 && await page.evaluate(() => pouch.met.length) === had, `${had}`);
   await context.close();
 }
 

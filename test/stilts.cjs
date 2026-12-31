@@ -19,7 +19,7 @@ const check = (name, ok, detail = '') => {
     await page.route('**/src/{main,hud}.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export const hud = { start() {} };' }));
     await page.goto(url);
     await page.evaluate(async () => {
-      const { makeWaders, TOLD } = await import('/src/waders.js'), { hours } = await import('/src/hours.js'), { land, landWaves, shared } = await import('/src/world.js'), { water } = await import('/src/water.js'), { weather } = await import('/src/weather.js');
+      const { makeWaders } = await import('/src/waders.js'), { hours } = await import('/src/hours.js'), { land, landWaves, shared } = await import('/src/world.js'), { water } = await import('/src/water.js'), { weather } = await import('/src/weather.js');
       const DT = 1 / 30, NOON = 800, NIGHT = 60;
       let t = 1000;
       Object.assign(shared, { uFan: { value: [0, 2 * Math.PI, 0, 0] } });
@@ -67,7 +67,7 @@ const check = (name, ok, detail = '') => {
         }
         return did;
       }
-      Object.assign(globalThis, { DT, NOON, NIGHT, TOLD, makeWaders, land, shared, water, weather, hours, someone, nearest, live, now: () => t });
+      Object.assign(globalThis, { DT, NOON, NIGHT, makeWaders, land, shared, water, weather, hours, someone, nearest, live, now: () => t });
     });
     return page;
   }
@@ -102,8 +102,8 @@ const check = (name, ok, detail = '') => {
       near();
       const walks = walkUp(0);
       near();
-      const creeps = walkUp(1), night = live(waders, you, NIGHT, 40), named = Object.keys(TOLD).length;
-      return { same, calm, first, walks, creeps, night, named };
+      const creeps = walkUp(1), night = live(waders, you, NIGHT, 40);
+      return { same, calm, first, walks, creeps, night };
     }, [kind, x, z]);
     await page.close();
     return seen;
@@ -112,10 +112,9 @@ const check = (name, ok, detail = '') => {
   const [flamingo, heron, stork, others] = await Promise.all([visit('flamingo', 1000, 1350), visit('heron', 1575, 1700), visit('stork', -250, 2000), (async () => {
     const page = await open();
     const seen = await page.evaluate(async () => {
-      const { PerspectiveCamera, Scene, WebGLRenderer } = await import('three'), { makeRings } = await import('/src/rings.js'), { GLYPHS } = await import('/src/spectra.js');
+      const { PerspectiveCamera, Scene, WebGLRenderer } = await import('three'), { makeRings } = await import('/src/rings.js');
       const SIDE = 300, tan = Math.tan(0.2);
       shared.uPixel = { value: 2 * tan / SIDE };
-      const letters = Object.values(TOLD).every((text) => [...text].every((letter) => letter === ' ' || GLYPHS[letter]));
 
       // a dance goes through a flock like a wave
       const you = someone(1000, 1350), flock = makeWaders();
@@ -173,7 +172,7 @@ const check = (name, ok, detail = '') => {
       rings.touch(beside.x, beside.z, now() - 0.9, 1);
       rings.step(beside, [], now());
       const level = water.rests(beside.x, beside.z)[0], [flat] = rings.mesh.children, ripples = look(flat, [0, level, 0], 6, 0.9).some;
-      return { letters, danced: begins.size, many: group.birds.length, takes, salutes, warm, dark, wet: wet, shore, seen, ripples, deep: wet_?.deep, above: level - shared.uTide.value };
+      return { danced: begins.size, many: group.birds.length, takes, salutes, warm, dark, wet: wet, shore, seen, ripples, deep: wet_?.deep, above: level - shared.uTide.value };
     });
     await page.close();
     return seen;
@@ -194,7 +193,6 @@ const check = (name, ok, detail = '') => {
   check('you hear them', each(({ walks }, kind) => walks.did.songs[kind === 'stork' ? 'wings' : kind] > 0), tell(({ walks }) => Object.keys(walks.did.songs).join('/')));
   check('a dance goes through the flock like a wave', others.danced > 0.7 * others.many && others.takes > 0.8 && others.takes < 6 && others.salutes > 0.6, `${others.danced} of ${others.many}, from the first to the last ${others.takes.toFixed(1)} s`);
   check('storks circle in the warm air over a meadow, by day, and not in the rain', others.warm.length === 4 && others.warm.every(([far, y]) => far < 130 && y > 25 && y < 90) && !others.dark.length && !others.wet.length && !others.shore.length, others.warm.map(([, y]) => `${y.toFixed(0)} m`).join(', '));
-  check('there is something to tell of each, in letters that there are', others.letters && flamingo.named === 4);
   const { seen } = others;
   check('you see them, a flamingo pink, the others not', ['flamingo', 'heron', 'stork'].every((kind) => seen[kind].near.some > 900) && seen.flamingo.near.red > 1.12 * seen.flamingo.near.green && seen.heron.near.red < 1.1 * seen.heron.near.green, Object.entries(seen).map(([kind, { near }]) => `${kind} ${near.some}`).join(', '));
   check('from afar with fewer feathers, but as large', Object.values(seen).every(({ near, close, far, afar }) => close === 0 && far > 0 && Math.abs(afar / near.some - 1) < 0.45), Object.values(seen).map(({ near, afar }) => `${(100 * afar / near.some).toFixed(0)} %`).join(', '));

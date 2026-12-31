@@ -24,6 +24,7 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
   const turned = new Quaternion(), shown = new Quaternion(), UP = new Vector3(0, 1, 0), ACROSS = new Vector3(1, 0, 0);
   let act = null, goal = null, then = null; // what you do, what for, and what you want after that
   let pressed = false, moving = false, rested = false, will = null, now = 0, aimed; // where you pressed last
+  const noted = new Set();       // the kinds of things that you have been told something about
 
   const away = (you, { x, z }) => Math.hypot(x - you.x, z - you.z);
   /** All there is to be picked up so near you: what lies there, and a stick that floats. */
@@ -66,6 +67,14 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
     return -Math.atan2(you.eye - you.kneel - thing.h, distance - you.lean); // how you look at it
   }
 
+  /** What there is to say about something that you do not keep, when it is the first of its kind. */
+  function remark(thing) {
+    const { shape, own } = thing, { says, flies } = KINDS[shape], some = isFlat(thing) ? flies.slice(1) : says;
+    if (noted.has(shape)) return '';
+    noted.add(shape);
+    return some[Math.floor(own * 9.99) % some.length];
+  }
+
   function* pick(you, thing) {
     combing.leads = !calm && away(you, thing) > ARM;
     const there = yield* approach(you, thing, ARM, () => will, () => moving);
@@ -84,8 +93,7 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
 
     if (KINDS[thing.shape]?.writes) { // that you take along
       sound()?.pick(thing, TRASH);
-      hud.say([{ text: thing.name, y: 0.76, size: 17 }, { text: KINDS[thing.shape].says[0], y: 0.84, size: 10 },
-        { text: hud.touch ? 'tap the sand to write    tap the stick up there to lay it down' : 'click to write    q to lay it down', y: 0.9, size: 10 }], 7);
+      hud.say({ name: thing.name, text: remark(thing) }, 5);
       const lookUp = tilting(you, GAZE);
       pen.rises = over(0.6, (s) => { if (!calm) bend(you, thing, 1 - s); lookUp(s); });
       pen.rises.next();
@@ -113,8 +121,8 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
     camera.add(mesh);
     if (KINDS[thing.shape]?.tosses) { // that goes straight into your hand
       sound()?.pick(thing, TRASH);
-      const lookUp = tilting(you, thing.tossed ? -0.16 : GAZE), { says } = KINDS[thing.shape], words = says[Math.floor(thing.own * 9.99) % says.length], how = skim.hint(you, thing);
-      if (!thing.tossed || how) hud.say([{ text: thing.name, y: 0.76, size: 17 }, { text: words, y: 0.84, size: 10 }, { text: how, y: 0.9, size: 10 }], 6);
+      const lookUp = tilting(you, thing.tossed ? -0.16 : GAZE);
+      if (!thing.tossed) hud.say({ name: thing.name, text: remark(thing) }, 5);
       carry(0, 0);
       const rises = over(0.5, (s) => { if (!calm) bend(you, thing, 1 - s); lookUp(s); }), holds = skim.bear(you, mesh, thing, ask);
       combing.still = false;
@@ -135,10 +143,7 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
       words = describe(thing, pouch.kept.slice(0, -1));
       keep(you);
       shake(...[[18], [40, 5, 100], [55, 9, 120]][kind]);
-    } else {
-      const { says, flies } = KINDS[thing.shape], some = isFlat(thing) ? flies.slice(1) : says;
-      words = some[Math.floor(thing.own * 9.99) % some.length];
-    }
+    } else words = remark(thing);
     sound()?.pick(thing, kind);
     const lookUp = tilting(you, -0.16);
     yield* over(0.85, (s, dt) => {
@@ -147,7 +152,7 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
       carry(s, dt);
     });
     const { shape } = thing, { hums, flies } = KINDS[shape] ?? {};
-    hud.say([{ text: thing.name, y: 0.76, size: mine ? 24 : 17 }, { text: words, y: 0.84, size: 10 }, { text: flies ? skim.hint(you, thing) : '', y: 0.9, size: 10 }]);
+    hud.say({ name: thing.name, text: words });
     const holding = function* () { for (pressed = false; !pressed && !moving;) carry(1, yield); };
     yield* holding();
 
@@ -190,7 +195,7 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
   /** At your ear, the hollow of a shell picks its own notes out of all that sounds around you. */
   function* listen(mesh) {
     const small = 0.5 * mesh.scale.x, large = mesh.scale.x;
-    hud.say([{ text: 'you hear the sea', y: 0.76, size: 17 }, { text: 'or everything there is to hear, in the shape of a shell', y: 0.84, size: 10 }]);
+    hud.hush();
     yield* over(0.6, (s) => {
       sound()?.hark(s);
       mesh.position.lerpVectors(hand, ear, s);
@@ -237,7 +242,6 @@ export function makeCombing(camera, hud, sound, strewn, rings, skim, pen) {
     mesh.visible = false;
     rings.touch(you.x + there.x, you.z + there.z, now, 1.4);
     sound()?.plop({ dx: there.x, dz: there.z, away: there.r }, you);
-    hud.say([{ text: 'back in the sea    it made a difference to this one', y: 0.79, size: 10 }], 5);
     return true;
   }
 

@@ -21,12 +21,8 @@ const KNEEL = 0.72;             // m, down to the sand
 const MOST = 6;                 // holes that are remembered
 const SINGS = 0.35;             // so loud must it be over a hole for you to go on there
 const BROAD = 0.24;             // m, so far beside its middle a thing still comes out of it
-const HAND = 0.18;              // m, thumb to little finger
 const CRUSTED = 0.35;           // of the trash that can. All that is worth keeping does, unless it is of gold
 const FEELS = [[30], [40, 5, 100], [55, 9, 120]]; // how your hand shakes when it is trash, something to keep, a treasure
-
-const ordinal = (n) => n + ((n % 100 > 10 && n % 100 < 14 ? 0 : [0, 'st', 'nd', 'rd'][n % 10]) || 'th');
-const MANY = ['', 'a hand', 'two hands', 'three hands', 'four hands', 'five hands'];
 
 /** How wide the heap is that holds the sand of a hole so deep. Loose, it takes up a fifth more room. */
 const wideOf = (deep) => Math.cbrt(1.2 * 3 / REPOSE * WIDE ** 2 * Math.sqrt(Math.PI) / 2 * deep);
@@ -38,7 +34,6 @@ export function makeDigging(camera, hud, sound) {
   let act = null, pressed = false, moving = false, down = false, patience = 0; // down: on your knees
   let site = null, facing = 0, since = 9; // the hole you are at, which way you look at it, and how long ago the last scoop was, s
   let will = null;              // what you want to do now
-  const told = {}, still = (what, most) => (told[what] = (told[what] ?? 0) + 1) <= most; // whether you are to be told that again
 
   const surface = (you, { x, z }) => land.at(x - you.x, z - you.z)[0];
   const away = (you, hole) => Math.hypot(hole.x - you.x, hole.z - you.z);
@@ -112,34 +107,22 @@ export function makeDigging(camera, hud, sound) {
     yield* over(0.3, (s) => { heap.holds = holds + more * s; });
     trowel.go(null, 0.4);
     if (thing) yield* behold(you, hole, thing, mesh);
-    else astray(you, hole);
   }
 
-  /** There was nothing in that hole, and will not be: but what sang lies beside it, and you are told where. */
-  function astray(you, hole) {
-    const heard = around(hole, 0.8).map((one) => ({ ...one, off: Math.hypot(one.x - hole.x, one.z - hole.z) })).sort((a, b) => a.off - b.off)[0];
-    if (!heard || heard.off < BROAD || listen(heard, 0).level < listen(hole, 0).level + 0.1) return;
-    const dx = heard.x - hole.x, dz = heard.z - hole.z, right = dx * Math.cos(you.yaw) - dz * Math.sin(you.yaw), ahead = -dx * Math.sin(you.yaw) - dz * Math.cos(you.yaw);
-    const where = Math.abs(right) > Math.abs(ahead) ? `to the ${right > 0 ? 'right' : 'left'}` : ahead > 0 ? 'further on' : 'nearer to you';
-    hud.say([{ text: `not here    it is louder ${MANY[Math.max(1, Math.round(heard.off / HAND))]} ${where}`, y: 0.7, size: 10 }], 5);
-  }
-
-  /** Now you know what it is, and it is yours. Returns what you are told. */
+  /** Now you know what it is, and it is yours. Returns what you are told: of trash no more than its name, once you have had enough of it. */
   function name(you, thing) {
-    const { kind, notes, missed, found, out, key } = thing, again = take(thing), lost = key.split(',', 2).join();
+    const again = take(thing);
     keep(you);
-    const note = kind === TRASH ? notes[again - 1] ?? `your ${ordinal(again)}` : describe(thing, pouch.kept.slice(0, -1));
-    const same = out && pouch.kept.slice(0, -1).some(([, other]) => other.split(',', 2).join() === lost) && out;
-    const wanted = missed && pouch.missed.includes(key) && 'the very one that was lost here';
-    return [{ text: thing.name, y: 0.76, size: kind === TRASH ? 17 : 24 }, { text: note, y: 0.84, size: 10 }, { text: found || same || wanted || '', y: 0.89, size: 10 }];
+    return { name: thing.name, text: thing.kind === TRASH ? thing.notes[again - 1] : describe(thing, pouch.kept.slice(0, -1)) };
   }
 
-  /** You rub it until it is bare, or knock it against your boot, or walk off. */
+  /** You rub it until it is bare, or knock it against your boot, or walk off. As long as you do not, a ring goes to and fro on it as your finger might. */
   function* rub(thing, show) {
-    hud.say([{ text: thing.lump, y: 0.76, size: 17 }, { text: !still('rub', 3) ? '' : hud.touch ? 'rub it with a finger' : 'rub it with the mouse', y: 0.84, size: 10 }]);
-    let on = 0, felt = 0;
+    hud.say({ name: thing.lump });
+    let on = 0, felt = 0, waits = 0;
     for (pressed = false; !pressed && !moving && crust.bare < ENOUGH;) {
       const dt = yield, rubs = crust.rub(will.nib, dt);
+      hud.rubs.asks = (waits = rubs ? 0 : waits + dt) > 1.6;
       on += (Number(rubs) - on) * (1 - Math.exp(-9 * dt));
       show(dt * (1 - on));       // it does not turn under your finger
       sound()?.rub(crust.speed, crust.side, crust.bare);
@@ -177,7 +160,7 @@ export function makeDigging(camera, hud, sound) {
     if (caked) yield* rub(thing, show);
     const words = name(you, thing);
     hud.say(words);
-    digging.tells = { name: thing.name, more: words[1].text };
+    digging.tells = { name: thing.name, more: words.text ?? digging.tells.more };
 
     // look at it as long as you like
     yield* over(0.5, (s, dt) => show(dt));
@@ -201,8 +184,6 @@ export function makeDigging(camera, hud, sound) {
     camera.remove(mesh);
     digging.held = digging.tells = null;
     mesh.traverse(({ geometry }) => geometry.dispose());
-    const why = thing.id < 0 ? 'iron hides what lies beside it' : 'there is more';
-    if (more && still(why, 2)) hud.say([{ text: `the hole still sings    ${why}`, y: 0.7, size: 10 }], 6);
   }
 
   const digging = {
@@ -213,6 +194,7 @@ export function makeDigging(camera, hud, sound) {
     tells: null,                // what that is, as you know it by now: { name, more }
     /** The hole that you kneel at: { x, z, deep }. */
     get pit() { return act || down ? site : null; },
+
     /** Whether some hole has not given up its thing yet. */
     get open() { return holes.some((hole) => !hole.filling); },
 
@@ -228,7 +210,7 @@ export function makeDigging(camera, hud, sound) {
       if (act) return;
       const spot = meant(you, coil);
       if ([0, 1, 2, 3, 4].some((n) => land.rock(spot.x - you.x + Math.sign(n) * EDGE * Math.cos(n * Math.PI / 2), spot.z - you.z + Math.sign(n) * EDGE * Math.sin(n * Math.PI / 2)))) {
-        hud.say([{ text: 'rock    dig where there is sand between', y: 0.7, size: 10 }], 4);
+        hud.say({ text: 'this is rock' }, 4);
         sound()?.clink();
         shake(12, 1, 40);
         return;

@@ -16,7 +16,7 @@ const check = (name, ok, detail = '') => {
   const page = await (await browser.newContext({ viewport: { width: 200, height: 430 }, hasTouch: true, isMobile: true })).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  const main = readFileSync(join(__dirname, '../src/main.js'), 'utf8').replace('const hint = makeHint();', (line) => `${line} Object.assign(globalThis, { you, hours, hud, dog, digging, seals, rock, birth: () => arrival, everybody: () => parties });`);
+  const main = readFileSync(join(__dirname, '../src/main.js'), 'utf8').replace('const visit = { begun: undefined };', (line) => `${line} Object.assign(globalThis, { you, hours, hud, dog, digging, seals, rock, birth: () => arrival, everybody: () => parties });`);
   await page.route('**/src/main.js', (route) => route.fulfill({ contentType: 'text/javascript', body: main }));
   await page.route('**/src/pace.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'let n = 0; export const makePace = () => ({ get quality() { return globalThis.doing && ++n % 90 > 45 ? 0.2 : 0.16; }, restart() {}, look() {}, lap() {} });' })); // the picture itself does not matter here
   await page.addInitScript(() => {

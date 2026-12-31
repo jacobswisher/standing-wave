@@ -14,12 +14,9 @@ const FAR = 95, MORE = 13, MOST = 340; // m: how far you see on level ground; ho
 const EYE = 1.7, ABOUT = [80, 230]; // m, how high your eyes are over it; and how far around you it is measured
 const DRY = -0.9;                  // m: what lies deeper is sea
 
-/** What the lands are called, and what there is to say about them when you first come there. */
+/** What the lands are called. */
 export const NAMES = {
-  black: ['the black shore', 'a volcano made this sand'], shore: ['the shore', ''], dunes: ['the great dunes', 'the wind is still building them'],
-  heath: ['the heath', 'heather, peat, and paths that somebody else has trodden'], wood: ['the pine wood', 'it was planted to hold the sand. nobody has counted the trees since'],
-  salt: ['the salt flats', 'once in a while the sea comes in, and forgets to leave'], marsh: ['the marsh', 'the tide goes in and out along its creeks'],
-  meadow: ['the meadows', 'grass and wind, all the way to the sea'], shallows: ['the shallows', 'white sand, and nowhere deep'],
+  black: 'the black shore', shore: 'the shore', dunes: 'the great dunes', heath: 'the heath', wood: 'the pine wood', salt: 'the salt flats', marsh: 'the marsh', meadow: 'the meadows', shallows: 'the shallows',
 };
 
 const middle = (n) => [south + cell * (Math.floor(n / columns) + 0.5), west + cell * (n % columns + 0.5)];

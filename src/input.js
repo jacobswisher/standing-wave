@@ -212,7 +212,7 @@ export function makeInput(hud, begin) {
     hud.greet();
   });
   document.addEventListener('pointerlockerror', () => {
-    if (!refused) hud.say([{ text: 'drag to look    click to dig', y: 0.84, size: 10 }], 5);
+    if (!refused) hud.say({ text: 'drag to look, click to dig' }, 5);
     refused = true;
   });
   addEventListener('contextmenu', (e) => e.preventDefault());

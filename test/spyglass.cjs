@@ -1,5 +1,5 @@
 // The spyglass: which fingers, buttons and wheels bring things closer, and which do not; what puts it away; that everything is as it was afterwards; what there is to
-// look at by night, and that Jupiter's moons keep time; what is said of it; and that a pinch on a phone does all that in a real walk.
+// look at by night, and that Jupiter's moons keep time; what a postcard says of it; and that a pinch on a phone does all that in a real walk.
 const { chromium } = require('playwright');
 
 let failed = 0;
@@ -121,7 +121,7 @@ const round = (v, digits = 2) => (typeof v === 'number' ? Number(v.toFixed(digit
     check('over the map it is the map that comes closer', map[0] === 1 && map[1] === false);
   }
 
-  /** What it does, what there is to see, and what is said. */
+  /** What it does, and what there is to see. */
   async function glass() {
     const page = await open({ width: 300, height: 300 });
     const seen = await page.evaluate(async () => {
@@ -168,40 +168,18 @@ const round = (v, digits = 2) => (typeof v === 'number' ? Number(v.toFixed(digit
       for (let t = 0; t < 6000; t++) { const now = moonsAt(t), next = moonsAt(t + 1); if ([0, 1, 2].every((k) => Math.abs(now[k] / far[k]) < 0.25) && new Set([0, 1, 2].map((k) => now[k] < next[k])).size === 1) meets++; }
       Object.assign(out, { far, meets });
 
-      // by night: each of them is told of once, if you look there, closely enough
       landWaves.observe(0, 0, 0);
-      const you = { yaw: 0, pitch: 0 }, heard = [], at = (hour) => { hours.time = hour; hours.step(0); }, towards = ([x, y, z], aside = 0) => Object.assign(you, { yaw: Math.atan2(-x, -z) + aside, pitch: Math.asin(y) });
+      const you = { yaw: 0, pitch: 0 }, at = (hour) => { hours.time = hour; hours.step(0); }, towards = ([x, y, z], aside = 0) => Object.assign(you, { yaw: Math.atan2(-x, -z) + aside, pitch: Math.asin(y) });
       weather.gloom = 0;
-      const sky = { moon: () => shared.uMoon.value, venus: () => shared.uWander.value.slice(0, 3), jupiter: () => shared.uWander.value.slice(3, 6), saturn: () => shared.uWander.value.slice(6, 9) }, told = {};
-      for (const [name, where] of Object.entries(sky)) {
-        let best = null;
-        for (let hour = 1350; hour < 1350 + DAY / 2; hour += 10) { at(hour); const [, high] = where(); if (shared.uSun.value[1] < -0.06 && (!best || high > best[1])) best = [hour, high]; }
-        at(best[0]);
-        const tell = () => { const met = glass.meets((what) => heard.includes(what), you); return met && met[0] === name ? met[1] : null; };
-        towards(where());
-        const bare = tell();
-        steps({ closer: 9 }, 100);
-        const there = tell(), aside = (towards(where(), 0.4), tell());
-        towards(where());
-        heard.push(name);
-        told[name] = { words: there, bare, aside, again: tell(), high: best[1], long: Math.hypot(...where()) };
-        weather.gloom = 1;
-        heard.pop();
-        told[name].clouds = tell();
-        weather.gloom = 0;
-        steps({ ahead: 1 }, 200);
-      }
-      out.told = told;
-      // and the Milky Way, whose pole is among the stars in sky.js
-      at(1500);
-      const pole = [-0.817, 0.077, -0.572], { value: m } = shared.uStars, off = (d) => Math.abs([0, 1, 2].reduce((sum, i) => sum + pole[i] * (m[i] * d[0] + m[3 + i] * d[1] + m[6 + i] * d[2]), 0));
-      const ways = Array.from({ length: 4000 }, (_, k) => { const y = 0.5 + 0.4 * (k % 97) / 97, r = Math.sqrt(1 - y * y); return [r * Math.cos(2.39996 * k), y, r * Math.sin(2.39996 * k)]; }).sort((a, b) => off(a) - off(b));
-      steps({ closer: 9 }, 100);
-      const band = [ways[0], ways.at(-1)].map((way) => { towards(way); return glass.meets((what) => what !== 'milky way', you); });
-      out.band = [band[0]?.[1], band[1], off(ways[0]) < 0.02 && off(ways.at(-1)) > 0.5];
-      steps({ ahead: 1 }, 200);
+      const sky = { moon: () => shared.uMoon.value, venus: () => shared.uWander.value.slice(0, 3), jupiter: () => shared.uWander.value.slice(3, 6), saturn: () => shared.uWander.value.slice(6, 9) };
+      // by night each of them is up there at some time, and as far as all of the sky
+      out.high = Object.entries(sky).map(([name, where]) => {
+        let best = [0, 0];
+        for (let hour = 1350; hour < 1350 + DAY / 2; hour += 10) { at(hour); const [x, high, z] = where(); if (shared.uSun.value[1] < -0.06 && high > best[0]) best = [high, Math.hypot(x, high, z)]; }
+        return [name, ...best];
+      });
 
-      // the sun: whoever looks at it through this is told not to
+      // the sun: nobody can look into it through this
       const sunny = (hour, aside, power) => { at(hour); towards(shared.uSun.value, aside); steps({ closer: power }, 100); const is = glass.dazzled(you, 80); steps({ ahead: 1 }, 200); return is; };
       out.sun = { into: sunny(1000, 0, 4), aside: sunny(1000, 0.5, 4), bare: sunny(1000, 0, 1), night: (at(1500), towards(shared.uSun.value), steps({ closer: 4 }, 100), glass.dazzled(you, 80)) };
       steps({ ahead: 1 }, 200);
@@ -225,12 +203,11 @@ const round = (v, digits = 2) => (typeof v === 'number' ? Number(v.toFixed(digit
       };
       out.cards = [['moon', 1560], ['venus', 1385], ['jupiter', 1560], ['saturn', 1440]].map(([name, hour]) => { at(hour); const way = [...sky[name]()]; return [show(way, 8, hour), show(way, 1, hour)]; });
       shared.uPower.value = 1;
-      out.words = [...Object.values(told).map(({ words }) => words), out.band[0], ...out.cards.flat()].filter(Boolean);
-      out.good = /^[0-9a-z.:,'\-@_/ ~]*$/.test(out.words.join(''));
+      out.good = /^[0-9a-z.:,'\-@_/ ]*$/.test(out.cards.flat().join(''));
       return out;
     });
     await page.close();
-    const { stays: stays2, idle, little, rises, rests, most, walks, again, lets, busy, usual, MOST, turns, far, meets, told, band, sun, pupils, cards, good } = seen, grows = (went) => went.every((v, n) => !n || v >= went[n - 1] - 1e-9), one = ({ power, up, shows }) => power === 1 && !up && !shows;
+    const { stays: stays2, idle, little, rises, rests, most, walks, again, lets, busy, usual, MOST, turns, far, meets, high, sun, pupils, cards, good } = seen, grows = (went) => went.every((v, n) => !n || v >= went[n - 1] - 1e-9), one = ({ power, up, shows }) => power === 1 && !up && !shows;
     check('nothing happens while you do not use it', one(idle) && !idle.changes);
     check('who has not spread their fingers far has it back in the pocket', little[0].power > 1.1 && one(little[1]));
     check('it draws closer at once, and smoothly, and stays there', grows(rises.went) && Math.abs(rises.power - 3) < 0.01 && rises.went[5] > 1.5 && rises.went[0] < 1.4 && rises.up && rises.shows && rests.power === 3 && rests.changes < 5, rises.went.filter((_, n) => n % 6 === 0).slice(0, 6).map((v) => round(v)).join(' '));
@@ -242,15 +219,14 @@ const round = (v, digits = 2) => (typeof v === 'number' ? Number(v.toFixed(digit
     check('it needs a free hand', busy[0].power > 7 && one(busy[1]) && one(busy[2]));
     check("three of jupiter's moons keep time, one to two to four, and the fourth does not", Math.abs(turns[2] / turns[1] - 2) < 0.01 && Math.abs(turns[2] / turns[0] - 4) < 0.02 && Math.abs(turns[3] / turns[2] - 2.33) < 0.02, turns.join(', '));
     check('never do these three meet, and each stays on its own path', meets === 0 && far.every((v, k) => Math.abs(v - [5.9, 9.4, 15, 26.3][k]) < 0.1), far.map((v) => round(v, 1)).join(', '));
-    for (const [name, { words, bare, aside, again: twice, clouds, high, long }] of Object.entries(told)) check(`${name}: you are told once, if you look there closely`, words && !bare && !aside && !twice && !clouds && high > 0.15 && Math.abs(long - 1) < 1e-3, `${words}; ${round(high)} high`);
-    check('and so you are of the milky way, but not beside it', band[0] && !band[1] && band[2], band[0]);
+    check('moon and planets are to be seen by night, each at its time', high.every(([, up, long]) => up > 0.15 && Math.abs(long - 1) < 1e-3), high.map(([name, up]) => `${name} ${round(up)} high`).join(', '));
     check('nobody looks into the sun through it', sun.into && !sun.aside && !sun.bare && !sun.night);
     check('your pupils close for the moon, and for nothing beside it', pupils[0] === 1 && pupils[1] < 0.4 && pupils[2] > 0.95, pupils.map((v) => round(v)).join(', '));
     check('a postcard tells what you saw through it, and only then', cards.every(([close, bare], n) => close.includes(['the moon', 'the evening star', 'jupiter', 'saturn'][n]) && !bare.includes(['the moon', 'the evening star', 'jupiter', 'saturn'][n])), cards.map(([close]) => close).join('; '));
     check('there is a letter for all of it', good);
   }
 
-  /** A real walk on a phone: two fingers, a step, a sentence. */
+  /** A real walk on a phone: two fingers, a step. */
   async function walk() {
     const context = await browser.newContext({ viewport: { width: 280, height: 480 }, deviceScaleFactor: 0.5, hasTouch: true, isMobile: true }), page = await context.newPage(), errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -259,16 +235,15 @@ const round = (v, digits = 2) => (typeof v === 'number' ? Number(v.toFixed(digit
     await page.addInitScript(() => localStorage.setItem('standing-wave', JSON.stringify({ dug: [], found: {}, kept: [], heard: [], lands: ['shore'], at: { x: -16.8, z: 348, yaw: 0.18 }, time: 1500 })));
     await page.goto(url);
     await page.evaluate(async () => {
-      const { lens, shared } = await import('/src/world.js'), { hud } = await import('/src/hud.js'), { pouch } = await import('/src/buried.js'), { say } = hud, said = [];
-      hud.say = (lines, ...more) => { said.push(lines.map(({ text }) => text).join(' / ')); return say.call(hud, lines, ...more); };
+      const { lens, shared } = await import('/src/world.js'), { hud } = await import('/src/hud.js'), { pouch } = await import('/src/buried.js');
       const { uTime } = shared;
       let { value } = uTime;
-      Object.assign(globalThis, { lens, shared, pouch, said, hud, frames: 0 });
+      Object.assign(globalThis, { lens, shared, pouch, hud, frames: 0 });
       Object.defineProperty(uTime, 'value', { get: () => value, set: (to) => { value = to; globalThis.frames++; } });
     });
     const after = (n) => page.evaluate((n) => { globalThis.until = globalThis.frames + n; }, n).then(() => page.waitForFunction(() => globalThis.frames >= globalThis.until, null, { timeout: 60000 }));
     const touch = await context.newCDPSession(page), fingers = (type, ...at) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) });
-    const look = () => page.evaluate(() => ({ power: lens.power, shares: shared.uPower.value, pixel: shared.uPixel.value, yaw: -shared.uFan.value[0], at: [...shared.uPlace.value], glass: hud.glass, said: [...said] }));
+    const look = () => page.evaluate(() => ({ power: lens.power, shares: shared.uPower.value, pixel: shared.uPixel.value, yaw: -shared.uFan.value[0], at: [...shared.uPlace.value], glass: hud.glass }));
     await page.waitForFunction(() => globalThis.frames > 8 && shared.uPsi.value > 0.99, null, { timeout: 90000 });
     await page.touchscreen.tap(140, 300);
     await after(6);

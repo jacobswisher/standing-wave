@@ -29,7 +29,7 @@ async function ways(browser, url) {
       window.claude = claude;
       Object.defineProperty(navigator, 'canShare', { configurable: true, value: share && (() => true) });
       Object.defineProperty(navigator, 'share', { configurable: true, value: share });
-      const said = [], hud = { touch, say: (lines) => said.push(...lines.map(({ text }) => text)), hush() { said.push('-'); } }, cards = makePostcards(hud, () => null), before = pouch.cards;
+      const said = [], hud = { touch, say: ({ text }) => said.push(text), hush() { said.push('-'); } }, cards = makePostcards(hud, () => null), before = pouch.cards;
       const picture = document.createElement('canvas'), [w, h] = cards.size;
       Object.assign(picture, { width: w, height: h });
       const live = (seconds, moves = false) => { for (let t = 0; t < seconds; t += 0.05) cards.step(moves, 0.05); };
@@ -40,6 +40,7 @@ async function ways(browser, url) {
     }
     const tap = (at) => async (cards, live) => { cards.press(at); await wait(250); live(0.2); };
     const kept = [], store = (error) => ({ use: async (what) => (what === 'downloads' ? { save: async (file) => { if (error) throw Object.assign(new Error(error), { code: error }); kept.push([file.filename, file.data.type, file.data.size]); } } : null) });
+    pouch.cards = 0;
     out.claude = await one({ claude: store() }, tap(middle));
     out.kept = kept.splice(0)[0];
     out.declined = await one({ claude: store('declined') }, tap(middle));
@@ -70,7 +71,8 @@ async function ways(browser, url) {
   const { claude, kept, declined, refused, missing, shared, handed, aborted, unable, desk, beside, walks } = seen;
   const gone = ({ said, shown, more }, words) => !shown && more === 1 && said.endsWith(words), stays = ({ shown, more, links }) => shown && !more && !links;
   check('tap it, and claude.ai keeps it, if you are there', gone(claude, 'saved') && kept[0] === 'standing wave.jpg' && kept[1] === 'image/jpeg' && kept[2] > 5e3, `${kept}`);
-  check('unless you would rather not', stays(declined) && !/no way/.test(declined.said));
+  check('unless you would rather not', stays(declined));
+  check('you are told how with the first one, and with no other', /tap it to keep it/.test(claude.said) && [declined, shared, desk].every(({ said }) => !/keep it/.test(said)), claude.said);
   check('and if it cannot, you are told what else to do', stays(refused) && stays(missing) && [refused, missing].every(({ said }) => /screenshot/.test(said)));
   check('a phone asks who is to have it', gone(shared, 'on its way') && handed.join() === 'standing wave.jpg,image/jpeg' && stays(aborted), `${handed}`);
   check('or saves it, as everything else does', gone(unable, 'saved') && gone(desk, 'saved') && unable.links === 'standing wave.jpg' && desk.links === 'standing wave.jpg');
@@ -85,7 +87,7 @@ async function open(browser, url, options, pouch) {
   page.on('pageerror', (e) => check('no errors', false, e.message));
   page.on('console', (message) => { if (message.type() === 'error') check('no errors', false, message.text().slice(0, 300)); });
   await page.route('**/src/pace.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export const makePace = () => ({ quality: 0.4, restart() {}, look() {}, lap() {} });' }));
-  const main = readFileSync(join(__dirname, '../src/main.js'), 'utf8').replace('const hint = makeHint();', (line) => `${line} Object.assign(globalThis, { you, camera, hours, shared, detector, renderer, cards, arrived: () => arrival.here.has(aurora) });`);
+  const main = readFileSync(join(__dirname, '../src/main.js'), 'utf8').replace('const visit = { begun: undefined };', (line) => `${line} Object.assign(globalThis, { you, camera, hours, shared, detector, renderer, cards, arrived: () => arrival.here.has(aurora) });`);
   await page.route('**/src/main.js', (route) => route.fulfill({ contentType: 'text/javascript', body: main }));
   await page.addInitScript((kept) => {
     localStorage.setItem('standing-wave', kept);
@@ -98,7 +100,7 @@ async function open(browser, url, options, pouch) {
   await page.evaluate(async () => {
     const { hud } = await import('/src/hud.js'), { say } = hud, { take } = cards;
     globalThis.said = [];
-    hud.say = (lines, ...rest) => { said.push(lines.map(({ text }) => text).join(' / ')); return say.call(hud, lines, ...rest); };
+    hud.say = (what, ...rest) => { said.push([what.name, what.text].filter(Boolean).join(' / ')); return say.call(hud, what, ...rest); };
     cards.take = (picture, words) => { globalThis.taken = { words, size: [picture.width, picture.height], coil: detector.mesh.visible }; return take.call(cards, picture, words); };
     globalThis.frames = (n) => new Promise((done) => { (function next() { if (n--) requestAnimationFrame(next); else done(); })(); });
     /** Puts you somewhere, at some time, and lets the world around you come. */
@@ -142,7 +144,7 @@ async function desk(browser, url) {
   await page.evaluate(() => frames(12));
   const lies = await page.evaluate(() => { const { left, right, top, bottom } = cards.canvas.getBoundingClientRect(); return [(left + right) / 2 / innerWidth, (top + bottom) / 2 / innerHeight]; });
   check('it lies in the middle, a little higher', Math.abs(lies[0] - 0.5) < 0.02 && Math.abs(lies[1] - 0.43) < 0.03, `${lies.map((v) => v.toFixed(2))}`);
-  check('and you are told what to do with it', (await page.evaluate(() => said.at(-1))) === 'click to keep it    or just walk on');
+  check('and you are told what to do with it', (await page.evaluate(() => said.at(-1))) === 'click to keep it');
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.keyboard.press('KeyE')]);
   const { size, rim, colours, words, below, stamped } = await look(page, readFileSync(await download.path()).toString('base64'));
   check('a press, and you have it as a file', download.suggestedFilename() === 'standing wave.jpg' && size.join() === '1800,1200', download.suggestedFilename());
@@ -194,22 +196,20 @@ async function phone(browser, url) {
   await page.touchscreen.tap(195, 400);                // this one only starts the walk
   await page.evaluate(() => put({ x: 46, z: 315, yaw: -2.2, pitch: -0.12, time: 1090 }));
   // stand and look for a while
-  const hint = await page.evaluate(async () => {
+  const words = await page.evaluate(async () => {
     said.length = 0;
     later += 76000;
-    for (let n = 0; n < 400 && !said.some((line) => /postcard/.test(line)); n++) { await frames(1); hours.time = 1090; later += 100; }
-    return said.filter((line) => /postcard/.test(line)).join(' | ') || `only ${said.join(' | ')}`;
+    for (let n = 0; n < 100; n++) { await frames(1); hours.time = 1090; later += 100; }
+    return said.join(' | ');
   });
-  check('whoever stands and looks at something is told, once', hint === 'worth a postcard    tap the little picture up there', hint);
+  check('nobody talks to you while you stand and look', !words, words);
   await page.touchscreen.tap(390 - 37, 88);
   await page.waitForFunction(() => cards.shown, null, { timeout: 60000 });
   check('tap the little picture, and there is a card, as high as your phone', (await page.evaluate(() => taken.size.join())) === '1088,1568');
   await page.evaluate(() => frames(12));
-  check('and what you can do', (await page.evaluate(() => said.at(-1))) === 'tap it to keep it    or just walk on');
+  check('and what you can do', (await page.evaluate(() => said.at(-1))) === 'tap it to keep it');
   await page.touchscreen.tap(195, 740);
   await page.waitForFunction(() => !cards.shown, null, { timeout: 60000 });
-  const quiet = await page.evaluate(async () => { said.length = 0; later += 90000; for (let n = 0; n < 60; n++) { await frames(1); later += 100; } return !said.some((line) => /postcard/.test(line)); });
-  check('and not told again', quiet);
   await page.close();
 }
 

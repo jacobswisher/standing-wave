@@ -45,7 +45,7 @@ sit down in the sand and see who comes, or build a castle there. And whatever yo
   <img src="docs/storm.jpg" width="99%" alt="The end of a storm, on the first evening. A lightning strikes behind a lagoon, in the middle of a double rainbow, and the water mirrors it. The cloud above it glows violet, a pale moon hangs beside it, and a few last drops of rain fall.">
   <img src="docs/thunder.jpg" width="99%" alt="Before sunrise. On one side the sky is gold and purple over the dunes, on the other a storm cloud still hangs, and a lightning runs down from its rim. Water, trees and lightning are all there twice, once in the mirror of the lagoon.">
   <img src="docs/rainbow.jpg" width="99%" alt="A double rainbow over the water, mirrored in it, with trees on the shore and grey cloud behind.">
-  <img src="docs/crust.jpg" width="99%" alt="A lump of sand held up before the setting sun, a lagoon and a lighthouse. Its upper half has been rubbed off, and out of it looks the dial of a silver watch. The words say: something round and heavy, rub it with the mouse.">
+  <img src="docs/crust.jpg" width="99%" alt="A lump of sand held up before the setting sun, a lagoon and a lighthouse. Its upper half has been rubbed off, and out of it looks the dial of a silver watch. The words say: something round and heavy.">
   <img src="docs/company.jpg" width="99%" alt="Sitting on the beach before sunset. The sun is gold and the sky orange to violet. A gull stands on the rippled sand a few steps away and throws a long shadow, a pale crab feeds nearer by, a bare tree stands in the shallows, and the coil of the detector lies in front of you.">
   <img src="docs/glass.jpg" width="99%" alt="A smooth piece of green glass held up before the setting sun over a lagoon. Its rim is pale where the light has little way to go through it. The words say: green glass, somebody had a good summer, and this is left of it.">
   <img src="docs/skip.jpg" width="99%" alt="Night at the edge of a lagoon. Where a stone has skipped over the water, rings of blue light run out one behind the other, the last with a small spray above it. Behind them a lighthouse sends out its beam under the moon and northern lights.">
@@ -62,8 +62,8 @@ sit down in the sand and see who comes, or build a castle there. And whatever yo
   <img src="docs/swimmer.jpg" width="99%" alt="Night. A seal swims past under water, drawn in blue light by the water it stirs. A glowing wake winds away behind its tail. On the surface lie the green reflections of northern lights.">
   <img src="docs/shallows.jpg" width="99%" alt="Noon, up to the knees in clear water. Nets of sunlight on the sandy bed, lacy foam, and a school of little fish. On the far shore stand a pine, a bare tree and a lighthouse.">
   <img src="docs/sweeping.jpg" width="49%" alt="A wreck in front of the setting sun. The coil hangs over the sand in its long shadow, and the display reads 17.">
-  <img src="docs/find.jpg" width="49%" alt="A gold ring held up in front of a wreck, before the setting sun. The words say: engraved inside: always, 1957. The very one that was lost here.">
-  <img src="docs/cloth.jpg" width="49%" alt="Three dozen finds laid out on a cloth beside the detector, among them a compass, a padlock, a toy car, a green bottle, sea glass in six colours and a rubber duck. Stitched rings show where some are still missing.">
+  <img src="docs/find.jpg" width="49%" alt="A gold ring with a blue stone, held up beside a wreck on the edge of a meadow. The words say: gold ring with a stone, a sapphire, somebody searched for days.">
+  <img src="docs/cloth.jpg" width="49%" alt="Four dozen finds laid out on a cloth beside the detector, among them a compass, a padlock, a horseshoe, a green bottle, a pocket watch and sea glass in many colours. Stitched rings show where some are still missing. Below it says: 51 of 68 kinds of things.">
   <img src="docs/night.jpg" width="49%" alt="The same wreck by night. The surf glows, northern lights hang over it, a lighthouse sends out its beam, and a kite with a lamp stands high up.">
   <img src="docs/shadow.jpg" width="99%" alt="Evening. The long shadow of somebody in a hat, a metal detector in their right hand, falls over rippled sand towards a lagoon. Beside it stands a bare, bleached tree with a shadow of its own.">
 </p>
@@ -117,6 +117,11 @@ No build step, nothing to install: three.js 0.185.1 (MIT) is in `vendor/`, unmod
 A phone shakes in your hand when the detector sings, when the trowel goes in and when a find comes
 out.
 
+How all of this is done stands on the first screen, and beside the signs there. After that hardly anybody talks to you. What you
+pick up tells its name and, if there is one, its story. If something cannot be done where you are, you hear why, in a few words. Of what
+you have not asked for there is only the name of a land when you first come to it, whom you see in a rock pool, and that the sea is too deep to go on, and
+never within a minute of the last words. Where to dig nobody tells you, neither people nor dog: that is what the detector is for.
+
 ## The island
 
 It is 3.7 km from south to north and 3 km from west to east, with 5.5 km² of dry land. To walk straight across takes about 20 minutes, to
@@ -156,7 +161,7 @@ around the island it is (`src/isle.js`). Six more waves tear the foam: holes ope
 
 Walk, and the coil swings in time with your steps. The edge of its field tells you, faintly, that something lies
 within a forearm of it. Stand still, and it goes where you look: find the loudest spot and dig. One press is one
-scoop, some 12 cm deep. If the hole still sings, dig again; if you missed, you are told where it is louder.
+scoop, some 12 cm deep. If the hole still sings, dig again.
 
 The detector works like a real one. Metal answers the coil's wave with a weaker, later copy of it;
 how weak tells size and distance, how late tells the metal. The display shows that answer as a point
@@ -236,9 +241,9 @@ groove. The sand that was pushed aside stands along it (`src/strokes.js`, `src/t
 
 Sit down near the water, where the sand is damp, and press it. You take a handful, wet as it is, and let it drip: every
 drop stays where it falls, on top of the last, and towers grow. Hold still and they grow slender, move and you draw a wall.
-What gets too steep slides. The highest you ever built is kept, and so are your last three castles.
+What gets too steep slides. Your last three castles are kept.
 
-Then the sea comes for it, as it does for all of them. You are told when that will be. The first waves only wet its foot,
+Then the sea comes for it, as it does for all of them. The first waves only wet its foot,
 the next ones eat into the side they come from, and soon there is a beach again. Farther up, rain takes longer to do the same. So do
 you, if you walk over it. A castle is a height every four millimetres (`src/towers.js`), a drop is a packet of waves, and so is
 every wart on it (`src/drip.js`).
@@ -301,8 +306,8 @@ along whenever it feels like it: runs ahead, puts its nose into everything, sees
 down when you stand about and lies down beside you when you sit. When you dig it watches as if nothing better had ever
 happened. In the end it goes home for supper, and another time it is back.
 
-It knows where a whistle lies that somebody used to call it with, digs there a little, and looks at you. The rest is up to
-you. Blow it, and the dog comes from wherever it is. After that it shows you other things that it smells under the sand.
+Somebody used to call it with a whistle, and lost that. Once you two are friends it lies in the sand somewhere ahead of you while you
+search, and if you walk past it, ahead of you again. The dog will not show you where. Blow it, and it comes from wherever it is.
 
 Short sticks are for throwing. It runs for them, swims for them, lays them at your feet and would do nothing else until
 nightfall. A stone is no stick, and it knows. It does not go out on a jetty, nor anywhere near seals: there it sits down
@@ -319,8 +324,7 @@ Wrecks, old jetties, rowing boats, driftwood fires, bell buoys and lighthouses s
 inland, one every 200 m or so, each where land and water suit it. You can walk out on a jetty, hear a bell from
 200 m away, and see a lighthouse from farther than that. People lost more there than elsewhere, and
 what they lost belongs there: lead shot and old coins around a wreck, hooks and keys under a jetty,
-toys and caps round a fire. It is still mostly trash. But at most of them somebody still misses
-something: you are told what, how many steps from there, which way, and what number to look for.
+toys and caps round a fire. It is still mostly trash.
 
 Two are rarer, and stand where none of the others fits. One is the skeleton of a whale; you can walk in among its
 ribs. The other is a sea organ, ten copper pipes in the shallows that nobody plays but the waves. Each is open below
@@ -339,9 +343,8 @@ those whom the tide has caught out. From up there you see far.
 Every day some people walk from one place to the next: alone, with a dog, with a child, on a horse. Follow their
 prints and you get there, too. By night the wind takes them, and the day after others come.
 
-Some stopped on the way, and you can read in the sand what for. Somebody went round and round, looking for
-something. A dog has been digging. A child built a castle and forgot a toy. Somebody wrote a few words. There
-the detector is worth taking out: what they lost is often still in the sand.
+Some stopped on the way, and you can read in the sand what for. A dog has been digging. A child built a castle. A horse went
+round in circles. Somebody wrote a few words.
 
 They take the way that light would take. A wave sets out from one place and runs slower where walking is harder,
 through water, up a slope, in deep dry sand. The way on which it first arrives at the other place is the quickest,
@@ -570,14 +573,14 @@ Hold **0** and it goes to zero: the page must turn black and silent, words and p
 
 does the same at noon, dusk and midnight, in a shower, in a thunderstorm, in mist, among breakers, beside a burning fire with a dog, up at a kite, at a castle of sand, with a find in hand
 and with the cloth unrolled, and checks every pixel and sample. It also scans `src/` for assets, fonts, stock
-shapes, literal colours and dice, surveys the beach, follows every hint and every trail, looks for a quicker way
+shapes, literal colours and dice, surveys the beach, follows every trail, looks for a quicker way
 than people took, walks into everything solid from all sides, keeps an ear on each pipe of a dozen organs,
 chases the birds, the crabs and the seals, sits still until they come back, listens who sings in which land and at what hour, walks up to flamingos, herons and storks and looks at their feet, does the same with deer and rabbits, looks through a spyglass and waits until Jupiter's moons are back where they were, holds a ruler to their legs and sends a dog after them, follows butterflies from flower to flower, waits until fireflies strike as one, watches the sun set, lets clouds pass before it, holds a gamepad, turns round with a compass in hand, counts the seconds from a lightning to its thunder, digs in black sand, does without all that sways and turns for whoever wants less motion, measures the rainbow, the glory and the
-northern lights in the finished picture, takes postcards and reads what is on them, empties a pocket coin by coin, rubs three dozen lumps bare, picks up glass, listens to a shell, throws a starfish back, skips stones, writes in the sand, builds castles, and lets waves, rain, feet and hands
+northern lights in the finished picture, takes postcards and reads what is on them, empties a pocket coin by coin, rubs three dozen lumps bare, unrolls the cloth on slopes of every kind, picks up glass, listens to a shell, throws a starfish back, skips stones, writes in the sand, builds castles, and lets waves, rain, feet and hands
 take it all away, plays with the dog until it goes home and holds a ruler to its legs meanwhile, kneels at rock pools, touches whoever lives there and keeps still until they come, flies kites in gusts and in mist, looks for what lies under the beach from above and from where you stand, walks a labyrinth to its middle and tries to cheat in it, watches your shadow walk, sends a quarter of a million rays of light
 through the ripples to see where they land, wades out until the sea lets it go no farther and finds back from everywhere, stands among the breakers and listens to them, holds the shadow of each tree against its wood, looks under every fallen trunk and balances along on some, takes the graphics card away and gives it back, makes sure that all files
 are asked for at once, that no shader is used before it is ready and that none is new to the graphics card once you walk, looks for room
-between the words on windows of six shapes, unfolds the map, moves it with one finger and with two and looks whether there is water where it shows water, and compares the land, water and sunlight worked out in JavaScript
+between the words on windows of seven shapes, measures how far every two letters stand apart, makes sure that nobody talks to you when they need not, unfolds the map, moves it with one finger and with two and looks whether there is water where it shows water, and compares the land, water and sunlight worked out in JavaScript
 with those in the shaders. All of it takes about a quarter of an hour.
 It cannot catch a constant added to something that disappears at ψ = 0 anyway, such as a plain grey light
 on a tree trunk, whose thickness is then zero.
@@ -670,9 +673,9 @@ wave amplitudes, and the amplitudes are all the app gets.
 - **Another tree:** a line in `PINES` or `BARE` in `src/boughs.js`: how far the wind has bent it, how crooked it is, where its boughs
   begin, how wide and how flat its crown is, how steep its boughs are, how thick its trunk. If it lies, a line in `LAIN` in `src/trunks.js`.
 - **Something under the beach:** give it an entry in `MARKS` in `src/marks.js`: how common it is, the ground it needs, its lines
-  (each with how wide and how much darker or paler), what is said there and what lies there.
-- **Something to read in the sand:** give it a line in `STORIES` in `src/trails.js` (what is said or written there,
-  what lies there) and one in the `stops` of whoever leaves it. What they do there goes into `DEEDS`.
+  (each with how wide and how much darker or paler), its name, what a postcard says of it and what lies there.
+- **Something to read in the sand:** give it a line in `STORIES` in `src/trails.js` (what is written there) and one in the
+  `stops` of whoever leaves it. What they do there goes into `DEEDS`.
 - **Something the sea leaves:** draw it in `tools/life.mjs`, run `npm run spectra`, then give it a line in
   `KINDS` in `src/strewn.js` if it is common (what `flies` can be thrown, what `writes` can be written with), or in `GIFTS` in `src/gifts.js` if it is worth
   keeping.
@@ -682,7 +685,9 @@ wave amplitudes, and the amplitudes are all the app gets.
   `observe(x, z, t)` each frame, then use `field.at(x, z)` in JS or `name(p, dx, dy)` in GLSL.
 - **Colour:** `film()`, never a literal.
 - **Sound:** oscillators for notes, `superpose()` for noise.
-- **Words:** `hud.say([{ text, y, size }])`. New letterforms go in `tools/letters.mjs`.
+- **Words:** as few as possible. `hud.say({ name, text }, seconds)` answers what somebody has just done. `hud.tell(…)` is for what they have not
+  asked for, and says nothing within a minute of the last words. New letterforms go in `tools/letters.mjs`; how far letters stand apart
+  is worked out from their shapes (`src/letters.js`).
 - **Chance:** `scatter(n)`, never dice.
 - **For phones:** `haze()` belongs in the vertex shader, and `view()` tells what need not be drawn. In
   `src/ground.js` every pixel counts: put what is rare behind an `if`. Whatever is not needed for the first picture

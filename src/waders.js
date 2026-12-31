@@ -19,23 +19,22 @@ import { land, shared, sunlit, view, WIND } from './world.js';
 // Of each: the lands it likes; one group lives in a square of so many metres, if any; how many there are together; how many groups there are about you at most, from how
 // far off, m; how near you may come before they look up, walk away, and fly, m; how fast they walk, how fast they fly, m/s; how many times their wings beat in a
 // second, and how far, radians; how high they fly, and how far it takes them to get there, m; how far off they come down again, m; how much of a step their heads
-// wait for; how high they lift their feet, m; how far apart they stand; and from how far off you are told who that is, m, and what.
+// wait for; how high they lift their feet, m; and how far apart they stand.
 const HABITS = {
   flamingo: {
     lands: { salt: 1 }, cell: 290, often: 0.9, many: [14, 25], groups: 1, reach: 340, shy: [38, 23, 12.5], walks: 0.42, flies: 13, beats: 4.1, swing: 0.5, high: 16, climbs: 95, goes: [110, 260],
-    bobs: 0.3, lifts: 0.17, gap: 1.25, known: 75, says: 'flamingos    they are as pink as what they eat',
+    bobs: 0.3, lifts: 0.17, gap: 1.25,
   },
   heron: {
     lands: { marsh: 1, shallows: 0.7, meadow: 0.7, heath: 0.6, wood: 0.4, black: 0.3 }, cell: 135, often: 0.85, many: [1, 1], groups: 3, reach: 180, shy: [25, 0, 9.5], walks: 0.26, flies: 9, beats: 2.2, swing: 0.62,
-    high: 10, climbs: 60, goes: [55, 150], bobs: 1, lifts: 0.12, gap: 3, known: 30, says: 'a heron    it has all the time in the world',
+    high: 10, climbs: 60, goes: [55, 150], bobs: 1, lifts: 0.12, gap: 3,
   },
   stork: {
     lands: { meadow: 1, marsh: 0.3 }, cell: 230, often: 0.8, many: [1, 3], groups: 2, reach: 260, shy: [22, 13, 8], walks: 0.62, flies: 10, beats: 2.5, swing: 0.48, high: 15, climbs: 75, goes: [60, 170],
-    bobs: 0.75, lifts: 0.15, gap: 4, known: 42, says: 'a stork    it says everything with its bill',
+    bobs: 0.75, lifts: 0.15, gap: 4,
   },
 };
 const kinds = Object.keys(HABITS);
-export const TOLD = { ...Object.fromEntries(kinds.map((kind) => [kind, HABITS[kind].says])), soaring: 'storks, high above you    the warm air carries them' };
 const MOST = { flamingo: 25, heron: 3, stork: 10 };
 const KETTLE = { many: 4, round: 23, high: [32, 60], away: 58 }; // storks that let the warm air carry them: so many, in circles so wide, so high, that far from you, m
 const DUTY = 0.66, SHUT = 2.2;      // share of the time that a foot stands on the ground; how fast wings are folded
@@ -503,12 +502,6 @@ export function makeWaders() {
     kettle,
     /** All of them that are about: [{ kind, dx, y, dz, away, mode, dances }]. */
     get about() { return groups.flatMap(({ birds }) => birds.map((one) => ({ kind: one.kind, dx: one.x - you.x, y: one.y, dz: one.z - you.z, away: away(one), mode: one.trip ? 'flies' : one.mode, dances: Boolean(one.dances) }))).concat(kettle.birds); },
-    /** Who of them you have before your eyes, near enough to tell what it is, if that is none of those you `know`. */
-    meets(know) {
-      const strange = kinds.filter((kind) => !know(kind)), seen = view();
-      return strange.find((kind) => groups.some((group) => group.kind === kind && group.birds.some((one) => away(one) < HABITS[kind].known && seen(one.x - you.x, one.z - you.z, -0.5))))
-        ?? (!know('soaring') && kettle.there === 1 && kettle.birds.some((one) => one.away < 85) ? 'soaring' : undefined);
-    },
 
     /** Something falls down there, or somebody runs by. */
     startle(x, z, reach = 1) { for (const group of groups) if (group.birds.some((one) => Math.hypot(one.x - x, one.z - z) < 12 * reach)) launch(group, { x, z }); },
