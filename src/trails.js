@@ -1,8 +1,8 @@
 import { DAY, hours } from './hours.js';
 import { coastal } from './isle.js';
+import { strokes, width } from './letters.js';
 import { beside, placesNear } from './places.js';
 import { scatter, TAU } from './psi.js';
-import { GLYPHS } from './spectra.js';
 import { weather } from './weather.js';
 import { hasWays } from './ways.js';
 import { land, wrack } from './world.js';
@@ -35,35 +35,23 @@ const WALKERS = {
 // Who goes together, and how common that is; the second of them walks so many metres aside. `stops`: what they
 // may have stopped for on their way, and how often.
 const COMPANIES = [
-  { common: 5, who: [['barefoot']], stops: { search: 0.36, hello: 0.05, 'marry me': 0.07, 'look up': 0.05 } },
-  { common: 3, who: [['shod']], stops: { search: 0.4, anna: 0.05, 'dig here': 0.05 } },
+  { common: 5, who: [['barefoot']], stops: { hello: 0.08, 'marry me': 0.08, 'look up': 0.08 } },
+  { common: 3, who: [['shod']], stops: { anna: 0.09, hello: 0.05 } },
   { common: 3, who: [['barefoot'], ['dog', 0]], stops: { dog: 0.55 } },
   { common: 2, who: [['shod'], ['dog', 0]], stops: { dog: 0.55 } },
-  { common: 3, who: [['barefoot'], ['child', 0.62]], stops: { castle: 0.45, 'dig here': 0.2, 'wave back': 0.05 } },
+  { common: 3, who: [['barefoot'], ['child', 0.62]], stops: { castle: 0.5, 'wave back': 0.1 } },
   { common: 2, who: [['horse']], stops: { rider: 0.6 } },
 ];
 
 /**
- * What there is to read in the sand where somebody stopped, `aside` of the way, m. `words`: what you are told
- * about it; `things`: what lies there, and how common each is, `near`: how far off at least and at most, m; `found`:
- * what is said when you have it. `says`: what is written there, and whether there is a heart to it.
+ * What they did where they stopped, `aside` of the way, m. `says`: what is written there, and whether there is a heart to it.
+ * Whoever digs there finds what is to be found anywhere.
  */
 export const STORIES = {
-  search: {
-    words: 'somebody went round and round here    looking for something', found: 'so this is what they were looking for', near: [0.2, 1.3],
-    things: { 'gold ring': 3, 'silver ring': 3, 'gold ring with a stone': 1.5, 'gold earring': 3, 'gold chain': 1.5, locket: 1.5, 'old key': 6, spectacles: 5, compass: 2, 'pocket watch': 1 },
-  },
-  dog: {
-    words: 'a dog has been digging here', found: 'the dog was nearly there', aside: 1.1, near: [0, 0.12],
-    things: { 'dog tag': 6, whistle: 3, 'nickel coin': 2, teaspoon: 1, 'brass button': 1 },
-  },
-  castle: {
-    words: 'a castle    the sea has not found it yet', found: 'somebody small will miss this', aside: 1.7, near: [0.5, 0.95],
-    things: { 'toy car': 6, coin: 2, 'small bell': 1.5, thimble: 1 },
-  },
-  rider: { words: 'somebody got off a horse here', found: 'one of four', near: [0.3, 1.1], things: { horseshoe: 1 } },
-  'marry me': { says: ['marry me', true], found: 'oh no', near: [0.3, 1], things: { 'gold ring with a stone': 3, 'gold ring': 1 } },
-  'dig here': { says: ['dig here'], found: 'well, it did say so', near: [0, 0.5], things: { coin: 3, 'nickel coin': 3, 'toy car': 2, 'crown cap': 3, 'small bell': 1 } },
+  dog: { aside: 1.1 },
+  castle: { aside: 1.7 },
+  rider: {},
+  'marry me': { says: ['marry me', true] },
   'look up': { says: ['look up'] },
   'wave back': { says: ['wave back'] },
   hello: { says: ['hello'] },
@@ -214,7 +202,6 @@ const scratched = (lines, deep, size = 1) => lines.flatMap((line) => {
   });
 });
 const DEEDS = {
-  search: (draw, from) => ({ ring: loops(draw, [1.05, 0.6, 0.35], from) }),
   rider: (draw, from) => ({ ring: loops(draw, [0.8, 0.5, 0.2], from) }),
   dog: (draw, from) => ({ ring: loops(draw, [0.5, 0.25, 0.1], from), dug: [[0, 0, -0.13, 0.17], [0.42, 0, 0.09, 0.2], [0.6, 0.12, 0.05, 0.17]].map(turned(TAU * draw(50))) }),
   castle: (draw, from, { x, z }, light) => ({ // (castle.js puts it there; its shadow never falls to the south)
@@ -224,26 +211,18 @@ const DEEDS = {
   }),
 };
 
-const GAP = 0.42, BLANK = 0.75;  // between letters and words, in heights of an x
-const box = (waves, s) => waves.reduce((sum, a, n) => sum + a * Math.cos(n * s), 0);
 const HEART = (s) => [0.085 * 16 * Math.sin(s) ** 3, 0.085 * (13 * Math.cos(s) - 5 * Math.cos(2 * s) - 2 * Math.cos(3 * s) - Math.cos(4 * s))]; // the well-known sum
 
 /**
  * Something written in the sand about (x, z), as the strokes of a stick: with its back to the sea, so that you
- * read it looking out there. The letters are those of hud.js.
+ * read it looking out there. The letters are those of letters.js.
  */
 function written([text, heart], { x, z }, light) {
-  const tall = 0.27, lines = [], [, gx, gz] = land.survey(x, z), steep = Math.hypot(gx, gz) || 1, [ux, uz] = [-gx / steep, -gz / steep];
-  let wide = 0;
-  for (const letter of text) {
-    if (!GLYPHS[letter]) { wide += BLANK; continue; }
-    const [advance, ...strokes] = GLYPHS[letter], from = wide;
-    for (const [ax, ay] of strokes) lines.push(Array.from({ length: 41 }, (_, n) => [from + box(ax, Math.PI * n / 40), box(ay, Math.PI * n / 40)]));
-    wide += advance + GAP;
-  }
+  const tall = 0.27, lines = strokes(text), [, gx, gz] = land.survey(x, z), steep = Math.hypot(gx, gz) || 1, [ux, uz] = [-gx / steep, -gz / steep];
+  let wide = width(text);
   if (heart) {
-    lines.push(Array.from({ length: 61 }, (_, n) => HEART(TAU * n / 60)).map(([a, b]) => [wide + 1.9 + a, 0.6 + b]));
-    wide += 3.3;
+    lines.push(Array.from({ length: 61 }, (_, n) => HEART(TAU * n / 60)).map(([a, b]) => [wide + 2.3 + a, 0.6 + b]));
+    wide += 3.7;
   }
   // on the sand between the way and the sea, if that does not reach there
   const down = above(x + 1.5 * ux, z + 1.5 * uz) > 0.07 ? 0.95 : -1.5;

@@ -19,7 +19,7 @@ async function company(browser, url) {
     const [{ makeRest }, { makeBirds }, { makeCrabs }, { makeLandmarks }, { makeTrees }, { makeWalker }, { water }, { hours }, { weather }, { land }, { slide }] =
       await Promise.all(['rest', 'birds', 'crabs', 'landmarks', 'trees', 'walker', 'water', 'hours', 'weather', 'world', 'places'].map((name) => import(`/src/${name}.js`)));
     const said = [], seats = [], digging = { level() {} }, DT = 1 / 30;
-    const rest = makeRest({ say: ([{ text }]) => said.push(text) }, () => null, { seat: (...where) => seats.push(where) });
+    const rest = makeRest({ say: ({ text }) => said.push(text) }, () => null, { seat: (...where) => seats.push(where) });
     const { you, step } = makeWalker({ ...place, yaw: 0.9 }), birds = makeBirds(), crabs = makeCrabs(), landmarks = makeLandmarks(), trees = makeTrees();
     hours.time = 700;                    // a dry morning
     hours.step(0, false);
@@ -80,15 +80,15 @@ async function company(browser, url) {
     said.length = 0;
     const from = t;
     while (rest.still && t < from + 60) live(0.1);
-    seen.found = [t - from, said.join()];
+    seen.found = [t - from, said.length];
     return seen;
   }, PLACE);
   const { chase, down, sitting, leaving, gone } = seen, m = (x) => `${x.toFixed(1)} m`;
   check('you sit down where you stand, and cannot walk away sitting', down.sat === 1 && down.still && down.kneel > 0.8 && down.lean < -0.2 && down.at < 0.05 && down.pace < 0.01, `${(100 * down.kneel).toFixed(0)} cm lower`);
   check('whoever wants to walk gets up', gone.sat === 0 && !gone.busy && Math.abs(gone.kneel) < 1e-6 && Math.abs(gone.lean) < 1e-6 && gone.pace > 1.2, `${gone.pace.toFixed(1)} m/s`);
   check('and leaves a mark in the sand', seen.seats.join() === '0,1');
-  check('nobody sits down in the water', !seen.wading[0] && seen.wading[1].startsWith('not here'), seen.wading[1]);
-  check('and a wave that finds you gets you up', seen.found[0] < 60 && seen.found[1].startsWith('the sea'), `after ${seen.found[0].toFixed(0)} s`);
+  check('nobody sits down in the water', !seen.wading[0] && seen.wading[1] === 'too wet to sit here');
+  check('and a wave that finds you gets you up', seen.found[0] < 60 && !seen.found[1], `after ${seen.found[0].toFixed(0)} s`);
   check('crabs are gone before you are there', chase.crab > 4 && leaving.crab > 4, m(Math.min(chase.crab, leaving.crab)));
   check('but come out if you keep still', sitting.crab < 3.6 && sitting.crab > 0.8 && seen.quiet > 0.95, m(sitting.crab));
   check('gulls come to have a look, and sanderlings pass closer', sitting.gull < 5 && sitting.gull > 1.6 && sitting.sanderling < 9 && sitting.sanderling > 0.8 && !seen.rain, `${m(sitting.gull)}, ${m(sitting.sanderling)}`);

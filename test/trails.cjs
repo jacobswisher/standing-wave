@@ -1,5 +1,5 @@
 // Who walked here before you: whether they took the ways that light would take, keep out of the sea and leave the same
-// prints from wherever you come, whether what they dropped can be found, and whether all of it can be seen.
+// prints from wherever you come, tell nobody where to dig, and whether all of it can be seen.
 const { chromium } = require('playwright');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
@@ -12,7 +12,7 @@ const check = (name, ok, detail = '') => {
 const START = { x: -16.8, z: 348 }, EVENING = 1083, SIZE = [320, 240];
 
 (async () => {
-  const { around, listen } = await import('../src/buried.js'), { DAY, hours } = await import('../src/hours.js');
+  const { DAY, hours } = await import('../src/hours.js');
   const { beside, placesNear } = await import('../src/places.js'), { GLYPHS } = await import('../src/spectra.js');
   const { quickest, STORIES, toil, trails } = await import('../src/trails.js'), { land, landWaves, wrack } = await import('../src/world.js');
   const PATIENT = 1e6; // s, for all of it to be found out in one step
@@ -40,7 +40,7 @@ const START = { x: -16.8, z: 348 }, EVENING = 1083, SIZE = [320, 240];
   await page.evaluate(async () => {
     const { hud } = await import('/src/hud.js'), { say } = hud;
     globalThis.said = [];
-    hud.say = (lines, seconds) => { said.push(...lines.map(({ text }) => text)); say.call(hud, lines, seconds); };
+    hud.say = (what, seconds) => { said.push([what.name, what.text].filter(Boolean).join(' / ')); say.call(hud, what, seconds); };
   });
   await page.keyboard.press('KeyQ');      // the first key starts the walk
   await page.keyboard.press('KeyQ');      // and this one puts the detector away
@@ -76,8 +76,8 @@ const START = { x: -16.8, z: 348 }, EVENING = 1083, SIZE = [320, 240];
     `${saved.length} ways, on average ${(100 * mean(saved)).toFixed(0)} % quicker than straight on, and ${(-100 * mean(gained)).toFixed(0)} % than those beside`);
 
   // a few days of prints
-  const stops = {}, silent = [], letters = new Set(), over = [], gaps = [];
-  let ways = 0, spots = 0, things = 0;
+  const stops = {}, letters = new Set(), over = [], gaps = [];
+  let ways = 0, spots = 0;
   for (let n = 0; n < 7; n++) for (const { prints, spot } of [...day(n, about).values()]) {
     if (!prints.length) continue;
     ways++;
@@ -86,20 +86,15 @@ const START = { x: -16.8, z: 348 }, EVENING = 1083, SIZE = [320, 240];
     if (!spot) continue;
     spots++;
     stops[spot.kind] = (stops[spot.kind] ?? 0) + 1;
-    if (!STORIES[spot.kind].things) continue;
-    things++;
-    trails.step(spot, PATIENT);
-    const thing = around(spot, 2).find(({ key }) => key === spot.key);
-    if (!thing || listen(thing, 0).level < 0.35 || !(thing.name in STORIES[spot.kind].things)) silent.push(`${spot.kind}: ${thing?.name}`);
   }
   gaps.sort((a, b) => a - b);
   check('no print lies where the waves reach', over.length > 9000 && over.reduce((least, h) => Math.min(least, h), 1) > 0.01, `${over.length} prints`);
   check('they are a step apart', gaps[gaps.length >> 1] > 0.3 && gaps[gaps.length >> 1] < 0.8 && gaps[Math.floor(0.98 * gaps.length)] < 2, `${gaps[gaps.length >> 1].toFixed(2)} m, ${gaps[Math.floor(0.98 * gaps.length)].toFixed(2)} m`);
   check('many stopped on their way, for all kinds of reasons', spots > 0.5 * ways && spots < 0.85 * ways && Object.keys(stops).length > 5,
     `${ways} ways, ${Object.entries(stops).sort(([, a], [, b]) => b - a).map(([kind, n]) => `${n} × ${kind}`).join(', ')}`);
-  check('and the detector hears what they dropped there', things > 20 && !silent.length, silent.join(', ') || `${things} things`);
-  for (const { words = '', found = '', says: [text] = [''] } of Object.values(STORIES)) for (const letter of words + found + text) if (letter !== ' ' && !GLYPHS[letter]) letters.add(letter);
-  check('there is a letter for everything that is written and said', !letters.size, [...letters].join(' '));
+  check('but nobody has lost anything there, nor writes where to dig', Object.entries(STORIES).every(([kind, { says: [text] = [''], ...more }]) => !('things' in more) && !/dig|search|ring|help|steps/.test(kind + text)), Object.keys(STORIES).join(', '));
+  for (const { says: [text] = [''] } of Object.values(STORIES)) for (const letter of text) if (letter !== ' ' && !GLYPHS[letter]) letters.add(letter);
+  check('there is a letter for everything that is written', !letters.size, [...letters].join(' '));
 
   const from = (walk) => new Map([...day(3, walk)].map(([key, { prints }]) => [key, JSON.stringify(prints)]));
   const here = from(about), there = from(about.toReversed()), next = new Set(day(4, about).keys());
@@ -128,9 +123,9 @@ const START = { x: -16.8, z: 348 }, EVENING = 1083, SIZE = [320, 240];
   }, (await page.screenshot({ timeout: 150000 })).toString('base64'));
   const peak = async () => (await look()).reduce((most, v) => Math.max(most, v), 0);
   await until(peak, (v) => v > 150);
-  const words = await until(() => page.evaluate(() => said.join(' | ')), (all) => all.includes(STORIES.castle.words));
-  check('whoever comes there is told what there is to read', words.includes(STORIES.castle.words), words);
   await until(() => page.evaluate(() => globalThis.all), Boolean, 90);
+  const words = await page.evaluate(() => said.join(' | '));
+  check('whoever comes there sees for themselves what there is', !words, words);
   const without = (gone) => page.evaluate(async (gone) => {
     const { trails } = await import('/src/trails.js');
     globalThis.near ??= trails.near;

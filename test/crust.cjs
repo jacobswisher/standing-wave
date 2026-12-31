@@ -26,7 +26,7 @@ async function hands(browser, url) {
       await Promise.all(names.map((path) => import(path)));
     makeGround();
     const said = [], heard = [], sound = new Proxy({}, { get: (_, name) => (...what) => { heard.push([name, ...what]); } });
-    const hud = { touch: true, rubs: null, say: (lines, seconds) => { said.push([lines.map(({ text }) => text), seconds]); }, hush() { said.push([[], 0]); }, point() {} };
+    const hud = { touch: true, rubs: null, say: ({ name = '', text = '' }, seconds) => { said.push([[name, text], seconds]); }, hush() { said.push([[], 0]); }, point() {} };
     const camera = new PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 900), digging = makeDigging(camera, hud, () => sound), empty = camera.children.length;
     const { you, step } = makeWalker({ x: -16, z: 340, yaw: 0 }), DT = 1 / 30, [grains] = camera.children;
     new Scene().add(camera);
@@ -68,13 +68,16 @@ async function hands(browser, url) {
     let mesh = dig(coin);
     live(1.7);
     const crust = () => mesh.geometry.attributes.crust.array, kept = () => pouch.kept.length;
-    out.first = { words: words(), kept: kept(), rubs: Boolean(hud.rubs), dull: heard.find(([name]) => name === 'find')[2], whole: Math.min(...crust()) };
+    out.first = { words: words(), kept: kept(), rubs: Boolean(hud.rubs), asks: [hud.rubs.asks], dull: heard.find(([name]) => name === 'find')[2], whole: Math.min(...crust()) };
     stroke([1.6, -0.9], [1.6, 0.9]);
     stroke([-0.9, 1.7], [0.9, 1.7]);
     out.beside = Math.min(...crust());
+    live(1.8);
+    out.first.asks.push(hud.rubs.asks);
     const turned = mesh.rotation.y;
     stroke([-1, 0], [1, 0]);
     stroke([1, 0], [-1, 0]);
+    out.first.asks.push(hud.rubs.asks);
     // how much is left of what you see, by how far it is from there
     const at = new Vector3(), way = new Vector3(), { position, normal } = mesh.geometry.attributes, size = mesh.reach * mesh.scale.x, left = { on: [], off: [] };
     for (let n = 0; n < position.count; n++) {
@@ -129,21 +132,21 @@ async function hands(browser, url) {
     live(1.2);
 
     // coins from one pocket: the hole stays open for the next
-    const [one, two] = all.filter(({ out: from, deep }) => from && deep < 0.25).map((thing) => [thing, all.find((other) => other !== thing && other.out && Math.hypot(other.x - thing.x, other.z - thing.z) < 0.1)]).find(([, other]) => other);
+    const COIN = /^(nickel )?coin$/, [one, two] = all.filter(({ name, deep }) => COIN.test(name) && deep < 0.25).map((thing) => [thing, all.find((other) => other !== thing && COIN.test(other.name) && Math.hypot(other.x - thing.x, other.z - thing.z) < 0.1)]).find(([, other]) => other);
     const middle = { x: (one.x + two.x) / 2, z: (one.z + two.z) / 2 };
     out.pocket = [];
     for (let n = 0; n < 2; n++) {
       dig(middle);
       digging.press(you, middle);
       live(0.7);
-      out.pocket.push(words()[2]);
+      out.pocket.push(words()[0]);
       digging.press(you, middle);
       live(1.2);
-      out.pocket.push(n ? '' : digging.open, words()[0]);
+      out.pocket.push(digging.open);
     }
 
     // and iron that lay on something good
-    const [good, iron] = all.filter(({ kind, deep, out: from }) => kind !== TRASH && deep < 0.25 && !from).map((thing) => [thing, all.find((other) => other.id < 0 && other.key.split(',', 2).join() === thing.key.split(',', 2).join() && other !== thing && other.deep < thing.deep)]).find(([, other]) => other);
+    const [good, iron] = all.filter(({ kind, deep, name }) => kind !== TRASH && deep < 0.25 && !COIN.test(name)).map((thing) => [thing, all.find((other) => other.id < 0 && other.key.split(',', 2).join() === thing.key.split(',', 2).join() && other !== thing && other.deep < thing.deep)]).find(([, other]) => other);
     out.iron = [iron.name, good.name];
     for (let n = 0; n < 2; n++) {
       dig(good);
@@ -151,7 +154,7 @@ async function hands(browser, url) {
       out.iron.push(words()[0]);
       digging.press(you, good);
       live(1.2);
-      if (!n) out.iron.push(digging.open, words()[0]);
+      if (!n) out.iron.push(digging.open);
     }
 
     // how long it takes to rub each thing bare, at four strokes a second all over it
@@ -177,7 +180,8 @@ async function hands(browser, url) {
     return out;
   }, names);
   const { first, beside, stroke, named, gone, hasty, heavy, watch, gold, pocket, iron, pace } = seen;
-  check('a coin comes up in a crust: you are told that it is round, and no more', first.words[0] === 'something round' && first.words[1].includes('finger') && !first.kept && first.rubs && first.dull && first.whole === 1, first.words.filter(Boolean).join(', '));
+  check('a coin comes up in a crust: you are told that it is round, and no more', first.words.join() === 'something round,' && !first.kept && first.rubs && first.dull && first.whole === 1, first.words.filter(Boolean).join(', '));
+  check('and if you do not know what to do, a ring shows you', first.asks.join() === 'true,true,false', first.asks.join());
   check('a finger beside it does nothing', beside === 1);
   check('where you rub, the crust comes off, and nowhere else', stroke.on < 0.1 && stroke.off > 0.98, `${(100 * stroke.on).toFixed(0)} % is left there, ${(100 * stroke.off).toFixed(0)} % elsewhere`);
   check('it falls in grains, you hear it, and the thing keeps still', stroke.grains && stroke.sounds > 2 && stroke.still);
@@ -187,8 +191,8 @@ async function hands(browser, url) {
   check('a press knocks it off at once', heavy[0].startsWith('something') && heavy[1] === 'lead ball' && heavy[2], heavy.slice(0, 2).join(' → '));
   check('and whoever just walks on can still read what it was', watch[0].startsWith('something') && watch[1] === 'pocket watch' && watch[2] >= 3 && watch[3] && watch[4], watch.slice(0, 2).join(' → '));
   check('nothing clings to gold', gold[0] === 'gold ring' && !gold[1]);
-  check('where one coin was, the hole goes on singing, and the next comes from the same pocket', !pocket[0] && pocket[1] && pocket[2].includes('there is more') && /^out of the same p/.test(pocket[3]), pocket[2]);
-  check('so it does if iron lay on something good', iron[2] === iron[0] && iron[3] && iron[4].includes('iron hides') && iron[5] === iron[1], iron[4] + ', ' + iron[5]);
+  check('where one coin was, the hole stays open for the next from the same pocket', /coin$/.test(pocket[0]) && pocket[1] && /coin$/.test(pocket[2]), pocket.join());
+  check('so it does if iron lay on something good', iron[2] === iron[0] && iron[3] && iron[4] === iron[1], iron.join());
   check('each is bare after a few seconds', pace[0][1] > 0.6 && pace[2][1] < 6, `${pace[3]} things, ${pace.slice(0, 3).map(([name, s]) => `${name} ${s.toFixed(1)} s`).join(', ')}`);
   check('there is a letter for all that is said', !seen.strange, seen.strange);
   await page.close();

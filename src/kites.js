@@ -19,7 +19,6 @@ import { gusts, land, WIND } from './world.js';
 const SEEN = 340;                // m, from how far you see one
 const PEG = 0.29, IN = 0.15;     // m: along the peg to where the string is wound about it, and how deep it stands
 const NEAR = 4.6, ARM = 0.95;    // m, from where you can go and take it, and how near you go
-const TOLD = 9;                  // m, from where you are told what it is
 const DOWN = 0.74;               // m, how far you bend
 const HANG = 2.3;                // m down the string from the kite, there its camera hangs
 const LONG = 0.42;               // s: who holds the key, or the sign, for so long, wants to tie it down
@@ -38,15 +37,13 @@ export function makeKites(camera, hud, sound) {
   let holds = 0, held = false, ties = false; // for how long you have held the key, whether that has been answered, and with that you want to tie it down
   let lead = null, raised = 0;     // where you lead it, and how far you have raised your hands for that
   let above = false, risen = 0, yaw = 0, pitch = 0; // whether you look down from it, how far up you are, and where you look
-  let heard = null, looked = false, now = 0, since = Infinity; // what you have been told about, and since when you hold one
+  let now = 0, since = Infinity; // since when you hold one
 
   // One that never flies, so that whatever draws the others is there before the first of them.
   const first = makeSail(0), pattern = [first.line, first.dark, cast('peg')];
   for (const mesh of [first.sail, ...pattern]) mesh.visible = false;
   group.add(first.sail);
   flat.add(...pattern);
-
-  const say = (text, seconds = 5) => hud.say([{ text, y: 0.7, size: 10 }], seconds);
 
   /** Where the string of one that is tied down ends, in the world. */
   const pegged = ({ x, z, ground }) => ({ x: x - 0.17 * PEG * Math.cos(WIND), y: ground + PEG - IN, z: z - 0.17 * PEG * Math.sin(WIND) });
@@ -131,9 +128,6 @@ export function makeKites(camera, hud, sound) {
       you.pitch = mix(low, 0.86 * Math.atan2(kite.y - you.eye, Math.hypot(dx, dz)), s);
     });
     it.taken = 1;
-    hud.say([{ text: 'it pulls a little', y: 0.76, size: 17 },
-      { text: hud.touch ? 'lead it with a finger    tap it to see what it sees' : 'hold the button on it and lead it    click it to see what it sees', y: 0.84, size: 10 },
-      { text: hud.touch ? 'hold the little kite up there to tie it down' : 'hold k to tie it down', y: 0.9, size: 10 }], 9);
   }
 
   function* tie(you) {
@@ -150,7 +144,6 @@ export function makeKites(camera, hud, sound) {
     keep(you);
     const lookUp = tilting(you, GAZE);
     yield* over(0.6, (share) => { if (!calm) bend(you, there, 1 - share); lookUp(share); });
-    say('here it stays    you will see it from far off');
   }
 
   /** Remembers where it is. */
@@ -165,18 +158,16 @@ export function makeKites(camera, hud, sound) {
 
   /** You are up there, or down here again. */
   function look(you, on) {
-    if (on && (mine.kite.lies > 0.4 || mine.kite.y - you.eye < 7)) { say('there is not enough wind    it waits for some'); return; }
+    if (on && (mine.kite.lies > 0.4 || mine.kite.y - you.eye < 7)) { hud.say({ text: 'not enough wind' }, 4); return; }
     above = on;
     if (!on) return;
     const dx = you.x - mine.kite.x, dz = you.z - mine.kite.z;
     yaw = Math.atan2(-dx, -dz);
     pitch = -Math.atan2(mine.kite.y - you.eye, Math.hypot(dx, dz)) + 0.16;
-    if (!looked) { looked = true; say(`there you are    ${hud.touch ? 'tap' : 'click'} to come down again`, 7); }
   }
 
   function tieDown(you) {
-    if (you.aloft) say('not here    the peg wants sand');
-    else if (you.depth > 0.03) say('not here    the peg would not hold');
+    if (you.aloft || you.depth > 0.03) hud.say({ text: 'the peg needs dry sand' }, 4);
     else begin(tie(you));
   }
 
@@ -336,20 +327,6 @@ export function makeKites(camera, hud, sound) {
       hud.flies = mine ? (above ? 2 : 1) : 0;
       kites.height = soft(risen);
       listen(you);
-    },
-
-    /** Tells you what it is that you have come to. */
-    tell(you) {
-      for (const it of flying.values()) {
-        const away = Math.hypot(it.x - you.x, it.z - you.z);
-        if (away > 40 && heard === it.key) heard = null;
-        if (it === mine || away > TOLD || heard === it.key) continue;
-        heard = it.key;
-        if (it.key in pouch.kites) return;
-        hud.say([{ text: 'a kite', y: 0.76, size: 20 }, { text: 'somebody tied it down and went home. it flies for whoever comes', y: 0.84, size: 10 }], 7);
-        return;
-      }
-      if (mine && !looked && now > since + 30) { looked = true; say(hud.touch ? 'tap your kite to see what it sees' : 'press k to see what your kite sees'); }
     },
   };
 

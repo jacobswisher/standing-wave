@@ -65,10 +65,9 @@ async function sand(browser, url) {
     [you.x, you.z] = low;
     live(0.1);
     const [wet, high] = [write(low), write(dry)], deep = (all) => all.reduce((sum, one) => sum + one.deep, 0) / all.length, was = [deep(wet), deep(high)];
-    out.asked = traces.washed;
     live(0.03);
     live(20);
-    out.waves = [deep(wet) / was[0], deep(high) / was[1], traces.washed, traces.washed, pouch.written.length === high.length];
+    out.waves = [deep(wet) / was[0], deep(high) / was[1], pouch.written.length === high.length];
     // half an hour later, and in the rain
     const before = deep(high);
     live(60, { wind: 13 });
@@ -90,7 +89,7 @@ async function sand(browser, url) {
     out.newest = Math.abs(pouch.written[0].z - dry[1] - 4.99);
     return out;
   }, LOAD(['traces', 'buried', 'strokes', 'trails', 'world', 'water']));
-  check('waves take what is written where they come, and nothing else', !seen.asked && seen.waves[0] < 0.05 && seen.waves[1] > 0.97 && seen.waves[2] && !seen.waves[3] && seen.waves[4], `${(100 * seen.waves[0]).toFixed(0)} % and ${(100 * seen.waves[1]).toFixed(0)} % are left after 20 s`);
+  check('waves take what is written where they come, and nothing else', seen.waves[0] < 0.05 && seen.waves[1] > 0.97 && seen.waves[2], `${(100 * seen.waves[0]).toFixed(0)} % and ${(100 * seen.waves[1]).toFixed(0)} % are left after 20 s`);
   check('a minute of rain takes more than half of it', seen.rain < 0.5 && seen.rain > 0.2, `${(100 * seen.rain).toFixed(0)} % left`);
   check('so does a foot, but only where it treads', seen.foot[0] < 0.4 && seen.foot[1] > 0.95);
   check('and a hand smooths it away', !seen.hand[0] && !seen.hand[1] && seen.hand[2]);
@@ -112,8 +111,8 @@ async function hands(browser, url) {
     const [{ Group, PerspectiveCamera, Scene, Vector3 }, { makeCombing }, { makePen }, { makeStrewn, KINDS }, { makeWalker }, { hours }, { land }, { water }, { GLYPHS }, { FURROW }, { makeGround }, { pouch }] = await eval(load);
     makeGround();                  // it knows of the shadow
     const all = [], said = { get last() { return all.at(-1) ?? ''; } }, heard = [], sound = new Proxy({}, { get: (_, name) => (...what) => { heard.push([name, what[0]]); } });
-    const hud = { touch: true, holds: false, writes: false, say: (lines) => all.push(lines.map(({ text }) => text).join(' / ')), hush() {} };
-    const drawn = [], dragged = [], smoothed = [], traces = { scratch: (strokes, along) => (along ? dragged : drawn).push(...strokes), smooth: (...where) => smoothed.push(where), writtenNear: () => false, washed: false };
+    const hud = { touch: true, holds: false, writes: false, say: ({ name, text }) => all.push([name, text].filter(Boolean).join(' / ')), hush() {} };
+    const drawn = [], dragged = [], smoothed = [], traces = { scratch: (strokes, along) => (along ? dragged : drawn).push(...strokes), smooth: (...where) => smoothed.push(where), writtenNear: () => false };
     const camera = new PerspectiveCamera(80, innerWidth / innerHeight, 0.05, 900), strewn = makeStrewn(), pen = makePen(camera, hud, () => sound, strewn, traces);
     const combing = makeCombing(camera, hud, () => sound, strewn, null, null, pen), { you, step } = makeWalker({ x: -20, z: 340, yaw: 2 }), DT = 1 / 30;
     new Scene().add(new Group().add(camera));
@@ -166,7 +165,7 @@ async function hands(browser, url) {
     live(0.1);
     combing.press(you, { x: 0.1, y: -0.3 });
     live(1);
-    out.stands = { writes: pen.writes && hud.writes, words: said.last, pitch: you.pitch, kneel: you.kneel, lamp: Boolean(pen.lamp) };
+    out.stands = { writes: pen.writes && hud.writes, words: all.length, pitch: you.pitch, kneel: you.kneel, lamp: Boolean(pen.lamp) };
     const path = Array.from({ length: 31 }, (_, n) => ({ x: -0.6 + n / 30, y: 0.2 * Math.cos(n / 5), down: true })), here = { x: you.x, z: you.z };
     for (const place of path) live(DT, { nib: [place] });
     live(DT, { nib: [{ down: false }] });
@@ -194,7 +193,7 @@ async function hands(browser, url) {
     // then on
     live(0.2, { ahead: 1 });
     live(1);
-    out.on = { writes: pen.writes || hud.writes, holds: pen.holds, words: said.last, pitch: you.pitch, kneel: you.kneel };
+    out.on = { writes: pen.writes || hud.writes, holds: pen.holds, words: all.length, pitch: you.pitch, kneel: you.kneel };
 
     // with a mouse that is locked in place: it moves the tip, and the view follows
     hud.touch = false;
@@ -248,11 +247,11 @@ async function hands(browser, url) {
   check('you pick up a long stick by either end', !seen.beside && seen.took && held.holds && held.gone && held.words.includes('good for writing in the sand') && held.kneel < 0.01 && Math.abs(held.pitch + 0.35) < 0.02, held.words);
   check('it draws a line beside you as you walk', line.kinds && line.length > 0.85 * line.went && line.aside[0] > 0.2 && line.aside[1] < 0.5 && line.gap[0] > 0.07 && line.gap[1] < 0.09, `${line.length.toFixed(1)} m in ${line.went.toFixed(1)}`);
   check('unless you run', seen.haste === 0);
-  check('press, and you stand still and look at the sand', stands.writes && stands.lamp && stands.pitch < -0.9 && stands.kneel > 0.2, stands.words);
+  check('press, and you stand still and look at the sand', stands.writes && stands.lamp && stands.pitch < -0.9 && stands.kneel > 0.2 && stands.words === 1);
   check('it writes where your finger goes', stroke.strokes > 25 && stroke.off < 0.02 && Math.abs(stroke.ends[0] + 0.6) < 0.05 && Math.abs(stroke.ends[1] - 0.4) < 0.05 && stroke.still < 0.01 && stroke.sounds > 15, `${stroke.strokes} strokes, ${(1000 * stroke.off).toFixed(0)} ‰ of the picture off`);
   check('a tap makes a dot, two fingers smooth it', seen.dot === 1 && seen.smooth[0] === 1 && seen.smooth[1] === 1 && seen.smooth[2] < 0.02);
   check('at the edge you take a step aside, but not before you pause', seen.waits < 0.01 && seen.moved[0] < -0.1 && seen.moved[0] > -0.4 && seen.moved[1] > 0.3 && seen.moved[2], `${seen.moved[1].toFixed(2)} m`);
-  check('who walks on takes the stick along', !seen.on.writes && seen.on.holds && seen.on.pitch > -0.6 && seen.on.kneel < 0.01, seen.on.words);
+  check('who walks on takes the stick along', !seen.on.writes && seen.on.holds && seen.on.pitch > -0.6 && seen.on.kneel < 0.01 && seen.on.words === 1);
   check('a locked mouse moves its tip as far as you move it, and the view goes with it', Math.abs(seen.mouse[0] - 40) < 2 && Math.abs(seen.mouse[1] - 30) < 2 && seen.mouse[2] && seen.follows[0] < 0.8 && seen.follows[1] > 0.3, seen.mouse.slice(0, 2).map((v) => v.toFixed(1)).join(' and '));
   check('you can stop, lay it down, and pick it up again', !seen.back[0] && seen.back[1] && !seen.laid.holds && seen.laid.away < 2.5 && !seen.laid.hand && seen.again && seen.away);
   check('for a gift you lay it down by yourself', seen.gift[0] && seen.gift[1] && !seen.gift[2] && seen.gift[3] && seen.gift[4] === 1 && seen.gift[5].startsWith('green glass') && seen.gift[6], seen.gift[5]);
@@ -297,9 +296,6 @@ async function phone(browser, url) {
     globalThis.shared = (await import('/src/world.js')).shared;
     globalThis.hud = (await import('/src/hud.js')).hud;
     globalThis.pouch = (await import('/src/buried.js')).pouch;
-    const { say } = hud;
-    globalThis.said = [];
-    hud.say = (lines, ...rest) => { said.push(...lines.map(({ text }) => text)); say.call(hud, lines, ...rest); };
   });
   const until = (what, seconds) => page.waitForFunction(what, null, { timeout: 1000 * seconds, polling: 100 }).then(() => true, () => false);
   await page.waitForFunction(() => shared.uTime.value > 0 && shared.uEye.value[1] !== 1.7, null, { timeout: 150000, polling: 100 });
@@ -335,7 +331,7 @@ async function phone(browser, url) {
   await wait(1);
   await page.touchscreen.tap(27, 88);
   const laid = await until(() => !hud.holds, 20), kept = await page.evaluate(() => JSON.parse(localStorage.getItem('standing-wave')).written?.length / 5);
-  check('the sign in the corner ends it, and lays the stick down', left && laid && kept === count, await page.evaluate(() => said.slice(-3).join(' / ')));
+  check('the sign in the corner ends it, and lays the stick down', left && laid && kept === count, `${kept} of ${count} strokes`);
 }
 
 (async () => {

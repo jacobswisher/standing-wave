@@ -1,12 +1,11 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector3 } from 'three';
-import { collection, pouch } from './buried.js';
+import { collection } from './buried.js';
 import { lightGLSL } from './light.js';
 import { GIFTS, typical } from './gifts.js';
 import { cast } from './metal.js';
 import { handSize, inHand, mix, over, turn } from './moves.js';
 import { psiGLSL, TAU } from './psi.js';
 import { lift } from './strewn.js';
-import { EYE } from './walker.js';
 import { water } from './water.js';
 import { land, shared } from './world.js';
 
@@ -14,7 +13,7 @@ import { land, shared } from './world.js';
 // that is worth keeping. A ring is stitched around those still empty.
 
 const AHEAD = 0.95, SLANT = 0.96;             // m from your feet to its middle; radians you look down
-const AROUND = [-0.6, -0.3, 0, 0.3, 0.6].flatMap((x) => [-0.6, -0.3, 0, 0.3, 0.6].map((z) => [x, z])); // where nothing may stand
+const ROOM = [0.93, 0.92];                     // how far it reaches at most from the middle of the window, to either side and up; below it are the words
 const CELL = 0.118, HEM = 0.05;                // m: from place to place, beyond the outer ones
 const MOST = 72;                               // places the shader can take
 const NEAR = 0.085;                            // m, how near your eyes must come to a thing
@@ -138,10 +137,50 @@ export function makeCloth(camera, hud, sound) {
     .map((place) => [Math.hypot(place.x - x, place.z - z), place])
     .reduce((best, one) => (one[0] < best[0] ? one : best), [NEAR, null])[1];
 
+  /** Puts the cloth on the sand, however that slopes. */
+  function settle(you) {
+    const dx = spot.x - you.x, dz = spot.z - you.z, [height, gx, gz] = land.at(dx, dz);
+    group.position.set(dx, height + 0.012, dz);
+    Y.set(-gx, 1, -gz).normalize();
+    X.set(Math.cos(home), 0, -Math.sin(home));
+    Z.crossVectors(X, Y).normalize();
+    X.crossVectors(Y, Z);
+    group.quaternion.setFromRotationMatrix(basis.makeBasis(X, Y, Z));
+    return water.at(dx, dz, height)[0] <= height; // unless the tide is coming in
+  }
+
+  /** How it has to be for all of it to be in view above the words, as near as can be: how far you kneel down and lean over, and how far down you look. */
+  function views(you) {
+    const [wide, long] = uniforms.uSize.value, tall = Math.tan(camera.fov * TAU / 720), across = tall * camera.aspect, low = hud.above, { position: at } = group;
+    // each corner from its middle: how far ahead, to the right, and up
+    const corners = [-1, 1].flatMap((i) => [-1, 1].map((j) => {
+      const { x, y, z } = gaze.copy(X).multiplyScalar(i * wide / 2).addScaledVector(Z, j * long / 2);
+      return [-x * Math.sin(home) - z * Math.cos(home), x * Math.cos(home) - z * Math.sin(home), y];
+    }));
+    const slant = Math.min(1.35, Math.max(0.55, SLANT - Math.atan2(-Z.y, Z.x * Math.sin(home) + Z.z * Math.cos(home)))), c = Math.cos(slant), s = Math.sin(slant); // it is seen as on level ground
+    for (let away = 0.5; ; away *= 1.03) {
+      /** Where the corners are on the screen if you look so far down: the farthest to a side, the lowest, the highest. */
+      const seen = (down) => corners.reduce(([side, least, most], [ahead, right, up]) => {
+        const far = ahead + away * c, high = up - away * s, depth = far * Math.cos(down) - high * Math.sin(down), y = (far * Math.sin(down) + high * Math.cos(down)) / depth / tall;
+        if (depth < 0.1) return [9, -9, most]; // right under you
+        return [Math.max(side, Math.abs(right) / depth / across), Math.min(least, y), Math.max(most, y)];
+      }, [0, 9, -9]);
+      const downTo = (y) => { let [from, to] = [0, 1.5]; for (let n = 0; n < 24; n++) { const by = (from + to) / 2; if (seen(by)[1] < y) from = by; else to = by; } return to; };
+      const [side, least, most] = seen(downTo(low));
+      if ((side > ROOM[0] || least < low - 0.01 || most > ROOM[1]) && away < 3) continue;
+      return { kneel: Math.max(-0.2, you.eye - at.y - away * s), lean: AHEAD - away * c, pitch: -downTo(low + Math.max(0, ROOM[1] - most) / 2) };
+    }
+  }
+
+  /** How many things lie side by side, and in how many rows: as suits the window. */
+  function rowsOf(many) {
+    const wish = Math.min(13, Math.max(4, Math.round(Math.sqrt(1.3 * many * camera.aspect)))), empty = (columns) => Math.ceil(many / columns) * columns - many;
+    const columns = empty(wish - 1) < empty(wish) ? wish - 1 : wish;
+    return [columns, Math.ceil(many / columns)];
+  }
+
   function arrange() {
-    const kinds = collection(), many = Math.min(11, Math.max(4, Math.round(Math.sqrt(1.3 * kinds.length * camera.aspect))));
-    const empty = (columns) => Math.ceil(kinds.length / columns) * columns - kinds.length, columns = empty(many - 1) < empty(many) ? many - 1 : many;
-    const rows = Math.ceil(kinds.length / columns), at = (n, of) => (n - (of - 1) / 2) * CELL;
+    const kinds = collection(), [columns, rows] = rowsOf(kinds.length), at = (n, of) => (n - (of - 1) / 2) * CELL;
     uniforms.uSize.value = [columns * CELL + 2 * HEM, rows * CELL + 2 * HEM];
     uniforms.uPlaces.value = kinds.length;
     places = kinds.map((kind, n) => {
@@ -161,37 +200,30 @@ export function makeCloth(camera, hud, sound) {
   }
 
   function say(place, story) {
-    const { name, stories } = place, many = stories.length > 1 ? `${story + 1} of ${stories.length}    ` : '';
-    hud.say([{ text: name, y: 0.8, size: 17 }, { text: many + stories[story], y: 0.87, size: 10 }]);
+    const { name, stories } = place;
+    hud.say({ name: stories.length > 1 ? `${name} ${story + 1} of ${stories.length}` : name, text: stories[story] });
   }
 
   function* lookOver(you) {
-    const { yaw, pitch, kneel, lean } = you, trash = Object.values(pouch.found).reduce((a, b) => a + b, 0) - pouch.kept.length;
+    const { yaw, pitch, kneel, lean } = you;
     home = yaw;
     arrange();
-    // near enough for the cloth to fill the view
-    const [wide, long] = uniforms.uSize.value, tall = Math.tan(camera.fov * TAU / 720);
-    const away = Math.max(wide / (1.74 * tall * camera.aspect) + 0.28 * long, 0.66 * long / tall);
-    const down = EYE - away * Math.sin(SLANT), forward = AHEAD - away * Math.cos(SLANT);
     uniforms.uOpen.value = 0;
     spot.x = you.x - AHEAD * Math.sin(yaw);
     spot.z = you.z - AHEAD * Math.cos(yaw);
+    settle(you);
+    const view = views(you);
     sound()?.toss(false);
     group.visible = true;
     yield* over(0.6, (s) => {
-      you.kneel = mix(kneel, down, s);
-      you.lean = mix(lean, forward, s);
-      you.pitch = mix(pitch, -SLANT - 0.09, s);
+      you.kneel = mix(kneel, view.kneel, s);
+      you.lean = mix(lean, view.lean, s);
+      you.pitch = mix(pitch, view.pitch, s);
     });
     yield* over(0.7, (s) => { uniforms.uOpen.value = s; });
 
     const waiting = places.filter(({ stories }) => stories.length), have = waiting.length;
-    hud.say((have ? [
-      have < places.length ? `${have} of the ${places.length} kinds of things worth keeping` : `one of every kind there is, all ${have} of them`,
-      trash && `and ${trash} bit${trash > 1 ? 's' : ''} of trash that no longer lie${trash > 1 ? '' : 's'} on the beach`,
-      hud.touch ? 'tap one to pick it up' : 'look at one and click to pick it up',
-    ] : ['nothing worth keeping yet', 'there is a place here for every kind'])
-      .filter(Boolean).map((text, n) => ({ text, y: 0.8 + 0.065 * n, size: 10 })));
+    hud.say({ text: have ? `${have} of ${places.length} kinds of things` : 'nothing worth keeping yet' });
 
     let told = nearest(meets(middle)); // those words stay until you look at another
     while (!leaving) {
@@ -273,16 +305,17 @@ export function makeCloth(camera, hud, sound) {
       if (act) { leaving = true; return; }
       const x = -AHEAD * Math.sin(you.yaw), z = -AHEAD * Math.cos(you.yaw), ground = land.at(x, z)[0];
       if (you.aloft) {
-        hud.say([{ text: 'not here    things would fall through the gaps', y: 0.7, size: 10 }], 4);
+        hud.say({ text: 'things would fall through the gaps' }, 4);
         return;
       }
       if (shared.uTide.value - ground > -0.13 || water.at(x, z, ground)[0] > ground) {
-        hud.say([{ text: 'not here    the sea would take it', y: 0.7, size: 10 }], 4);
+        hud.say({ text: 'the sea would take it' }, 4);
         return;
       }
-      const why = AROUND.map(([aside, on]) => stands(x + aside, z + on)).find(Boolean);
+      const [wide, long] = rowsOf(collection().length).map((many) => many * CELL / 2 + HEM), c = Math.cos(you.yaw), s = Math.sin(you.yaw), about = [-1, -0.5, 0, 0.5, 1]; // nothing may stand there
+      const why = about.flatMap((i) => about.map((j) => stands(x + i * wide * c + j * long * s, z - i * wide * s + j * long * c))).find(Boolean);
       if (why) {
-        hud.say([{ text: `not here    ${why}`, y: 0.7, size: 10 }], 4);
+        hud.say({ text: why }, 4);
         return;
       }
       leaving = false;
@@ -310,14 +343,7 @@ export function makeCloth(camera, hud, sound) {
       const off = Math.atan2(Math.sin(you.yaw - home), Math.cos(you.yaw - home)); // eyes on the cloth
       you.yaw -= off - Math.min(0.7, Math.max(-0.7, off));
       if (act.next(dt).done) { act = null; cloth.busy = false; }
-      const dx = spot.x - you.x, dz = spot.z - you.z, [height, gx, gz] = land.at(dx, dz);
-      if (water.at(dx, dz, height)[0] > height) leaving = true; // the tide is coming in
-      group.position.set(dx, height + 0.012, dz);
-      Y.set(-gx, 1, -gz).normalize();
-      X.set(Math.cos(home), 0, -Math.sin(home));
-      Z.crossVectors(X, Y).normalize();
-      X.crossVectors(Y, Z);
-      group.quaternion.setFromRotationMatrix(basis.makeBasis(X, Y, Z));
+      if (!settle(you)) leaving = true;
     },
   };
   return cloth;

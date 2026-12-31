@@ -210,7 +210,7 @@ export function makeTraces(renderer) {
       const mark = marks[n], ground = mark.ground ??= land.survey(mark.x, mark.z)[0];
       const under = ground < DRY && mark.deep > 0.0005 && water.at(mark.x - you.x, mark.z - you.z, ground)[0] > ground;
       mark.deep *= Math.exp(-waited[turn] / (under ? WASH : wind));
-      if (under) { due = Math.min(due, 0.1); some.washed = true; }
+      if (under) due = Math.min(due, 0.1);
     }
     waited[turn] = 0;
     if (turn === 0) for (let n = marks.length - 1; n >= 0; n--) if (marks[n].deep < 0.0005) marks.splice(n, 1); // it is gone
@@ -265,8 +265,6 @@ export function makeTraces(renderer) {
     },
     /** Whether something of yours is written within so many metres of a place. */
     writtenNear: (x, z, reach) => written.marks.some((mark) => mark.deep > 0.002 && Math.hypot(mark.x - x, mark.z - z) < reach),
-    /** Whether the waves have taken something that you wrote, since you asked last. */
-    get washed() { const was = written.washed; written.washed = false; return was; },
 
     /**
      * Lets wind and water at yours, and draws what is left when it has changed. For the first see trails.js; `lasting`:

@@ -95,10 +95,7 @@ export function sights({ camera, you, above, still, holds, finds, places, marks,
 
   // what you hold up, or have laid out
   if (holds) add(a(holds.name), holds.more, 14, 0, 1, 'mine');
-  if (finds) {
-    const lines = tally(52).filter((line) => !/^been to/.test(line));
-    add('what i have found', lines.find((line) => !/of trash/.test(line)) ?? lines[0] ?? 'nothing yet', 12, 0, 1, 'mine');
-  }
+  if (finds) add('what i have found', tally(52), 12, 0, 1, 'mine');
 
   // the sky
   const [gloom, beyond] = shared.uWeather.value, [sx, sy, sz] = shared.uSun.value, [, , , shines] = shared.uHour.value, { flash } = squall;
@@ -141,7 +138,7 @@ export function sights({ camera, you, above, still, holds, finds, places, marks,
     const [name, more] = PLACES[kind].words, high = Math.max(1, max.y), wide = Math.max(max.x - min.x, max.z - min.z);
     add(kind === 'bones' ? "a whale's bones" : name, more, 8, 0.045, shows(dx, Math.max(height, 0) + 0.6 * high, dz, Math.max(0.7 * high, Math.sqrt(0.5 * high * wide)), high), 'place'); // (a long jetty is flat)
   }
-  if (above) for (const { kind, dx, dz, ground } of marks) add(MARKS[kind].words[0], MARKS[kind].words[1].split('    ')[0], 12, 0.12, shows(dx, ground + 0.1, dz, MARKS[kind].size[0]), 'place');
+  if (above) for (const { kind, dx, dz, ground } of marks) add(MARKS[kind].words[0], MARKS[kind].words[1], 12, 0.12, shows(dx, ground + 0.1, dz, MARKS[kind].size[0]), 'place');
 
   // trees: the nearest that show, and what the sea has left of others
   const grown = trees.filter(({ away }) => away < 90).map((tree) => ({ ...tree, share: shows(tree.dx, tree.height + 0.5 * tree.tall, tree.dz, tree.tall, 0.9 * tree.tall) })).filter(({ share }) => share > 0.12);

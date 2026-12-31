@@ -30,39 +30,39 @@ const INCH = 26;                   // px, how far beside something you may press
 /**
  * All of them. How many there are to a square metre of pool, and `about` the pools on all of a ledge; how large they are, m; in how
  * much water, m; how high they sit on the rock where there is no pool, m above the still sea; how much room each wants, in its own
- * sizes; on what it sits. How far they can be seen, m. Their name, what there is to know about them, what you feel, and what to say of
+ * sizes; on what it sits. How far they can be seen, m. Their name, what you feel, and what to say of
  * them on a postcard, and how much that is worth. How `shy` they are: in how many times the distance of others they flee.
  */
 export const LIVES = {
   wrack: { per: 0.5, about: 22, size: [0.18, 0.32], deep: [0.05, 1], high: [-0.34, 0.03], room: 0.55, on: 'rock', far: 14,
-    words: ['bladder wrack', 'bubbles of air carry it up to the light'], feels: 'smooth and cool as wet leather', card: ['bubbles of air carry it up to the light', 4] },
+    name: 'bladder wrack', feels: 'smooth and cool as wet leather', card: ['bubbles of air carry it up to the light', 4] },
   ribbons: { per: 1.5, about: 16, size: [0.08, 0.16], deep: [0.03, 1], high: [-0.2, 0.14], room: 0.6, on: 'rock', far: 10,
-    words: ['gutweed', 'it blows itself up with the oxygen it makes'], feels: 'soft as wet hair', card: ['soft as wet hair', 4] },
+    name: 'gutweed', feels: 'soft as wet hair', card: ['soft as wet hair', 4] },
   urchin: { per: 1.1, about: 0, size: [0.055, 0.078], deep: [0.1, 1], room: 0.95, on: 'rock', far: SMALL,
-    words: ['a sea urchin', 'over the years it has ground its own hollow into the rock'], feels: 'its spines lean towards your finger', card: ['its spines lean towards my finger', 9] },
+    name: 'a sea urchin', feels: 'its spines lean towards your finger', card: ['its spines lean towards my finger', 9] },
   snakelocks: { per: 1.2, about: 0, size: [0.034, 0.05], deep: [0.09, 1], room: 1.8, on: 'rock', far: SMALL,
-    words: ['a snakelocks anemone', 'the green in its arms are algae    they feed it with sunlight'], feels: 'it holds on to you    with harpoons too small to hurt', card: ['an animal, a flower, and a garden', 8] },
+    name: 'a snakelocks anemone', feels: 'it holds on to you, with harpoons too small to hurt', card: ['an animal, a flower, and a garden', 8] },
   beadlet: { per: 2.8, about: 22, size: [0.024, 0.038], deep: [0.04, 1], high: [-0.25, 0.16], room: 1.4, on: 'rock', far: SMALL,
-    words: ['a beadlet anemone', 'red jelly while the tide is out, a flower when the water is back'], feels: 'it holds on to you for a moment    then it shuts', card: ['a flower, until something touches it', 7] },
+    name: 'a beadlet anemone', feels: 'it holds on to you for a moment', card: ['a flower, until something touches it', 7] },
   star: { per: 0.45, about: 0, size: [0.09, 0.16], deep: [0.05, 1], room: 0.6, on: 'rock', far: SMALL,
-    words: ['a starfish', 'it has an eye at the end of every arm'], feels: "rough as a cat's tongue", card: ['it has an eye at the end of every arm', 10] },
+    name: 'a starfish', feels: "rough as a cat's tongue", card: ['it has an eye at the end of every arm', 10] },
   limpet: { per: 3.5, about: 74, size: [0.026, 0.05], deep: [0.02, 0.4], high: [-0.2, 0.42], room: 0.55, on: 'rock', far: SMALL,
-    words: ['a limpet', 'at high tide it goes grazing, and then home to the very same spot'], feels: "it does not give way by a hair's breadth", card: ['it always comes home to the very same spot', 5] },
+    name: 'a limpet', feels: "it does not give way by a hair's breadth", card: ['it always comes home to the very same spot', 5] },
   winkle: { per: 3, about: 46, size: [0.017, 0.028], deep: [0.01, 0.4], high: [-0.1, 0.46], room: 0.6, on: 'rock', far: 0.8 * SMALL,
-    words: ['a periwinkle', 'it shuts its door and waits for the sea, for weeks if it must'], feels: 'it has shut its door', card: ['it waits for the sea, for weeks if it must', 4] },
+    name: 'a periwinkle', feels: 'it has shut its door', card: ['it waits for the sea, for weeks if it must', 4] },
   hermit: { per: 0.9, about: 0, size: [0.04, 0.066], deep: [0.04, 1], far: SMALL, shy: 0.9,
-    words: ['a hermit crab', 'whenever it has grown it must find itself a larger house'], feels: 'nobody home', card: ['it lives in a house that somebody else built', 10] },
+    name: 'a hermit crab', feels: 'nobody home', card: ['it lives in a house that somebody else built', 10] },
   goby: { per: 0.55, about: 0, size: [0.07, 0.11], deep: [0.06, 1], far: SMALL, shy: 1.7,
-    words: ['a frillfin goby', 'at high tide it learns the rocks by heart, to leap home from pool to pool'], feels: 'too quick for you', card: ['it knows every pool here by heart', 9] },
+    name: 'a frillfin goby', feels: 'too quick for you', card: ['it knows every pool here by heart', 9] },
   crab: { per: 0.3, about: 0, size: [0.055, 0.085], deep: [0.06, 1], far: SMALL, shy: 1.9,
-    words: ['a shore crab', 'the empty crabs on the beach are only the clothes it grew out of'], feels: 'it would rather not', card: ['it did not want its picture taken', 10] },
+    name: 'a shore crab', feels: 'it would rather not', card: ['it did not want its picture taken', 10] },
   prawn: { per: 1.9, about: 0, size: [0.045, 0.062], deep: [0.07, 1], far: 0.7 * SMALL, shy: 1.1,
-    words: ['a prawn', 'clear as glass    hold a finger still in the water, and it comes'], feels: 'too quick for you    keep your finger still', card: ['clear as glass, and very curious', 9] },
+    name: 'a prawn', feels: 'too quick for you', card: ['clear as glass, and very curious', 9] },
 };
-const ALL = Object.keys(LIVES);
 /** How many of each can be drawn at once, near you and farther away. */
 const ROOM = { wrack: [9, 34], ribbons: 64, urchin: [9, 24], snakelocks: [12, 26], beadlet: [24, 70], star: 14, limpet: 130, winkle: 100, hermit: 20, goby: 14, crab: 10, prawn: 34, hand: 1 };
 
+const ALL = Object.keys(LIVES);
 const { sin, cos, hypot, atan2, max, min, floor, PI } = Math;
 const within = (v, least, most) => min(most, max(least, v));
 const ease = (now, to, rate, dt) => now + (to - now) * (1 - Math.exp(-rate * dt));
@@ -127,10 +127,9 @@ export function makePools(camera, hud, sound, rock) {
   const folk = makeDwellers(ROOM), spot = new Vector3();
   let site = null, you = null, now = 0, dice = 0, turn = 0;       // the ledge you are at; and whose turn it is to be looked at
   let act = null, goal = null, will = null, then = null, up = false, down = false, moving = false, rested = false;
-  let finger = null, arm = null, gazed = null, since = 0, asked = false, knelt = pouch.met.length > 0, trodden = 0, crackles = 0;
-  const told = { still: knelt, finger: knelt, sea: false }, felt = new Set();
+  let finger = null, arm = null, gazed = null, since = 0, trodden = 0, crackles = 0;
+  const felt = new Set();        // whom you have touched
   const chance = () => scatter(dice++ * 1.618 + 3.3);
-  const say = (text, seconds = 6) => hud.say([{ text, y: 0.7, size: 10 }], seconds);
 
   // ——— what they do ———
 
@@ -344,16 +343,15 @@ export function makePools(camera, hud, sound, rock) {
     return best;
   }
 
-  /** The first time you meet one of a kind: its name, and what there is to know about it, or what you `feel`. */
+  /** You meet one of a kind: its name, if it is the first, and what you `feel`. */
   function meet(kind, feels) {
-    const { words: [name, more] } = LIVES[kind], first = !pouch.met.includes(kind);
-    if (first) {
-      pouch.met.push(kind);
-      sound()?.meet();
-      keep(you);
-    }
-    hud.say([{ text: name, y: 0.76, size: 17 }, { text: feels ?? more, y: 0.84, size: 10 },
-      ...(first && pouch.met.length === ALL.length ? [{ text: 'now you know them all', y: 0.9, size: 10 }] : [])], 7);
+    const name = pouch.met.includes(kind) ? '' : LIVES[kind].name;
+    if (feels) hud.say({ name, text: feels }, 5);
+    else if (!hud.tell({ name }, 4, 8)) return; // one after the other
+    if (!name) return;
+    pouch.met.push(kind);
+    sound()?.meet();
+    keep(you);
   }
   /** Whoever you have not met, and look at for a while. */
   function gaze(dt) {
@@ -365,7 +363,7 @@ export function makePools(camera, hud, sound, rock) {
     }
     since = best === gazed ? since + dt : 0;
     gazed = best;
-    if (best && since > 1.1 && hud.quiet) meet(best);
+    if (best && since > 1.1) meet(best);
   }
 
   // ——— what you do ———
@@ -405,18 +403,10 @@ export function makePools(camera, hud, sound, rock) {
       you.pitch = mix(pitch, to.pitch, part);
     });
     frighten(a, b, 0.55);
-    knelt = down = true;
-    for (let passed = 0; !up;) {
-      const dt = yield, { pool } = place;
-      passed += dt;
-      gaze(dt);
-      if (pool.now > pool.level + FLOOD[0] && !told.sea) { told.sea = true; say('the sea is coming back for its pool'); }
-      if (pool.now > pool.level + FLOOD[1]) up = true;
-      if (!hud.quiet) continue;
-      if (!told.still && passed > 2) { told.still = true; say('keep still    they will forget that you are here'); } else if (!told.finger && passed > 9 && !finger) {
-        told.finger = true;
-        say(`${hud.touch ? 'tap' : 'click on'} the water to dip in a finger`);
-      }
+    down = true;
+    while (!up) {
+      gaze(yield);
+      if (place.pool.now > place.pool.level + FLOOD[1]) up = true;
     }
     down = pools.still = false;
     finger = null;
@@ -450,7 +440,6 @@ export function makePools(camera, hud, sound, rock) {
     }
     const pool = best ? best.pool : surface.pool, [a, b] = onLedge(site, x, z);
     finger = { x, z, a, b, pool, at: now + DIPS, y: best ? best.y + 0.5 * best.size * (best.shut < 0.5 || !best.r ? 0.8 : 0.5) : max(pool.now - TIP, bed(site, a, b)[0] + 0.01), on: best, in: false, rings: now + 1 };
-    told.finger = true;
   }
   /** And there it is. */
   function dips() {
@@ -634,7 +623,7 @@ export function makePools(camera, hud, sound, rock) {
         if (!felt.has('tickle')) {
           felt.add('tickle');
           felt.add('prawn');
-          meet('prawn', 'it cleans your finger    it tickles');
+          meet('prawn', 'it cleans your finger. it tickles');
         }
         shake(7, 3, 130);
       }
@@ -652,25 +641,19 @@ export function makePools(camera, hud, sound, rock) {
       return {
         homes: (pools.still ? [] : site?.homes ?? []).filter((pool) => pool.high < pool.level + 0.02).map((pool) => ({ ...at(pool), y: pool.now, size: 2 * Math.sqrt(pool.area / PI) })),
         folk: (site?.lives ?? []).filter(({ away, shown, mode }) => away < 2.4 && shown > 0.7 && mode !== 'in' && mode !== 'hide').map((one) => {
-          const { words: [name], card: [more, worth] } = LIVES[one.kind];
+          const { name, card: [more, worth] } = LIVES[one.kind];
           return { ...at(one), y: one.y + 0.3 * one.size, size: one.size, name, more: one.picks ? 'it cleans my finger. it tickles' : more, worth };
         }),
       };
     },
 
-    /** Tells you what this is, the first time, and what one does there. Only while you can be told something. */
-    tell(one) {
-      if (!site) return;
-      const { ledge: { key }, homes } = site, open_ = homes.filter(({ high, level }) => high < level + 0.02);
-      const nearest = min(...open_.map(({ a, b, area }) => { const [x, z] = inWorld(site, a, b); return hypot(x - one.x, z - one.z) - Math.sqrt(area / PI); }));
-      if (nearest < 5 && !pouch.places.some(([name]) => name === key)) {
-        pouch.places.push([key, 'pools', ...inWorld(site, 0, 0).map(Math.round)]);
-        hud.say([{ text: 'rock pools', y: 0.76, size: 20 }, { text: 'each keeps a piece of the sea until it comes back', y: 0.84, size: 10 }], 7);
-        sound()?.arrive();
-      } else if (!knelt && !asked && nearest < 1.6 && one.pace < 1) {
-        asked = true;
-        say(`somebody lives in there    ${hud.touch ? 'tap' : 'look at it and click on'} the water to kneel down`, 7);
-      }
+    /** Remembers that you have been here, the first time. */
+    arrive(one) {
+      if (!site || pouch.places.some(([name]) => name === site.ledge.key)) return;
+      const nearest = min(...site.homes.filter(({ high, level }) => high < level + 0.02).map(({ a, b, area }) => { const [x, z] = inWorld(site, a, b); return hypot(x - one.x, z - one.z) - Math.sqrt(area / PI); }));
+      if (nearest > 5) return;
+      pouch.places.push([site.ledge.key, 'pools', ...inWorld(site, 0, 0).map(Math.round)]);
+      sound()?.arrive();
     },
   };
   return pools;

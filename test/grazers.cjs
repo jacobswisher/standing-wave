@@ -19,7 +19,7 @@ const check = (name, ok, detail = '') => {
     await page.route('**/src/{main,hud}.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export const hud = { start() {} };' }));
     await page.goto(url);
     await page.evaluate(async () => {
-      const { makeGrazers, TOLD } = await import('/src/grazers.js'), { FRAMES, LEG, ROW } = await import('/src/strides.js'), { hours } = await import('/src/hours.js'), { land, landWaves, shared } = await import('/src/world.js'), { weather } = await import('/src/weather.js');
+      const { makeGrazers } = await import('/src/grazers.js'), { FRAMES, LEG, ROW } = await import('/src/strides.js'), { hours } = await import('/src/hours.js'), { land, landWaves, shared } = await import('/src/world.js'), { weather } = await import('/src/weather.js');
       const DT = 1 / 30, NOON = 760, NIGHT = 60;
       let t = 1000;
       Object.assign(shared, { uFan: { value: [0, 2 * Math.PI, 0, 0] } });
@@ -63,7 +63,7 @@ const check = (name, ok, detail = '') => {
         }
         return did;
       }
-      Object.assign(globalThis, { DT, NOON, NIGHT, TOLD, makeGrazers, land, shared, weather, hours, someone, nearest, out, far, live, now: () => t });
+      Object.assign(globalThis, { DT, NOON, NIGHT, makeGrazers, land, shared, weather, hours, someone, nearest, out, far, live, now: () => t });
     });
     return page;
   }
@@ -131,7 +131,7 @@ const check = (name, ok, detail = '') => {
       const { PerspectiveCamera, Scene, WebGLRenderer } = await import('three'), { makeHides } = await import('/src/hides.js'), { makeStride } = await import('/src/strides.js'), { GLYPHS } = await import('/src/spectra.js'), { sights } = await import('/src/sights.js');
       const SIDE = 300, FOV = 0.4;
       shared.uPixel = { value: 2 * Math.tan(FOV / 2) / SIDE };
-      const spelled = (texts) => texts.every((text) => [...text].every((letter) => ' ~'.includes(letter) || GLYPHS[letter]));
+      const spelled = (texts) => texts.every((text) => [...text].every((letter) => letter === ' ' || GLYPHS[letter]));
       const renderer = new WebGLRenderer({ preserveDrawingBuffer: true }), camera = new PerspectiveCamera(FOV * 180 / Math.PI, 1, 0.05, 300), data = new Uint8Array(4 * SIDE * SIDE), gl = renderer.getContext();
       renderer.setSize(SIDE, SIDE, false);
       function look(mesh, [x, y, z], [dx, dy, dz]) {
@@ -212,7 +212,7 @@ const check = (name, ok, detail = '') => {
         plays: card([beast('deer', 'stands'), beast('deer', 'plays', 1, { spots: 1, size: 0.64 })]), rests: card([beast('deer', 'lies')]), rabbit: card([beast('rabbit', 'grazes')]), rabbits: card([beast('rabbit', 'grazes'), beast('rabbit', 'looks', 0.4)]), late: card([beast('rabbit', 'runs')]),
         peeks: card([beast('rabbit', 'peeks')]), rears: card([beast('rabbit', 'rears')]), washes: card([beast('rabbit', 'washes')]), burrow: card([], [{ dx: 5, y: land.at(5, 0)[0] + 0.15, dz: 0 }]),
       };
-      return { near, without, edge, shines, flag, horned, spotted, dug, nothing, inside, still: casts.still, away: casts.away, doors, wet, cards, letters: spelled([...Object.values(TOLD), ...Object.values(cards)]), told: Object.keys(TOLD) };
+      return { near, without, edge, shines, flag, horned, spotted, dug, nothing, inside, still: casts.still, away: casts.away, doors, wet, cards, letters: spelled(Object.values(cards)) };
     });
     await page.close();
     return seen;
@@ -247,7 +247,7 @@ const check = (name, ok, detail = '') => {
   check('they stay at home in the rain', others.wet === 0, `${others.wet} outside`);
   const said = Object.values(cards), names = Object.fromEntries(Object.entries(cards).map(([what, line]) => [what, line.split(' / ')[0]]));
   check('a postcard tells who that is and what they do', new Set(said).size === said.length && /roe deer/.test(names.doe) && /roebuck/.test(names.buck) && /fawn/.test(names.fawn) && /fawn/.test(names.plays) && /rabbits/.test(names.rabbits) && /burrow/.test(names.burrow), Object.values(names).join(', '));
-  check('in letters that there are', others.letters && others.told.join() === 'deer,rabbit');
+  check('in letters that there are', others.letters);
   const spent = Math.max(...Object.values(all).map(({ calm }) => calm.spent.sort((a, b) => a - b)[calm.frames >> 1])); // (of most frames: other tests run beside this one, and get in its way now and then)
   check('they cost little', spent < 2, `${spent.toFixed(2)} ms a frame`);
   await browser.close();
